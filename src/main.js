@@ -401,6 +401,11 @@ function toggleDefend() {
   units.defend(sel, !sel.every(u => u.defend));
 }
 btnDefend.addEventListener('pointerup', toggleDefend);
+// Hold Fire: on for the selected armed units (off again if they all hold fire already).
+const btnHoldFire = document.getElementById('btnHoldFire');
+const selectedArmed = () => [...selected].filter(u => u.alive && !u.isStructure && !u.t.unarmed);
+btnHoldFire.addEventListener('pointerup', () => { const s = selectedArmed(); if (s.length) units.holdFire(s, !s.every(u => u.holdFire)); });
+function updateHoldFireBtn() { const s = selectedArmed(); btnHoldFire.classList.toggle('on', s.length > 0 && s.every(u => u.holdFire)); }
 // Deploy / Travel: shown while Artillery is selected.
 const btnDeploy = document.getElementById('btnDeploy');
 const selectedArtillery = () => [...selected].filter(u => u.alive && u.t.deploy);
@@ -544,6 +549,7 @@ function frame(now) {
   updateBuildPanel();
   updateDefendBtn();
   updateDeployBtn();
+  updateHoldFireBtn();
   view.render();
   debug.frame(dt);
   requestAnimationFrame(frame);

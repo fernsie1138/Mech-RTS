@@ -127,7 +127,7 @@ export class Commander {
     this.lastTap = { t: now, unit: null };
     const sel = [...this.selected].filter(u => u.alive);
     if (!sel.length) return;
-    if (enemy) { this.units.attack(sel.filter(u => !u.t.unarmed), enemy); this.effects.dust(enemy.x, enemy.y, enemy.z, 0.8); return; }
+    if (enemy) { this.units.attack(sel.filter(u => !u.t.unarmed), enemy); this.effects.orderMarker(enemy.x, enemy.y + enemy.height, enemy.z, 'attack'); return; }
     const g = this.view.pickGround(cx, cy);
     if (!g) return;
     // An unfinished site: selected Builders go back to work on it; the rest of the selection moves there.
@@ -136,7 +136,7 @@ export class Commander {
     if (builders.length) this.construction.assign(builders, [site]);
     const rest = sel.filter(u => !builders.includes(u));
     if (rest.length) this.units.order(rest, this.moveKind, g.x, g.z);
-    this.effects.dust(g.x, g.y, g.z, 0.6);
+    this.effects.orderMarker(g.x, g.y, g.z, this.moveKind === 'amove' ? 'amove' : 'move');
   }
 
   onScreen(u) { const p = this.screen(u); return p && p.x >= 0 && p.y >= 0 && p.x <= innerWidth && p.y <= innerHeight; }

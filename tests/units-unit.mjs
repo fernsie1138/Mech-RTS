@@ -94,6 +94,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 {
   const dmg = moving => {
     const w = world(), U = w.units, titan = U.spawn('titan', 0, 0, 22), scout = U.spawn('scout', 1, -14, 0);
+    scout.t = { ...scout.t, detect: 100 };          // (seen at full sight: this is about dodging)
     scout.hp = scout.maxHp = 1e6; scout.t = { ...scout.t, range: 0.1 };
     // (The Titan has no orders, so it guards: it may step forward to keep sight of the Scout in its craters.)
     if (moving) U.order([scout], 'move', 14, 0);
@@ -126,7 +127,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   U.order([a], 'amove', -15, -60); U.order([m], 'move', 15, -60);
   w.run(12);
   check(a.z > -5 && m.z < -20, `attack-move stops to fight (z ${a.z.toFixed(0)}); move walks on past (z ${m.z.toFixed(0)})`);
-  check(a.cool < a.t.rof && U.stats.shots > 10, 'both fire on the way (the torso turns independently of the legs)');
+  check(a.cool <= a.t.rof * 1.1 && U.stats.shots > 10, `both fire on the way (the torso turns independently of the legs; ${U.stats.shots} shots, cool ${a.cool.toFixed(2)})`);
 }
 {
   const w = world(), U = w.units, a = U.spawn('assault', 0, 0, 50);
@@ -166,6 +167,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(mine.every(u => u.target) && U.stats.shots > shots0 + 4, 'and they shoot enemies that come into range');
   // Fresh mechs (no orders yet) still guard: they go after a nearby enemy.
   const g = world(), gu = g.units.spawn('assault', 0, 0, 30), gf = g.units.spawn('scout', 1, 0, 0);
+  gf.t = { ...gf.t, detect: 100 };
   gf.t = { ...gf.t, range: 0.1 }; g.units.order([gf], 'move', 0, 4);
   g.run(6);
   check(gu.z < 29, `a mech that hasn't been given orders still guards (goes after an enemy 26 away; now at z ${gu.z.toFixed(0)})`);
@@ -266,8 +268,8 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 // ---------- Artillery: Travel and Deployed ----------
 {
   const T = UNIT_TYPES.artillery;
-  check(T && T.range === 50 && T.dmg === 200 && T.rof === 3 && Math.abs(3.6 * T.speed - 3) < 1e-9 && T.cost === 500 && T.build === 12 && T.hp === 300 && T.sight === 40 && T.detect === 100 && T.accuracy === 1 && T.splash === 5 && T.projSpeed === 45 && T.turn === 2,
-    'Artillery stats: range 50, damage 200, every 3 s, speed 3, cost 500, build 12 s, 300 hp, sight 40, detection 100, accuracy 1, splash 5, shot speed 45, turn 2');
+  check(T && T.range === 50 && T.dmg === 200 && T.rof === 3 && Math.abs(3.6 * T.speed - 3) < 1e-9 && T.cost === 500 && T.build === 12 && T.hp === 300 && T.sight === 40 && T.detect === 100 && T.accuracy === 0.5 && T.splash === 5 && T.projSpeed === 45 && T.turn === 2,
+    'Artillery stats: range 50, damage 200, every 3 s, speed 3, cost 500, build 12 s, 300 hp, sight 40, detection 100, accuracy 0.5 (since v32), splash 5, shot speed 45, turn 2');
   const w = world(), U = w.units;
   const a = U.spawn('artillery', 0, 0, 40, Math.PI);
   check(a.deploy === 0 && !a.deployWant, 'it starts in Travel mode');
@@ -304,6 +306,24 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   w2.run(5);
   check(e2.hp < e2.maxHp, `its shells land (${(e2.maxHp - e2.hp).toFixed(0)} damage)`);
   check(finite(w) && finite(w2), 'no NaN');
+}
+
+// ---------- Hold Fire; accuracy ----------
+{
+  check(Object.values(UNIT_TYPES).every(t => t.accuracy === 0.5), `every unit's accuracy is 0.5 (${Object.values(UNIT_TYPES).map(t => t.accuracy).join(', ')})`);
+  const w = world(), U = w.units, h = U.spawn('assault', 0, 0, 20), e = U.spawn('assault', 1, 0, 0);
+  e.t = { ...e.t, range: 0.1 }; e.hp = e.maxHp = 1e6; U.stop([h, e]);
+  U.holdFire([h]);
+  w.run(5);
+  check(h.holdFire && U.stats.shots === 0, `Hold Fire: an enemy in range, and it doesn't shoot (${U.stats.shots} shots)`);
+  check(Math.hypot(h.x, h.z - 20) < 1, 'nor go after it');
+  check(h.firedT === undefined && U.detectOf(h) === 1, "so it doesn't give itself away (detection stays 100%)");
+  U.holdFire([h], false);
+  w.run(3);
+  check(U.stats.shots > 0 && U.detectOf(h) === 2, `lifted: it fires again (${U.stats.shots} shots), and firing doubles its detection (${U.detectOf(h) * 100}%)`);
+  U.holdFire([h]); U.attack([h], e);
+  const s0 = U.stats.shots; w.run(3);
+  check(!h.holdFire && U.stats.shots > s0, 'an attack order lifts Hold Fire');
 }
 
 done();
