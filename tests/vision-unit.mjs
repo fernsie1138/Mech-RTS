@@ -35,7 +35,7 @@ const still = (w, ...us) => { for (const u of us) { u.t = { ...u.t, range: 0.1 }
 // ---------- mechs see each other only with line of sight, within sight range ----------
 {
   const w = world((x, z) => Math.max(0, 10 - Math.abs(z) * 0.8));     // a ridge along z = 0
-  const a = w.units.spawn('assault', 0, 0, 25), b = w.units.spawn('assault', 1, 0, -25), c = w.units.spawn('scout', 1, 20, 25);
+  const a = w.units.spawn('assault', 0, 0, 25), b = w.units.spawn('assault', 1, 0, -25), c = w.units.spawn('assault', 1, 20, 25);
   still(w, a, b, c);
   w.run(1);
   check(!w.vision.sees(0, b), 'a mech can\'t see an enemy on the other side of a ridge');
@@ -73,23 +73,31 @@ const still = (w, ...us) => { for (const u of us) { u.t = { ...u.t, range: 0.1 }
   check(U.stats.shots >= shots0, 'and can then be fired on');
 }
 
-// ---------- detection: Light Mechs 75%, trenches x0.8, never below 40%; spotters ----------
+// ---------- detection: Light Mechs 45%, Medium 65%, trenches x0.8, never below 40%, doubled after firing; spotters ----------
 {
   const T = (await import('../src/config.js'));
-  check(T.UNIT_TYPES.scout.detect === 75 && T.TURRET_TYPE.range === 35, 'Light Mechs have a 75% detection factor; turrets range 35');
-  const w = world(), U = w.units, a = U.spawn('assault', 1, 0, 40), l = U.spawn('scout', 0, -18, 40 - 24), l2 = U.spawn('scout', 0, 15, 40 - 20);   // 30 and 25 away
+  check(T.UNIT_TYPES.scout.detect === 45 && T.UNIT_TYPES.medium.detect === 65 && T.TURRET_TYPE.range === 35, 'Light Mechs have a 45% detection factor, Medium Mechs 65%; turrets range 35');
+  const w = world(), U = w.units, a = U.spawn('assault', 1, 0, 40), l = U.spawn('scout', 0, -12, 40 - 13), l2 = U.spawn('scout', 0, 10, 40 - 9);   // ~17.7 and ~13.5 away
   still(w, a, l, l2); w.run(1);
-  // Heavy Mech sight 36 x 75% = 27: a Light Mech 30 away is hidden, one 25 away (well, ~25.9) is seen.
-  check(!w.vision.sees(1, l) && w.vision.sees(1, l2), `a Heavy Mech (sight 36) spots a Light Mech (75%) within 27 but not at 30`);
+  // Heavy Mech sight 36 x 45% = 16.2: a Light Mech 17.7 away is hidden, one 13.5 away is seen.
+  check(!w.vision.sees(1, l) && w.vision.sees(1, l2), `a Heavy Mech (sight 36) spots a Light Mech (45%) within 16.2 but not at 17.7`);
+  // Firing gives it away: detection doubled (45% -> 90%) for 5 s, so the hidden one is seen while it fires, and hidden again after.
+  const d0 = U.detectOf(l);
+  l.firedT = U.time + T.COMBAT.fireReveal;
+  check(Math.abs(U.detectOf(l) - 2 * d0) < 1e-9, `after firing a unit's detection doubles (${(d0 * 100).toFixed(0)}% -> ${(U.detectOf(l) * 100).toFixed(0)}%)`);
+  w.run(1);
+  check(w.vision.sees(1, l), 'so the Light Mech 17.7 away is seen while it has just fired');
+  w.run(5);
+  check(!w.vision.sees(1, l), '5 s later it is hidden again');
   // Trench: x0.8 on top (75% -> 60%); floor 40%.
   const tw = world(), b = tw.units.spawn('builder', 0, 0, 12), r = tw.con ? null : null;
   const { Construction } = await import('../src/world/construction.js');
   const con = new Construction(tw), jobs = con.order([b], con.plan('trench', -10, 0, 10, 0)).jobs;
   for (let t = 0; t < 80 && !jobs.every(j => j.done); t += 1 / 60) { tw.nav.update(); tw.movers.step(1 / 60); tw.units.step(1 / 60); con.step(1 / 60); }
   const inT = tw.units.spawn('scout', 0, 0, 0.2), open = tw.units.spawn('scout', 0, 30, 0);
-  check(Math.abs(tw.units.detectOf(inT) - 0.6) < 1e-9 && tw.units.detectOf(open) === 0.75, `a Light Mech in a trench is 60% (75% x 0.8); in the open 75%`);
-  inT.t = { ...inT.t, detect: 45 };
-  check(Math.abs(tw.units.detectOf(inT) - 0.4) < 1e-9, 'no unit goes below 40% (45% x 0.8 = 36% -> 40%)');
+  check(Math.abs(tw.units.detectOf(inT) - 0.4) < 1e-9 && Math.abs(tw.units.detectOf(open) - 0.45) < 1e-9, `a Light Mech in a trench is 40% (45% x 0.8 = 36%, but never below 40%); in the open 45%`);
+  inT.t = { ...inT.t, detect: 65 };
+  check(Math.abs(tw.units.detectOf(inT) - 0.52) < 1e-9, 'a Medium Mech (65%) in a trench is 52%');
 }
 // ---------- firing on a spotter's say-so ----------
 {

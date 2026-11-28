@@ -115,7 +115,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const w = flat(), m = w.match = new Match(w.units, MARKS), H = m.teams[1].hq;
   w.nav.flush?.();
   check(!w.nav.passable(1, H.x, H.z) && !w.nav.passable(0, H.x + 4, H.z), 'the HQ blocks movement');
-  const s = w.units.spawn('scout', 0, H.x, H.z + 25);
+  const s = w.units.spawn('scout', 0, H.x, H.z + 16);              // (a Light Mech is spotted within 40 x 45% = 18)
   w.units.stop([s]); s.t = { ...s.t, range: 0.1 };
   w.run(20, null, () => !s.alive);
   check(!s.alive, 'the HQ turret destroys a mech that comes in range');

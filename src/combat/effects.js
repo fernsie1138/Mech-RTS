@@ -211,6 +211,13 @@ export class Effects {
     this.burners = [];             // active fire spots: { x, y, z, size, t, dur, fAcc, sAcc, alive }
     this.maxBurners = 90;
     this.delayed = [];             // { t, fn }: effects that go off a moment later (secondary blasts)
+    // Order markers: where a unit was sent. A small arrow drops onto the spot and a ring pulls in round it.
+    const mm = () => { const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false }); m.userData.fogPatched = true; return m; };
+    this.markRing = new THREE.InstancedMesh(new THREE.RingGeometry(0.72, 1, 32).rotateX(-Math.PI / 2), mm(), 24);
+    this.markArrow = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 1.0, 4).rotateX(Math.PI).translate(0, 0.5, 0), mm(), 24);
+    for (const m of [this.markRing, this.markArrow]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 20; m.setColorAt(0, new THREE.Color()); scene.add(m); }
+    this.marks = [];
+    this._mm = new THREE.Matrix4(); this._mq = new THREE.Quaternion(); this._mp = new THREE.Vector3(); this._ms = new THREE.Vector3(); this._mc = new THREE.Color(); this._my = new THREE.Vector3(0, 1, 0);
   }
 
   // ---------- emitters ----------
@@ -368,6 +375,37 @@ export class Effects {
       drag: 0.9, buoy: 0, wind: 0.12, spin: rand(-0.1, 0.1) });
   }
 
+  // A marker where a unit was ordered to go (kind 'move': green, 'amove': orange) or on what it was told to attack
+  // ('attack': red). It pops up, settles and is gone in under a second.
+  orderMarker(x, y, z, kind = 'move') {
+    if (this.marks.length >= 24) this.marks.shift();
+    this.marks.push({ x, y, z, t: 0, color: kind === 'attack' ? 0xff4a3a : kind === 'amove' ? 0xffa22a : 0x7cff9a });
+  }
+
+  _updateMarks(dt) {
+    const L = 0.9;
+    this.marks = this.marks.filter(m => (m.t += dt) < L);
+    this.marks.forEach((m, i) => {
+      const t = m.t, out = 1 - Math.max(0, (t - 0.6) / (L - 0.6));                      // shrink away at the end
+      const pull = 1 - Math.min(1, t / 0.3);
+      const r = (0.9 + 1.4 * pull) * out;                                              // ring pulls in from wide
+      this._mm.compose(this._mp.set(m.x, m.y + 0.15, m.z), this._mq.identity(), this._ms.set(r, 1, r));
+      this.markRing.setMatrixAt(i, this._mm);
+      // The arrow drops in from above, bounces a little, then sinks away.
+      const drop = t < 0.25 ? (1 - t / 0.25) ** 2 * 3 : Math.abs(Math.sin((t - 0.25) * 9)) * 0.25 * (1 - (t - 0.25) / (L - 0.25));
+      this._mq.setFromAxisAngle(this._my, t * 4);
+      this._mm.compose(this._mp.set(m.x, m.y + 0.6 + drop, m.z), this._mq, this._ms.setScalar(Math.max(0.001, out)));
+      this.markArrow.setMatrixAt(i, this._mm);
+      this._mc.setHex(m.color);
+      this.markRing.setColorAt(i, this._mc); this.markArrow.setColorAt(i, this._mc);
+    });
+    for (const mesh of [this.markRing, this.markArrow]) {
+      mesh.count = this.marks.length;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   dust(x, y, z, size) {
     for (let k = 0; k < 3 + Math.round(size * 2); k++) {
       const a = rand(0, 6.28), sp = rand(0.8, 2.2) * size;
@@ -384,6 +422,7 @@ export class Effects {
 
   // ---------- per frame ----------
   update(dt) {
+    this._updateMarks(dt);
     // Secondary blasts scheduled by mechDeath.
     if (this.delayed.length) {
       for (const d of this.delayed) d.t -= dt;

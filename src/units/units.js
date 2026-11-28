@@ -107,7 +107,7 @@ export class Units {
   attack(units, target) {
     for (const u of units) {
       if (!u.alive || u.team === target.team) continue;
-      u.order = 'attack'; u.attackTarget = target; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false;
+      u.order = 'attack'; u.attackTarget = target; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false;
     }
   }
   // Defend stance on or off: on also stops them where they are (they hold their ground and keep firing).
@@ -126,6 +126,8 @@ export class Units {
       u.deployWant = on;
     }
   }
+  // Hold fire on or off: the units keep their orders but don't shoot (an attack order lifts it).
+  holdFire(units, on = true) { for (const u of units) if (u.alive && !u.isStructure && !u.t.unarmed) u.holdFire = on; }
   stop(units) { for (const u of units) { u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; this.movers.stop(u.mover); } }
 
   // ---------- helpers ----------
@@ -146,8 +148,10 @@ export class Units {
 
   // Detection factor of a unit or structure, 0..1: its own (UNIT_TYPES[..].detect, a percentage), x0.8 in a trench,
   // never below COMBAT.minDetect.
+  // Firing doubles it for COMBAT.fireReveal seconds (the muzzle flash gives the shooter away).
   detectOf(e) {
     let f = (e.t.detect ?? 100) / 100;
+    if (e.firedT > this.time) f *= 2;
     const { hf, surface } = this.world;
     if (surface && (surface.features[hf.index(Math.round(hf.gx(e.x)), Math.round(hf.gz(e.z)))] & FEATURE.TRENCH)) f *= COMBAT.trenchDetect;
     return Math.max(COMBAT.minDetect, f);
@@ -221,6 +225,7 @@ export class Units {
       let target = u.t.unarmed ? null : u.order === 'attack' && u.attackTarget
         ? (this.inRange(u, u.attackTarget) && this.canShoot(u, u.attackTarget) ? u.attackTarget : null)
         : u.target;
+      if (u.holdFire) target = null;               // Hold Fire: it still looks (and spots), but doesn't shoot
       const art = !!u.t.deploy;
       if (art) this._artillery(u, target, dt);
       // Movement decisions.
@@ -238,7 +243,7 @@ export class Units {
       } else if (u.order === 'amove' || u.order === 'idle') {
         const home = u.order === 'amove' ? u.goal : u.guard;
         if (target) { if (m.state !== 'idle') this.movers.stop(m); }
-        else if (u.near && !u.hold && !art && (u.order === 'amove' || Math.hypot(u.near.x - u.guard.x, u.near.z - u.guard.z) < COMBAT.guardRadius)) {
+        else if (u.near && !u.hold && !art && !u.holdFire && (u.order === 'amove' || Math.hypot(u.near.x - u.guard.x, u.near.z - u.guard.z) < COMBAT.guardRadius)) {
           if ((u.chaseT -= dt) <= 0) { u.chaseT = 1; this._goTo(u, u.near.x, u.near.z); }
         } else if (home && Math.hypot(home.x - u.x, home.z - u.z) > (u.order === 'amove' ? 2.5 : 3) && !doneWith(m, home)) {
           if (m.state === 'idle' && (u.chaseT -= dt) <= 0) { u.chaseT = 1; this.movers.order([m], home.x, home.z); }
@@ -333,6 +338,7 @@ export class Units {
   }
   _shoot(u, e, dmg) {
     const from = this.muzzle(u), t = u.t;
+    u.firedT = this.time + COMBAT.fireReveal;
     this.stats.shots++;
     let to, willHit = false;
     if (t.indirect) {

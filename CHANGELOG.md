@@ -1,5 +1,17 @@
 # Changelog
 
+## v32 — Firing gives you away, Hold Fire, order markers
+- **Firing reveals the shooter.** When a unit fires, its detection doubles for 5 seconds (muzzle flash), so enemies may briefly spot it. A Light Mech (45%) that fires is seen as if it were 90% for those 5 s; a normal unit as if 200% (seen from twice as far).
+- **Hold Fire button** in the command bar, for the selected units. They keep their orders and still spot for others, but don't shoot or chase, so they stay hidden. Tap it again to lift it; an attack order on an enemy also lifts it. Saved games keep it.
+- **Move orders show a small marker** instead of the dust puff: a little arrow that drops onto the spot with a ring that pulls in, gone in under a second. It's green for Move, orange for A-Move, and red over an enemy you ordered attacked.
+- **Accuracy is 0.5 for every unit**, the turret and the HQ (it was 0.75 to 1). Fights last longer.
+- **Detection: Light Mechs 45%, Medium Mechs 65%** (were 75% and 100%). A Light Mech in a trench is 40% (the floor).
+- Tests:
+  - `tests/vision-unit.mjs` checks the new detection values, that firing doubles detection so a hidden Light Mech is seen, and that it's hidden again 5 s later.
+  - `tests/units-unit.mjs` checks Hold Fire (no shots, no chasing, not revealed; lifted by the button or an attack order) and that every accuracy is 0.5.
+  - `tests/combat.mjs` checks the move and A-Move markers.
+  - Older tests that used Light Mechs as stand-in targets now set their detection to 100, since they test other things.
+
 ## v31 — Artillery
 - **New unit: Artillery**, a tracked gun drawn from your model (`assets/artillery.gltf`), built from the HQ like the mechs. Stats as you gave them: range 50, damage 200, fires every 3 s, speed 3, cost 500, build time 12 s, strength 300, sight 40, detection 100, accuracy 1, splash 5, shot speed 45, turn speed 2. Battle Value 6 (my choice: tell me if you want another).
 - **Two states, Travel and Deployed**, both taken from your file:
