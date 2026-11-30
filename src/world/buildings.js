@@ -34,7 +34,23 @@ const C = {
   panel: [0xb9c1c8, 0xaab3bb, 0xc6cbcd, 0xb4b8ae], trim: 0x56606a, roof: [0x7f8a94, 0x737e88, 0x8a8f92], door: 0x3c444c,
   accent: [0xe08a2a, 0x3fb6c4, 0xd9b33a], floor: 0x5e636a, hangar: [0x8d9aa5, 0x7d8b97], concrete: 0x8f948f, steel: 0x6d7378,
   stone: 0x9aa0a2, deck: 0x6b6258, pillar: 0x7c7a74,
+  tank: [0xd8dcd6, 0xc9d2d6, 0xe2ddd0], glass: 0x8fcfd6, hazard: 0xe8b02a, fence: 0x8b9196, pad: 0x737a80,
+  crate: [0x8a6a3c, 0x5f7a8c, 0xb5562f, 0x6d7d4a, 0x9a8f6a], crop: [[0x6f9a3a, 0x7fa843], [0xc9b04a, 0xb89d3e], [0x5d8a3a, 0x8aa84a]],
+  crane: [0xe0a32a, 0xd9b33a, 0xc9762e],
 };
+// Move the pieces added since index `from` by (dx, dz) (to build a building from parts side by side).
+function shift(out, from, dx, dz) { for (let k = from; k < out.length; k++) { out[k].x += dx; out[k].z += dz; } }
+// A floor slab, walls in rows and a roof: the shared start of most houses. Returns { ring, roof }.
+function habitat(out, rng, { w, d, ch = 0, colW = 2, rows, roofKind = 'frustum', roofH = 0.6, color }) {
+  out.push(piece({ kind: 'frustum', role: 'floor', flat: true, x: 0, y: 0.15, z: 0, sx: w - 0.6, sy: 0.3, sz: d - 0.6, color: C.floor, hp: 200 }));
+  const ring = wallRing(out, { w, d, ch, colW, y0: 0.3, rows: rows.map(r => ({ ...r, color: r.color || color })) });
+  const front = ring.tiles[0][0];
+  out[front[Math.floor(front.length / 2)]].color = C.door;
+  const rw = w - 2 * ring.lean, rd = d - 2 * ring.lean;
+  const roof = out.push(piece({ kind: roofKind, role: 'roof', flat: true, x: 0, y: ring.y + roofH / 2, z: 0, sx: rw + 0.3, sy: roofH, sz: rd + 0.3,
+    color: roofKind === 'dome' ? pick(rng, C.panel) : pick(rng, C.roof), hp: 90, supports: ring.top, need: 0.5 })) - 1;
+  return { ring, roof, rw, rd };
+}
 
 // ---------- blueprints (local coordinates: x across, z depth, y up from the base; rot turns about y) ----------
 // Each returns { pieces: [...], footprint: { hw, hd }, kind }. A piece's `kind` is its shape (world/shapes.js),
@@ -223,6 +239,147 @@ const BLUEPRINTS = {
   },
 };
 
+// ---------- more houses (five variations) ----------
+Object.assign(BLUEPRINTS, {
+  // Two storeys: three rows of panels with a window band, a roof vent and an antenna.
+  house2(rng) {
+    const out = [], color = pick(rng, C.panel), accent = pick(rng, C.accent);
+    const { ring, roof, rw, rd } = habitat(out, rng, { w: 7, d: 7, ch: 1.4, colW: 2.2, color, rows: [
+      { kind: 'batter', h: 1.8, t: 0.8, hp: 70 }, { kind: 'box', h: 1.5, t: 0.45, hp: 60, color: [C.trim, color] }, { kind: 'box', h: 1.4, t: 0.4, hp: 55 }] });
+    out.push(piece({ role: 'antenna', detail: true, x: -rw * 0.3, y: ring.y + 1.5, z: rd * 0.2, sx: 0.12, sy: 2.4, sz: 0.12, color: C.steel, hp: 15, supports: [roof] }));
+    out.push(piece({ kind: 'cyl', role: 'vent', detail: true, x: rw * 0.2, y: ring.y + 0.85, z: -rd * 0.15, sx: 1, sy: 0.5, sz: 1, color: accent, hp: 25, supports: [roof] }));
+    return { pieces: out, footprint: { hw: 3.5, hd: 3.5 } };
+  },
+  // A long, low barracks block with buttresses down both sides and two roof vents.
+  house3(rng) {
+    const out = [], color = pick(rng, C.panel), accent = pick(rng, C.accent);
+    const { ring, roof, rw } = habitat(out, rng, { w: 12, d: 5, ch: 0.8, colW: 2.4, color, rows: [
+      { kind: 'batter', h: 1.9, t: 0.8, hp: 70 }, { kind: 'batter', h: 1.2, t: 0.5, hp: 60, color: [color, C.trim] }] });
+    for (const e of [0, 4]) for (const t of ring.tiles[0][e] || []) strut(out, t, -out[t].sx / 2 + 0.25, 1.6, 0.9, 0.4, 40);
+    for (const x of [-rw * 0.28, rw * 0.28]) out.push(piece({ kind: 'cyl', role: 'vent', detail: true, x, y: ring.y + 0.85, z: 0, sx: 0.9, sy: 0.5, sz: 0.9, color: accent, hp: 25, supports: [roof] }));
+    return { pieces: out, footprint: { hw: 6, hd: 2.5 } };
+  },
+  // A domed hab: a low octagonal wall under a dome.
+  house4(rng) {
+    const out = [], color = pick(rng, C.panel);
+    const { ring, roof } = habitat(out, rng, { w: 8, d: 8, ch: 2.3, colW: 2.6, color, roofKind: 'dome', roofH: 3, rows: [{ kind: 'batter', h: 1.5, t: 0.9, hp: 80 }] });
+    out.push(piece({ role: 'antenna', detail: true, x: 0, y: ring.y + 3.6, z: 0, sx: 0.12, sy: 1.6, sz: 0.12, color: C.steel, hp: 15, supports: [roof] }));
+    out.push(piece({ role: 'light', detail: true, x: 0, y: 1.9, z: -3.6, sx: 1, sy: 0.14, sz: 0.25, color: pick(rng, C.accent), hp: 20 }));
+    return { pieces: out, footprint: { hw: 4, hd: 4 } };
+  },
+  // A house with a garage annex (a wide dark door) beside it.
+  house5(rng) {
+    const out = [], color = pick(rng, C.panel), from = out.length;
+    habitat(out, rng, { w: 7, d: 6, ch: 1.0, colW: 2, color, rows: [{ kind: 'batter', h: 1.8, t: 0.8, hp: 65 }, { kind: 'batter', h: 1.4, t: 0.6, hp: 60 }] });
+    shift(out, from, -2.5, 0);
+    const from2 = out.length;
+    const annex = habitat(out, rng, { w: 5, d: 4, ch: 0, colW: 2.4, color: C.panel[1], rows: [{ kind: 'box', h: 2.4, t: 0.5, hp: 60 }] });
+    for (const t of annex.ring.tiles[0][0]) out[t].color = C.door;
+    shift(out, from2, 3.5, -1);
+    return { pieces: out, footprint: { hw: 6, hd: 3 } };
+  },
+  // A narrow tower hab, four storeys, with a wide lookout roof.
+  house6(rng) {
+    const out = [], color = pick(rng, C.panel), accent = pick(rng, C.accent);
+    const { ring, roof, rw } = habitat(out, rng, { w: 5, d: 5, ch: 1.0, colW: 2.5, color, roofH: 0.7, rows: [
+      { kind: 'batter', h: 1.8, t: 0.8, hp: 80 }, { kind: 'box', h: 1.5, t: 0.45, hp: 60 }, { kind: 'box', h: 1.5, t: 0.45, hp: 60, color: [color, C.trim] }, { kind: 'box', h: 1.4, t: 0.4, hp: 55, color: accent }] });
+    out[roof].sx += 1.2; out[roof].sz += 1.2;
+    out.push(piece({ kind: 'cyl', role: 'dish', detail: true, x: rw * 0.2, y: ring.y + 0.95, z: 0, sx: 1.4, sy: 0.2, sz: 1.4, color: C.steel, hp: 20, supports: [roof] }));
+    return { pieces: out, footprint: { hw: 2.5, hd: 2.5 } };
+  },
+
+  // ---------- infrastructure ----------
+  // Gas tanks: two spheres on legs and a pipe. A tank blows up when destroyed (damage.js: explosive pieces).
+  gastank(rng) {
+    const out = [], accent = pick(rng, C.accent);
+    out.push(piece({ role: 'floor', flat: true, x: 0, y: 0.15, z: 0, sx: 12, sy: 0.3, sz: 6, color: C.concrete, hp: 300 }));
+    for (const cx of [-3, 3]) {
+      const legs = [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]].map(([lx, lz]) =>
+        out.push(piece({ kind: 'cyl', role: 'leg', x: cx + lx, y: 1.4, z: lz, sx: 0.35, sy: 2.2, sz: 0.35, color: C.steel, hp: 70, structural: true })) - 1);
+      const tank = out.push(piece({ kind: 'sphere', role: 'tank', x: cx, y: 4.4, z: 0, sx: 4.2, sy: 3.8, sz: 4.2, color: pick(rng, C.tank), hp: 220, structural: true, explosive: true, supports: legs, need: 0.5 })) - 1;
+      out.push(piece({ kind: 'cyl', role: 'band', detail: true, x: cx, y: 4.4, z: 0, sx: 4.3, sy: 0.35, sz: 4.3, color: accent, hp: 40, supports: [tank] }));
+    }
+    out.push(piece({ kind: 'hcyl', role: 'pipe', detail: true, x: 0, y: 1.1, z: 0, sx: 3.6, sy: 0.5, sz: 0.5, color: C.steel, hp: 40 }));
+    return { pieces: out, footprint: { hw: 6, hd: 3 } };
+  },
+  // A tower crane: a tall mast in sections, a cab, a long jib with a hook and a counterweight.
+  crane(rng) {
+    const out = [], col = pick(rng, C.crane);
+    let below = out.push(piece({ role: 'base', x: 0, y: 0.4, z: 0, sx: 4, sy: 0.8, sz: 4, color: C.concrete, hp: 400, structural: true })) - 1;
+    const H = 3.5;
+    for (let k = 0; k < 4; k++) below = out.push(piece({ role: 'mast', x: 0, y: 0.8 + H * (k + 0.5), z: 0, sx: 1.4, sy: H, sz: 1.4, color: k % 2 ? col : C.trim, hp: 120, structural: true, supports: [below] })) - 1;
+    const top = 0.8 + 4 * H;
+    // (High parts are 'detail': they don't block sight or movement below them.)
+    const cab = out.push(piece({ role: 'cab', detail: true, x: 0, y: top + 0.7, z: 0, sx: 1.8, sy: 1.4, sz: 1.8, color: C.panel[0], hp: 60, supports: [below] })) - 1;
+    const jib = out.push(piece({ role: 'jib', detail: true, x: 5, y: top + 1.75, z: 0, sx: 12, sy: 0.7, sz: 0.9, color: col, hp: 80, supports: [cab] })) - 1;
+    const cj = out.push(piece({ role: 'jib', detail: true, x: -3.2, y: top + 1.75, z: 0, sx: 4.6, sy: 0.6, sz: 0.9, color: col, hp: 60, supports: [cab] })) - 1;
+    out.push(piece({ role: 'weight', detail: true, x: -4.6, y: top + 0.85, z: 0, sx: 1.6, sy: 1.4, sz: 1.3, color: C.concrete, hp: 60, supports: [cj] }));
+    const cable = out.push(piece({ role: 'cable', detail: true, x: 9, y: top + 1.4 - 4, z: 0, sx: 0.08, sy: 8, sz: 0.08, color: C.steel, hp: 10, supports: [jib] })) - 1;
+    out.push(piece({ role: 'hook', detail: true, x: 9, y: top - 6.9, z: 0, sx: 0.7, sy: 0.6, sz: 0.7, color: C.hazard, hp: 20, supports: [cable] }));
+    return { pieces: out, footprint: { hw: 2, hd: 2 } };
+  },
+  // A storage yard: stacks of crates and a shipping container. Cover to hide behind.
+  crates(rng) {
+    const out = [];
+    out.push(piece({ kind: 'box', role: 'container', x: 0, y: 1.3, z: 2.6, sx: 7, sy: 2.6, sz: 2.4, color: pick(rng, C.crate), hp: 160, structural: true }));
+    for (const [x, z] of [[-3, -1.4], [-1, -1.6], [1.2, -1.2], [3.2, -1.5], [-2.2, -3.4], [2.4, -3.3]]) {
+      const n = 1 + Math.floor(rng() * 3), s = 1.4 + rng() * 0.5, col = pick(rng, C.crate);
+      let below = -1;
+      for (let k = 0; k < n; k++) {
+        below = out.push(piece({ kind: 'box', role: 'crate', x: x + (rng() - 0.5) * 0.2, y: s * (k + 0.5), z, sx: s, sy: s, sz: s, yaw: (rng() - 0.5) * 0.3,
+          color: k % 2 ? col : pick(rng, C.crate), hp: 50, structural: true, supports: below >= 0 ? [below] : [] })) - 1;
+      }
+    }
+    return { pieces: out, footprint: { hw: 4.5, hd: 4.2 } };
+  },
+  // A wire fence, 10 long: posts and wire strands. See-through, and mechs walk through it.
+  fence() {
+    const out = [], L = 10, posts = [];
+    for (let k = 0; k <= 4; k++) posts.push(out.push(piece({ kind: 'cyl', role: 'post', detail: true, x: -L / 2 + k * L / 4, y: 1.1, z: 0, sx: 0.16, sy: 2.2, sz: 0.16, color: C.fence, hp: 30 })) - 1);
+    for (const y of [0.45, 0.9, 1.35, 1.8, 2.1]) out.push(piece({ role: 'wire', detail: true, x: 0, y, z: 0, sx: L, sy: 0.04, sz: 0.04, color: y > 2 ? 0x5a5f63 : C.fence, hp: 15, supports: posts, need: 0.4 }));
+    for (let k = 0; k < 4; k++) out.push(piece({ role: 'brace', detail: true, x: -L / 2 + (k + 0.5) * L / 4, y: 1.1, z: 0, sx: 2.6, sy: 0.04, sz: 0.04, yaw: 0, color: 0x6a7075, hp: 10, supports: [posts[k], posts[k + 1]], need: 0.5 }));
+    return { pieces: out, footprint: { hw: L / 2, hd: 0.3 } };
+  },
+  // A bio-dome: a glass dome on a ring plinth, with an airlock at the front.
+  biodome(rng) {
+    const out = [];
+    const base = out.push(piece({ kind: 'frustum', role: 'wall', x: 0, y: 0.5, z: 0, sx: 14, sy: 1, sz: 14, color: C.concrete, hp: 600, structural: true })) - 1;
+    out.push(piece({ kind: 'dome', role: 'roof', flat: true, x: 0, y: 1 + 3.6, z: 0, sx: 12.6, sy: 7.2, sz: 12.6, color: C.glass, hp: 400, structural: true, supports: [base] }));
+    const lock = out.push(piece({ role: 'wall', x: 0, y: 1.4, z: -7.2, sx: 2.6, sy: 2.6, sz: 2.4, color: C.panel[0], hp: 150, structural: true })) - 1;
+    out.push(piece({ role: 'light', detail: true, x: 0, y: 2.85, z: -8.3, sx: 1.4, sy: 0.15, sz: 0.25, color: pick(rng, C.accent), hp: 20, supports: [lock] }));
+    out[lock].color = C.panel[1];
+    return { pieces: out, footprint: { hw: 7, hd: 8.4 } };
+  },
+  // A landing pad: a flat octagonal slab with an H, lights at the corners and a control hut.
+  landingpad(rng) {
+    const out = [], acc = C.hazard;
+    const pad = out.push(piece({ kind: 'frustum', role: 'floor', flat: true, x: 0, y: 0.25, z: 0, sx: 14, sy: 0.5, sz: 14, color: C.pad, hp: 800 })) - 1;
+    out.push(piece({ kind: 'cyl', role: 'mark', detail: true, x: 0, y: 0.52, z: 0, sx: 9, sy: 0.04, sz: 9, color: acc, hp: 200, supports: [pad] }));
+    out.push(piece({ kind: 'cyl', role: 'mark', detail: true, x: 0, y: 0.54, z: 0, sx: 8.2, sy: 0.04, sz: 8.2, color: C.pad, hp: 200, supports: [pad] }));
+    for (const x of [-1.6, 1.6]) out.push(piece({ role: 'mark', detail: true, x, y: 0.57, z: 0, sx: 0.6, sy: 0.04, sz: 4.4, color: acc, hp: 200, supports: [pad] }));
+    out.push(piece({ role: 'mark', detail: true, x: 0, y: 0.57, z: 0, sx: 2.6, sy: 0.04, sz: 0.6, color: acc, hp: 200, supports: [pad] }));
+    for (const [x, z] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) out.push(piece({ kind: 'cyl', role: 'light', detail: true, x, y: 0.7, z, sx: 0.4, sy: 0.4, sz: 0.4, color: pick(rng, C.accent), hp: 15, supports: [pad] }));
+    out.push(piece({ role: 'wall', x: 8.4, y: 1.2, z: 5.6, sx: 2.4, sy: 2.4, sz: 2.4, color: C.panel[2], hp: 120, structural: true }));
+    return { pieces: out, footprint: { hw: 9.6, hd: 7 } };
+  },
+  // Farmland: rows of crops (they don't block anything; blasts flatten them) and a silo.
+  farm(rng) {
+    const out = [], crop = pick(rng, C.crop);
+    for (let r = 0; r < 9; r++) for (let s = 0; s < 4; s++) {
+      out.push(piece({ role: 'crop', detail: true, x: -6 + s * 3.7, y: 0.3, z: -5 + r * 1.25, sx: 3.4, sy: 0.6, sz: 0.65, color: crop[(r + s) % 2], hp: 8 }));
+    }
+    const silo = out.push(piece({ kind: 'cyl', role: 'wall', x: 6.6, y: 3, z: 5.4, sx: 2.6, sy: 6, sz: 2.6, color: pick(rng, C.tank), hp: 160, structural: true })) - 1;
+    out.push(piece({ kind: 'dome', role: 'roof', flat: true, x: 6.6, y: 6.6, z: 5.4, sx: 2.6, sy: 1.2, sz: 2.6, color: C.roof[0], hp: 60, supports: [silo] }));
+    return { pieces: out, footprint: { hw: 8, hd: 6.8 } };
+  },
+});
+// What the editor calls each type.
+export const BUILDING_NAMES = {
+  house: 'House', house2: 'Two-storey house', house3: 'Long house', house4: 'Dome house', house5: 'House + garage', house6: 'Tower house',
+  factory: 'Factory', bunker: 'Bunker', wall: 'Wall', bridge: 'Bridge',
+  gastank: 'Gas tanks', crane: 'Crane', crates: 'Storage crates', fence: 'Wire fence', biodome: 'Bio-dome', landingpad: 'Landing pad', farm: 'Farmland',
+};
+
 export const BUILDING_TYPES = Object.keys(BLUEPRINTS);
 // Volume of a cosine mound of height h and radius r is h * pi * r^2 * MOUND_SHAPE.
 const MOUND_SHAPE = 0.5 - 2 / (Math.PI * Math.PI);
@@ -385,6 +542,7 @@ export class Buildings {
     p.hp = 0;
     if (p.brk) this.brokenChanged = true;
     this.changed.add(i);
+    if (p.explosive) (this.blown ||= []).push(i);          // a gas tank: damage.js sets it off
     // Thrown away from the blast a little, then falls.
     const dx = p.px - bx, dz = p.pz - bz, l = Math.hypot(dx, dz) || 1;
     this.falling.push({ i, vx: dx / l * 2.5, vy: 1.5 + Math.max(0, p.py - by) * 0.2, vz: dz / l * 2.5, spin: (hash(p.px, p.pz) - 0.5) * 6 });

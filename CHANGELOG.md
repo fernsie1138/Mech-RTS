@@ -1,5 +1,26 @@
 # Changelog
 
+## v37 — Map choice, new buildings, embers, roads, flooding
+- **Flooding stays near rivers:** a crater floods only within about 6 units of the map's own water, so chains of craters can't carry a flood across the map.
+- **Embers char the ground:** cannon rounds, shells and missiles throw embers that land around the blast a moment later and leave patches of grey ash. Saved with the game.
+- **Choose a map for New Game:**
+  - In the editor, **Save** now offers **Save to game** (kept in this browser) or **Download file**.
+  - New Game lists the built-in maps and the ones saved to the game. Saved ones can be deleted (✕).
+  - **Map file…** plays a map file from the device (and keeps it in the list).
+  - With only one map, New Game starts straight away.
+  - Map Editor on the title screen opens whichever map is loaded, saved ones included.
+- **New buildings in the editor:**
+  - Five more houses: two-storey, long house, dome house, house with garage, tower house. Infantry can go into all of them; the long house holds 3 squads.
+  - Infrastructure:
+    - **gas tanks**: they explode when destroyed, hurting everything nearby;
+    - **crane**;
+    - **storage crates**: an obstacle and cover;
+    - **wire fence**: see-through, and mechs walk through it;
+    - **bio-dome**: holds 3 Infantry squads;
+    - **landing pad**;
+    - **farmland**: crop rows and a silo.
+- **Roads blend into the land:** each edge fades over a unit or so, roughened, with a dusty verge, instead of a hard step.
+- Tests: new `tests/props.mjs` (the new buildings) and `tests/library.mjs` (save to game, choose a map). `tests/world-unit.mjs` now checks that a flood stays near the river.
 ## v36 — Title screen, smaller UI, Target Ground, smoke, editor Arrow
 - **Title screen** when the game loads: New Game, Load Game, Map Editor, Instructions.
   - Instructions shows the controls, with a link to "How combat works".

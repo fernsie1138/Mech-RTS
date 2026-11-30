@@ -13,7 +13,7 @@
 //   "markers":  { "playerHQ": {x,z} | null, "enemyHQ": {x,z} | null, "capturePoints": [{x,z}, ...] },
 //   "trees":    { "encoding": "trees6-gzip-b64", "count": n, "data": "..." }   (v2+) x, z (int16, 1/100 unit),
 //                                                                             scale (uint8, 1/100), type (uint8)
-//   "buildings": [{ "type": "house" | "factory" | "bunker" | "wall" | "bridge", "x", "z", "rot",
+//   "buildings": [{ "type": one of BUILDING_TYPES (houses, factory, bunker, wall, bridge, infrastructure), "x", "z", "rot",
 //                   bridges also "len", "drop", "y" (deck height) }]          (v3+)
 //   "meta":     { ... free-form: import settings, editor info }
 // }

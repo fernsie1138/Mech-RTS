@@ -52,6 +52,14 @@ export class Damage {
       }
     }
     if (buildings && onGround && p.depth > 0) buildings.clearChunks(x, z, p.radius * 1.1);
+    // Gas tanks destroyed by this blast go up a moment later: a big explosion that hurts everyone near it.
+    if (buildings?.blown?.length) for (const i of buildings.blown.splice(0)) {
+      const t = buildings.pieces[i], boom = () => {
+        this.explode(t.px, t.pz, 'shell', t.py, { dmg: 160, splash: 8, team: -1 });
+        effects?.burn(t.px, hf.heightAt(t.px, t.pz) + 0.5, t.pz, 2.2, 40, null, true);
+      };
+      if (effects?.delayed) effects.delayed.push({ t: 0.25 + Math.random() * 0.4, fn: boom }); else boom();
+    }
     // Rubble heap pictures round damaged buildings, baked into the ground.
     if (buildings?.heaps?.length) for (const h of buildings.heaps.splice(0)) this.world.decals?.rubble(h.x, h.z, h.size);
     if (water && onGround && p.depth > 0) {
@@ -60,6 +68,7 @@ export class Damage {
     }
     if (forest && onGround) trees = forest.blast(x, z, { fallR: p.treeFall, ignite: p.ignite });
     if (effects) effects.explosion(x, onGround ? hf.heightAt(x, z) : by, z, p.fxSize, (a, b) => hf.heightAt(a, b));
+    this._embers(x, z, p);
     // Terrain and water changes reach the nav grid through their own change events; trees and buildings don't.
     if (this.world.nav && (trees || rubble.length || p.treeFall)) {
       const fall = buildings && rubble.length ? Math.max(...rubble.map(r => Math.hypot(r.x - x, r.z - z) + r.r)) : 0;
@@ -84,6 +93,20 @@ export class Damage {
     this.log.push(hit);
     if (this.log.length > 50) this.log.shift();
     return hit;
+  }
+
+  // Embers from a blast land round it a moment later and char the ground grey where they fall (bigger blasts
+  // throw more, further). Small arms (machine guns, rifles) throw none.
+  _embers(x, z, p) {
+    const n = p.fxSize < 0.5 ? 0 : Math.round(3 + p.fxSize * 4);
+    if (!n) return;
+    const { surface, effects, hf } = this.world;
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, d = p.radius * (0.7 + Math.random() * 1.9), ex = x + Math.cos(a) * d, ez = z + Math.sin(a) * d;
+      if (!hf.inside(ex, ez)) continue;
+      const land = () => surface.charSpot(ex, ez, 0.7 + Math.random() * 0.6 * Math.min(2, p.fxSize), 0.8 + Math.random() * 0.4);
+      if (effects?.delayed) effects.delayed.push({ t: 0.3 + Math.random() * 0.9, fn: land }); else land();
+    }
   }
 
   // Damage a unit. At 0 hp it is destroyed: a big explosion and a scorched patch where it fell.

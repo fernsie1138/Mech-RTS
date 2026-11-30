@@ -13,6 +13,8 @@ export const WATER = {
   bankRadius: 6,         // samples: how far to look for bank heights
   shallowMax: 1.0,       // deeper than this is impassable for mechs (nav, milestone 6)
   floodReach: 16,        // samples (8 units): a flood spreads at most this far beyond the blast area
+  fromRiver: 12,         // samples (6 units): flooding never reaches further than this from the map's own rivers,
+                         // so craters flooding into craters can't creep across the map
   breach: 0.6,           // inside a fresh blast, water pours over lips up to this far above its level
 };
 
@@ -43,6 +45,7 @@ export class Water {
     this.hf = hf;
     this.surface = surface;
     this.level = new Float32Array(hf.verts * hf.verts).fill(-Infinity);
+    this.nearRiver = new Uint8Array(hf.verts * hf.verts);   // 1 within WATER.fromRiver of the map's water
     this.listeners = [];
     this.rebuild();
   }
@@ -57,6 +60,19 @@ export class Water {
     let any = false;
     for (let k = 0; k < N; k++) if (f[k] & FEATURE.WATER) { W[k] = 1; any = true; }
     this.level.fill(-Infinity);
+    // Where floods may go: within WATER.fromRiver samples of the river (a breadth-first spread out from it).
+    const nr = this.nearRiver;
+    nr.fill(0);
+    let ring = [];
+    for (let k = 0; k < N; k++) if (W[k]) { nr[k] = 1; ring.push(k); }
+    for (let step = 0; step < WATER.fromRiver && ring.length; step++) {
+      const next = [];
+      for (const k of ring) {
+        const i = k % V, j = (k - i) / V;
+        for (const q of [i > 0 ? k - 1 : -1, i < V - 1 ? k + 1 : -1, j > 0 ? k - V : -1, j < V - 1 ? k + V : -1]) if (q >= 0 && !nr[q]) { nr[q] = 1; next.push(q); }
+      }
+      ring = next;
+    }
     if (any) {
       // Banks: dry samples next to water. Bank height = weighted average of nearby bank samples.
       const near = blurSep(W, V, 2);
@@ -109,7 +125,8 @@ export class Water {
   // Inside the rectangle (the blast area) the broken ground lets water over low lips (WATER.breach), so a
   // crater dug beside a river fills even if its rim or the bank edge is a little above the water.
   // The flood stays local (WATER.floodReach beyond the blast), so one shell can't drain a river over a whole
-  // plain; a chain of craters still floods one crater at a time.
+  // plain, and never further than WATER.fromRiver from the map's own water, so a chain of craters can't carry
+  // it across the map either.
   // Returns the number of samples that flooded.
   flood(i0, j0, i1, j1, breach = WATER.breach) {
     const hf = this.hf, V = hf.verts, h = hf.h, L = this.level, R = WATER.floodReach;
@@ -127,7 +144,7 @@ export class Water {
       const k = queue[qi++], lv = L[k];
       const i = k % V, j = (k - i) / V;
       for (const q of [i > 0 ? k - 1 : -1, i < V - 1 ? k + 1 : -1, j > 0 ? k - V : -1, j < V - 1 ? k + V : -1]) {
-        if (q < 0 || L[q] !== -Infinity || !inReach(q)) continue;   // only fill dry ground nearby; never raise a river's own level
+        if (q < 0 || L[q] !== -Infinity || !inReach(q) || !this.nearRiver[q]) continue;   // only fill dry ground near the river; never raise a river's own level
         const below = h[q] < lv - 0.01;
         if (!below && !(breach > 0 && h[q] < lv + breach && inBlast(q))) continue;
         L[q] = lv;                       // (a breached lip carries the level but stays dry: level < ground)

@@ -112,7 +112,9 @@ check(same(await heights(), beforeImport), 'Undo reverts the import');
 await page.tap('#btnRedo');
 
 // ---- Save downloads a map file that loads back identically ----
-const [dl] = await Promise.all([page.waitForEvent('download'), page.tap('#btnSave')]);
+await page.tap('#btnSave');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.tap('#btnDownload')]);
+await page.tap('#dlgSave [data-close]');
 const savedText = await readFile(await dl.path(), 'utf8');
 check(dl.suggestedFilename() === 'test-map.json', `Save downloads "${dl.suggestedFilename()}"`);
 const rt = await page.evaluate(async text => {

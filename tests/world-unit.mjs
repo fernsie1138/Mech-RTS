@@ -39,11 +39,13 @@ function riverMap() {
   check(Math.abs(w.levelAt(6.5, 0) - lv) < 0.05, 'flooded crater fills to the river level');
   crater(hf, 40, 0, 'shell'); const r2 = hf.rect(40, 0, P.shell.radius * 1.5 + 2);
   check(w.flood(r2.i0, r2.j0, r2.i1, r2.j1) === 0 && w.depthAt(40, 0) === 0, 'crater far from water stays dry');
-  // A chain of craters leading away from the river floods along its length.
+  // A chain of craters leading away from the river floods only near the river (WATER.fromRiver), not all the way.
   for (let x = 11; x <= 25; x += 3.5) { crater(hf, x, 0, 'shell'); const r = hf.rect(x, 0, 8); w.flood(r.i0, r.j0, r.i1, r.j1); }
   // (Craters are shallow, so the water is shallow and the rims between them can stay dry.)
-  let wet = 0, n = 0; for (let x = 9; x <= 25; x += 0.5, n++) if (w.depthAt(x, 0) > 0) wet++;
-  check(wet > n * 0.4 && w.depthAt(25, 0) > 0, `a chain of craters from the river floods along its length (${wet} of ${n} points wet, depth at 25: ${w.depthAt(25, 0).toFixed(2)})`);
+  let wet = 0, n = 0; for (let x = 7; x <= 10; x += 0.5, n++) if (w.depthAt(x, 0) > 0) wet++;
+  let far = 0; for (let x = 12; x <= 25; x += 0.5) if (w.depthAt(x, 0) > 0) far++;
+  check(wet > n * 0.4, `a chain of craters from the river floods near the river (${wet} of ${n} points wet within 6 of it)`);
+  check(far === 0 && w.depthAt(25, 0) === 0, `but the flood doesn't creep along the chain (${far} wet points beyond 7 from the river)`);
   check(w.depthAt(18, 15) === 0, 'ground beside the flooded chain stays dry');
 }
 
