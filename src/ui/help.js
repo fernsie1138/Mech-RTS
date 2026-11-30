@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY } from '../config.js';
 
 const pct = v => `${Math.round(v * 100)}%`;
 const num = v => (Math.round(v * 100) / 100).toString();
@@ -11,6 +11,7 @@ export function helpHTML() {
   const rows = [...UNIT_KEYS.map(k => UNIT_TYPES[k]), TURRET_TYPE, HQ_TYPE]
     .map(t => `<tr><td>${t.name}</td><td>${t.sight}</td><td>${t.detect ?? 100}%</td></tr>`).join('');
   const lightTrench = Math.max(C.minDetect, light.detect / 100 * C.trenchDetect);
+  const inf = UNIT_TYPES.infantry;
   return `
   <h2>How combat works</h2>
   <p class="sub">The numbers here are the game's current settings.</p>
@@ -20,7 +21,7 @@ export function helpHTML() {
   <p>Shown above a unit's health bar. <b>Green</b> is good, <b>yellow</b> moderate. C is green in a trench or deep forest (cover ${num(C.goodCover)} or more), yellow on rubble, by a wall or in thin forest. H is yellow ${C.someHigh}+ units higher than the enemy it's fighting, green ${C.goodHigh}+.</p>
 
   <h3>Being hit by direct fire</h3>
-  <p>Light, Medium and Heavy Mechs, turrets and the HQ fire direct shots that hit or miss:</p>
+  <p>Infantry, Light, Medium and Heavy Mechs, turrets and the HQ fire direct shots that hit or miss:</p>
   <p class="formula">hit chance = accuracy &times; (1 &minus; cover) + high ground, then &times; ${num(C.defendHit)} if the target is in Defend</p>
   <ul>
     <li><b>Accuracy:</b> ${acc.join(' / ')} (all units).</li>
@@ -46,6 +47,10 @@ export function helpHTML() {
   <p>An enemy spots a unit only within <b>its own sight &times; the unit's detection</b>, with a clear line of sight. In a trench detection is &times; ${num(C.trenchDetect)}, never below ${pct(C.minDetect)}. <b>Firing doubles it for ${C.fireReveal} s</b> (muzzle flash). Hold Fire keeps a unit hidden.</p>
   <table class="grid"><tr><th></th><th>Sight</th><th>Detection</th></tr>${rows}</table>
   <p class="eg">A Heavy Mech (sight ${heavy.sight}) spots a Light Mech (${light.detect}%) within ${num(heavy.sight * light.detect / 100)}; in a trench within ${num(heavy.sight * lightTrench)}; for ${C.fireReveal} s after it fires within ${num(heavy.sight * light.detect / 100 * 2)}.</p>
+
+  <h3>Infantry</h3>
+  <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier fires (${inf.dmg} damage a shot each), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
+  <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 
   <h3>Spotting for each other</h3>
   <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Assault Mech, Artillery) only needs the target spotted. The Artillery's range (${UNIT_TYPES.artillery.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Builders are unarmed but spot too.</p>`;

@@ -1,6 +1,6 @@
 // Match HUD (CLAUDE.md §9): credits and income, capture points held, build buttons with queue counts and
 // progress, banners for events, and the start and end screens. The DOM lives in index.html.
-import { UNIT_TYPES, UNIT_KEYS } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, ECONOMY } from '../config.js';
 
 const HOLD_MS = 500;                // press and hold a build button this long to cancel one
 const $ = id => document.getElementById(id);
@@ -83,7 +83,10 @@ export class Hud {
     }
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
-    this.el.credits.textContent = `⚡ ${Math.floor(T.credits)}`;
+    // At the limit (ECONOMY.maxCredits) no more power is stored: shown as "max".
+    const full = T.credits >= ECONOMY.maxCredits - 0.5;
+    this.el.credits.textContent = `⚡ ${Math.floor(T.credits)}${full ? ' max' : ''}`;
+    this.el.credits.classList.toggle('full', full);
     this.el.income.textContent = `+${m.income(0)}/s`;
     this.el.points.textContent = `⚑ ${m.held(0)}/${m.points.length}`;
     const used = m.bvUsed(0), cap = m.bvCap(0);

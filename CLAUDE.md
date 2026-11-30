@@ -73,6 +73,8 @@ src/
     units.js          mechs: orders, targeting, facing, firing, wrecks (no three.js; stats in config.js)
     mech.js           instanced mech models, walk animation, selection rings, health bars, tracers
     mediummech.js     the Medium Mech's model (assets/medium-mech.gltf): instanced parts, digitigrade walk, painted look
+    infantry.js       where each soldier of an Infantry squad stands (no three.js)
+    infantryview.js   instanced Infantry soldiers (assets/infantry.gltf), walk, bodies, outlines inside buildings
     artilleryview.js  the Artillery's model (assets/artillery.gltf): Travel / Deployed parts, animated between, turret turn
     modelview.js      glTF models with named parts (Light, Heavy and Assault Mechs, turret: assets/*.gltf): instanced parts, walk, torso turn
   combat/
@@ -221,7 +223,8 @@ The single-file prototype v1 (`prototype/index.html`) contains a working version
   - **Assault Mech** [titan]: slow; fires salvos of small arcing missiles (indirect fire; `salvo` missiles `salvoGap` s apart, together its `dmg`, each with splash) that can miss fast targets. Minimum range 10 (`minRange`): it can't fire at anything closer, and backs off when ordered to attack something that close. David's model (`assets/assault-mech.gltf`, `units/modelview.js`).
 - **Artillery** [artillery]: a tracked gun (`vehicle`), David's model (`assets/artillery.gltf`, drawn by `units/artilleryview.js`; the file holds Travel and Deployed copies of every part, animated between). Two states: Travel (drives, can't fire) and Deployed (fires, can't move); `deploy` seconds to change. Deploy/Travel button; deploys by itself when idle or on attack-move with a target, packs up for move orders. Range 50 beyond sight 40: needs spotters.
 - Mechs have animated walking legs and a **torso that turns independently** of the legs, so they can fire while moving.
-- **Builder:** unarmed; builds walls and auto turrets, digs trenches (cover) and repairs friendly mechs, turrets and the HQ (only when ordered: the player picks the target). Walls and trenches are planned first (tap or drag), can be turned in 15° steps, then built. Later: buildings that produce other units (new kinds go in `BUILD` in config.js and `world/construction.js`).
+- **Infantry** [infantry]: a squad of `squad` (5) soldiers as one unit (`units/infantry.js` places each soldier; `units/infantryview.js` draws David's model `assets/infantry.gltf`). hp is the squad's; a soldier falls at each 1/squad of it (`u.soldiers`) and `dmg` is per soldier standing. Can't be repaired; Resupply near its HQ (`INFANTRY` in config.js). Goes into houses, factories and bunkers (`u.garrison` = building index, mover removed): fires from windows (`Units.port`), takes no damage (the building does), drawn as green / red outlines; out when the building is rubble or on a move order.
+- **Builder:** unarmed; builds walls and auto turrets, digs trenches (cover) and repairs friendly mechs, turrets and the HQ (only when ordered: the player picks the target). Demolishes its side's own turrets and Builder-made walls (half the build time, half the cost back). Walls and trenches are planned first (tap or drag), can be turned in 15° steps, then built. Later: buildings that produce other units (new kinds go in `BUILD` in config.js and `world/construction.js`).
 - **Detection factor** (`detect`, % per unit type; Light Mech 45, Medium 65, others 100): an enemy spots a unit only within its own sight × that factor (and with a clear line of sight); fog of war still clears as normal. In a trench it is ×0.8, and never below 40% in total. Firing doubles it for `COMBAT.fireReveal` (5) seconds.
 - **Hold Fire** (button; `u.holdFire`): the unit keeps its orders but doesn't shoot or chase; an attack order lifts it. All accuracies are 0.5.
 - Move orders show a small marker (`effects.orderMarker`).
@@ -229,8 +232,8 @@ The single-file prototype v1 (`prototype/index.html`) contains a working version
 - **How combat works** reference page (`ui/help.js`, Pause menu): written from the live config numbers. Keep it in step when combat rules change.
 - **Spotting:** a unit may fire at any enemy in weapon range that its side has spotted (another unit can spot for it); direct fire still needs its own clear line of fire.
 - **Defend** stance: selected mechs crouch and hold; harder to hit (×0.55) and less hurt by splash, stacking with trench cover.
-- **Economy:** base income plus capture points that add income. The HQ produces units from a queue.
-- **Battle Value (BV)** instead of a unit cap (`bv` per type in config.js): Turret 1, Light 1, Medium 2, Builder 3, Heavy 4, Assault 6. A side's mechs (alive and queued) and turrets may total `ECONOMY.bvStart` (30) + `bvPerPoint` (5) per capture point held.
+- **Economy:** base income plus capture points that add income; power is capped at `ECONOMY.maxCredits` (2000). The HQ produces units from a queue.
+- **Battle Value (BV)** instead of a unit cap (`bv` per type in config.js): Turret 1, Light 1, Medium 2, Infantry 2, Builder 3, Heavy 4, Assault 6, Artillery 6. A side's mechs (alive and queued) and turrets may total `ECONOMY.bvStart` (30) + `bvPerPoint` (5) per capture point held.
 - **Orders:** move (default: a tap on the ground; mechs always obey it, shoot on the way, then hold their ground without chasing), attack-move (the A-Move toggle: stop to fight anything met), and attack a specific target (a tap on the enemy's body). Touch: tap to select, double-tap to select all of a type, one-finger drag to box-select, two-finger pan, pinch zoom, minimap tap to jump.
 - **Enemy AI:** builds a unit mix, sends growing waves at capture points and the HQ, and defends its base.
 - Weapons damage terrain as well as units, so every weapon type needs a terrain-damage profile.

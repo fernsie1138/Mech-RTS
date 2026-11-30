@@ -1,5 +1,6 @@
 // Enemy AI (CLAUDE.md §9), ported from the prototype. Pure: no three.js.
-//   Builds a mix of mechs (more Assaults and Titans later in the match).
+//   Builds a mix of mechs and Infantry (more Assaults and Titans later in the match). It doesn't put Infantry in
+//   buildings yet.
 //   Defends: if player mechs come near its HQ, every idle mech and every mech near the base goes for them.
 //   Attacks in waves: once enough mechs are waiting, they attack-move to the nearest capture point it doesn't hold
 //   (sometimes the second nearest), and every third wave goes for the player's HQ. Waves grow by one each time.
@@ -26,10 +27,11 @@ export class EnemyAI {
     // Keep two mechs in the queue.
     if (T.queue.length < 2) {
       const r = rng(), late = m.time > AI.lateGame;
-      const pick = late ? (r < 0.2 ? 'scout' : r < 0.4 ? 'medium' : r < 0.65 ? 'assault' : r < 0.87 ? 'titan' : 'artillery') : (r < 0.38 ? 'scout' : r < 0.62 ? 'medium' : r < 0.87 ? 'assault' : 'titan');
+      const pick = late ? (r < 0.15 ? 'scout' : r < 0.27 ? 'infantry' : r < 0.42 ? 'medium' : r < 0.65 ? 'assault' : r < 0.87 ? 'titan' : 'artillery')
+        : (r < 0.3 ? 'scout' : r < 0.45 ? 'infantry' : r < 0.65 ? 'medium' : r < 0.88 ? 'assault' : 'titan');
       const res = m.enqueue(this.team, pick);
       // At the Battle Value limit: something smaller, if it fits.
-      if (res === 'bv') { for (const k of ['medium', 'scout']) if (k !== pick && m.enqueue(this.team, k) === true) break; }
+      if (res === 'bv') { for (const k of ['medium', 'infantry', 'scout']) if (k !== pick && m.enqueue(this.team, k) === true) break; }
       else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, 'scout');
     }
 

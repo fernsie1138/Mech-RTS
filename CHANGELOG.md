@@ -1,5 +1,25 @@
 # Changelog
 
+## v34 — Infantry, Demolish, power limit
+- **Infantry** (your model, `assets/infantry.gltf`): a squad of 5 soldiers moved and ordered as one unit.
+  - Stats: ⚡150, build 5 s, speed 4, strength 500 (100 per soldier), damage 2 per soldier still standing, fires every 0.1 s, detection 50%, accuracy 0.5, no splash, shot speed 100, turn 10.
+  - My choices (you didn't give them): range 16, sight 36, Battle Value 2.
+  - A soldier falls at each 20% of the health bar and his body is left on the ground. The squad's firepower drops with him.
+  - Each soldier walks with his own rhythm and drifts about his place, but the squad sticks together.
+  - **Can't be repaired.** The new **Resupply** button sends them back to the HQ. Within 8 of it they get a soldier back every 4 s (free).
+  - **Buildings:** with Infantry selected, tap a house, factory or bunker and they go in. A house or bunker holds 2 squads, a factory 4.
+    - Inside, they fire from the windows and can't be hurt: shots and blasts hit the building instead.
+    - They show as a green outline through the walls; enemy squads you can see inside show red.
+    - When the building is reduced to rubble they're out in the open again. Any move order brings them out.
+    - Tapping a building your squads hold (with no Infantry selected) selects them.
+  - The enemy AI builds some Infantry too, but doesn't use buildings yet.
+- **Artillery minimum range 15.**
+- **Power is capped at 2000.** Income stops at the cap, and the HUD shows "max".
+- **Demolish** (Builder panel): tap one of your turrets or walls, and the selected Builders take it down.
+  - It takes half its build time and gives half its cost back.
+  - Walls that came with the map can't be demolished.
+- Infantry and Demolish are on the start screen and the "How combat works" page.
+- Tests: new `tests/infantry.mjs`.
 ## v33 — Status icons and a combat reference page
 - **Status icons above each unit's health bar:**
   - **D:** in Defend (always green).

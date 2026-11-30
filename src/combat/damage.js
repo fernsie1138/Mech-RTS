@@ -42,7 +42,7 @@ export class Damage {
         if (effects && Math.random() < 0.3) effects.burn(r.x, hf.heightAt(r.x, r.z) + 0.3, r.z, 0.7, 10 + Math.random() * 8);   // smouldering rubble
       }
       // Hit buildings catch fire for a while and shed pieces in their colours.
-      if (effects && weapon !== 'mg' && buildings.lastHit.length) {
+      if (effects && weapon !== 'mg' && weapon !== 'rifle' && buildings.lastHit.length) {
         const pieces = buildings.lastHit.map(i => [i, buildings.pieces[i]]);
         for (const [, p] of pieces.slice(0, 6)) effects.rubble(p.px, p.py, p.pz, p.color, weapon === 'shell' ? 3 : 2, 1);
         const standing = pieces.filter(([, p]) => p.alive && p.role !== 'deck' && p.role !== 'pillar');
@@ -68,7 +68,7 @@ export class Damage {
     let unitsHit = 0;
     if (unitHit && this.world.units) {
       for (const u of [...this.world.units.list, ...this.world.units.structures]) {
-        if (!u.alive || u.team === unitHit.team || u === unitHit.exclude) continue;
+        if (!u.alive || u.team === unitHit.team || u === unitHit.exclude || u.garrison != null) continue;   // (infantry in a building: the building takes it)
         const d = Math.hypot(u.x - x, u.z - z) - u.radius;
         if (d < unitHit.splash && Math.abs(u.y + u.height / 2 - by) < u.height + unitHit.splash) {
           // Braced (Defend) and dug in (trench): less hurt by the blast.
@@ -87,8 +87,9 @@ export class Damage {
   }
 
   // Damage a unit. At 0 hp it is destroyed: a big explosion and a scorched patch where it fell.
+  // Infantry inside a building can't be hurt (the building takes the hits).
   hitUnit(u, amount) {
-    if (!u.alive) return false;
+    if (!u.alive || u.garrison != null) return false;
     u.hp -= amount;
     u.hitT = 0.15;
     // Hits knock bits off turrets and HQs: rubble heaps gather round their base.
@@ -107,6 +108,7 @@ export class Damage {
       effects?.burn(u.x, u.y + 3, u.z, 3, 90, null, true);
       return true;
     }
+    if (u.t.infantry) { effects?.dust(u.x, u.y + 0.3, u.z, 0.8); return true; }    // the last soldier falls: no wreck to burn
     surface.wear(u.x, u.z, 3 * u.t.scale, 0.6, 0.7);
     effects?.mechDeath(u.x, u.y + u.height * 0.45, u.z, (u.isStructure ? 1.2 : 1) * u.t.scale, u.team);
     effects?.burn(u.x, u.y + 0.5, u.z, 0.9 * u.t.scale, 20 + Math.random() * 12, null, true);   // black smoke

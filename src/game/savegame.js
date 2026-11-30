@@ -13,6 +13,7 @@
 import { serializeMap, deserializeMap, encodeHeights, decodeHeights, encodeBytes, decodeBytes, encodeF32, decodeF32 } from '../maps/format.js';
 import { Buildings } from '../world/buildings.js';
 import { newJobId } from '../world/construction.js';
+import { soldierCount } from '../units/infantry.js';
 
 export const SAVE_KIND = 'mech-rts-save';
 export const SAVE_VERSION = 1;
@@ -57,7 +58,7 @@ export async function captureSave(G) {
     units: units.list.filter(u => u.alive).map(u => ({
       id: idOf(u), type: u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
-      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, attack: idOf(u.attackTarget), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
+      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, garrison: u.garrison ?? null, enterB: u.enterB ?? null, attack: idOf(u.attackTarget), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
       selected: G.selected.has(u),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
@@ -152,6 +153,7 @@ export async function applySave(G, save) {
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;
     if (s.deploy !== undefined && u.t.deploy) { u.deploy = s.deploy; u.deployWant = !!s.deployWant; }
     u.holdFire = !!s.holdFire;
+    if (u.t.infantry) u.soldiers = soldierCount(u);              // (no soldiers falling just for being loaded)
     if (s.guard) u.guard = { ...s.guard };
     byId.set(s.id, u);
     if (s.selected) G.selected.add(u);
@@ -160,6 +162,8 @@ export async function applySave(G, save) {
   // Builders' unfinished jobs.
   const jobs = save.jobs.map(j => ({ ...j, id: newJobId(), structure: j.structure ? byId.get(j.structure) || null : null }));
   construction.jobs.push(...jobs);
+  // A turret that was being taken down (built < 1 but no job building it) is whole again.
+  for (const h of units.structures) if (h.type === 'turret' && h.built < 1 && !jobs.some(j => j.structure === h)) h.built = 1;
   // Orders again.
   for (const s of save.units) {
     const u = byId.get(s.id);
@@ -170,6 +174,9 @@ export async function applySave(G, save) {
     else if ((s.order === 'move' || s.order === 'amove') && s.goal) units.order([u], s.order, s.goal.x, s.goal.z);
     else if (s.hold || s.defend) units.stop([u]);
     if (s.defend) units.defend([u], true);
+    // Infantry inside a building, or on their way in.
+    if (s.garrison != null && view.buildings.list[s.garrison]) units._garrison(u, s.garrison);
+    else if (s.order === 'enter' && s.enterB != null) units.enter([u], s.enterB);
   }
   units.events.length = 0;
   nav.rebuild();

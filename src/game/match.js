@@ -66,7 +66,7 @@ export class Match {
     if (i < 0) return false;
     T.queue.splice(i, 1);
     if (i === 0) T.prog = 0;
-    T.credits += UNIT_TYPES[type].cost;
+    T.credits = Math.min(ECONOMY.maxCredits, T.credits + UNIT_TYPES[type].cost);
     return true;
   }
 
@@ -74,7 +74,7 @@ export class Match {
     if (this.over) return;
     this.time += dt;
     for (const T of this.teams) {
-      T.credits += this.income(T.team) * dt;
+      T.credits = Math.min(ECONOMY.maxCredits, T.credits + this.income(T.team) * dt);
       if (!T.hq.alive || !T.queue.length) continue;
       T.prog += dt;
       const type = T.queue[0];
