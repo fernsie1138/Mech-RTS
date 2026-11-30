@@ -1,7 +1,7 @@
 // Walkability / movement-cost grid (CLAUDE.md §8). Pure: no three.js, runs in Node tests.
 //
 // One cell per world unit (256 x 256 on the current map size). Each cell stores what's there:
-//   slope, water depth, intact road, rubble, standing tree trunks, building structure, bridge deck.
+//   slope, water depth, intact road, rubble, standing tree trunks, building structure, bridge deck, cliff.
 // From that, each unit size class gets a cost per cell (Infinity = can't go there):
 //   cost = surface multiplier (road faster, shallow water / rubble slower) x slope penalty x forest penalty.
 // Unit size matters: building obstacles are widened by the unit's clearance (Scouts squeeze through gaps
@@ -16,7 +16,7 @@ import { TREE } from '../world/forest.js';
 
 // Unit size classes. radius: body radius (world units). clear: cells of clearance from building obstacles.
 // maxSlope: steeper ground is a slow scramble (NAV.steepCost); only ground steeper than NAV.hardSlope is
-// impassable for everyone. (Hard class limits would trap units in fresh craters, whose walls reach 1.6.) treeClear: -1 = ignores trees (pushes through), otherwise cells of
+// impassable for everyone, and so are cliffs (grey rock: Surface.cliff). (Hard class limits would trap units in fresh craters, whose walls reach 1.6.) treeClear: -1 = ignores trees (pushes through), otherwise cells of
 // clearance around tree trunks. treeCost: extra cost per standing tree in the cell.
 export const NAV_CLASSES = [
   { name: 'small',  radius: 1.4, clear: 1, maxSlope: 1.3, treeClear: 0,  treeCost: 0.5, rubble: 1.5 },   // Scout
@@ -47,6 +47,7 @@ export class NavGrid {
     this.mult = new Float32Array(N);       // surface multiplier
     this.hard = new Uint8Array(N);         // 1 = building structure (widened by clearance)
     this.wet = new Uint8Array(N);          // 1 = deep water, no deck (blocks the cell itself)
+    this.cliff = new Uint8Array(N);        // 1 = cliff (blocks the cell itself)
     this.trees = new Uint8Array(N);        // standing trunks in the cell
     this.rubble = new Uint8Array(N);       // rubble surface
     this.deck = new Float32Array(N).fill(NaN);   // bridge deck height, or NaN
@@ -85,7 +86,8 @@ export class NavGrid {
   // Heightfield-sample rectangle (from hf / water onChange).
   markSamples(i0, j0, i1, j1) {
     const hf = this.world.hf;
-    this.queue.push([this.ci(hf.wx(i0)), this.cj(hf.wz(j0)), this.ci(hf.wx(i1)), this.cj(hf.wz(j1))]);
+    // (one sample wider: a cell's cliff test reads the samples round its centre)
+    this.queue.push([this.ci(hf.wx(i0 - 1)), this.cj(hf.wz(j0 - 1)), this.ci(hf.wx(i1 + 1)), this.cj(hf.wz(j1 + 1))]);
   }
 
   // Process queued changes (merged into one rectangle per call to keep it simple). Returns cells updated.
@@ -153,6 +155,14 @@ export class NavGrid {
       this.mult[k] = mult;
       this.hard[k] = (buildings && buildings.blockedAt(x, z, 0.1)) || this._blocker(x, z) ? 1 : 0;
       this.rubble[k] = surface.base[sk] === SURFACE.RUBBLE ? 1 : 0;
+      // Cliff: most of the cell's 3 x 3 height samples are cliff (a bridge deck crosses over).
+      let cl = 0;
+      if (deck === null && surface.cliff) {
+        const ci = Math.round(hf.gx(x)), cj = Math.round(hf.gz(z)), V = hf.verts;
+        for (let b = Math.max(0, cj - 1); b <= Math.min(V - 1, cj + 1); b++)
+          for (let a = Math.max(0, ci - 1); a <= Math.min(V - 1, ci + 1); a++) cl += surface.cliff[b * V + a];
+      }
+      this.cliff[k] = cl >= 4 ? 1 : 0;
       this.trees[k] = 0;
     }
     if (forest) {
@@ -174,7 +184,7 @@ export class NavGrid {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = j * n + i;
       let v;
-      if (this.wet[k] || this.slope[k] > NAV.hardSlope || this._near(this.hard, i, j, R) || (T >= 0 && this._near(this.trees, i, j, T))) v = Infinity;
+      if (this.wet[k] || this.cliff[k] || this.slope[k] > NAV.hardSlope || this._near(this.hard, i, j, R) || (T >= 0 && this._near(this.trees, i, j, T))) v = Infinity;
       else {
         v = this.mult[k] * (1 + this.slope[k] * NAV.slopeCost);
         if (this.slope[k] > cls.maxSlope) v *= NAV.steepCost;

@@ -1,5 +1,17 @@
 # Changelog
 
+## v38 — Cliffs, biomes, random maps
+- **Cliffs:** ground raised steep enough to turn grey is now a cliff, and no unit can cross it. Paths go round.
+  - Grey now always means cliff. Steep ground that isn't a cliff shows bare brown earth.
+  - River banks and the ground beside roads never become cliffs.
+  - In a match, craters never make new cliffs. Enough shelling on one spot can wear a cliff away there.
+- **Biomes:** a new Biomes section in the editor paints **Desert**, **Rocky** or **Industrial** ground over the grass, with blended edges. **Grass** paints it back. Roads are left alone. Biomes are only a look for now: they don't change movement or cover.
+- **Random terrain:** the editor's **New** button now offers **Flat map** or **Random terrain**. A random map has:
+  - rolling hills, mountains, ridges and mesas, with cliffs;
+  - forests and scattered trees;
+  - both HQs and 3–5 capture points, all reachable from each other.
+  - Tap it again for a different map. It can be undone.
+
 ## v37 — Map choice, new buildings, embers, roads, flooding
 - **Flooding stays near rivers:** a crater floods only within about 6 units of the map's own water, so chains of craters can't carry a flood across the map.
 - **Embers char the ground:** cannon rounds, shells and missiles throw embers that land around the blast a moment later and leave patches of grey ash. Saved with the game.
