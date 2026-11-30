@@ -12,7 +12,7 @@ const server = await serve();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await (await browser.newContext({ ...devices['iPad Pro 11 landscape'] })).newPage();
 const w = watchPage(page, server.url);
-await page.goto(server.url + '?sandbox');
+await page.goto(server.url + '?sandbox&grass=1');   // (the grass photos are off on the test browser's software renderer unless asked for)
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 40000 });
 await page.waitForFunction(() => window.__game.terrain.grassReady, null, { timeout: 30000 });
 check(true, 'the grass tiles load');

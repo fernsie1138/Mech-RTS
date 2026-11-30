@@ -10,13 +10,23 @@ import * as THREE from 'three';
 
 export const GRASS = { url: 'assets/grass.jpg', cell: 10, tiles: 10, cols: 4, rows: 3, sharp: 3.0, tint: 0.92 };
 
-// The grass tiles (loaded once; drawn once they arrive).
+// The grass tiles (loaded once; drawn once they arrive). Off on a software renderer (no graphics chip, e.g. the
+// headless test browser), where they would halve the frame rate; ?grass=1 turns them on regardless.
 const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 } };
+let grassAllowed = true;
+export function allowGrass(renderer) {
+  try {
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('grass') === '1') return;
+    const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    if (/swiftshader|llvmpipe|software/i.test(String(name))) { grassAllowed = false; grassUniforms.grassOn.value = 0; }
+  } catch { /* keep the default */ }
+}
 function loadGrass() {
   if (grassUniforms.grassMap.value || typeof document === 'undefined') return;
-  const t = new THREE.TextureLoader().load(GRASS.url, () => { grassUniforms.grassOn.value = 1; });
+  const t = new THREE.TextureLoader().load(GRASS.url, () => { grassUniforms.grassOn.value = grassAllowed ? 1 : 0; });
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 1;
   grassUniforms.grassMap.value = t;
 }
 
@@ -41,7 +51,7 @@ export function patchGrass(material, everywhere = false) {
             vec2 qq = q + off, cell = floor(qq), f = qq - cell;
             vec2 tri = 1.0 - abs(f * 2.0 - 1.0);                      // 1 in the middle of the cell, 0 at its edges
             float w = tri.x * tri.y; w = w * w * w;                       // (sharpened: mostly one tile, blended edges)
-            if (w < 0.003) continue;                                    // (most places need only one or two tiles)
+            if (w < 0.03) continue;                                     // (most places need only one tile: a cheap shader)
             float t = floor(fract(sin(dot(cell + off * 13.0, vec2(127.1, 311.7))) * 43758.5453) * ${G.tiles.toFixed(1)});
             vec2 tile = vec2(mod(t, ${G.cols.toFixed(1)}), floor(t / ${G.cols.toFixed(1)}));
             vec2 uv = vec2((tile.x + 0.02 + f.x * 0.96) / ${G.cols.toFixed(1)}, 1.0 - (tile.y + 0.02 + f.y * 0.96) / ${G.rows.toFixed(1)});
@@ -81,6 +91,9 @@ export class TerrainMesh {
 
   // The grass photo tiles have loaded (and are drawn).
   get grassReady() { return grassUniforms.grassOn.value === 1; }
+  get grassAllowed() { return grassAllowed; }
+  // (tests: turn the grass photos off and on)
+  setGrass(on) { if (grassUniforms.grassMap.value) grassUniforms.grassOn.value = on && grassAllowed ? 1 : 0; }
 
   _makeChunk(cx, cz) {
     const C = this.chunkCells, hf = this.hf;

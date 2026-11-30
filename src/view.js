@@ -1,7 +1,7 @@
 // Shared 3D view used by the game and the editor: renderer, scene, lights, camera, terrain and markers.
 import * as THREE from 'three';
 import { TERRAIN, RENDER, CAMERA } from './config.js';
-import { TerrainMesh, patchGrass } from './terrain/chunks.js';
+import { TerrainMesh, patchGrass, allowGrass } from './terrain/chunks.js';
 import { RTSCamera } from './ui/camera.js';
 import { MarkerView } from './world/markers.js';
 import { Water } from './terrain/water.js';
@@ -14,6 +14,7 @@ import { BuildingView } from './world/buildingview.js';
 export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebuildsPerFrame, liveCliffs = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, RENDER.maxPixelRatio));
+  allowGrass(renderer);                    // (grass photos: off on a software renderer)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
