@@ -62,6 +62,7 @@ function geo(arr) {
 
 export const SHAPES = {
   box: () => geo(loft(square(0.5), square(0.5))),
+  wallseg: () => geo(loft(square(0.5), square(0.5))),      // a wall segment (drawn from assets/wall-segment.gltf once loaded)
   // Wall panel whose outside (-z) leans back: half as thick at the top as at the base.
   batter: () => geo(extrudeX([[-0.5, -0.5], [0, 0.5], [0.5, 0.5], [0.5, -0.5]])),
   // Free-standing barrier: leans in on both sides.

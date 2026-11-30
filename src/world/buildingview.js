@@ -5,8 +5,17 @@
 //     mesh of girders, drawn only for broken pieces) and the dark inside of the building.
 // Destroyed pieces tumble down for a moment and then disappear (their rubble is already in the terrain).
 // Rubble chips lie round the buildings and stack up where many land.
+// Wall segments (kind 'wallseg') are David's model (assets/wall-segment.gltf) in three damage states: intact, damaged
+// and nearly destroyed (wallStage in buildings.js). Each state is its own InstancedMesh with a slot for every segment;
+// a segment shows in the one that matches its strength. Until the model has loaded they are drawn as boxes.
 import * as THREE from 'three';
 import { SHAPES, SHAPE_KINDS, frameGeometry } from './shapes.js';
+import { loadGltf } from '../units/modelview.js';
+import { wallStage } from './buildings.js';
+
+// The wall segment model: three copies side by side (x 0, 1.8, 3.5), one per damage state, each 1 x 1.975 x 1 with
+// its base at y = -0.5. They are scaled together to the unit cube (so a nearly destroyed segment stays short).
+const WALL_MODEL = { url: 'assets/wall-segment.gltf', nodes: [1, 2, 3], offset: [0, 1.79738879, 3.52737927], bottom: -0.5, height: 1.97548234 };
 
 const FALL_TIME = 1.1;
 const MAX_FRAMES = 800;
@@ -82,6 +91,7 @@ function depthMaterial() {
 }
 
 const ATTRS = ['aMark0', 'aMark1', 'aMark2', 'aMark3', 'aBreak'];
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class BuildingView {
   constructor(scene, heightAt) {
@@ -94,6 +104,7 @@ export class BuildingView {
     this.depthMat = depthMaterial();
     this.meshes = [];
     this.anims = [];
+    this.wallGeos = null;                  // the three wall segment states, once loaded
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
     this._e = new THREE.Euler(); this._c = new THREE.Color(); this._m2 = new THREE.Matrix4();
     this._ray = new THREE.Raycaster();
@@ -109,6 +120,34 @@ export class BuildingView {
     this.frameMesh.castShadow = true;
     this.frameMesh.frustumCulled = false;
     this.group.add(this.frameMesh);
+  }
+
+  // Load the wall segment model; the buildings are redrawn with it.
+  async load(base = '') {
+    const f = await loadGltf(base + WALL_MODEL.url);
+    this.wallGeos = WALL_MODEL.nodes.map((n, k) => {
+      const g = f.node(n);
+      g.applyMatrix4(new THREE.Matrix4().makeTranslation(-WALL_MODEL.offset[k], -WALL_MODEL.bottom, 0));
+      g.applyMatrix4(new THREE.Matrix4().makeScale(1, 1 / WALL_MODEL.height, 1));
+      g.applyMatrix4(new THREE.Matrix4().makeTranslation(0, -0.5, 0));
+      const flat = g.toNonIndexed();
+      flat.computeVertexNormals();
+      return flat;
+    });
+    if (this.buildings) this.setBuildings(this.buildings);
+  }
+
+  _newMesh(geo, idx) {
+    geo = geo.clone();
+    for (const a of ATTRS) geo.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(idx.length * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    const mesh = new THREE.InstancedMesh(geo, this.mat, idx.length);
+    mesh.customDepthMaterial = this.depthMat;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.pieceOf.set(mesh, idx);
+    this.meshes.push(mesh);
+    this.group.add(mesh);
+    return mesh;
   }
 
   // Rubble chunks: rewritten when they change or the ground under them moves.
@@ -139,16 +178,14 @@ export class BuildingView {
       const idx = [];
       ps.forEach((p, i) => { if ((p.kind || 'box') === kind) idx.push(i); });
       if (!idx.length) continue;
-      const geo = this.geos[kind].clone();
-      for (const a of ATTRS) geo.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(idx.length * 4), 4).setUsage(THREE.DynamicDrawUsage));
-      const mesh = new THREE.InstancedMesh(geo, this.mat, idx.length);
-      mesh.customDepthMaterial = this.depthMat;
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (kind === 'wallseg') {
+        // One mesh per damage state, each with a slot for every segment.
+        const states = [0, 1, 2].map(k => this._newMesh(this.wallGeos ? this.wallGeos[k] : this.geos.box, idx));
+        idx.forEach((i, n) => { this.slot[i] = n; this.meshOf[i] = states; });
+        continue;
+      }
+      const mesh = this._newMesh(this.geos[kind], idx);
       idx.forEach((i, n) => { this.slot[i] = n; this.meshOf[i] = mesh; });
-      this.pieceOf.set(mesh, idx);
-      this.meshes.push(mesh);
-      this.group.add(mesh);
     }
     ps.forEach((p, i) => this._write(i));
     this.anims = [];
@@ -165,7 +202,14 @@ export class BuildingView {
   }
 
   _write(i, override) {
-    const p = this.buildings.pieces[i], mesh = this.meshOf[i], n = this.slot[i];
+    const p = this.buildings.pieces[i], n = this.slot[i];
+    let mesh = this.meshOf[i];
+    if (Array.isArray(mesh)) {
+      // A wall segment: shown in the mesh for its damage state (a falling one as nearly destroyed), hidden in the others.
+      const st = p.alive ? wallStage(p) : 2;
+      mesh.forEach((m, k) => { if (k !== st) m.setMatrixAt(n, ZERO); });
+      mesh = mesh[st];
+    }
     if (!p.alive && !override) this._m.makeScale(0, 0, 0);
     else this._matrix(p, override || { x: p.px, y: p.py, z: p.pz, rx: 0, rz: 0 });
     mesh.setMatrixAt(n, this._m);

@@ -56,6 +56,11 @@ function habitat(out, rng, { w, d, ch = 0, colW = 2, rows, roofKind = 'frustum',
 // Each returns { pieces: [...], footprint: { hw, hd }, kind }. A piece's `kind` is its shape (world/shapes.js),
 // `yaw` turns it within the building (its outside, local -z, faces out), `flat` marks slabs (roof, floor, deck)
 // that break across their top rather than their face, and `detail` pieces (antennas, struts) don't block sight.
+// Wall segments: size, and their damage stages (0 intact, 1 damaged below 2/3 strength, 2 nearly destroyed below
+// 1/3). lowTop: how much of its height a nearly destroyed segment keeps (the model's third state).
+export const WALLSEG = { height: 2.6, depth: 1.1, stages: [2 / 3, 1 / 3], lowTop: 0.485 };
+export function wallStage(p) { const f = p.hp / p.maxHp; return f > WALLSEG.stages[0] ? 0 : f > WALLSEG.stages[1] ? 1 : 2; }
+
 function piece(o) { return { kind: 'box', role: 'wall', hp: 60, supports: [], need: 1, yaw: 0, ...o }; }
 
 // Offset a convex outline (CCW seen from above, [x, z] points) inward by `d`.
@@ -205,16 +210,15 @@ const BLUEPRINTS = {
     out.push(piece({ role: 'antenna', detail: true, x: -1.2, y: 4.2, z: -0.8, sx: 0.12, sy: 2.2, sz: 0.12, color: C.steel, hp: 15, supports: [roof] }));
     return { pieces: out, footprint: { hw: w / 2, hd: d / 2 } };
   },
-  // A barrier: a sloped plinth with an armour panel on top, in five sections.
+  // A barrier of five segments (David's model, assets/wall-segment.gltf): each shows its damage in three stages
+  // (wallStage) and a nearly destroyed one is only half height (WALLSEG.lowTop), so it can be seen and shot over.
   wall() {
     const len = 10, out = [], n = 5, L = len / n;
     for (let c = 0; c < n; c++) {
-      const lo = out.push(piece({ kind: 'taper', x: -len / 2 + L * (c + 0.5), y: 0.65, z: 0, sx: L, sy: 1.3, sz: 0.8,
-        color: C.stone, hp: 150, structural: true })) - 1;
-      out.push(piece({ x: -len / 2 + L * (c + 0.5), y: 1.95, z: 0, sx: L, sy: 1.3, sz: 0.4,
-        color: c % 2 ? C.panel[1] : C.panel[0], hp: 150, structural: true, supports: [lo] }));
+      out.push(piece({ kind: 'wallseg', x: -len / 2 + L * (c + 0.5), y: WALLSEG.height / 2, z: 0, sx: L, sy: WALLSEG.height, sz: WALLSEG.depth,
+        color: c % 2 ? C.stone : 0x8e8b84, hp: 300, structural: true }));
     }
-    return { pieces: out, footprint: { hw: len / 2, hd: 0.4 } };
+    return { pieces: out, footprint: { hw: len / 2, hd: WALLSEG.depth / 2 } };
   },
   // Bridge along local x, `len` long, deck top at local y = 0 (the building's base is the deck height).
   // Pillars go down `drop` units (to the riverbed).
@@ -484,7 +488,10 @@ export class Buildings {
       if (m) m[3] = Math.min(2, Math.max(m[3], r) * 1.1);
       else { p.marks.push([l[0], l[1], l[2], r]); if (p.marks.length > 4) p.marks.shift(); }
     }
-    if (!p.brk && p.hp < p.maxHp * BUILDING.brokenFrac && p.kind !== 'wedge' && !p.detail) {
+    if (p.kind === 'wallseg') {
+      // A wall segment shows its damage in its model's stages instead of a hole: chips fall as it goes down a stage.
+      if (wallStage(p) !== (p.stage || 0)) { p.stage = wallStage(p); this._chips(p, x, z, 10); }
+    } else if (!p.brk && p.hp < p.maxHp * BUILDING.brokenFrac && p.kind !== 'wedge' && !p.detail) {
       const fu = p.sx, fv = p.flat ? p.sz : p.sy, u = l[0], v = p.flat ? l[2] : l[1];
       const r = 0.3 * (fu + fv), cl = (a, f) => Math.max(-f * 0.3, Math.min(f * 0.3, a));
       p.brk = [cl(u, fu), cl(v, fv), r, (p.flat ? -1 : 1) * (1 + this._rand() * 50)];
@@ -642,7 +649,10 @@ export class Buildings {
       if (Math.hypot(b.def.x - x, b.def.z - z) > Math.hypot(b.footprint.hw, b.footprint.hd) + 1) continue;
       for (let i = b.first; i < b.first + b.count; i++) {
         const p = this.pieces[i];
-        if (p.alive && p.role !== 'floor' && !p.detail && inBox(p, x, z, Math.max(0, 0.3 - Math.min(p.sx, p.sz) / 2))) top = Math.max(top, p.py + p.sy / 2);
+        if (p.alive && p.role !== 'floor' && !p.detail && inBox(p, x, z, Math.max(0, 0.3 - Math.min(p.sx, p.sz) / 2))) {
+          // A nearly destroyed wall segment is only part of its height.
+          top = Math.max(top, p.kind === 'wallseg' && wallStage(p) === 2 ? p.py - p.sy / 2 + p.sy * WALLSEG.lowTop : p.py + p.sy / 2);
+        }
       }
     }
     return top;

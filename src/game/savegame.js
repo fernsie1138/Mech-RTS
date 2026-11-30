@@ -14,6 +14,7 @@ import { serializeMap, deserializeMap, encodeHeights, decodeHeights, encodeBytes
 import { Buildings } from '../world/buildings.js';
 import { newJobId } from '../world/construction.js';
 import { soldierCount } from '../units/infantry.js';
+import { ECONOMY, UNIT_TYPES } from '../config.js';
 
 export const SAVE_KIND = 'mech-rts-save';
 export const SAVE_VERSION = 1;
@@ -55,7 +56,8 @@ export async function captureSave(G) {
     },
     decals: decals.log,
     smoke: (G.world?.smoke?.list || []).map(c => ({ x: r2(c.x), z: r2(c.z), t: r2(c.t), life: r2(c.life) })),
-    structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known })),
+    structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known,
+      ...(h.queue ? { queue: [...h.queue], prog: r3(h.prog) } : {}) })),
     units: units.list.filter(u => u.alive).map(u => ({
       id: idOf(u), type: u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
@@ -72,7 +74,7 @@ export async function captureSave(G) {
     }),
     match: match && {
       time: r3(match.time), over: match.over,
-      teams: match.teams.map(T => ({ credits: r2(T.credits), queue: [...T.queue], prog: r3(T.prog), built: T.built, lost: T.lost })),
+      teams: match.teams.map(T => ({ credits: r2(T.credits), built: T.built, lost: T.lost })),     // (queues: with their buildings)
       points: match.points.map(p => ({ control: r3(p.control), owner: p.owner })),
     },
     ai: ai && { timer: r3(ai.timer), wave: ai.wave, waveSize: ai.waveSize },
@@ -120,7 +122,10 @@ export async function applySave(G, save) {
   view.trees.setForest(view.forest);
   // Buildings, piece by piece, and the rubble round them.
   const B = new Buildings(save.buildings.defs, hf);
-  for (const [i, hp, alive, marks, brk] of save.buildings.pieces) {
+  // Before v39 a wall had ten pieces (now five segments): in such a save the pieces no longer line up, so its
+  // buildings come back undamaged.
+  const oldWalls = (parseInt(String(save.gameVersion).replace(/\D/g, ''), 10) || 0) < 39 && save.buildings.defs.some(d => d.type === 'wall');
+  for (const [i, hp, alive, marks, brk] of oldWalls ? [] : save.buildings.pieces) {
     const p = B.pieces[i];
     if (!p) continue;
     p.hp = hp; p.alive = !!alive; p.marks = marks || []; p.brk = brk || null;
@@ -137,11 +142,16 @@ export async function applySave(G, save) {
   // Units.
   G.clearUnits();
   const byId = new Map();
+  let mt = null;
   if (save.match) {
-    const m = G.newMatch();
+    const m = mt = G.newMatch();
     save.structures.filter(s => s.type === 'hq').forEach((s, k) => { const hq = m.teams[k]?.hq; if (hq) byId.set('s' + save.structures.indexOf(s), hq); });
     m.time = save.match.time; m.over = save.match.over;
-    save.match.teams.forEach((t, k) => Object.assign(m.teams[k], { credits: t.credits, queue: [...t.queue], prog: t.prog, built: t.built, lost: t.lost }));
+    save.match.teams.forEach((t, k) => {
+      Object.assign(m.teams[k], { credits: t.credits, built: t.built, lost: t.lost });
+      // Saves before v39 had one queue per side, at the HQ: refunded (mechs now come from a Mech Lab).
+      for (const q of t.queue || []) m.teams[k].credits = Math.min(ECONOMY.maxCredits, m.teams[k].credits + (UNIT_TYPES[q]?.cost || 0));
+    });
     save.match.points.forEach((p, k) => { if (m.points[k]) Object.assign(m.points[k], p); });
     if (save.ai && G.ai) Object.assign(G.ai, save.ai);
   }
@@ -151,6 +161,7 @@ export async function applySave(G, save) {
     if (!h) { h = units.addStructure(s.type, s.team, s.x, s.z, s.built ?? 1); byId.set('s' + k, h); }
     h.hp = s.hp; h.yaw = s.yaw; h.known = s.known;
     if (s.built !== undefined) h.built = s.built;
+    if (s.queue && mt) { mt._prod(h); h.queue = [...s.queue]; h.prog = s.prog || 0; }
     if (!s.alive) units.kill(h);
   });
   for (const s of save.units) {

@@ -8,7 +8,7 @@
 // planned first (`pending`, shown as a green / red preview): tap for one (across the screen) or drag a line for a
 // row; tap again to move it; turn it with rotatePending(); then confirmPending() orders it (cancelPending drops it).
 // Tapping an unfinished site with Builders selected puts them back to work on it.
-import { CAMERA, BUILD } from '../config.js';
+import { CAMERA, BUILD, SITE_KINDS } from '../config.js';
 
 
 export class Commander {
@@ -79,6 +79,8 @@ export class Commander {
     return a && b ? Math.atan2(-(b.z - a.z), b.x - a.x) : 0;
   }
   _plan(a, b, cx, cy) {
+    // A turret, Mech Lab or Barracks goes where the finger is (a drag moves it about before it is let go).
+    if (SITE_KINDS.includes(this.placing)) { const p = b || a; return this.construction.plan(this.placing, p.x, p.z, null, null, 0, this.team); }
     return this.construction.plan(this.placing, a.x, a.z, b ? b.x : null, b ? b.z : null, this._acrossRot(cx, cy));
   }
   _place(plan) {
@@ -120,7 +122,7 @@ export class Commander {
     if (this.placing && this.construction) {
       const g = this.view.pickGround(cx, cy);
       if (!g) return;
-      if (this.placing === 'turret') { this._place(this._plan(g, null, cx, cy)); return; }
+      if (SITE_KINDS.includes(this.placing)) { this._place(this._plan(g, null, cx, cy)); return; }
       // Wall / trench: plan one here (or move the one already planned, keeping its angle and length).
       const p = this.pending;
       this._setPending(p ? { ...p, cx: g.x, cz: g.z } : { kind: this.placing, cx: g.x, cz: g.z, len: BUILD[this.placing].len, rot: this._acrossRot(cx, cy) });
@@ -227,7 +229,7 @@ export class Commander {
     if (this.line) {
       const { a, b } = this.line;
       this.line = null;
-      if (this.placing === 'turret') { this._place(this._plan(a, b || null, cx, cy)); return; }
+      if (SITE_KINDS.includes(this.placing)) { this._place(this._plan(a, b || null, cx, cy)); return; }
       // A line drawn with a finger: planned along it, ready to turn or build.
       const L = b ? Math.hypot(b.x - a.x, b.z - a.z) : 0, len = BUILD[this.placing].len;
       if (L < len * 0.5) this._setPending({ kind: this.placing, cx: a.x, cz: a.z, len, rot: this._acrossRot(cx, cy) });

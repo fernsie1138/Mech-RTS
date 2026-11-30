@@ -146,7 +146,7 @@ const construction = new Construction(world, {
 mechView.construction = construction;
 world.units = units;
 const selected = new Set();
-const SQUAD = ['scout', 'assault', 'titan'];
+const SQUAD = ['scout', 'assault', 'titan'], START_SQUAD = [...SQUAD, 'builder'];
 function spawnSquad(team, x, z, types = SQUAD) {
   return types.map((type, k) => units.spawn(type, team, x + (k - 1) * 7, z));
 }
@@ -188,7 +188,7 @@ function newMatch() {
   match = new Match(units, map.markers, { size: MAP_SIZE });
   // Turrets ordered but not started yet count against the Battle Value limit too.
   match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
-  ai = new EnemyAI(match);
+  ai = new EnemyAI(match, 1, { construction });
   return match;
 }
 // Units at the start: a squad each side in a match (by the HQs), just yours in the sandbox.
@@ -198,7 +198,8 @@ function startUnits() {
     newMatch();
     nav.flush();                                // the HQs block movement before anything spawns
     for (const T of match.teams) {
-      const sq = spawnSquad(T.team, T.rally.x, T.rally.z);
+      // A squad and a Builder (to put up a Mech Lab and Barracks: only Builders come from the HQ).
+      const sq = spawnSquad(T.team, T.rally.x, T.rally.z, START_SQUAD);
       if (T.team === 0) sq.forEach(u => selected.add(u));
     }
     game.endAt = null;
@@ -361,7 +362,9 @@ function setPlacing(kind) {
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
   buildHint.style.display = kind ? 'block' : 'none';
-  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes' : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
+  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes'
+    : kind === 'mechlab' || kind === 'barracks' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ`
+    : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }
 // A planned wall / trench: Turn (15° steps), Build, Cancel.
 const btnRepair = document.getElementById('btnRepair');
@@ -405,6 +408,8 @@ commander.onPlaced = (r, kind) => {
   if (kind === 'demolish') { hud.banner(r.demolish ? `Taking down the ${r.demolish.building ? 'wall' : 'turret'}` : 'Tap one of your turrets or walls to take it down', '#e8b02a', 1.5); return; }
   if (r.refused === 'poor' || r.refused === 'bv') hud.refused(r.refused);
   else if (r.refused === 'site' && !r.jobs.length) hud.banner("Can't build there", '#ffd25a', 1.8);
+  else if (r.refused === 'far') hud.banner(`Too far from your HQ: a ${BUILD[kind].name} must be within ${BUILD.nearHQ} of it`, '#ffd25a', 2.2);
+  else if (r.refused === 'nohq') hud.banner('No HQ to build next to', '#ffd25a', 1.8);
   else if (r.jobs.length) hud.banner(`${r.jobs.length > 1 ? r.jobs.length + ' ' : ''}${BUILD[kind].name}${r.jobs.length > 1 ? (kind === 'trench' ? ' sections' : 's') : ''} ordered`, '#e8b02a', 1.5);
 };
 function updateBuildPanel() {
