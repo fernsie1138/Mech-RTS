@@ -1,5 +1,5 @@
 // Production buildings and the new wall (v39). Checks: only Builders come from the HQ; a Builder puts up a Mech Lab
-// (200) or Barracks (200) only within 20 of its HQ, and not where the HQ's units come out; it rises as it is built
+// (200) or Barracks (200) only within 100 of its HQ, and not where the HQ's units come out; it rises as it is built
 // and makes units only once finished: mechs from the Mech Lab, Infantry from the Barracks; two Labs work in parallel;
 // a destroyed Lab refunds its queue; the Light Mech sees 50. Walls are five segments of David's model with three
 // damage stages; a nearly destroyed segment is half height (seen over) but still in the way.
@@ -42,15 +42,15 @@ function world() {
 }
 
 check(UNIT_TYPES.scout.sight === 50, `the Light Mech sees ${UNIT_TYPES.scout.sight}`);
-check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ === 20, 'a Mech Lab and Barracks cost 200 each and go within 20 of the HQ');
+check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ === 100, 'a Mech Lab and Barracks cost 200 each and go within 100 of the HQ');
 
 // ---------- where they can go ----------
 {
   const w = world(), C = w.construction, hq = w.match.teams[0].hq;
   // The player's HQ at (0, 100) faces the middle of the map (-z): its units come out at about (0, 89).
   const at = (x, z) => C.plan('mechlab', x, z, null, null, 0, 0)[0];
-  check(at(15, 100).ok && at(-14, 104).ok, 'beside the HQ, within 20 of it: allowed');
-  check(at(26, 100).why === 'far' && at(0, 72).why === 'far', `farther than 20 from it: refused ("far")`);
+  check(at(15, 100).ok && at(-14, 104).ok && at(40, 30).ok, 'beside the HQ or well away from it, within 100: allowed');
+  check(at(0, -5).why === 'far' && at(-60, 10).why === 'far', `farther than 100 from it: refused ("far")`);
   check(!at(0, 86).ok, "where the HQ's units come out: refused");
   check(!at(3, 100).ok, 'on top of the HQ: refused');
   check(C.plan('barracks', 14, -100, null, null, 0, 0)[0].why === 'far' && C.plan('barracks', 14, -100, null, null, 0, 1)[0].ok, "only near your own HQ (the enemy's is not yours to build by)");
