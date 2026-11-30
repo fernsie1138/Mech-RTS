@@ -25,7 +25,7 @@ export function helpHTML() {
   <p class="formula">hit chance = accuracy &times; (1 &minus; cover) + high ground, then &times; ${num(C.defendHit)} if the target is in Defend</p>
   <ul>
     <li><b>Accuracy:</b> ${acc.join(' / ')} (all units).</li>
-    <li><b>Cover</b> (only the best counts): trench ${num(C.trenchCover)}, deep forest up to ${num(C.forestCover)}, rubble ${num(C.rubbleCover)}, next to a standing wall or building ${num(C.rubbleCover)}.</li>
+    <li><b>Cover</b> (only the best counts): trench ${num(C.trenchCover)} (Infantry get this too in cratered, torn-up ground and on rubble), deep forest up to ${num(C.forestCover)}, rubble ${num(C.rubbleCover)}, next to a standing wall or building ${num(C.rubbleCover)}.</li>
     <li><b>High ground:</b> +${num(C.highGround)} for every 4 units above the target, up to +${num(2 * C.highGround)}; shooting uphill up to &minus;${num(C.highGround)}.</li>
     <li>Never below 3% or above 98%.</li>
   </ul>
@@ -44,12 +44,13 @@ export function helpHTML() {
   <p>A unit sees enemies within its sight range, if nothing is in the way. Lines of sight run from its "eyes" (${pct(C.eyeHeight)} of its height): hills, walls and buildings block them, trees don't. Taller mechs see over more.</p>
 
   <h3>Detection: how hard a unit is to spot</h3>
-  <p>An enemy spots a unit only within <b>its own sight &times; the unit's detection</b>, with a clear line of sight. In a trench detection is &times; ${num(C.trenchDetect)}, never below ${pct(C.minDetect)}. <b>Firing doubles it for ${C.fireReveal} s</b> (muzzle flash). Hold Fire keeps a unit hidden.</p>
+  <p>An enemy spots a unit only within <b>its own sight &times; the unit's detection</b>, with a clear line of sight. In a trench detection is &times; ${num(C.trenchDetect)}, never below ${pct(C.minDetect)} (or the unit's own, if lower). <b>Firing doubles it for ${C.fireReveal} s</b> (muzzle flash). Hold Fire keeps a unit hidden.</p>
   <table class="grid"><tr><th></th><th>Sight</th><th>Detection</th></tr>${rows}</table>
   <p class="eg">A Heavy Mech (sight ${heavy.sight}) spots a Light Mech (${light.detect}%) within ${num(heavy.sight * light.detect / 100)}; in a trench within ${num(heavy.sight * lightTrench)}; for ${C.fireReveal} s after it fires within ${num(heavy.sight * light.detect / 100 * 2)}.</p>
 
   <h3>Infantry</h3>
   <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier fires (${inf.dmg} damage a shot each), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
+  <p><b>Cover:</b> in cratered, torn-up ground or on rubble Infantry get full cover (${num(C.trenchCover)}, as in a trench).</p>
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 
   <h3>Spotting for each other</h3>

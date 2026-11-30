@@ -1,5 +1,12 @@
 # Changelog
 
+## v35 — Infantry tuning
+- **Infantry detection 30%** (was 50).
+  - The 40% floor on detection now only limits how far a trench can lower a unit's detection. It never raises a unit above its own value, so Infantry really are 30% (in a trench, 30% too).
+- **Infantry range 22** (was 16).
+- **Full cover on wrecked ground:** Infantry on cratered, torn-up ground (`COMBAT.infantryRough`) or on rubble get full cover, the same as a trench (hit chance halved, green C icon). Mechs get nothing extra there.
+- **Bigger rifle muzzle flashes** (0.22 → 0.55, bigger than the Light Mech's machine gun).
+- The "How combat works" page is updated. `tests/infantry.mjs` checks all four changes.
 ## v34 — Infantry, Demolish, power limit
 - **Infantry** (your model, `assets/infantry.gltf`): a squad of 5 soldiers moved and ordered as one unit.
   - Stats: ⚡150, build 5 s, speed 4, strength 500 (100 per soldier), damage 2 per soldier still standing, fires every 0.1 s, detection 50%, accuracy 0.5, no splash, shot speed 100, turn 10.
