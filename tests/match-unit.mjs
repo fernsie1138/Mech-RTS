@@ -19,6 +19,7 @@ import { checker } from './harness.mjs';
 
 const { check, done } = checker();
 function wire(w, seed) {
+  w.surface.findCliffs();          // as the game does when it shows a map
   w.nav = new NavGrid(w);
   w.hf.onChange((a, b, c, d) => w.nav.markSamples(a, b, c, d));
   w.water?.onChange?.((a, b, c, d) => w.nav.markSamples(a, b, c, d));

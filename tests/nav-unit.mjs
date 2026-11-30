@@ -27,6 +27,7 @@ function world(fn = () => 0, { river = null, trees = [], buildings = [], road = 
   }
   const w = { hf, surface, water: new Water(hf, surface), forest: new Forest(trees, MAP_SIZE, 1) };
   w.buildings = new Buildings(buildings, hf);
+  surface.findCliffs();            // as the game does when it shows a map
   w.nav = new NavGrid(w);
   w.pf = new PathFinder(w.nav);
   return w;
@@ -80,9 +81,9 @@ for (const gap of [4, 8]) {
   check(w.nav.costAt(M, 12, 0) > w.nav.costAt(M, 12, 30), 'a crater breaks the road: no road bonus there');
 }
 {
-  // A hill with 0.9 slopes: too steep for Titans (max 0.8), fine for Assaults (1.0) and Scouts.
-  const w = world((x, z) => Math.max(0, 18 - 0.9 * Math.hypot(x, z)));
-  check(w.nav.costAt(L, 10, 0) > 5 * w.nav.costAt(M, 10, 0), `a 0.9 slope is a slow scramble for Titans (cost ${w.nav.costAt(L, 10, 0).toFixed(1)} vs Assault ${w.nav.costAt(M, 10, 0).toFixed(1)})`);
+  // A hill with 0.83 slopes (just short of a cliff): too steep for Titans (max 0.8), fine for Assaults (1.0) and Scouts.
+  const w = world((x, z) => Math.max(0, 18 - 0.83 * Math.hypot(x, z)));
+  check(w.nav.costAt(L, 10, 0) > 5 * w.nav.costAt(M, 10, 0), `a 0.83 slope is a slow scramble for Titans (cost ${w.nav.costAt(L, 10, 0).toFixed(1)} vs Assault ${w.nav.costAt(M, 10, 0).toFixed(1)})`);
   const lp = w.pf.find(L, -40, 0, 40, 0);
   check(lp.reached && Math.min(...lp.points.map(q => Math.hypot(q.x, q.z))) > 15, `Titans go round the hill (closest approach ${Math.min(...lp.points.map(q => Math.hypot(q.x, q.z))).toFixed(1)})`);
   const cliff = world((x) => (x > 0 ? 30 : 0) * Math.min(1, Math.max(0, x / 10)));     // a 3:1 cliff

@@ -11,7 +11,7 @@ import { TreeView } from './world/trees.js';
 import { Buildings } from './world/buildings.js';
 import { BuildingView } from './world/buildingview.js';
 
-export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebuildsPerFrame } = {}) {
+export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebuildsPerFrame, liveCliffs = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, RENDER.maxPixelRatio));
   renderer.shadowMap.enabled = true;
@@ -71,6 +71,8 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     if (view.waterMesh) { scene.remove(view.waterMesh.group); view.waterMesh.dispose(); }
     if (view.outside) scene.remove(view.outside);
     view.map = m;
+    m.surface.cliffsLocked = !liveCliffs;   // the editor: cliffs follow the brushes; a match: fixed (only worn away)
+    m.surface.findCliffs();                 // grey rock cliffs from the map's ground
     view.terrain = new TerrainMesh(m.hf, m.surface, { ...TERRAIN, maxRebuildsPerFrame });
     scene.add(view.terrain.group);
     view.water = new Water(m.hf, m.surface);

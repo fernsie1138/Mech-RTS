@@ -99,6 +99,7 @@ src/
     imageimport.js    image import format (§7.1)
     format.js         map file schema and versioning
     library.js        maps saved on this device (IndexedDB), listed under New Game
+    random.js         random map (editor New -> Random terrain): hills, mountains, cliffs, forests, HQs, capture points; checked crossable
 editor/
   editor.js, history.js, tools/*.js
 maps/                 map files (*.json), index.json listing them, and source images
@@ -131,6 +132,12 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - A cumulative **damage map** is stored, so the landscape visibly degrades over the battle and never fully heals.
 - Embers from blasts (`Damage._embers`) land round them and leave grey ash (`surface.char`).
 - Road edges blend into the land (`Surface.roadWeight`): a ragged fade with a dusty verge.
+- **Biomes** painted over the grass in the editor: desert, rocky, industrial (`SURFACE.DESERT/ROCKY/INDUSTRIAL`, edges blended by `Surface.biomeWeights`). For now they only change the look.
+
+### 5.5 Cliffs
+- Ground steeper than `CLIFF.slope` (0.85) is a **cliff** (`surface.cliff`). It is drawn as grey rock and is impassable for every unit (nav grid). Grey means cliff and nothing else: steep ground short of a cliff is drawn as bare earth.
+- River banks and road sides never become cliffs (`CLIFF.clearWater`, `clearRoad`).
+- In the editor, cliffs follow every edit (`createView(..., {liveCliffs: true})`). In a match they are found once at the start and then locked: craters make no new ones, and a cliff blasted below `CLIFF.keep` stops being one. They are saved with the game.
 
 ### 5.4 Water and rivers
 - Rivers are carved channels with a water surface at a set level.
@@ -189,6 +196,8 @@ The importer turns these into a map file, which is then refined in the editor.
 ### 7.2 Map editor (detail)
 A separate page (`editor.html`), designed for **touch on iPad**:
 - **Terrain brushes:** raise, lower, flatten, smooth, with adjustable size and strength.
+- **New:** a flat map, or **Random terrain** (`maps/random.js`).
+- **Biomes:** desert, rocky and industrial brushes, and Grass to paint them back.
 - **Rivers and roads:** drawn as paths with a finger. Rivers carve their channel and roads flatten and paint the ground.
 - **Forests:** density spray brush, single-tree placement and an eraser.
 - **Buildings:** place from a palette, rotate and scale.
@@ -212,7 +221,7 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - When terrain or objects change, only the **affected cells** are updated.
 - Paths use A* (or flow fields for large groups). Paths are recomputed when the cells they cross change.
 - Unit size matters: Scouts can squeeze through gaps that Titans can't, and Titans can push through light forest.
-- Slope limits per class are soft (a slow scramble); only cliffs steeper than 1.9 block everyone. Crater walls never exceed 1.6, so craters can never trap a unit.
+- Slope limits per class are soft (a slow scramble). Cliffs (§5.5) and anything steeper than 1.9 block everyone. Crater walls never exceed 1.6, so craters can never trap a unit.
 - Units must never get stuck in new craters or rubble. This needs automated tests (§11).
 
 ---

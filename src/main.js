@@ -325,6 +325,7 @@ function barrage(cx, cz, { count = 24, radius = 22, seconds = 3, weapon = 'shell
 function resetTerrain() {
   state.pending.length = 0;
   restore(map, pristine);
+  surface.findCliffs();
   hf.setFloor(TERRAIN.maxDig);
   decals.clear();
   view.terrain.rebuildAll();

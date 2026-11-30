@@ -19,7 +19,9 @@ import { deserializeMap } from '../src/maps/format.js';
 import { initMobileMode } from '../src/ui/mobile.js';
 import { applyBrush } from './tools/terrain.js';
 import { placeMarker } from './tools/markers.js';
-import { riverStamp, roadStamp, forestStamp, treeStamp, eraseStamp } from './tools/features.js';
+import { riverStamp, roadStamp, forestStamp, treeStamp, eraseStamp, biomeStamp } from './tools/features.js';
+import { SURFACE } from '../src/terrain/surface.js';
+import { randomMap } from '../src/maps/random.js';
 import { blueprint, flattenFootprint, fitBridge, fillLots, BUILDING_NAMES } from '../src/world/buildings.js';
 import { History, copyRect, pasteRect } from './history.js';
 
@@ -45,7 +47,7 @@ clearFreshReload();
 $('loading').style.display = 'none';
 
 // ---------- view ----------
-const view = createView($('view'), map, { maxRebuildsPerFrame: 16 });
+const view = createView($('view'), map, { maxRebuildsPerFrame: 16, liveCliffs: true });
 const { rts, renderer } = view;
 rts.oneFingerPan = false;
 const debug = new DebugOverlay($('debug'), $('btnDebug'), renderer);
@@ -73,7 +75,8 @@ function placeCursor(x, z, r) {
 const state = { tool: 'raise', size: 10, strength: 0.5, stroke: null, dirty: false };
 const history = new History();
 const HEIGHT_TOOLS = new Set(['raise', 'lower', 'flatten', 'smooth']);
-const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase']);
+const BIOME_TOOLS = { desert: SURFACE.DESERT, rocky: SURFACE.ROCKY, industrial: SURFACE.INDUSTRIAL, grass: SURFACE.GRASS };
+const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase', ...Object.keys(BIOME_TOOLS)]);
 const BRUSH_TOOLS = new Set([...HEIGHT_TOOLS, ...FEATURE_TOOLS]);
 const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'factory', 'bunker', 'wall', 'bridge',
   'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']);
@@ -91,6 +94,10 @@ const HINTS = {
   forest: 'Spray trees with one finger (Strength = density) · two fingers to move the view',
   tree: 'Tap to place a tree, or drag to plant a row',
   erase: 'Rub out trees, water and roads (the ground shape stays)',
+  desert: 'Paint desert over the grass with one finger · two fingers to move the view',
+  rocky: 'Paint rocky ground over the grass with one finger · two fingers to move the view',
+  industrial: 'Paint industrial concrete over the grass with one finger · two fingers to move the view',
+  grass: 'Paint grass back over a biome with one finger · two fingers to move the view',
   house: 'Tap to place a house (the ground is levelled) · tap a building to select it',
   factory: 'Tap to place a factory · tap a building to select it',
   bunker: 'Tap to place a bunker · tap a building to select it',
@@ -142,19 +149,21 @@ function applyEntry(e, which) {
     pasteRect(map.hf.h, V, r, e[which].h);
     pasteRect(map.surface.base, V, r, e[which].base);
     pasteRect(map.surface.features, V, r, e[which].features);
+    map.surface.updateCliffs(r.i0 - 9, r.j0 - 9, r.i1 + 9, r.j1 + 9);
     map.trees = e[which].trees;
     view.reloadTrees();
     selectTree(-1);
     if (e[which].buildings) { map.buildings = e[which].buildings.map(b => ({ ...b })); select(-1); }
     view.reloadBuildings();
     map.hf.changed(r.i0, r.j0, r.i1, r.j1);
-    map.surface.changed(r.i0, r.j0, r.i1, r.j1);
+    map.surface.changed(r.i0 - 9, r.j0 - 9, r.i1 + 9, r.j1 + 9);
     view.rebuildWater();
   } else if (e.kind === 'markers') {
     map.markers = e[which];
     view.markers.set(map.markers);
   } else if (e.kind === 'map') {
     restore(map, e[which].snap);
+    map.surface.findCliffs();
     map.markers = e[which].markers;
     setName(e[which].name);
     view.markers.set(map.markers);
@@ -190,6 +199,7 @@ function replaceMap(next, label) {
     history.clear();
   } else {
     restore(map, snapshot(next));
+    map.surface.findCliffs();
     map.markers = next.markers;
     map.meta = next.meta || {};
     view.markers.set(map.markers);
@@ -243,6 +253,7 @@ function stamp(s, x, z, dt) {
     case 'forest': return forestStamp(hf, sf, x, z, r, f, Math.max(1, Math.round(Math.PI * r * r / 7 * state.strength * dt * 4)));
     case 'tree': return treeStamp(hf, sf, x, z, f);
     case 'erase': return eraseStamp(hf, sf, x, z, r, f);
+    case 'desert': case 'rocky': case 'industrial': case 'grass': return biomeStamp(hf, sf, x, z, r, BIOME_TOOLS[s.tool]);
     default: return applyBrush(hf, s.tool, x, z, { radius: r, strength: state.strength, dt, target: s.target });
   }
 }
@@ -592,9 +603,15 @@ function closeDialogs() { document.querySelectorAll('.dialog').forEach(d => d.cl
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('pointerup', closeDialogs));
 
 // New
-$('btnNew').addEventListener('pointerup', () => {
-  if (!confirm('Start a new flat map? (You can undo this.)')) return;
-  replaceMap(blankMap(), 'New map');
+$('btnNew').addEventListener('pointerup', () => openDialog('dlgNew'));
+$('btnNewFlat').addEventListener('pointerup', () => { closeDialogs(); replaceMap(blankMap(), 'New map'); });
+$('btnNewRandom').addEventListener('pointerup', () => {
+  closeDialogs();
+  status('Making a random map…');
+  setTimeout(() => {                                    // (let the message show first: it takes a moment)
+    const m = randomMap();
+    replaceMap(m, `Random map (seed ${m.meta.random})`);
+  }, 30);
 });
 
 // Open
