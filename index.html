@@ -121,8 +121,8 @@
   body.mobile.devopen #selinfo { display:none !important; }
   body.mobile #buildpanel { left:auto; right:calc(env(safe-area-inset-right) + 6px); top:calc(env(safe-area-inset-top) + 44px); bottom:auto;
                             transform:none; flex-direction:row; flex-wrap:wrap; width:156px; align-items:stretch; gap:4px; padding:4px; border-radius:8px; }
-  body.mobile #buildpanel .lbl { flex:1 1 100%; }
-  body.mobile #buildpanel .btn { flex:0 0 auto; box-sizing:border-box; width:calc(50% - 2px); min-width:0; padding:0 2px; flex-direction:column; height:38px; line-height:1.1; }
+  body.mobile #buildpanel .lbl { display:none; }      /* (room for five buttons: the Builder is selected, so the title isn't needed) */
+  body.mobile #buildpanel .btn { flex:0 0 auto; box-sizing:border-box; width:calc(50% - 2px); min-width:0; padding:0 2px; flex-direction:column; height:30px; line-height:1.0; }
   body.mobile #buildpanel .btn .c { margin-left:0; }
   body.mobile #buildpanel .lbl { font-size:11px; } body.mobile #buildpanel .btn .c { font-size:10px; margin-left:4px; }
   body.mobile #buildhint { bottom:calc(env(safe-area-inset-bottom) + 92px); font-size:12px; }
