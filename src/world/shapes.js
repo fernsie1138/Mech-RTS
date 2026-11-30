@@ -37,6 +37,21 @@ const square = a => [[-a, -a], [a, -a], [a, a], [-a, a]];
 const octagon = (a, c) => [[-a + c, -a], [a - c, -a], [a, -a + c], [a, a - c], [a - c, a], [-a + c, a], [-a, a - c], [-a, -a + c]];
 const circle = (r, n) => Array.from({ length: n }, (_, k) => [Math.cos((k + 0.5) / n * Math.PI * 2) * r, Math.sin((k + 0.5) / n * Math.PI * 2) * r]);
 
+// A round solid from stacked rings: [[radius, y], ...] bottom to top, n sides (a radius of 0 is a point).
+function lathe(prof, n, out = []) {
+  const rings = prof.map(([r, y]) => circle(Math.max(r, 1e-4), n).map(([x, z]) => [x, y, z])), tris = [];
+  poly(tris, rings[0]); poly(tris, rings[rings.length - 1]);
+  for (let k = 0; k + 1 < rings.length; k++) {
+    const A = rings[k], B = rings[k + 1];
+    for (let s = 0; s < n; s++) { const s2 = (s + 1) % n; tris.push([A[s], A[s2], B[s2]], [A[s], B[s2], B[s]]); }
+  }
+  // (Drop the slivers where a ring shrinks to a point.)
+  const area = ([a, b, c]) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); };
+  return solid(tris.filter(t => area(t) > 1e-9), out);
+}
+const arc = (k, lo, hi, steps) => Array.from({ length: steps + 1 }, (_, s) => { const a = lo + (hi - lo) * s / steps; return [Math.cos(a) * 0.5, -0.5 + k(a)]; });
+
 function geo(arr) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
@@ -56,6 +71,12 @@ export const SHAPES = {
   // Buttress: vertical back (+z, against the wall), sloping front.
   wedge: () => geo(extrudeX([[-0.5, -0.5], [0.5, 0.5], [0.5, -0.5]])),
   cyl: () => geo(loft(circle(0.5, 8), circle(0.5, 8))),
+  // Hemisphere (domes, bio-domes): base at the bottom of the unit cube, top at the top.
+  dome: () => geo(lathe(arc(a => Math.sin(a), 0, Math.PI / 2, 5), 12)),
+  // Sphere (gas tanks).
+  sphere: () => geo(lathe(Array.from({ length: 7 }, (_, s) => { const a = -Math.PI / 2 + Math.PI * s / 6; return [Math.cos(a) * 0.5, Math.sin(a) * 0.5]; }), 12)),
+  // Cylinder lying along x (pipes, horizontal tanks).
+  hcyl: () => geo(extrudeX(circle(0.5, 10))),
 };
 export const SHAPE_KINDS = Object.keys(SHAPES);
 

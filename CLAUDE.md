@@ -98,6 +98,7 @@ src/
     loader.js         loads map files (maps/, uploaded file, editor hand-off), decodes images
     imageimport.js    image import format (§7.1)
     format.js         map file schema and versioning
+    library.js        maps saved on this device (IndexedDB), listed under New Game
 editor/
   editor.js, history.js, tools/*.js
 maps/                 map files (*.json), index.json listing them, and source images
@@ -128,10 +129,12 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - A **surface layer** records what the ground looks like: grass, dirt, mud, road, scorched or rubble.
 - Damage pushes the surface toward wasteland: grass, then dirt, then scorched and cratered.
 - A cumulative **damage map** is stored, so the landscape visibly degrades over the battle and never fully heals.
+- Embers from blasts (`Damage._embers`) land round them and leave grey ash (`surface.char`).
+- Road edges blend into the land (`Surface.roadWeight`): a ragged fade with a dusty verge.
 
 ### 5.4 Water and rivers
 - Rivers are carved channels with a water surface at a set level.
-- **Craters next to water flood**: if a crater connects to water and sits below the water level, it fills.
+- **Craters next to water flood**: if a crater connects to water and sits below the water level, it fills. Floods never reach more than `WATER.fromRiver` (6 units) from the map's own water, so they can't creep across the map.
 - Water affects movement: shallow water is slow and deep water is impassable for mechs.
 
 ---
@@ -150,7 +153,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - Each piece has its own three stages: blast marks where hit → broken (below half strength: a jagged hole showing its framework) → blown away. Chips pile up at the foot of a wall as it is hit.
 - Look: simple sci-fi structures (sloped armour panels, chamfered corners, buttresses, flat sloped roofs; no pitched roofs). Shapes are in `world/shapes.js`.
 - Rubble stays in the world as **cover and an obstacle**, and updates the nav grid. Rubble heap pictures are baked into the ground round damaged buildings.
-- Types to start with: houses, factory, bunker, walls, bridges. Bridges can be destroyed, which cuts the river crossing.
+- Types: six houses (house, house2–6), factory, bunker, walls, bridges, and infrastructure: gas tanks (explode when destroyed: `explosive` pieces), crane, storage crates, wire fence, bio-dome, landing pad, farmland (`BUILDING_NAMES`). Bridges can be destroyed, which cuts the river crossing. High or see-through parts (crane jib, fence, crops) are `detail` pieces: they block neither sight nor movement.
 
 ### 6.3 Roads
 - Painted into the surface layer and slightly flattened into the terrain.
@@ -193,11 +196,11 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - **Arrow tool:** select a building, bridge, wall or tree; drag to move it, Delete to remove it.
 - **Undo/redo.**
 - **Test button:** jumps straight into a match on the current map.
-- **Save/load:** exports a map file to download (to be committed to `maps/`), and can import the two images from §7.1.
+- **Save/load:** Save to game (this browser's map library, `maps/library.js`; listed under New Game) or download a map file (to be committed to `maps/`); can import the two images from §7.1.
 
 ### 7.3 Map file
 - One JSON file per map. The height grid, the per-sample layers (ground type, feature bits) and the tree list are embedded in it as gzipped, base64 blobs, so a map is a single file to save and move around on the iPad (~220 KB). It holds terrain, surface, water, trees, buildings, roads and gameplay markers.
-- Built-in maps are listed in `maps/index.json`; the game loads `index.html?map=<id>` (default `sample`).
+- Built-in maps are listed in `maps/index.json`; the game loads `index.html?map=<id>` (default `sample`), or `?map=@saved:<id>` for a map saved to the game. New Game lets the player choose (`&start=1` skips the title).
 - It includes a `formatVersion` field so older maps can be upgraded.
 - **A match never modifies the map file.** Destruction happens on an in-memory copy.
 

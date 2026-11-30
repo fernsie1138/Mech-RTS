@@ -31,6 +31,9 @@ import { captureSave, applySave, checkSave, saveMap, saveFileName, stashSave, ta
 import { downloadJSON } from './maps/loader.js';
 import { HelpPage } from './ui/help.js';
 import { Smoke } from './combat/smoke.js';
+import { listLibrary, loadFromLibrary, saveToLibrary, deleteFromLibrary } from './maps/library.js';
+import { deserializeMap } from './maps/format.js';
+import { listMaps, loadMapFile } from './maps/loader.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -63,6 +66,7 @@ const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 async function loadChosenMap() {
   if (resumeSave) return saveMap(resumeSave);
   if (mapParam === '@procedural') return proceduralMap();
+  if (mapParam.startsWith('@saved:')) return deserializeMap(await loadFromLibrary(mapParam.slice(7)));   // saved from the editor
   if (fromEditor) {
     const m = await loadMapStorage(TEST_KEY);
     if (!m) throw new Error('No map from the editor was found. Open the editor and press Test again.');
@@ -523,9 +527,64 @@ const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
   mobileFirst = false;
 });
 const minimap = new Minimap(document.getElementById('minimap'), { world, rts, units, size: MAP_SIZE, getMatch: () => match, selected, fog: { vision, on: () => fog.on } });
-if (!sandbox && !resumeSave) hud.showStart();
+// The title screen (or straight into the match when New Game picked this map: ?start).
+if (!sandbox && !resumeSave) { if (params.has('start')) hud.startNow(); else hud.showStart(); }
 // Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
-document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = fromEditor ? 'editor.html' : `editor.html?map=${encodeURIComponent(mapParam)}`; });
+const editorUrl = () => fromEditor ? 'editor.html' : mapParam.startsWith('@saved:') ? `editor.html?saved=${encodeURIComponent(mapParam.slice(7))}` : `editor.html?map=${encodeURIComponent(mapParam)}`;
+document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = editorUrl(); });
+// New Game: pick a map, from the built-in ones (maps/index.json) and those saved from the editor ("Save to game").
+// With only one map to choose from it starts straight away.
+const mapMenu = document.getElementById('mapMenu'), mapChoices = document.getElementById('mapChoices');
+const playUrl = m => `${location.pathname}?map=${encodeURIComponent(m.saved ? '@saved:' + m.id : m.id)}&start=1`;
+const isLoaded = m => (m.saved ? '@saved:' + m.id : m.id) === mapParam;
+async function mapsToChoose() {
+  const builtIn = await listMaps().catch(() => []);
+  const saved = await listLibrary().catch(() => []);
+  return [...builtIn.map(m => ({ ...m, saved: false })), ...saved.map(m => ({ ...m, saved: true }))];
+}
+function showMapMenu(on) { mapMenu.style.display = on ? '' : 'none'; titleMenu.style.display = on ? 'none' : ''; }
+async function fillMapMenu() {
+  const maps = await mapsToChoose();
+  mapChoices.textContent = '';
+  for (const m of maps) {
+    const row = document.createElement('div'); row.className = 'row';
+    const b = document.createElement('div'); b.className = 'btn' + (isLoaded(m) ? ' go' : '');
+    b.innerHTML = `${m.name.replace(/</g, '&lt;')}${m.saved ? '<span class="sub">saved</span>' : ''}`;
+    b.dataset.map = m.saved ? '@saved:' + m.id : m.id;
+    b.addEventListener('pointerup', () => { if (isLoaded(m)) { showMapMenu(false); hud.startNow(); } else location.href = playUrl(m); });
+    row.appendChild(b);
+    if (m.saved) {
+      const d = document.createElement('div'); d.className = 'btn del'; d.textContent = '✕'; d.title = 'Delete this saved map';
+      d.addEventListener('pointerup', async () => { if (confirm(`Delete the saved map "${m.name}"?`)) { await deleteFromLibrary(m.id); fillMapMenu(); } });
+      row.appendChild(d);
+    }
+    mapChoices.appendChild(row);
+  }
+  return maps;
+}
+// (Listed once at start-up, so with a single map New Game starts at once.)
+let mapCount = null;
+if (!sandbox) mapsToChoose().then(m => { mapCount = m.length; });
+hud.onNewGame = async () => {
+  // (Testing a map from the editor: play that one.)
+  if (fromEditor || mapCount === 1 || mapCount === 0) { hud.startNow(); return; }
+  const maps = await fillMapMenu();
+  if (maps.length <= 1) { hud.startNow(); return; }
+  showMapMenu(true);
+};
+document.getElementById('btnMapBack').addEventListener('pointerup', () => showMapMenu(false));
+// A map file from the device: kept in the saved maps too, then played.
+document.getElementById('fileMapStart').addEventListener('change', async e => {
+  const f = e.target.files[0], msg = document.getElementById('startMsg');
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const m = await loadMapFile(f);
+    const json = JSON.parse(await f.text());
+    const r = await saveToLibrary(json, m.name || f.name.replace(/\.json$/i, ''));
+    location.href = playUrl({ id: r.id, saved: true });
+  } catch (err) { msg.textContent = err.message; }
+});
 const titleMenu = document.getElementById('titleMenu'), instructions = document.getElementById('instructions');
 function showInstructions(on) { titleMenu.style.display = on ? 'none' : ''; instructions.style.display = on ? '' : 'none'; }
 document.getElementById('btnInstructions').addEventListener('pointerup', () => showInstructions(true));
@@ -655,7 +714,7 @@ window.__game = {
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
   nav, movers, units, mechView, commander, selected, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
-  vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions,
+  vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },
   setUserPause, get userPaused() { return userPaused; }, help, saveGame, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.

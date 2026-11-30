@@ -32,7 +32,9 @@ export class Hud {
       c.addEventListener('pointercancel', () => { clearTimeout(hold); hold = null; });
       c.addEventListener('contextmenu', e => e.preventDefault());
     }
-    $('btnStart').addEventListener('pointerup', () => { this.el.start.style.display = 'none'; onStart(); });
+    // New Game: the game may first ask which map (onNewGame); startNow() starts the match on the map loaded.
+    this.onStart = onStart;
+    $('btnStart').addEventListener('pointerup', () => { if (this.onNewGame) this.onNewGame(); else this.startNow(); });
     $('btnAgain').addEventListener('pointerup', () => { this.el.end.style.display = 'none'; onAgain(); });
     this.bannerT = 0;
     this.t = 1;
@@ -47,6 +49,7 @@ export class Hud {
     for (const e of [this.el.res, this.el.build]) e.style.display = on ? '' : 'none';
   }
   showStart() { this.el.start.style.display = 'flex'; }
+  startNow() { this.el.start.style.display = 'none'; this.onStart(); }
 
   banner(text, color = '#fff', secs = 3) {
     const b = this.el.banner;

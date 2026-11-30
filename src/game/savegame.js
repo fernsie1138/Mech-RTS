@@ -31,8 +31,8 @@ export async function captureSave(G) {
     hf: { h: pristine.h, verts: V, size: hf.size, cells: hf.cells, bedrock: hf.bedrock },
     surface: { base: pristine.base, features: pristine.features },
   });
-  const [height, base, features, damage, scorch] = await Promise.all([
-    encodeHeights(hf.h, V), encodeBytes(surface.base), encodeBytes(surface.features), encodeF32(surface.damage), encodeF32(surface.scorch),
+  const [height, base, features, damage, scorch, char] = await Promise.all([
+    encodeHeights(hf.h, V), encodeBytes(surface.base), encodeBytes(surface.features), encodeF32(surface.damage), encodeF32(surface.scorch), encodeF32(surface.char),
   ]);
   const B = view.buildings;
   const ids = new Map();          // unit / structure object -> its id in the save
@@ -44,7 +44,7 @@ export async function captureSave(G) {
     kind: SAVE_KIND, saveVersion: SAVE_VERSION, gameVersion: G.version, savedAt: new Date().toISOString(),
     mapId: G.mapId, mapName: map.name, sandbox: G.sandbox, fog: G.fog.on, time: r3(state.time),
     pristine: pristineMap,
-    ground: { height, base, features, damage, scorch },
+    ground: { height, base, features, damage, scorch, char },
     trees: view.forest.trees.map(t => [r2(t.x), r2(t.z), r2(t.s), t.t, t.state, r3(t.dir || 0), r2(t.burn || 0), t.charred ? 1 : 0, t.short ? 1 : 0]),
     buildings: {
       defs: B.list.map(b => ({ ...b.def, y: r3(b.y) })),
@@ -110,6 +110,8 @@ export async function applySave(G, save) {
   ]);
   hf.h.set(h);
   surface.base.set(base); surface.features.set(features); surface.damage.set(damage); surface.scorch.set(scorch);
+  surface.char.fill(0);
+  if (g.char) surface.char.set(await decodeF32(g.char, N, 'ash'));           // (saves before v37 have none)
   view.terrain.rebuildAll();
   view.rebuildWater();
   // Trees as they were (standing, fallen, burning, gone).

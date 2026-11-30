@@ -14,11 +14,13 @@ import {
   snapshot, restore, reloadFresh, clearFreshReload, TEST_KEY, AUTOSAVE_KEY,
 } from '../src/maps/loader.js';
 import { DebugOverlay } from '../src/ui/debug.js';
+import { saveToLibrary, loadFromLibrary } from '../src/maps/library.js';
+import { deserializeMap } from '../src/maps/format.js';
 import { initMobileMode } from '../src/ui/mobile.js';
 import { applyBrush } from './tools/terrain.js';
 import { placeMarker } from './tools/markers.js';
 import { riverStamp, roadStamp, forestStamp, treeStamp, eraseStamp } from './tools/features.js';
-import { blueprint, flattenFootprint, fitBridge, fillLots } from '../src/world/buildings.js';
+import { blueprint, flattenFootprint, fitBridge, fillLots, BUILDING_NAMES } from '../src/world/buildings.js';
 import { History, copyRect, pasteRect } from './history.js';
 
 const $ = id => document.getElementById(id);
@@ -31,7 +33,8 @@ if (htmlBuild && htmlBuild !== VERSION) { verEl.textContent = `${VERSION} (page 
 const params = new URLSearchParams(location.search);
 let map;
 try {
-  if (params.get('map') && /^[\w-]+$/.test(params.get('map'))) map = await loadMapUrl(`maps/${params.get('map')}.json`);
+  if (params.get('saved')) map = await deserializeMap(await loadFromLibrary(params.get('saved')));     // a map saved to the game
+  else if (params.get('map') && /^[\w-]+$/.test(params.get('map'))) map = await loadMapUrl(`maps/${params.get('map')}.json`);
   else map = (await loadMapStorage(AUTOSAVE_KEY)) || await loadMapUrl('maps/sample.json');
 } catch (e) {
   if (reloadFresh(e)) { $('loading').textContent = 'Updating to the latest version…'; await new Promise(() => {}); }
@@ -72,7 +75,8 @@ const history = new History();
 const HEIGHT_TOOLS = new Set(['raise', 'lower', 'flatten', 'smooth']);
 const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase']);
 const BRUSH_TOOLS = new Set([...HEIGHT_TOOLS, ...FEATURE_TOOLS]);
-const BUILD_TOOLS = new Set(['house', 'factory', 'bunker', 'wall', 'bridge']);
+const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'factory', 'bunker', 'wall', 'bridge',
+  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']);
 const NO_SIZE = new Set(['tree', ...BUILD_TOOLS]);
 const HINTS = {
   raise: 'Drag one finger to raise ground · two fingers to move the view',
@@ -92,6 +96,8 @@ const HINTS = {
   bunker: 'Tap to place a bunker · tap a building to select it',
   wall: 'Tap to place a wall section · tap a building to select it',
   bridge: 'Tap on a river to bridge it (fits itself) · tap a building to select it',
+  ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']
+    .map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
   arrow: 'Tap a building, bridge, wall or tree to select it, then drag it to move it or Delete it',
   treeSel: 'Tree selected: drag it to move it · Delete removes it',
@@ -325,7 +331,7 @@ outline.renderOrder = 21; outline.frustumCulled = false; outline.visible = false
 view.scene.add(outline);
 
 const deg = r => ((Math.round(r * 180 / Math.PI) % 360) + 360) % 360;
-const NAMES = { house: 'House', factory: 'Factory', bunker: 'Bunker', wall: 'Wall', bridge: 'Bridge' };
+const NAMES = BUILDING_NAMES;
 function select(i) {
   selected = i;
   const d = map.buildings?.[i];
@@ -619,8 +625,16 @@ $('fileMap').addEventListener('change', async e => {
   try { replaceMap(await loadMapFile(f), `Opened ${f.name}`); } catch (err) { alert(err.message); }
 });
 
-// Save: download the map file.
-$('btnSave').addEventListener('pointerup', async () => {
+// Save: to the game (this browser's map library, listed under New Game) or as a file.
+$('btnSave').addEventListener('pointerup', () => { $('saveMsg').textContent = ''; openDialog('dlgSave'); });
+$('btnSaveGame').addEventListener('pointerup', async () => {
+  try {
+    const r = await saveToLibrary(await serializeMap(map), map.name);
+    $('saveMsg').textContent = `Saved "${map.name}" to the game${r.replaced ? ' (replacing the earlier copy)' : ''}. Pick it under New Game.`;
+    status(`Saved "${map.name}" to the game`);
+  } catch (e) { $('saveMsg').textContent = `Could not save: ${e.message}`; }
+});
+$('btnDownload').addEventListener('pointerup', async () => {
   const json = await serializeMap(map);
   const slug = (map.name || 'map').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'map';
   downloadJSON(json, `${slug}.json`);
