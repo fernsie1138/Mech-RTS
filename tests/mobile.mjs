@@ -81,7 +81,7 @@ for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['port
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(200);
     const sel = await page.evaluate(() => [...window.__game.selected].map(u => u.id));
-    check(sel.length === 1 && sel[0] === p.id, 'a tap a finger-width beside a Scout selects it');
+    check(sel.length === 1 && sel[0] === p.id, `a tap a finger-width beside a Scout selects it (${await page.evaluate(() => [...window.__game.selected].map(u => u.type).join(',') || 'nothing')})`);
     // Toggle off: remembered after a reload.
     await page.tap('#btnMobile');
     check(!(await page.evaluate(() => document.body.classList.contains('mobile'))), 'the Mobile button turns it off');
