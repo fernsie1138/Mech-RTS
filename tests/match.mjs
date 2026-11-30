@@ -106,11 +106,11 @@ const hqTap = await g(() => {
   const G = window.__game, H = G.units.structures[1];
   G.rts.target.set(H.x, 0, H.z + 20); G.rts.distance = 80; G.rts.update(0); G.render();
   G.commander.setSelection(G.commander.mine());
-  const v = new G.THREE.Vector3(H.x, H.y + 6, H.z).project(G.camera);
+  const v = new G.THREE.Vector3(H.x, H.y + 3, H.z).project(G.camera);
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
 });
 await tap(hqTap.x, hqTap.y);
-check(await g(() => window.__game.units.list.filter(u => u.team === 0).every(u => u.order === 'attack' && u.attackTarget?.isHQ)), 'tapping the enemy HQ orders the selected mechs to attack it');
+check(await g(() => window.__game.units.list.filter(u => u.team === 0 && !u.t.unarmed).every(u => u.order === 'attack' && u.attackTarget?.isHQ)), 'tapping the enemy HQ orders the selected mechs to attack it (Builders are unarmed)');
 await page.screenshot({ path: join(out, 'match-hq.png') });
 
 // ---------- a stretch of real play: the AI builds, attacks, and the map wears down ----------
@@ -145,7 +145,7 @@ await page.screenshot({ path: join(out, 'match-victory.png') });
 // ---------- play again, then a defeat ----------
 await page.tap('#btnAgain');
 const again = await g(() => { const G = window.__game; return { over: G.match.over, hqs: G.units.structures.map(h => h.alive), n: G.units.list.length, t: G.match.time }; });
-check(!(await visible('#endScreen')) && again.over === null && again.hqs.every(Boolean) && again.n === 6 && again.t === 0, 'Play again starts a fresh match (both HQs back, a squad each)');
+check(!(await visible('#endScreen')) && again.over === null && again.hqs.every(Boolean) && again.n === 8 && again.t === 0, `Play again starts a fresh match (both HQs back, a squad and a Builder each: ${again.n})`);
 const lose = await g(() => { const G = window.__game, H = G.units.structures[0]; H.hp = 1; G.damage.hitUnit(H, 10); G.step(4); return G.match.over; });
 await page.waitForTimeout(400);
 check(lose?.winner === 1 && (await page.textContent('#endTitle')) === 'DEFEAT', 'losing your HQ ends the match in defeat');
