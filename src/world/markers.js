@@ -3,6 +3,7 @@
 // the side that controls them (setHQ / setCapture).
 import * as THREE from 'three';
 import { MODELS, modelGeometries } from '../units/modelview.js';
+import { buildHQ } from './hqview.js';
 
 const HQ_TEAM = [0x3d7be0, 0xd0453a];
 
@@ -60,19 +61,14 @@ export class MarkerView {
     const u = g.userData;
     if (u.filled) return;
     u.filled = true;
-    for (const { key, geo, color } of this.hqParts) {
-      const c = color === 'team' ? u.color : color;
-      const m = new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-      const o = new THREE.Mesh(geo, m);
-      o.castShadow = o.receiveShadow = true;
-      g.add(o);
-      u.mats.push(m); u.colors.push(new THREE.Color(c)); u.parts[key] = o;
-    }
+    // Painted as a sci-fi command post (world/hqview.js).
+    u.hq = buildHQ(g, this.hqParts, u.color);
+    u.parts = u.hq.meshes;
     if (u.dead) { u.dead = false; this._ruin(u, true); }
   }
   _ruin(u, dead) {
     u.dead = dead;
-    u.mats.forEach((m, k) => m.color.copy(u.colors[k]).multiplyScalar(dead ? 0.18 : 1));
+    u.hq.setRuined(dead);
     const main = u.parts.main, mast = u.parts.mast;
     if (main) { main.scale.y = dead ? 0.55 : 1; main.rotation.z = dead ? 0.06 : 0; }
     if (mast) mast.visible = !dead;
@@ -118,6 +114,7 @@ export class MarkerView {
     this.time += dt;
     for (const it of this.items) {
       it.obj.position.y = heightAt(it.p.x, it.p.z);
+      it.obj.userData.hq?.tick(this.time);
       if (it.obj.userData.flag) it.obj.userData.flag.rotation.y = Math.sin(this.time * 2 + (it.index || 0)) * 0.25;
     }
   }

@@ -1,5 +1,12 @@
 # Changelog
 
+## v41 — The HQ painted as a military command post
+- The HQ model is painted to look like a sci-fi military base (`world/hqview.js`):
+  - **Main building:** olive armour plates with seams and rivets; a ribbed blast door with a hazard-striped frame and a lamp above, in the front recess; a row of slit windows on the upper storey, some lit; a team-coloured band with white chevrons below the roof; grime and streaks; "HQ" stencilled on the roof, with roof units.
+  - **Pad:** concrete slabs with joints and oil stains, hazard stripes on its raised edges, a landing circle with an H and a yellow guide line.
+  - **The rest:** pipes from the fuel tanks into the building. The tanks have hoops, a team band and rust. The mast has red and white bands and a blinking red light; the landing lights pulse amber; the crate has a team stripe.
+  - A destroyed HQ is burnt dark, with no lights.
+
 ## v40 — Mech Lab and Barracks farther out
 - A Mech Lab or Barracks can now go anywhere within **100** of your HQ (was 20). The yellow ring shown while you place one has grown to match. The enemy AI still builds its own close to its HQ.
 
