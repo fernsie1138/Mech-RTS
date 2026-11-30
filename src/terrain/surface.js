@@ -229,6 +229,7 @@ export class Surface {
     return out;
   }
 
+  // out[3]: how much of it is plain grass (0..1), where the terrain draws the grass photo tiles (chunks.js) instead.
   colorAt(i, j, slope, height, out) {
     const k = this.hf.index(i, j);
     const n = hash(i, j);
@@ -237,6 +238,7 @@ export class Surface {
     // The ground itself (under a road: grass; a biome starts as grass and is blended in below).
     let c = BASE_COL[base === SURFACE.ROAD || biome ? SURFACE.GRASS : base];
     let r = c[0], g = c[1], b = c[2];
+    let gw = base === SURFACE.GRASS || base === SURFACE.ROAD || biome ? 1 : 0;     // grass left showing
     if (base === SURFACE.GRASS || base === SURFACE.ROAD || biome) {
       const t = hash(i >> 3, j >> 3) * 0.6 + n * 0.4;       // patchy light/dark grass
       r += (COL.grass2[0] - r) * t; g += (COL.grass2[1] - g) * t; b += (COL.grass2[2] - b) * t;
@@ -255,6 +257,7 @@ export class Surface {
         // Sharpen the fade a little (a ragged edge rather than a wide smear).
         const e = Math.min(1, Math.max(0, (tw - 0.25 + (n - 0.5) * 0.25) / 0.5)), s = e * e * (3 - 2 * e);
         r += (br / tw - r) * s; g += (bg / tw - g) * s; b += (bb / tw - b) * s;
+        gw *= 1 - s;
       }
     }
     // Roads blend into the land at their edges: a ragged fade over a unit or so, with a dusty verge.
@@ -264,10 +267,11 @@ export class Surface {
       r += (COL.dirt[0] - r) * verge; g += (COL.dirt[1] - g) * verge; b += (COL.dirt[2] - b) * verge;
       const x = Math.min(1, Math.max(0, (rw - 0.3 + (n - 0.5) * 0.3) / 0.45)), t = x * x * (3 - 2 * x);
       r += (COL.road[0] - r) * t; g += (COL.road[1] - g) * t; b += (COL.road[2] - b) * t;
+      gw *= (1 - verge) * (1 - t);
     }
     const f = this.features[k];
     if (f) {
-      const blend = (c, t) => { r += (c[0] - r) * t; g += (c[1] - g) * t; b += (c[2] - b) * t; };
+      const blend = (c, t) => { r += (c[0] - r) * t; g += (c[1] - g) * t; b += (c[2] - b) * t; gw *= 1 - t; };
       if (f & FEATURE.FOREST) blend(COL.forest, 0.75);
       else if (f & FEATURE.TREES) blend(COL.forest, 0.4);
       if (f & FEATURE.BUILDING) blend(COL.lot, 0.6);
@@ -279,18 +283,20 @@ export class Surface {
       const t = 0.5 + 0.5 * Math.sin(height * 2.3 + hash(i >> 2, j >> 2) * 2);
       const cr = COL.rock[0] + (COL.rock2[0] - COL.rock[0]) * t * 0.7, cg = COL.rock[1] + (COL.rock2[1] - COL.rock[1]) * t * 0.7, cb = COL.rock[2] + (COL.rock2[2] - COL.rock[2]) * t * 0.7;
       r += (cr - r) * 0.95; g += (cg - g) * 0.95; b += (cb - b) * 0.95;
+      gw = 0;
     } else {
       const st = Math.min(1, Math.max(0, (slope - 0.45) / 0.4)) * 0.55;
-      if (st > 0) { r += (COL.steep[0] - r) * st; g += (COL.steep[1] - g) * st; b += (COL.steep[2] - b) * st; }
+      if (st > 0) { r += (COL.steep[0] - r) * st; g += (COL.steep[1] - g) * st; b += (COL.steep[2] - b) * st; gw *= 1 - st; }
     }
     const snow = Math.min(1, Math.max(0, (height - 24) / 4)) * (this.cliff[k] ? 0.3 : 1);
-    if (snow > 0) { r += (COL.snow[0] - r) * snow; g += (COL.snow[1] - g) * snow; b += (COL.snow[2] - b) * snow; }
+    if (snow > 0) { r += (COL.snow[0] - r) * snow; g += (COL.snow[1] - g) * snow; b += (COL.snow[2] - b) * snow; gw *= 1 - snow; }
 
     // Wear: toward dirt, then torn earth.
     const d = this.damage[k];
     if (d > 0) {
       const t1 = Math.min(1, d);
       r += (COL.dirt[0] - r) * t1; g += (COL.dirt[1] - g) * t1; b += (COL.dirt[2] - b) * t1;
+      gw *= 1 - t1;
       if (d > 1) {
         const t2 = Math.min(1, (d - 1) / 2);
         r += (COL.torn[0] - r) * t2; g += (COL.torn[1] - g) * t2; b += (COL.torn[2] - b) * t2;
@@ -300,14 +306,16 @@ export class Surface {
     if (a > 0) {
       const t = Math.min(1, a) * 0.9;
       r += (COL.ash[0] - r) * t; g += (COL.ash[1] - g) * t; b += (COL.ash[2] - b) * t;
+      gw *= 1 - t;
     }
     const s = this.scorch[k];
     if (s > 0) {
       const t = s * 0.8;
       r += (COL.scorch[0] - r) * t; g += (COL.scorch[1] - g) * t; b += (COL.scorch[2] - b) * t;
+      gw *= 1 - t;
     }
     const v = 0.93 + n * 0.14;                                // per-sample brightness noise
-    out[0] = r * v; out[1] = g * v; out[2] = b * v;
+    out[0] = r * v; out[1] = g * v; out[2] = b * v; out[3] = gw;
     return out;
   }
 }

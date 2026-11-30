@@ -2,7 +2,60 @@
 // Changes to the heightfield or surface mark chunks dirty; update() rebuilds at most a few per frame.
 // Rebuilds write into the existing vertex buffers (no new geometry), and normals come from the
 // global heightfield, so chunk seams stay invisible.
+// Grass is drawn from photo tiles (assets/grass.jpg: ten 256 x 256 tiles from David's sheet, tools/make-grass.mjs):
+// each vertex says how much plain grass shows there (aGrass, from Surface.colorAt), and the shader lays the tiles
+// over the ground in GRASS.cell-unit cells, a random tile per cell. Four grids of cells offset by half a cell are
+// blended, each tile fading out toward its cell's edges, so tiles blend into each other with no visible seams.
 import * as THREE from 'three';
+
+export const GRASS = { url: 'assets/grass.jpg', cell: 10, tiles: 10, cols: 4, rows: 3, sharp: 3.0, tint: 0.92 };
+
+// The grass tiles (loaded once; drawn once they arrive).
+const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 } };
+function loadGrass() {
+  if (grassUniforms.grassMap.value || typeof document === 'undefined') return;
+  const t = new THREE.TextureLoader().load(GRASS.url, () => { grassUniforms.grassOn.value = 1; });
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  grassUniforms.grassMap.value = t;
+}
+
+// The grass shader: patched into the terrain material before anything else (decals and fog draw over it).
+// everywhere: the whole surface is grass (the ground beyond the map edge), with no per-vertex weights.
+export function patchGrass(material, everywhere = false) {
+  loadGrass();
+  const G = GRASS;
+  material.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, grassUniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${everywhere ? '' : 'attribute float aGrass;'} varying float vGrass; varying vec2 vGrassXZ;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvGrass = ${everywhere ? '1.0' : 'aGrass'}; vGrassXZ = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D grassMap; uniform float grassOn; varying float vGrass; varying vec2 vGrassXZ;
+        vec3 grassTiles(vec2 p) {
+          vec2 q = p / ${G.cell.toFixed(1)}, dx = dFdx(q), dy = dFdy(q), sc = vec2(${(0.96 / G.cols).toFixed(5)}, ${(0.96 / G.rows).toFixed(5)});
+          vec3 acc = vec3(0.0); float ws = 0.0;
+          for (int L = 0; L < 4; L++) {
+            vec2 off = vec2(float(L - (L / 2) * 2), float(L / 2)) * 0.5;
+            vec2 qq = q + off, cell = floor(qq), f = qq - cell;
+            vec2 tri = 1.0 - abs(f * 2.0 - 1.0);                      // 1 in the middle of the cell, 0 at its edges
+            float w = tri.x * tri.y; w = w * w * w;                       // (sharpened: mostly one tile, blended edges)
+            if (w < 0.003) continue;                                    // (most places need only one or two tiles)
+            float t = floor(fract(sin(dot(cell + off * 13.0, vec2(127.1, 311.7))) * 43758.5453) * ${G.tiles.toFixed(1)});
+            vec2 tile = vec2(mod(t, ${G.cols.toFixed(1)}), floor(t / ${G.cols.toFixed(1)}));
+            vec2 uv = vec2((tile.x + 0.02 + f.x * 0.96) / ${G.cols.toFixed(1)}, 1.0 - (tile.y + 0.02 + f.y * 0.96) / ${G.rows.toFixed(1)});
+            acc += textureGrad(grassMap, uv, dx * sc * vec2(1.0, -1.0), dy * sc * vec2(1.0, -1.0)).rgb * w;
+            ws += w;
+          }
+          return acc / ws;
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (grassOn > 0.5 && vGrass > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, grassTiles(vGrassXZ) * ${G.tint.toFixed(2)}, vGrass);`);
+  };
+  material.customProgramCacheKey = () => everywhere ? 'grass-all' : 'grass';
+}
+
 
 export class TerrainMesh {
   constructor(hf, surface, { chunkCells, maxRebuildsPerFrame }) {
@@ -14,6 +67,7 @@ export class TerrainMesh {
     this.group = new THREE.Group();
     this.group.name = 'terrain';
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    patchGrass(this.material);
     this.chunks = [];
     this.dirty = new Set();
     this.rebuildCount = 0;                             // total rebuilds (for tests)
@@ -24,6 +78,9 @@ export class TerrainMesh {
     surface.onChange(mark);
     this.rebuildAll();
   }
+
+  // The grass photo tiles have loaded (and are drawn).
+  get grassReady() { return grassUniforms.grassOn.value === 1; }
 
   _makeChunk(cx, cz) {
     const C = this.chunkCells, hf = this.hf;
@@ -45,6 +102,7 @@ export class TerrainMesh {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aGrass', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
     geo.setIndex(w * d > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
     geo.boundingBox = new THREE.Box3();
     geo.boundingSphere = new THREE.Sphere();
@@ -133,7 +191,8 @@ export class TerrainMesh {
   _rebuild(c) {
     const hf = this.hf, sf = this.surface, H = hf.h, V = hf.verts, e2 = 2 * hf.spacing;
     const pos = c.geo.attributes.position.array, nrm = c.geo.attributes.normal.array, col = c.geo.attributes.color.array;
-    const rgb = [0, 0, 0];
+    const grass = c.geo.attributes.aGrass.array;
+    const rgb = [0, 0, 0, 0];
     let minY = Infinity, maxY = -Infinity;
     for (let j = 0; j < c.d; j++) {
       const gj = c.j0 + j;
@@ -154,7 +213,11 @@ export class TerrainMesh {
         nrm[k] = nx / l; nrm[k + 1] = ny / l; nrm[k + 2] = nz / l;
         const slope = Math.hypot(dx, dz) / e2;
         sf.colorAt(gi, gj, slope, y, rgb);
-        if (this.overlay) this.overlay(gi, gj, rgb);      // debug tint (e.g. the nav grid)
+        grass[j * c.w + i] = rgb[3];
+        if (this.overlay) {                                // debug tint (e.g. the nav grid): no grass photo where tinted
+          const r0 = rgb[0]; this.overlay(gi, gj, rgb);
+          if (rgb[0] !== r0) grass[j * c.w + i] = 0;
+        }
         // Palette is authored in sRGB; vertex colours are linear in three.js.
         col[k] = rgb[0] ** 2.2; col[k + 1] = rgb[1] ** 2.2; col[k + 2] = rgb[2] ** 2.2;
       }
@@ -163,6 +226,7 @@ export class TerrainMesh {
     g.attributes.position.needsUpdate = true;
     g.attributes.normal.needsUpdate = true;
     g.attributes.color.needsUpdate = true;
+    g.attributes.aGrass.needsUpdate = true;
     g.boundingBox.min.set(hf.wx(c.i0), minY, hf.wz(c.j0));
     g.boundingBox.max.set(hf.wx(c.i1), maxY, hf.wz(c.j1));
     g.boundingBox.getBoundingSphere(g.boundingSphere);

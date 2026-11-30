@@ -50,8 +50,9 @@ export class Decals {
         .replace('#include <project_vertex>', '#include <project_vertex>\nvDecalXZ = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D decalMap; uniform float decalSize; varying vec2 vDecalXZ;')
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          { vec4 dc = texture2D( decalMap, vDecalXZ / decalSize + 0.5 ); diffuseColor.rgb = mix( diffuseColor.rgb, dc.rgb, dc.a ); }`);
+        // (after the ground's own colour and the grass photo, so the pictures lie over the grass)
+        .replace('#include <alphamap_fragment>', `{ vec4 dc = texture2D( decalMap, vDecalXZ / decalSize + 0.5 ); diffuseColor.rgb = mix( diffuseColor.rgb, dc.rgb, dc.a ); }
+          #include <alphamap_fragment>`);
     };
     const prevKey = material.customProgramCacheKey;
     material.customProgramCacheKey = function () { return 'decal|' + (prevKey ? prevKey.call(this) : ''); };
