@@ -172,7 +172,7 @@ export const BUILD = {
   trench: { name: 'Trench', cost: 30,  work: 7,  len: 10, depth: 1.4, halfWidth: 1.7, bank: 0.7 },
   mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
   barracks: { name: 'Barracks', cost: 200, work: 15 },
-  nearHQ: 20,                // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
+  nearHQ: 100,               // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
   reach: 3,                  // a Builder works from this close to the site
   demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Builder-seconds)
   refund: 0.5,               // ... and gives back this much of its cost

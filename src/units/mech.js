@@ -310,8 +310,9 @@ export class MechView {
     if (preview) for (const p of preview) draw(p, p.ok ? SITE.ok : SITE.bad, true);
     // Placing a Mech Lab or Barracks: a ring of markers round the HQ shows how far from it it may go.
     const hq = preview?.length && (preview[0].kind === 'mechlab' || preview[0].kind === 'barracks') && construction?.units?.structures.find(h => h.isHQ && h.team === 0 && h.alive);
-    if (hq) for (let k = 0; k < 40; k++) {
-      const a = k / 40 * Math.PI * 2, px = hq.x + Math.sin(a) * BUILD.nearHQ, pz = hq.z + Math.cos(a) * BUILD.nearHQ;
+    const marks = Math.round(2 * Math.PI * BUILD.nearHQ / 4);              // a marker every 4 units round
+    if (hq) for (let k = 0; k < marks; k++) {
+      const a = k / marks * Math.PI * 2, px = hq.x + Math.sin(a) * BUILD.nearHQ, pz = hq.z + Math.cos(a) * BUILD.nearHQ;
       box(px, hf(px, pz) + 0.15, pz, -a, 1.4, 0.3, 0.3, SITE.plan);
     }
     return n;

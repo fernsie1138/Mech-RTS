@@ -1,5 +1,8 @@
 # Changelog
 
+## v40 — Mech Lab and Barracks farther out
+- A Mech Lab or Barracks can now go anywhere within **100** of your HQ (was 20). The yellow ring shown while you place one has grown to match. The enemy AI still builds its own close to its HQ.
+
 ## v39 — Mech Lab, Barracks, new HQ and walls
 - **The HQ** is David's model: the main building on a big pad that spreads out in front of it, toward the middle of the map. In a match the ground under the pad is levelled. The HQ still fires its gun.
 - **Only Builders come from the HQ now.** Each side starts with a Builder as well as its squad. A Builder can put up:
