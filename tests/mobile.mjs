@@ -77,10 +77,9 @@ for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['port
     const cdp = await ctx.newCDPSession(page);
     const p = await page.evaluate(() => {
       const G = window.__game, u = G.units.list.find(u => u.team === 0 && u.type === 'scout'); G.commander.setSelection([]); G.render();
-      // A finger-width off it, on the side away from its nearest neighbour on screen.
-      const q = G.commander.screen(u), o = G.units.list.filter(v => v !== u && v.alive).map(v => G.commander.screen(v)).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0];
-      const side = o && o.x > q.x ? -1 : 1;
-      return { x: q.x + 18 * side, y: q.y + 6, id: u.id };
+      // A finger-width off it, below its feet (other units stand in a row beside it).
+      const q = G.commander.screen(u);
+      return { x: q.x + 4, y: q.y + 16, id: u.id };
     });
     await page.evaluate(() => { window.__game.config.CAMERA.tapMaxTime = 1e5; });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 0, radiusX: 1, radiusY: 1, force: 1 }] });
