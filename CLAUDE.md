@@ -58,6 +58,7 @@ src/
     forest.js         tree data, placement, damage states, fire (no three.js)
     trees.js          instanced tree rendering
     markers.js        HQ (David's model, assets/hq.gltf) and capture-point markers
+    hqview.js         the HQ's paint (shader: armour, windows, door, markings, pad) and extra parts (pipes, roof units)
     buildings.js      modular destructible buildings, bridges and rubble (no three.js)
     buildingview.js   instanced building rendering (blast marks, holes and framework in its shader)
     shapes.js         unit shapes for building pieces and the HQ (sloped panel, roof slab, buttress, ...)

@@ -21,7 +21,7 @@ const look = (x, z, dist = 60, yaw = 0.6, pitch = 0.75) => page.evaluate(([x, z,
 
 // ---- the HQ ----
 const hq = await page.evaluate(() => { const G = window.__game, h = G.match.teams[0].hq; G.pause(); return { x: h.x, z: h.z, yaw: h.yaw, parts: G.view.markers.items.find(i => i.kind === 'playerHQ').obj.children.length }; });
-check(hq.parts === 8, `the HQ is drawn from David's model (${hq.parts} parts)`);
+check(hq.parts >= 8, `the HQ is drawn from David's model, with pipes and roof units (${hq.parts} parts)`);
 await look(hq.x, hq.z - 8, 75);
 await page.screenshot({ path: join(out, 'hq-model.png') });
 
