@@ -1,0 +1,71 @@
+// "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
+// opens, so it stays right when stats change (Dev -> Stats changes included).
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD } from '../config.js';
+
+const pct = v => `${Math.round(v * 100)}%`;
+const num = v => (Math.round(v * 100) / 100).toString();
+
+export function helpHTML() {
+  const C = COMBAT, acc = [...new Set([...UNIT_KEYS.map(k => UNIT_TYPES[k]), TURRET_TYPE, HQ_TYPE].filter(t => !t.unarmed).map(t => t.accuracy))];
+  const heavy = UNIT_TYPES.assault, light = UNIT_TYPES.scout;
+  const rows = [...UNIT_KEYS.map(k => UNIT_TYPES[k]), TURRET_TYPE, HQ_TYPE]
+    .map(t => `<tr><td>${t.name}</td><td>${t.sight}</td><td>${t.detect ?? 100}%</td></tr>`).join('');
+  const lightTrench = Math.max(C.minDetect, light.detect / 100 * C.trenchDetect);
+  return `
+  <h2>How combat works</h2>
+  <p class="sub">The numbers here are the game's current settings.</p>
+
+  <h3>Status icons</h3>
+  <p class="icons"><span class="ic g">D</span> Defend &nbsp; <span class="ic g">C</span><span class="ic y">C</span> in cover &nbsp; <span class="ic g">H</span><span class="ic y">H</span> high ground</p>
+  <p>Shown above a unit's health bar. <b>Green</b> is good, <b>yellow</b> moderate. C is green in a trench or deep forest (cover ${num(C.goodCover)} or more), yellow on rubble, by a wall or in thin forest. H is yellow ${C.someHigh}+ units higher than the enemy it's fighting, green ${C.goodHigh}+.</p>
+
+  <h3>Being hit by direct fire</h3>
+  <p>Light, Medium and Heavy Mechs, turrets and the HQ fire direct shots that hit or miss:</p>
+  <p class="formula">hit chance = accuracy &times; (1 &minus; cover) + high ground, then &times; ${num(C.defendHit)} if the target is in Defend</p>
+  <ul>
+    <li><b>Accuracy:</b> ${acc.join(' / ')} (all units).</li>
+    <li><b>Cover</b> (only the best counts): trench ${num(C.trenchCover)}, deep forest up to ${num(C.forestCover)}, rubble ${num(C.rubbleCover)}, next to a standing wall or building ${num(C.rubbleCover)}.</li>
+    <li><b>High ground:</b> +${num(C.highGround)} for every 4 units above the target, up to +${num(2 * C.highGround)}; shooting uphill up to &minus;${num(C.highGround)}.</li>
+    <li>Never below 3% or above 98%.</li>
+  </ul>
+  <p class="eg">A Heavy Mech firing at a mech in a trench: ${pct(heavy.accuracy * (1 - C.trenchCover))}. In Defend too: ${pct(heavy.accuracy * (1 - C.trenchCover) * C.defendHit)}.</p>
+
+  <h3>Splash</h3>
+  <p>Assault Mech missiles, Artillery shells and cannon rounds also hurt everything near where they burst. Splash is &times; ${num(C.defendSplash)} in Defend, &times; ${num(C.trenchSplash)} in a trench (&times; ${num(C.defendSplash * C.trenchSplash)} both). Cover doesn't stop arcing fire (Assault Mech, Artillery): it lands where the target was, a little scattered, so moving dodges it.</p>
+
+  <h3>Defend</h3>
+  <p>Selected mechs crouch and hold their ground, still firing but not chasing. Hit &times; ${num(C.defendHit)}, splash &times; ${num(C.defendSplash)}; stacks with a trench. Any move or attack order stands them up.</p>
+
+  <h3>Trenches</h3>
+  <p>Dug by Builders, 10 units a section (⚡${BUILD.trench.cost}), about ${num(BUILD.trench.depth)} deep with a bank on the enemy's side. In a trench: cover ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}, and it stands lower behind the bank. Every mech can cross them.</p>
+
+  <h3>Sight and line of sight</h3>
+  <p>A unit sees enemies within its sight range, if nothing is in the way. Lines of sight run from its "eyes" (${pct(C.eyeHeight)} of its height): hills, walls and buildings block them, trees don't. Taller mechs see over more.</p>
+
+  <h3>Detection: how hard a unit is to spot</h3>
+  <p>An enemy spots a unit only within <b>its own sight &times; the unit's detection</b>, with a clear line of sight. In a trench detection is &times; ${num(C.trenchDetect)}, never below ${pct(C.minDetect)}. <b>Firing doubles it for ${C.fireReveal} s</b> (muzzle flash). Hold Fire keeps a unit hidden.</p>
+  <table class="grid"><tr><th></th><th>Sight</th><th>Detection</th></tr>${rows}</table>
+  <p class="eg">A Heavy Mech (sight ${heavy.sight}) spots a Light Mech (${light.detect}%) within ${num(heavy.sight * light.detect / 100)}; in a trench within ${num(heavy.sight * lightTrench)}; for ${C.fireReveal} s after it fires within ${num(heavy.sight * light.detect / 100 * 2)}.</p>
+
+  <h3>Spotting for each other</h3>
+  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Assault Mech, Artillery) only needs the target spotted. The Artillery's range (${UNIT_TYPES.artillery.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Builders are unarmed but spot too.</p>`;
+}
+
+export class HelpPage {
+  constructor() { this.el = null; }
+  open() {
+    if (!this.el) {
+      const el = this.el = document.createElement('div');
+      el.id = 'helpScreen';
+      el.className = 'screen';
+      el.innerHTML = '<div class="box panel help-page"><div class="scroll" id="helpBody"></div><div class="actions"><div class="btn go" id="helpClose">Close</div></div></div>';
+      document.body.appendChild(el);
+      for (const t of ['pointerdown', 'pointerup', 'touchstart', 'wheel']) el.addEventListener(t, e => e.stopPropagation());
+      el.querySelector('#helpClose').addEventListener('pointerup', () => this.close());
+    }
+    this.el.querySelector('#helpBody').innerHTML = helpHTML();
+    this.el.style.display = 'flex';
+  }
+  close() { if (this.el) this.el.style.display = 'none'; }
+  get isOpen() { return !!this.el && this.el.style.display === 'flex'; }
+}

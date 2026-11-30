@@ -1,5 +1,16 @@
 # Changelog
 
+## v33 — Status icons and a combat reference page
+- **Status icons above each unit's health bar:**
+  - **D:** in Defend (always green).
+  - **C:** in cover. Green for good cover (a trench or deep forest), yellow for moderate (rubble, next to a wall, thin forest).
+  - **H:** high-ground advantage over the enemy it's fighting or facing. Yellow when 2+ units higher, green when 6+.
+  - They're worked out a few times a second, not every frame, to save effort on the iPad.
+- **"How combat works" reference page** in the Pause menu. It covers hit chance, cover, high ground, splash, Defend, trenches, sight, line of sight, detection and spotting, and explains the icons.
+  - Its numbers come from the game's current settings each time it opens, so they stay right when stats change (Dev → Stats edits included).
+  - It scrolls, and fits on a phone.
+- Tests: new `tests/status.mjs` checks the D icon (Defend), C (yellow on rubble, green in a trench), H on a hill, and no icons in the open. It also checks the reference page: it opens from Pause, has the sections and current numbers, follows changed stats, closes back to Pause, and fits on a phone.
+
 ## v32 — Firing gives you away, Hold Fire, order markers
 - **Firing reveals the shooter.** When a unit fires, its detection doubles for 5 seconds (muzzle flash), so enemies may briefly spot it. A Light Mech (45%) that fires is seen as if it were 90% for those 5 s; a normal unit as if 200% (seen from twice as far).
 - **Hold Fire button** in the command bar, for the selected units. They keep their orders and still spot for others, but don't shoot or chase, so they stay hidden. Tap it again to lift it; an attack order on an enemy also lifts it. Saved games keep it.

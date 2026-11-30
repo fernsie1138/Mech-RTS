@@ -88,6 +88,23 @@ export class MechView {
     this.barBg.renderOrder = 100; this.barFg.renderOrder = 101;
     this.tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), MAX_TRACERS);
     for (const m of [this.rings, this.barBg, this.barFg, this.tracers]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
+    // Status icons over the health bar: D (Defend), C (in cover), H (high ground). Each a white letter on a dark
+    // tile, tinted per unit: green (good) or yellow (moderate).
+    this.icons = {};
+    for (const L of ['D', 'C', 'H']) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const k = cv.getContext('2d');
+      k.fillStyle = 'rgba(0,0,0,0.82)'; k.beginPath(); if (k.roundRect) k.roundRect(4, 4, 56, 56, 12); else k.rect(4, 4, 56, 56); k.fill();   // (roundRect: Safari 16+)
+      k.fillStyle = '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L, 32, 35);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.InstancedMesh(bar.clone(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }), MAX_UNITS);
+      m.material.userData.fogPatched = true;
+      m.renderOrder = 102; m.frustumCulled = false; m.count = 0;
+      m.setColorAt(0, new THREE.Color());
+      this.group.add(m);
+      this.icons[L] = m;
+    }
+    this._ic = { D: 0, C: 0, H: 0 };
     this._m = new THREE.Matrix4(); this._g = {}; this._t = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
     this._e = new THREE.Euler(); this._c = new THREE.Color(); this._y = new THREE.Vector3(0, 1, 0); this._x = new THREE.Vector3(1, 0, 0);
     for (const k of ['root', 'body', 'hip0', 'hip1', 'knee0', 'knee1', 'torso']) this._g[k] = new THREE.Matrix4();
@@ -170,6 +187,7 @@ export class MechView {
 
     // Selection rings and health bars (on every unit shown), facing the camera.
     let r = 0, b = 0;
+    const ic = this._ic; ic.D = ic.C = ic.H = 0;
     const camQ = camera.quaternion;
     for (const u of units.structures ? [...units.list, ...units.structures] : units.list) {
       if (!u.alive || !this.shown(u)) continue;
@@ -195,9 +213,24 @@ export class MechView {
         this.barFg.setMatrixAt(b, this._m);
         this.barFg.setColorAt(b, this._c.setHex(frac > 0.6 ? 0x3dff5a : frac > 0.3 ? 0xffe62e : 0xff2e2e));
         b++;
+        // Icons in a row just above the bar: D (Defend, always green), C (cover), H (high ground): green good, yellow moderate.
+        const list = [];
+        if (u.defend) list.push(['D', 2]);
+        if (u.coverLevel) list.push(['C', u.coverLevel]);
+        if (u.highLevel) list.push(['H', u.highLevel]);
+        const sz = 0.95 * k;
+        list.forEach(([L, lv], n) => {
+          if (ic[L] >= MAX_UNITS) return;
+          this._p.set((n - (list.length - 1) / 2) * sz * 1.12, 0.17 * k + sz * 0.62, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
+          this._m.compose(this._p, camQ, this._s.set(sz, sz, 1));
+          this.icons[L].setMatrixAt(ic[L], this._m);
+          this.icons[L].setColorAt(ic[L], this._c.setHex(lv >= 2 ? 0x3dff5a : 0xffe62e));
+          ic[L]++;
+        });
       }
     }
     this.rings.count = r; this.barBg.count = this.barFg.count = b;
+    for (const L of ['D', 'C', 'H']) { const m = this.icons[L]; m.count = ic[L]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     for (const m of [this.rings, this.barBg, this.barFg]) m.instanceMatrix.needsUpdate = true;
     if (this.barFg.instanceColor) this.barFg.instanceColor.needsUpdate = true;
 
