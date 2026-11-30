@@ -1,5 +1,5 @@
-// Mobile Mode: a compact UI for phones (smaller buttons, HUD, build buttons and minimap; see body.mobile in
-// index.html). Toggled with the "Mobile" button; the choice is remembered on this device. With no saved choice it
+// UI size. Every screen gets the compact layout (body.compact in index.html / editor.html). Mobile Mode, for phones,
+// makes everything smaller still (body.mobile, on top of it). Toggled with the "Mobile" button; the choice is remembered on this device. With no saved choice it
 // starts on when the screen is phone-sized. ?mobile=1 / ?mobile=0 in the URL forces it (tests use this).
 const KEY = 'mechrts.mobile';
 
@@ -15,6 +15,7 @@ export function initMobileMode(btn, onChange = () => {}) {
   const param = new URLSearchParams(location.search).get('mobile');
   let on = param === '1' ? true : param === '0' ? false : saved() ?? isPhoneSized();
   const apply = () => {
+    document.body.classList.add('compact');
     document.body.classList.toggle('mobile', on);
     btn.classList.toggle('on', on);
     onChange(on);

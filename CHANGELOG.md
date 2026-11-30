@@ -1,5 +1,18 @@
 # Changelog
 
+## v36 — Title screen, smaller UI, Target Ground, smoke, editor Arrow
+- **Title screen** when the game loads: New Game, Load Game, Map Editor, Instructions.
+  - Instructions shows the controls, with a link to "How combat works".
+- **UI size:** the compact layout that phones used is now the default everywhere (iPad included).
+  - **Mobile Mode** makes everything smaller still. It's still on by default on phone-sized screens.
+- **Target Ground:** select units, tap **Target Ground**, then a spot. They fire at that spot (walking into range first) until given another order.
+- **Artillery smoke:** with Artillery selected, tap **Smoke**, then a spot. The gun deploys and fires one smoke shell, then holds.
+  - The shell leaves a large white cloud (16 across, 7 tall) for 20–40 s.
+  - Nothing can see through the cloud or out of it: no spotting, no direct fire, and the fog of war stays dark behind it.
+  - Each gun can fire smoke once every 60 s; the button counts down. Clouds and cooldowns are saved with the game.
+- **Editor Arrow tool** (top of the tool list): tap a building, bridge, wall or tree to select it.
+  - Drag it with one finger to move it; Delete removes it. Every change can be undone.
+- Tests: new `tests/targeting.mjs` (title screen, Target Ground, smoke) and `tests/arrow.mjs` (editor Arrow).
 ## v35 — Infantry tuning
 - **Infantry detection 30%** (was 50).
   - The 40% floor on detection now only limits how far a trench can lower a unit's detection. It never raises a unit above its own value, so Infantry really are 30% (in a trench, 30% too).

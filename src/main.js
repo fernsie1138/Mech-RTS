@@ -30,6 +30,7 @@ import { Decals } from './world/decals.js';
 import { captureSave, applySave, checkSave, saveMap, saveFileName, stashSave, takeStash } from './game/savegame.js';
 import { downloadJSON } from './maps/loader.js';
 import { HelpPage } from './ui/help.js';
+import { Smoke } from './combat/smoke.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -102,7 +103,7 @@ if (map.markers.playerHQ) { rts.target.set(map.markers.playerHQ.x, heightAt(map.
 
 // ---------- effects and damage ----------
 const effects = new Effects(scene, (x, z) => hf.heightAt(x, z));
-const world = { hf, surface, get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; } };
+const world = { hf, surface, smoke: new Smoke(hf), get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; } };
 // Crater pictures baked into the ground, and in a match a limit on how deep craters can go.
 const decals = new Decals(renderer, `assets/craters.png?${VERSION}`, `assets/rubble.png?${VERSION}`);
 decals.patch(view.terrain.material);
@@ -174,6 +175,7 @@ function clearUnits() {
   for (const u of units.list) movers.remove(u.mover);
   units.list.length = 0; units.structures.length = 0; units.wrecks.length = 0; units.projectiles.list.length = 0; units.events.length = 0;
   world.blockers = [];
+  world.smoke.clear();
   selected.clear();
   construction.clear();
 }
@@ -261,6 +263,9 @@ function simStep(dt) {
     if ((p.trailT = (p.trailT ?? Math.random() * tr.every) - dt) <= 0) { p.trailT += tr.every; effects.shotTrail(p.x, p.y, p.z, p.kind); }
   }
   construction.step(dt);
+  // Smoke screens: keep each cloud thick with fresh puffs while it blocks sight, then let it thin away.
+  world.smoke.step(dt);
+  for (const c of world.smoke.list) if (world.smoke.blocking(c) && Math.random() < dt * 8) effects.smokeScreen(c.x, c.y, c.z, world.smoke.radius(c));
   if (fog.on) vision.update(dt);
   for (const e of construction.events) {
     if (e.type === 'work') { if (e.kind === 'trench') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + 0.8, e.z, 2); }
@@ -276,6 +281,7 @@ function simStep(dt) {
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
     else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); }
+    else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
@@ -344,6 +350,8 @@ function refreshCosts() {
 }
 function setPlacing(kind) {
   commander.setPlacing(kind);
+  document.getElementById('btnTarget')?.classList.remove('on');
+  document.getElementById('btnSmoke')?.classList.remove('on');
   document.getElementById('btnRepair')?.classList.remove('on');
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
@@ -382,6 +390,13 @@ commander.onPlaced = (r, kind) => {
   setPlacing(null);
   commander.onPending(null);
   if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : 'Tap one of your mechs to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
+  if (kind === 'ground') { hud.banner(r.sent.length ? `${r.sent.length > 1 ? r.sent.length + ' units' : r.sent[0].t.name} firing at the ground` : 'Tap the ground to fire at', '#ff9a7a', 1.5); return; }
+  if (kind === 'smoke') {
+    if (r.sent.length) hud.banner(`Smoke shell${r.sent.length > 1 ? 's' : ''} on the way`, '#e8eef2', 1.5);
+    else if (r.wait > 0) hud.banner(`Smoke ready in ${Math.ceil(r.wait)} s`, '#ffd25a', 1.8);
+    else hud.banner('Tap the ground to fire smoke at', '#ffd25a', 1.5);
+    return;
+  }
   if (kind === 'demolish') { hud.banner(r.demolish ? `Taking down the ${r.demolish.building ? 'wall' : 'turret'}` : 'Tap one of your turrets or walls to take it down', '#e8b02a', 1.5); return; }
   if (r.refused === 'poor' || r.refused === 'bv') hud.refused(r.refused);
   else if (r.refused === 'site' && !r.jobs.length) hud.banner("Can't build there", '#ffd25a', 1.8);
@@ -390,7 +405,7 @@ commander.onPlaced = (r, kind) => {
 function updateBuildPanel() {
   const any = commander.builders().length > 0;
   buildPanel.style.display = any ? 'flex' : 'none';
-  if (!any && commander.placing) setPlacing(null);
+  if (!any && commander.placing && (BUILD[commander.placing] || commander.placing === 'repair' || commander.placing === 'demolish')) setPlacing(null);
 }
 const weaponBtns = document.querySelectorAll('[data-weapon]');
 function selectWeapon(w) {
@@ -445,6 +460,28 @@ btnResupply.addEventListener('pointerup', () => {
   if (units.resupply(inf)) { hud.banner(inf.every(u => u.hp >= u.maxHp) ? 'Going back to the HQ (at full strength)' : 'Resupplying at the HQ', '#7cb8ff', 1.5); const h = units.supplyPoints(0)[0]; if (h) effects.orderMarker(h.x, h.y, h.z, 'move'); }
   else hud.banner('No HQ to resupply at', '#ffd25a', 1.8);
 });
+// Target Ground: tap a spot; the selected armed units fire at it. Smoke (Artillery): the same, with a smoke shell.
+const btnTarget = document.getElementById('btnTarget'), btnSmoke = document.getElementById('btnSmoke');
+for (const [btn, kind, hint] of [[btnTarget, 'ground', 'Tap the ground to fire at'], [btnSmoke, 'smoke', 'Tap where the smoke shell should land']]) {
+  btn.addEventListener('pointerup', () => {
+    selectWeapon('move');
+    const on = commander.placing !== kind;
+    setPlacing(null);
+    if (on) { commander.setPlacing(kind); btn.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = hint; }
+  });
+}
+function updateTargetBtns() {
+  btnTarget.style.display = selectedArmed().length ? '' : 'none';
+  const arts = selectedArtillery();
+  btnSmoke.style.display = arts.length ? '' : 'none';
+  if (arts.length) {
+    // The countdown until the first gun's smoke is ready.
+    const w = Math.min(...arts.map(u => u.smokeCool || 0)), txt = w > 0 ? `Smoke ${Math.ceil(w)}s` : 'Smoke';
+    if (btnSmoke.textContent !== txt) btnSmoke.textContent = txt;
+    btnSmoke.classList.toggle('wait', w > 0);
+  }
+  if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length)) setPlacing(null);
+}
 function updateResupplyBtn() { btnResupply.style.display = selectedInfantry().length ? '' : 'none'; }
 commander.onEnter = (ok, bi, inf) => {
   if (!ok) hud.banner("Infantry can't go in there", '#ffd25a', 1.6);
@@ -487,6 +524,12 @@ const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
 });
 const minimap = new Minimap(document.getElementById('minimap'), { world, rts, units, size: MAP_SIZE, getMatch: () => match, selected, fog: { vision, on: () => fog.on } });
 if (!sandbox && !resumeSave) hud.showStart();
+// Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
+document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = fromEditor ? 'editor.html' : `editor.html?map=${encodeURIComponent(mapParam)}`; });
+const titleMenu = document.getElementById('titleMenu'), instructions = document.getElementById('instructions');
+function showInstructions(on) { titleMenu.style.display = on ? 'none' : ''; instructions.style.display = on ? '' : 'none'; }
+document.getElementById('btnInstructions').addEventListener('pointerup', () => showInstructions(true));
+document.getElementById('btnInstrBack').addEventListener('pointerup', () => showInstructions(false));
 let patchT = Infinity;
 function updateFogView(dt) {
   if ((patchT += dt) > 1) { patchT = 0; fogView.patchScene(scene); }       // new materials (e.g. rebuilt buildings)
@@ -525,7 +568,7 @@ function setUserPause(on, msg = '') {
 document.getElementById('btnPause').addEventListener('pointerup', () => setUserPause(!userPaused));
 document.getElementById('btnResume').addEventListener('pointerup', () => setUserPause(false));
 const saveParts = {
-  version: VERSION, mapId: mapParam, sandbox, map, pristine, view, units, construction, decals, vision, fogView, rts, state, nav, selected, fog,
+  version: VERSION, mapId: mapParam, sandbox, map, pristine, view, units, world, construction, decals, vision, fogView, rts, state, nav, selected, fog,
   get match() { return match; }, get ai() { return ai; }, newMatch, clearUnits, setFog,
 };
 async function saveGame() {
@@ -541,6 +584,7 @@ document.getElementById('btnSaveGame').addEventListener('pointerup', saveGame);
 // How combat works: the reference page (from the Pause menu).
 const help = new HelpPage();
 document.getElementById('btnHelp').addEventListener('pointerup', () => help.open());
+document.getElementById('btnCombatHelp').addEventListener('pointerup', () => help.open());
 // Load: read the file, hand it to a fresh page load (?resume).
 async function loadGameFile(file, msgEl) {
   try {
@@ -584,6 +628,7 @@ function frame(now) {
   updateDefendBtn();
   updateDeployBtn();
   updateResupplyBtn();
+  updateTargetBtns();
   updateHoldFireBtn();
   view.render();
   debug.frame(dt);
@@ -610,7 +655,7 @@ window.__game = {
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
   nav, movers, units, mechView, commander, selected, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
-  vision, fogView, fog, setFog, statsEditor: stats, decals,
+  vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions,
   pause(on = true) { paused = on; },
   setUserPause, get userPaused() { return userPaused; }, help, saveGame, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.

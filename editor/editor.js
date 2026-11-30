@@ -93,6 +93,8 @@ const HINTS = {
   wall: 'Tap to place a wall section · tap a building to select it',
   bridge: 'Tap on a river to bridge it (fits itself) · tap a building to select it',
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
+  arrow: 'Tap a building, bridge, wall or tree to select it, then drag it to move it or Delete it',
+  treeSel: 'Tree selected: drag it to move it · Delete removes it',
 };
 
 function selectTool(t) {
@@ -100,9 +102,9 @@ function selectTool(t) {
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   $('hint').textContent = HINTS[t];
   document.getElementById('brush').style.visibility = BRUSH_TOOLS.has(t) && !NO_SIZE.has(t) ? 'visible' : 'hidden';
-  document.getElementById('bpanel').style.display = BUILD_TOOLS.has(t) ? 'flex' : 'none';
-  document.body.classList.toggle('bpanel-on', BUILD_TOOLS.has(t));
-  if (!BUILD_TOOLS.has(t)) select(-1);
+  if (!BUILD_TOOLS.has(t) && t !== 'arrow') select(-1);
+  selectTree(-1);
+  updatePanel();
   if (!BRUSH_TOOLS.has(t)) cursor.visible = false;
 }
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('pointerup', () => selectTool(b.dataset.tool)));
@@ -136,6 +138,7 @@ function applyEntry(e, which) {
     pasteRect(map.surface.features, V, r, e[which].features);
     map.trees = e[which].trees;
     view.reloadTrees();
+    selectTree(-1);
     if (e[which].buildings) { map.buildings = e[which].buildings.map(b => ({ ...b })); select(-1); }
     view.reloadBuildings();
     map.hf.changed(r.i0, r.j0, r.i1, r.j1);
@@ -202,6 +205,7 @@ function groundAt(cx, cy) { return view.pickGround(cx, cy); }
 rts.onStrokeStart = (cx, cy) => {
   const p = groundAt(cx, cy);
   if (!p) return;
+  if (state.tool === 'arrow') { arrowPress(cx, cy, p); return; }
   if (BUILD_TOOLS.has(state.tool)) {
     // A one-finger drag that starts on the selected building moves it.
     if (selected >= 0 && view.buildings.at(p.x, p.z) === selected) {
@@ -238,10 +242,11 @@ function stamp(s, x, z, dt) {
 }
 rts.onStrokeMove = (cx, cy) => {
   if (state.drag) { dragBuilding(cx, cy); return; }
+  if (state.treeDrag) { dragTree(cx, cy); return; }
   if (!state.stroke) return;
   state.stroke.cx = cx; state.stroke.cy = cy;
 };
-rts.onStrokeEnd = () => { if (state.drag) endDrag(); else endStroke(); };
+rts.onStrokeEnd = () => { if (state.drag) endDrag(); else if (state.treeDrag) endTreeDrag(); else endStroke(); };
 
 function unionRect(a, b) {
   if (!b) return a;
@@ -295,7 +300,8 @@ function commitStroke(s) {
 // A tap: one dab of brush, or place a marker.
 rts.onTap = (cx, cy) => {
   const p = groundAt(cx, cy);
-  if (!p) return;
+  if (!p && state.tool !== 'arrow') return;
+  if (state.tool === 'arrow') { arrowTap(cx, cy, p); return; }
   if (BUILD_TOOLS.has(state.tool)) { buildingTap(p.x, p.z); return; }
   if (BRUSH_TOOLS.has(state.tool)) {
     const s = beginStroke(state.tool, p.x, p.z);
@@ -327,8 +333,9 @@ function select(i) {
   $('bdel').classList.toggle('dis', !d);
   $('bname').textContent = d ? `${NAMES[d.type]}: ${deg(d.rot || 0)}°` : `New: ${deg(state.rot || 0)}°`;
   $('bangle').value = deg(d ? d.rot || 0 : state.rot || 0);
-  if (d) $('hint').textContent = HINTS.select;
-  else if (BUILD_TOOLS.has(state.tool)) $('hint').textContent = HINTS[state.tool];
+  if (d) { $('hint').textContent = HINTS.select; if (selTree >= 0) selectTree(-1); }
+  else if (BUILD_TOOLS.has(state.tool) || state.tool === 'arrow') $('hint').textContent = HINTS[state.tool];
+  updatePanel();
   if (!d) return;
   const fp = blueprint(d).footprint, c = Math.cos(d.rot || 0), s = Math.sin(d.rot || 0), pos = outline.geometry.attributes.position.array;
   const y = view.buildings.list[i]?.y ?? map.hf.heightAt(d.x, d.z);
@@ -418,6 +425,106 @@ function endDrag() {
   select(g.i);
 }
 
+// ---------- Arrow tool: select a building, bridge, wall or tree; drag it to move it; Delete removes it ----------
+let selTree = -1;
+const treeRing = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd23a, depthTest: false }));
+treeRing.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CURSOR_PTS * 3), 3));
+treeRing.renderOrder = 21; treeRing.frustumCulled = false; treeRing.visible = false;
+view.scene.add(treeRing);
+function selectTree(i) {
+  selTree = i;
+  const t = view.forest.trees[i];
+  treeRing.visible = !!t;
+  if (t) {
+    if (selected >= 0) select(-1);
+    const r = 1.2 + t.s * 0.9, pos = treeRing.geometry.attributes.position.array;
+    for (let n = 0; n < CURSOR_PTS; n++) {
+      const a = n / CURSOR_PTS * Math.PI * 2, px = t.x + Math.cos(a) * r, pz = t.z + Math.sin(a) * r;
+      pos[n * 3] = px; pos[n * 3 + 1] = map.hf.heightAt(px, pz) + 0.3; pos[n * 3 + 2] = pz;
+    }
+    treeRing.geometry.attributes.position.needsUpdate = true;
+    $('hint').textContent = HINTS.treeSel;
+    $('bname').textContent = 'Tree';
+    $('bdel').classList.remove('dis');
+  } else if (state.tool === 'arrow' && selected < 0) $('hint').textContent = HINTS.arrow;
+  updatePanel();
+}
+// The building panel: always with a building tool; with the Arrow, only while something is selected (a tree gets
+// just its name and Delete).
+function updatePanel() {
+  const t = state.tool, tree = t === 'arrow' && selTree >= 0, show = BUILD_TOOLS.has(t) || (t === 'arrow' && (selected >= 0 || tree));
+  $('bpanel').style.display = show ? 'flex' : 'none';
+  document.body.classList.toggle('bpanel-on', show);
+  for (const id of ['brotL', 'brotR']) $(id).style.display = tree ? 'none' : '';
+  $('bangle').parentElement.style.display = tree ? 'none' : '';
+  $('bfill').style.display = t === 'arrow' ? 'none' : '';
+}
+// What is under a screen point: { building: index } or { tree: index } or null. Buildings by their pieces (so a
+// bridge over water or a thin wall can be picked), then by footprint; trees within a finger's width of the ground
+// point.
+function pickObject(cx, cy, p) {
+  const hit = view.pickBuilding(cx, cy);
+  if (hit) return { building: view.buildings.pieces[hit.piece].b };
+  if (!p) return null;
+  const b = view.buildings.at(p.x, p.z);
+  if (b >= 0) return { building: b };
+  let best = -1, bd = Infinity;
+  for (const i of view.forest.near(p.x, p.z, 3)) {
+    const t = view.forest.trees[i], d = Math.hypot(t.x - p.x, t.z - p.z);
+    if (d < Math.max(1.6, t.s * 1.4) && d < bd) { bd = d; best = i; }
+  }
+  return best >= 0 ? { tree: best } : null;
+}
+function arrowTap(cx, cy, p) {
+  const o = pickObject(cx, cy, p);
+  if (o?.building !== undefined) select(o.building);
+  else if (o?.tree !== undefined) selectTree(o.tree);
+  else { select(-1); selectTree(-1); }
+}
+// A one-finger press on an object: select it and drag it.
+function arrowPress(cx, cy, p) {
+  const o = pickObject(cx, cy, p);
+  if (o?.building !== undefined) {
+    select(o.building);
+    const d = map.buildings[o.building];
+    state.drag = { i: o.building, dx: d.x - p.x, dz: d.z - p.z, before: buildingSnapshot(), cx, cy };
+  } else if (o?.tree !== undefined) {
+    selectTree(o.tree);
+    const t = view.forest.trees[o.tree];
+    state.treeDrag = { i: o.tree, dx: t.x - p.x, dz: t.z - p.z, x0: t.x, z0: t.z, before: view.forest.snapshot() };
+  }
+}
+function dragTree(cx, cy) {
+  const g = state.treeDrag, p = groundAt(cx, cy), t = view.forest.trees[g.i];
+  if (!p || !t) return;
+  t.x = p.x + g.dx; t.z = p.z + g.dz;
+  view.forest.reindex(); view.forest.allChanged = true;
+  selectTree(g.i);
+}
+function treeEdit(before, x, z) {
+  map.trees = view.forest.snapshot();
+  const V = map.hf.verts, r = map.hf.rect(x, z, 2);
+  history.push({ kind: 'region', rect: r,
+    before: { h: copyRect(map.hf.h, V, r), base: copyRect(map.surface.base, V, r), features: copyRect(map.surface.features, V, r), trees: before },
+    after: { h: copyRect(map.hf.h, V, r), base: copyRect(map.surface.base, V, r), features: copyRect(map.surface.features, V, r), trees: map.trees } });
+  markDirty();
+}
+function endTreeDrag() {
+  const g = state.treeDrag, t = view.forest.trees[g.i];
+  state.treeDrag = null;
+  if (!t || Math.hypot(t.x - g.x0, t.z - g.z0) < 0.01) return;
+  treeEdit(g.before, t.x, t.z);
+}
+function deleteTree(i) {
+  const t = view.forest.trees[i];
+  if (!t) return;
+  const before = view.forest.snapshot();
+  map.trees = before.filter((_, k) => k !== i);
+  view.reloadTrees();
+  selectTree(-1);
+  treeEdit(before, t.x, t.z);
+}
+
 // Angle slider: turns the selected building live (or sets the angle for new buildings); one undo step on release.
 let angleBefore = null;
 $('bangle').addEventListener('input', () => {
@@ -441,6 +548,7 @@ $('bangle').addEventListener('change', () => {
 $('brotL').addEventListener('pointerup', () => rotateSelected(1));
 $('brotR').addEventListener('pointerup', () => rotateSelected(-1));
 $('bdel').addEventListener('pointerup', () => {
+  if (selTree >= 0) { deleteTree(selTree); return; }
   if (selected < 0) return;
   const i = selected;
   editBuildings(() => { map.buildings.splice(i, 1); return null; });
@@ -583,6 +691,7 @@ window.__editor = {
   version: VERSION, config, THREE, view, history, state,
   get map() { return map; },
   selectTool, undo, redo, replaceMap, autosave, buildingTap, rotateSelected, get selected() { return selected; }, select,
+  get selectedTree() { return selTree; }, selectTree, arrowTap, arrowPress, deleteTree,
   paintStep, endStroke,
   ready: true,
 };

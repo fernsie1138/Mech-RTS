@@ -4,7 +4,9 @@
 // Orders:
 //   amove  (default) walk to a point, stopping to fight anything met on the way
 //   move   walk to a point regardless, shooting at targets in range while walking (torso turns independently)
-//   attack go after one target and shoot it
+//   attack go after one target and shoot it. The target can be a spot on the ground (Target Ground: groundTarget),
+//          fired at until another order. Artillery can fire a smoke shell at a spot the same way (fireSmoke): once,
+//          then it holds; a smoke shell can be fired every SMOKE.cooldown seconds.
 // Stance: Defend (u.defend) crouches the mech where it stands: harder to hit and less hurt by splash, still firing.
 // Any move or attack order stands it up again.
 //   idle   hold position; shoot what comes in range, chase it a little, then return (guard). After a move order
@@ -17,7 +19,7 @@
 // (resupply). Ordered onto a building it goes in (u.garrison = the building's index): its mover is put away, it
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, INFANTRY } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, INFANTRY, SMOKE } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
 export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE };
@@ -129,6 +131,31 @@ export class Units {
       u.order = 'attack'; u.attackTarget = target; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false;
     }
   }
+  // A spot on the ground to fire at (Target Ground): looks like a unit that is always spotted and can't be hurt.
+  groundTarget(x, z) {
+    return { isGround: true, x, z, y: this.world.hf.heightAt(x, z), alive: true, team: -1, radius: 0, height: 0.6, seenBy: [Infinity, Infinity], t: {} };
+  }
+  // Target Ground: the armed units fire at the spot (x, z) until given another order, moving into range if need be.
+  attackGround(units, x, z) {
+    const g = this.groundTarget(x, z), sent = [];
+    for (const u of units) {
+      if (!u.alive || u.isStructure || u.t.unarmed) continue;
+      u.order = 'attack'; u.attackTarget = g; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.smokeShot = false;
+      sent.push(u);
+    }
+    return sent;
+  }
+  // Artillery smoke shell at (x, z): each gun whose smoke is ready (u.smokeCool) deploys in range and fires one,
+  // which leaves a cloud that blocks sight (combat/smoke.js). Returns { sent, wait }: the guns that will fire, and
+  // the seconds until the first of the others is ready (0 if none are waiting).
+  fireSmoke(units, x, z) {
+    const arts = units.filter(u => u.alive && u.t.deploy);
+    const ready = arts.filter(u => !(u.smokeCool > 0));
+    for (const u of this.attackGround(ready, x, z)) u.smokeShot = true;
+    const waiting = arts.filter(u => u.smokeCool > 0).map(u => u.smokeCool);
+    return { sent: ready, wait: waiting.length ? Math.min(...waiting) : 0 };
+  }
+
   // Defend stance on or off: on also stops them where they are (they hold their ground and keep firing).
   defend(units, on = true) {
     for (const u of units) {
@@ -348,7 +375,7 @@ export class Units {
   _standing(u) {
     const c = coverAt(this.world, u.x, u.z, !!u.t.infantry);
     u.coverLevel = c >= COMBAT.goodCover ? 2 : c > 0.05 ? 1 : 0;
-    const foe = u.target || u.attackTarget || u.near;
+    const foe = u.target || (u.attackTarget?.isGround ? null : u.attackTarget) || u.near;
     const dh = foe && foe.alive ? u.y - foe.y : 0;
     u.highLevel = dh >= COMBAT.goodHigh ? 2 : dh >= COMBAT.someHigh ? 1 : 0;
   }
@@ -365,6 +392,7 @@ export class Units {
     const world = this.world;
     for (const u of this.list) {
       if (!u.alive) continue;
+      if (u.smokeCool > 0) u.smokeCool = Math.max(0, u.smokeCool - dt);
       if (u.t.infantry) this._squad(u, dt);
       if (u.garrison != null && this._garrisonStep(u, dt)) continue;
       const m = u.mover;
@@ -426,7 +454,12 @@ export class Units {
       u.cool -= dt;
       if (target && u.cool <= 0 && (!art || u.deploy >= 1) && Math.abs(wrap(aim - u.yaw - u.torsoYaw)) < 0.2) {
         u.cool = u.t.rof * (0.9 + this.rng() * 0.2);
-        this._fire(u, target);
+        if (u.smokeShot && target === u.attackTarget) {
+          // A smoke shell instead of a round, then it holds there (still deployed).
+          this._shootSmoke(u, target);
+          u.smokeShot = false; u.smokeCool = SMOKE.cooldown;
+          this.stop([u]);
+        } else this._fire(u, target);
       }
       // Titans flatten trees as they walk.
       if (u.t.cls === 2 && moving && world.forest) {
@@ -506,7 +539,16 @@ export class Units {
     }
     if (s.left <= 0) u.salvo = null;
   }
+  _shootSmoke(u, e) {
+    const from = this.muzzle(u, e), a = this.rng() * 6.283, r = Math.sqrt(this.rng()) * COMBAT.shellSpread;
+    const x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r;
+    u.firedT = this.time + COMBAT.fireReveal;
+    this.stats.shots++;
+    const p = this.projectiles.fire({ kind: 'smoke', team: u.team, dmg: 0, splash: 0, from, to: { x, y: this.world.hf.heightAt(x, z), z }, speed: u.t.projSpeed, target: null, willHit: false, shooter: u });
+    this.events.push({ type: 'fire', kind: 'shell', x: from.x, y: from.y, z: from.z, unit: u, p });
+  }
   _shoot(u, e, dmg) {
+    if (e.isGround) e.y = this.world.hf.heightAt(e.x, e.z);       // (the spot may have been cratered since)
     const from = this.muzzle(u, e), t = u.t;
     u.firedT = this.time + COMBAT.fireReveal;
     this.stats.shots++;
@@ -518,7 +560,8 @@ export class Units {
       to = { x, y: this.world.hf.heightAt(x, z), z };
     } else {
       willHit = this.rng() < this.hitChance(u, e);
-      if (willHit) to = { x: e.x, y: this.centre(e), z: e.z };
+      if (willHit && e.isGround) { to = { x: e.x, y: e.y, z: e.z }; willHit = false; }      // Target Ground: right on the spot
+      else if (willHit) to = { x: e.x, y: this.centre(e), z: e.z };
       else {
         // A miss lands on the ground beside or beyond the target.
         const a = this.rng() * 6.283, r = e.radius + 1 + this.rng() * 3;
@@ -526,11 +569,17 @@ export class Units {
         to = { x, y: this.world.hf.heightAt(x, z), z };
       }
     }
-    const p = this.projectiles.fire({ kind: t.proj, team: u.team, dmg, splash: t.splash, from, to, speed: t.projSpeed, target: e.alive === false ? null : e, willHit, shooter: u });
+    const p = this.projectiles.fire({ kind: t.proj, team: u.team, dmg, splash: t.splash, from, to, speed: t.projSpeed, target: e.alive === false || e.isGround ? null : e, willHit, shooter: u });
     this.events.push({ type: 'fire', kind: t.proj, x: from.x, y: from.y, z: from.z, unit: u, p });
   }
 
   _impact(p, x, y, z, unit) {
+    // A smoke shell: a cloud where it lands, no damage.
+    if (p.kind === 'smoke') {
+      this.world.smoke?.add(x, z, SMOKE.lifeMin + this.rng() * (SMOKE.lifeMax - SMOKE.lifeMin));
+      this.events.push({ type: 'smoke', x, y, z });
+      return;
+    }
     // A squad in a building can't be hit: the shot strikes the building.
     if (unit && unit.garrison != null) { this.damage.explode(x, z, p.kind, y, null); return; }
     if (unit) {
