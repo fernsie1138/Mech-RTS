@@ -95,8 +95,16 @@ export class Commander {
       const t = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team, true) || this.nearestOnScreen(cx, cy, this.team);
       const kind = this.placing;
       this.setPlacing(null);
-      if (t) this.construction.repair(this.builders(), t);
-      this.onPlaced?.({ jobs: [], refused: t ? null : 'none', repair: t }, kind);
+      const ok = !!t && this.construction.repair(this.builders(), t);
+      this.onPlaced?.({ jobs: [], refused: ok ? null : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
+      return;
+    }
+    if (this.placing === 'demolish' && this.construction) {
+      // Demolish: tap one of your turrets or walls; the selected Builders take it down.
+      const t = this.demolishTargetAt(cx, cy), kind = this.placing;
+      this.setPlacing(null);
+      const ok = !!t && this.construction.demolish(this.builders(), t);
+      this.onPlaced?.({ jobs: [], refused: ok ? null : 'none', demolish: ok ? t : null }, kind);
       return;
     }
     if (this.placing && this.construction) {
@@ -116,6 +124,25 @@ export class Commander {
     let enemy = own ? null : this.mechView.pick(ray, this.units, 1 - this.team, true, 0.2);
     if (enemy && !this.canSee(enemy)) enemy = null;
     const now = performance.now();
+    // A building: selected Infantry go in. With no Infantry selected, a tap on a building your squads hold
+    // selects them.
+    const sel0 = [...this.selected].filter(u => u.alive), inf = sel0.filter(u => u.t.infantry);
+    const hb = !own && !enemy && this.view.pickBuilding ? this.view.pickBuilding(cx, cy) : null;
+    const bi = hb ? this.view.buildings.pieces[hb.piece].b : -1;
+    if (bi >= 0 && this.units.capacity(this.view.buildings.list[bi])) {
+      if (inf.length && !inf.every(u => u.garrison === bi)) {
+        const r = this.units.enter(inf, bi);
+        const rest = sel0.filter(u => !u.t.infantry), g = this.view.pickGround(cx, cy);
+        if (rest.length && g) this.units.order(rest, this.moveKind, g.x, g.z);
+        const b = this.view.buildings.list[bi];
+        this.effects.orderMarker(b.def.x, b.y + 0.3, b.def.z, 'move');
+        this.onEnter?.(r, bi, inf);
+        this.lastTap = { t: now, unit: null };
+        return;
+      }
+      const held = this.units.occupants(bi).filter(u => u.team === this.team);
+      if (held.length && !inf.length) { this.setSelection(held); this.lastTap = { t: now, unit: null }; return; }
+    }
     if (own) {
       if (this.lastTap.unit && this.lastTap.unit.type === own.type && now - this.lastTap.t < CAMERA.doubleTapMs) {
         // Double tap: every mech of this type on screen.
@@ -139,6 +166,23 @@ export class Commander {
     this.effects.orderMarker(g.x, g.y, g.z, this.moveKind === 'amove' ? 'amove' : 'move');
   }
 
+  // Your turret or Builder-made wall under the screen point, as a demolish target, or null.
+  demolishTargetAt(cx, cy) {
+    const ray = this.rts.screenRay(cx, cy), C = this.construction;
+    const s = this.mechView.pick(ray, { list: [], structures: this.units.structures }, this.team, true);
+    if (s && C.canDemolish(s, this.team)) return s;
+    const h = this.view.pickBuilding(cx, cy), B = this.view.buildings;
+    if (h) { const t = { building: B.list[B.pieces[h.piece].b] }; if (C.canDemolish(t, this.team)) return t; }
+    // A finger's width off a turret still counts.
+    let best = null, bd = this.tapSlop * 2.5;
+    for (const o of this.units.structures) {
+      if (!C.canDemolish(o, this.team)) continue;
+      const p = this.screen(o), d = p ? Math.hypot(p.x - cx, p.y - cy) : Infinity;
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+
   onScreen(u) { const p = this.screen(u); return p && p.x >= 0 && p.y >= 0 && p.x <= innerWidth && p.y <= innerHeight; }
 
   fireTap(cx, cy) {
@@ -150,7 +194,7 @@ export class Commander {
   boxStart(cx, cy) {
     if (this.state.weapon !== 'move') return;
     // Repair mode: a press that lasts a moment or drifts a little (easy with a finger) is still a tap on the mech.
-    if (this.placing === 'repair') { this.repairPress = { cx, cy }; return; }
+    if (this.placing === 'repair' || this.placing === 'demolish') { this.repairPress = { cx, cy }; return; }
     if (this.placing && this.construction && BUILD[this.placing]) {
       const a = this.view.pickGround(cx, cy);
       if (a) { this.line = { a }; this.mechView.preview = this._plan(a, null, cx, cy); }

@@ -7,6 +7,8 @@ import { TORSO_Y, STRUCTURE_TYPES } from './units.js';
 import { MediumMechView } from './mediummech.js';
 import { ModelView, MODELS } from './modelview.js';
 import { ArtilleryView } from './artilleryview.js';
+import { InfantryView } from './infantryview.js';
+import { MECH_HEIGHT } from './units.js';
 import { COMBAT, UNIT_TYPES, BUILD } from '../config.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
@@ -68,6 +70,7 @@ export class MechView {
     this.medium = new MediumMechView(this.group);     // Medium Mechs use David's model (loaded by the game: loadModels)
     // Light, Heavy and Assault Mechs and turrets too (until their models are loaded they are drawn from boxes).
     this.artillery = new ArtilleryView(this.group);    // the Artillery (Travel / Deployed)
+    this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
     this.models = { scout: new ModelView(this.group, MODELS.light), assault: new ModelView(this.group, MODELS.heavy), titan: new ModelView(this.group, MODELS.assault), turret: new ModelView(this.group, MODELS.turret, 120) };
     this.group.name = 'mechs';
     scene.add(this.group);
@@ -142,7 +145,7 @@ export class MechView {
 
   // Load the models that aren't boxes (the Medium Mech). Until then those mechs aren't drawn.
   loadModels(base = '') {
-    return Promise.all([this.medium.load(`${base}assets/medium-mech.gltf`), this.artillery.load(base), ...Object.values(this.models).map(m => m.load(base))]);
+    return Promise.all([this.medium.load(`${base}assets/medium-mech.gltf`), this.artillery.load(base), this.infantry.load(`${base}assets/infantry.gltf`), ...Object.values(this.models).map(m => m.load(base))]);
   }
   // The model view drawing a type, if its model is loaded.
   _model(type) { const m = this.models[type]; return m && m.ready ? m : null; }
@@ -151,9 +154,11 @@ export class MechView {
     let n = 0;
     this.medium.begin();
     this.artillery.begin();
+    this.infantry.begin();
     for (const m of Object.values(this.models)) m.begin();
     for (const u of units.list) {
       if (!this.shown(u)) continue;
+      if (u.t.infantry) { this.infantry.squad(u, units.time); continue; }
       if (u.type === 'medium') { this.medium.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch }); continue; }
       if (u.type === 'artillery') { this.artillery.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
       const mv = this._model(u.type);
@@ -173,7 +178,8 @@ export class MechView {
       const fall = Math.min(1, w.t / 0.8);
       const ws = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, torsoYaw: w.torsoYaw, phase: w.phase, amp: 0.3,
         tiltX: 0.35 * fall, tiltZ: w.tilt * 1.1 * fall, wreck: true, sink: (w.sink0 || 0) + Math.max(0, w.t - COMBAT.wreckTime) * 1.5 };
-      if (w.type === 'medium') this.medium.pose(w.team, ws);
+      if (w.type === 'soldier') this.infantry.body(w.team, w, ws.sink);
+      else if (w.type === 'medium') this.medium.pose(w.team, ws);
       else if (w.type === 'artillery') this.artillery.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
       else if (this._model(w.type)) this.models[w.type].pose(w.team, ws);
       else n = this._pose(n, w.type, w.team, ws);
@@ -181,6 +187,7 @@ export class MechView {
     this.parts.count = n;
     this.medium.end();
     this.artillery.end();
+    this.infantry.end();
     for (const m of Object.values(this.models)) m.end();
     this.parts.instanceMatrix.needsUpdate = true;
     if (this.parts.instanceColor) this.parts.instanceColor.needsUpdate = true;
@@ -239,12 +246,12 @@ export class MechView {
     for (const p of units.projectiles.list) {
       if (t >= MAX_TRACERS || p.px === undefined || !this.inView(p.x, p.z)) continue;
       const dx = p.x - p.px, dy = p.y - p.py, dz = p.z - p.pz, len = Math.hypot(dx, dy, dz) || 0.01;
-      const w = p.kind === 'mg' ? 0.1 : p.kind === 'autocannon' ? 0.17 : p.kind === 'cannon' ? 0.25 : p.kind === 'missile' ? 0.22 : 0.55;
-      const l = p.kind === 'shell' ? 0.8 : p.kind === 'missile' ? 0.9 : Math.max(len, p.kind === 'mg' || p.kind === 'autocannon' ? 1.6 : 1.1);
+      const w = p.kind === 'rifle' ? 0.055 : p.kind === 'mg' ? 0.1 : p.kind === 'autocannon' ? 0.17 : p.kind === 'cannon' ? 0.25 : p.kind === 'missile' ? 0.22 : 0.55;
+      const l = p.kind === 'shell' ? 0.8 : p.kind === 'missile' ? 0.9 : Math.max(len, p.kind === 'rifle' ? 1.1 : p.kind === 'mg' || p.kind === 'autocannon' ? 1.6 : 1.1);
       this._q.setFromUnitVectors(this._p.set(0, 0, 1), this._s.set(dx / len, dy / len, dz / len));
       this._m.compose(this._p.set(p.x - dx / 2, p.y - dy / 2, p.z - dz / 2), this._q, this._s.set(w, w, l));
       this.tracers.setMatrixAt(t, this._m);
-      this.tracers.setColorAt(t, this._c.setHex(p.kind === 'mg' ? 0xfff08a : p.kind === 'autocannon' ? 0xffd060 : p.kind === 'cannon' ? 0xffa040 : p.kind === 'missile' ? 0xffe0a0 : 0xff7a2a));
+      this.tracers.setColorAt(t, this._c.setHex(p.kind === 'rifle' ? 0xfff4c8 : p.kind === 'mg' ? 0xfff08a : p.kind === 'autocannon' ? 0xffd060 : p.kind === 'cannon' ? 0xffa040 : p.kind === 'missile' ? 0xffe0a0 : 0xff7a2a));
       t++;
     }
     this.tracers.count = t;

@@ -11,7 +11,14 @@
 //          or Stop it holds its ground instead (u.hold): it shoots what is in range but never chases.
 // Direct-fire weapons need a clear line of sight. Titans lob shells over obstacles at anything their side can
 // see. Hit chance falls with the target's cover (forest, rubble, ruins) and rises with height advantage.
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE } from '../config.js';
+//
+// Infantry (u.t.infantry): a squad of soldiers as one unit. Its damage is per soldier standing (u.soldiers); a
+// soldier falls at every 1/squad of its health (events 'soldierDown'). Next to its HQ it gets soldiers back
+// (resupply). Ordered onto a building it goes in (u.garrison = the building's index): its mover is put away, it
+// fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
+// the building being reduced to rubble ('exposed').
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, INFANTRY } from '../config.js';
+import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
 export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE };
 import { NAV_CLASSES } from '../nav/navgrid.js';
@@ -33,6 +40,7 @@ export const MUZZLES = {
   hq: [[-0.4, 10.3, 2.9], [0.4, 10.3, 2.9]],          // the HQ's roof turret
   turret: [[0.22, 0.62, 1.55], [-0.22, 0.62, 1.55]],          // the two barrels of David's model (assets/turret.gltf)
   builder: [[0.85, 0.4, 1.6]],
+  infantry: [[0, 0, 0]],                           // (from the soldiers' rifles: Units.muzzle)
   medium: [[0.91, 0.73, 0.91]],
   artillery: [[0, 2.6, 5.3]],                      // the end of the barrel, deployed (units/artilleryview.js muzzle())                    // the right-shoulder autocannon (units/mediummech.js MEDIUM_MUZZLE)
 };
@@ -73,6 +81,7 @@ export class Units {
     mover.speedMult = t.speed || 1;
     if (t.unarmed) u.jobs = [];
     if (t.deploy) { u.deploy = 0; u.deployWant = false; u.idleT = 0; }    // Artillery: 0 = Travel .. 1 = Deployed
+    if (t.infantry) { u.soldiers = t.squad; u.garrison = null; }
     this.list.push(u);
     return u;
   }
@@ -96,9 +105,19 @@ export class Units {
     return h;
   }
 
+  // Take a structure off the map without a fight (a demolished turret): no wreck, the ground is free again.
+  removeStructure(h) {
+    h.alive = false;
+    this.structures = this.structures.filter(o => o !== h);
+    const b = this.world.blockers;
+    if (b && b.includes(h.blocker)) b.splice(b.indexOf(h.blocker), 1);
+    this.world.nav?.markDirty(h.x, h.z, h.radius + 4);
+  }
+
   // ---------- orders ----------
   order(units, kind, x, z) {
     const live = units.filter(u => u.alive);
+    for (const u of live) if (u.garrison != null) this._exit(u, x, z);      // infantry leave the building
     for (const u of live) { u.order = kind; u.goal = { x, z }; u.attackTarget = null; u.hold = false; u.defend = false; if (u.t.deploy) { u.deployWant = false; u.idleT = 0; } }
     if (live.length) this.movers.order(live.map(u => u.mover), x, z);
     // Remember each unit's formation slot as its goal.
@@ -128,7 +147,121 @@ export class Units {
   }
   // Hold fire on or off: the units keep their orders but don't shoot (an attack order lifts it).
   holdFire(units, on = true) { for (const u of units) if (u.alive && !u.isStructure && !u.t.unarmed) u.holdFire = on; }
-  stop(units) { for (const u of units) { u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; this.movers.stop(u.mover); } }
+  stop(units) { for (const u of units) { u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; u.enterB = null; if (u.mover) this.movers.stop(u.mover); } }
+
+  // ---------- infantry: buildings and resupply ----------
+  // Can squads go into this building (an entry of world.buildings.list)? Houses, factories and bunkers that still
+  // stand (not walls, bridges or rubble).
+  capacity(b) { return b && b.state !== 'rubble' ? INFANTRY.capacity[b.def.type] || 0 : 0; }
+  occupants(bi) { return this.list.filter(u => u.alive && (u.garrison === bi)); }
+  // Room for one more squad of this team? (A building held by the enemy can't be entered.)
+  canEnter(u, bi) {
+    const b = this.world.buildings?.list[bi], cap = this.capacity(b);
+    if (!u.t.infantry || !cap || u.garrison === bi) return u.garrison === bi && cap > 0;
+    const occ = this.occupants(bi);
+    return occ.length < cap && occ.every(o => o.team === u.team);
+  }
+  // Order infantry into building bi: they walk to its wall nearest them, then go in.
+  enter(units, bi) {
+    const b = this.world.buildings?.list[bi];
+    const inf = units.filter(u => u.alive && u.t.infantry);
+    if (!b || !this.capacity(b) || !inf.length) return false;
+    for (const u of inf) {
+      if (u.garrison === bi) continue;
+      if (u.garrison != null) this._exit(u, b.def.x, b.def.z);
+      u.order = 'enter'; u.enterB = bi; u.attackTarget = null; u.hold = false; u.defend = false; u.goal = null;
+      const p = this.port(b, u.x, u.z, 1.6);
+      this.movers.order([u.mover], p.x, p.z);
+    }
+    return true;
+  }
+  // A point on building b's outline in the direction of (tx, tz) from its middle, `pad` outside it, at window height.
+  port(b, tx, tz, pad = 0.6) {
+    const c = Math.cos(b.def.rot || 0), s = Math.sin(b.def.rot || 0), dx = tx - b.def.x, dz = tz - b.def.z;
+    let lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const l = Math.hypot(lx, lz) || 1;
+    lx /= l; lz /= l;
+    const k = Math.min(Math.abs(lx) > 1e-6 ? b.footprint.hw / Math.abs(lx) : Infinity, Math.abs(lz) > 1e-6 ? b.footprint.hd / Math.abs(lz) : Infinity) + pad;
+    lx *= k; lz *= k;
+    return { x: b.def.x + lx * c + lz * s, z: b.def.z - lx * s + lz * c, y: b.y + INFANTRY.windowHeight };
+  }
+  _inside(u) { return u.garrison != null ? this.world.buildings?.list[u.garrison] : null; }
+  _garrison(u, bi) {
+    const b = this.world.buildings.list[bi];
+    this.movers.remove(u.mover);
+    u.mover = null; u.garrison = bi; u.enterB = null;
+    u.order = 'idle'; u.goal = null; u.hold = true; u.defend = false; u.amp = 0;
+    u.x = b.def.x; u.z = b.def.z; u.y = b.y + 0.3;
+    u.guard = { x: u.x, z: u.z };
+    this.events.push({ type: 'entered', unit: u, building: bi });
+  }
+  // Out of the building, on the side facing (tx, tz).
+  _exit(u, tx = u.x, tz = u.z + 1) {
+    const b = this._inside(u);
+    u.garrison = null;
+    const p0 = b ? this.port(b, tx, tz, 1.8) : { x: u.x, z: u.z };
+    const p = this.world.nav.nearestPassable(u.t.cls, p0.x, p0.z, 20) || p0;
+    const m = u.mover = this.movers.add(p.x, p.z, u.t.cls);
+    m.unit = u; m.speedMult = u.t.speed || 1;
+    u.x = p.x; u.z = p.z; u.y = m.y;
+    u.guard = { x: p.x, z: p.z };
+  }
+  // Resupply: send infantry to their HQ, where they get lost soldiers back.
+  supplyPoints(team) { return this.structures.filter(h => h.alive && h.isHQ && h.team === team); }
+  nearSupply(u) { return this.supplyPoints(u.team).some(h => Math.hypot(h.x - u.x, h.z - u.z) - h.radius - u.radius <= INFANTRY.resupplyRange); }
+  resupply(units) {
+    let sent = 0;
+    for (const u of units) {
+      if (!u.alive || !u.t.infantry) continue;
+      const hqs = this.supplyPoints(u.team).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z));
+      if (!hqs.length) continue;
+      const h = hqs[0], d = Math.hypot(u.x - h.x, u.z - h.z) || 1, r = h.radius + u.radius + 3;
+      this.order([u], 'move', h.x + (u.x - h.x) / d * r, h.z + (u.z - h.z) / d * r);
+      sent++;
+    }
+    return sent;
+  }
+  // Per step for infantry: soldiers lost or got back, and resupply next to the HQ.
+  _squad(u, dt) {
+    if (!u.garrison && u.hp < u.maxHp && this.nearSupply(u)) {
+      u.hp = Math.min(u.maxHp, u.hp + u.maxHp / u.t.squad / INFANTRY.resupplyTime * dt);
+      u.resupplying = true;
+    } else u.resupplying = false;
+    const n = soldierCount(u);
+    while (n < u.soldiers) {
+      u.soldiers--;
+      const p = soldierPos(u, u.soldiers, this.time);
+      this.events.push({ type: 'soldierDown', unit: u, x: p.x, z: p.z, y: this.world.hf.heightAt(p.x, p.z), yaw: p.yaw, team: u.team });
+      if (u.garrison == null) this.wrecks.push({ type: 'soldier', x: p.x, y: this.world.hf.heightAt(p.x, p.z), z: p.z, yaw: p.yaw, torsoYaw: 0, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: 0 });
+    }
+    if (n > u.soldiers) { u.soldiers = n; this.events.push({ type: 'soldierBack', unit: u }); }
+  }
+  // A squad inside a building: it stays put, looks out and fires from the windows. Returns false if it came out.
+  _garrisonStep(u, dt) {
+    const b = this._inside(u);
+    if (!b || b.state === 'rubble') {
+      this._exit(u, u.x, u.z + 1);
+      this.events.push({ type: 'exposed', unit: u });
+      return false;
+    }
+    u.x = b.def.x; u.z = b.def.z; u.y = b.y + 0.3;
+    if (u.attackTarget && !u.attackTarget.alive) { u.attackTarget = null; u.order = 'idle'; }
+    if ((u.retargetT -= dt) <= 0) { u.retargetT = COMBAT.retarget; this._findTargets(u); u.coverLevel = 2; u.highLevel = 0; }
+    if (u.target && !this.canShootQuick(u, u.target)) u.target = null;
+    let target = u.order === 'attack' && u.attackTarget ? (this.canShoot(u, u.attackTarget) ? u.attackTarget : null) : u.target;
+    // Ordered to attack something it can't hit from here: come out and go after it.
+    if (u.order === 'attack' && u.attackTarget && !target) { this._exit(u, u.attackTarget.x, u.attackTarget.z); return false; }
+    if (u.holdFire) target = null;
+    const aim = target ? Math.atan2(target.x - u.x, target.z - u.z) : u.yaw + u.torsoYaw;
+    u.torsoYaw = turnToward(u.torsoYaw, wrap(aim - u.yaw), u.t.turn * dt);
+    u.cool -= dt;
+    if (target && u.cool <= 0) { u.cool = u.t.rof * (0.9 + this.rng() * 0.2); this._fire(u, target); }
+    u.amp += (0 - u.amp) * Math.min(1, dt * 6);
+    if (u.hitT > 0) u.hitT -= dt;
+    u.crouch = 0;
+    return true;
+  }
+
 
   // ---------- helpers ----------
   eye(u) { return u.y + u.height * COMBAT.eyeHeight; }
@@ -136,7 +269,13 @@ export class Units {
   // In range: no further than its range, and no closer than its minimum range (the Assault Mech's missiles).
   inRange(u, e, range = u.t.range) { const d = Math.hypot(e.x - u.x, e.z - u.z) - e.radius; return d <= range && d >= (u.t.minRange || 0); }
   tooClose(u, e) { return Math.hypot(e.x - u.x, e.z - u.z) - e.radius < (u.t.minRange || 0); }
-  canSeeDirect(u, e) { return lineOfSight(this.world, u.x, this.eye(u), u.z, e.x, this.centre(e), e.z).clear; }
+  // Line of sight between two units. A squad inside a building looks (and is seen) through its windows: from a
+  // point just outside its wall on that side.
+  canSeeDirect(u, e) {
+    const a = u.garrison != null ? this.port(this._inside(u), e.x, e.z) : { x: u.x, y: this.eye(u), z: u.z };
+    const b = e.garrison != null ? this.port(this._inside(e), u.x, u.z) : { x: e.x, y: this.centre(e), z: e.z };
+    return lineOfSight(this.world, a.x, a.y, a.z, b.x, b.y, b.z).clear;
+  }
   // Can u shoot e now? Direct fire needs its own line of sight; indirect needs anyone on its side to see e.
   // Can u fire at e now? Its side must have spotted e (detection factor), and direct fire needs a clear line.
   canShoot(u, e) {
@@ -225,9 +364,21 @@ export class Units {
     const world = this.world;
     for (const u of this.list) {
       if (!u.alive) continue;
+      if (u.t.infantry) this._squad(u, dt);
+      if (u.garrison != null && this._garrisonStep(u, dt)) continue;
       const m = u.mover;
       u.x = m.x; u.z = m.z; u.y = m.y;
       if (u.salvo) this._salvoStep(u, dt);          // a missile salvo still launching
+      // Infantry ordered into a building: in once they reach its wall (or as close as they could get).
+      if (u.order === 'enter') {
+        const b = this.world.buildings?.list[u.enterB];
+        if (!b || !this.canEnter(u, u.enterB)) { this.stop([u]); u.hold = false; this.events.push({ type: 'enterFailed', unit: u }); }
+        else {
+          const p = this.port(b, u.x, u.z, 0), d = Math.hypot(p.x - u.x, p.z - u.z);
+          if (d < INFANTRY.enterDist + u.radius || (m.state === 'idle' && d < INFANTRY.enterDist + u.radius + 3)) { this._garrison(u, u.enterB); continue; }
+          if (m.state === 'idle') { this.stop([u]); u.hold = false; this.events.push({ type: 'enterFailed', unit: u }); }
+        }
+      }
       // Targeting.
       if (u.attackTarget && !u.attackTarget.alive) { u.attackTarget = null; if (u.order === 'attack') { this.stop([u]); u.hold = false; } }   // target down: guard here (take on whatever else is close)
       if ((u.retargetT -= dt) <= 0) { u.retargetT = COMBAT.retarget; this._findTargets(u); if (u.t.unarmed) u.target = u.near = null; this._standing(u); }
@@ -314,7 +465,14 @@ export class Units {
     return e.seenBy[u.team] > this.time;            // still spotted by this side (detection factor)
   }
 
-  muzzle(u) {
+  muzzle(u, target = null) {
+    if (u.t.infantry) {
+      if (u.garrison != null) return this.port(this._inside(u), target ? target.x : u.x, target ? target.z : u.z + 1);
+      // From the rifle of each soldier still standing, in turn.
+      const k = u.gun = (u.gun + 1) % Math.max(1, u.soldiers), p = soldierPos(u, k, this.time), mz = rifleMuzzle(u.height);
+      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
+      return { x: p.x + mz[0] * c + mz[2] * sn, y: this.world.hf.heightAt(p.x, p.z) + mz[1], z: p.z - mz[0] * sn + mz[2] * c };
+    }
     const mz = MUZZLES[u.type][u.gun = (u.gun + 1) % MUZZLES[u.type].length], s = u.t.scale, a = u.yaw + u.torsoYaw;
     const c = Math.cos(a), sn = Math.sin(a);
     return { x: u.x + (mz[0] * c + mz[2] * sn) * s, y: u.y + (TORSO_Y + mz[1]) * s, z: u.z + (-mz[0] * sn + mz[2] * c) * s };
@@ -332,7 +490,7 @@ export class Units {
   // seconds apart, from its barrels in turn; together they do its damage.
   _fire(u, e) {
     if (u.t.salvo > 1) { u.salvo = { left: u.t.salvo, t: 0, target: e, x: e.x, z: e.z }; this._salvoStep(u, 0); return; }
-    this._shoot(u, e, u.t.dmg);
+    this._shoot(u, e, u.t.infantry ? u.t.dmg * u.soldiers : u.t.dmg);     // infantry: per soldier standing
   }
   _salvoStep(u, dt) {
     const s = u.salvo;
@@ -348,7 +506,7 @@ export class Units {
     if (s.left <= 0) u.salvo = null;
   }
   _shoot(u, e, dmg) {
-    const from = this.muzzle(u), t = u.t;
+    const from = this.muzzle(u, e), t = u.t;
     u.firedT = this.time + COMBAT.fireReveal;
     this.stats.shots++;
     let to, willHit = false;
@@ -372,6 +530,8 @@ export class Units {
   }
 
   _impact(p, x, y, z, unit) {
+    // A squad in a building can't be hit: the shot strikes the building.
+    if (unit && unit.garrison != null) { this.damage.explode(x, z, p.kind, y, null); return; }
     if (unit) {
       this.stats.hits++;
       this.damage.hitUnit(unit, p.dmg, p.shooter);
@@ -402,8 +562,13 @@ export class Units {
     }
     u.alive = false; u.hp = 0;
     this.stats.kills++;
-    this.movers.remove(u.mover);
-    this.wrecks.push({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, type: u.type, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: u.phase, deploy: u.deploy });
+    if (u.mover) this.movers.remove(u.mover);
+    if (u.t.infantry) {
+      // The last soldier falls where he stood.
+      const p = soldierPos(u, 0, this.time);
+      this.wrecks.push({ type: 'soldier', x: p.x, y: this.world.hf.heightAt(p.x, p.z), z: p.z, yaw: p.yaw, torsoYaw: 0, team: u.team, t: 0, tilt: 1, phase: 0 });
+      u.soldiers = 0;
+    } else this.wrecks.push({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, type: u.type, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: u.phase, deploy: u.deploy });
     this.events.push({ type: 'death', x: u.x, y: u.y + u.height * 0.5, z: u.z, unit: u });
     this.list = this.list.filter(o => o !== u);
   }

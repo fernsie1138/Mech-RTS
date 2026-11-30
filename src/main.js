@@ -134,6 +134,7 @@ const construction = new Construction(world, {
     T.credits -= cost;
     return true;
   },
+  refund: (team, amount) => { if (match) { const T = match.teams[team]; T.credits = Math.min(config.ECONOMY.maxCredits, T.credits + amount); } },
   onBuilding: () => view.buildingView.setBuildings(view.buildings),
   enemyDir: team => { const m = map.markers; return m.playerHQ && m.enemyHQ ? Math.sign((team === 0 ? m.enemyHQ.z - m.playerHQ.z : m.playerHQ.z - m.enemyHQ.z)) || -1 : (team === 0 ? -1 : 1); },
 });
@@ -264,16 +265,21 @@ function simStep(dt) {
   for (const e of construction.events) {
     if (e.type === 'work') { if (e.kind === 'trench') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + 0.8, e.z, 2); }
     else if (e.type === 'built' && e.job.team === 0) hud.banner(`${BUILD[e.job.kind].name} finished`, '#e8b02a', 1.5);
+    else if (e.type === 'demolished' && e.team === 0) hud.banner(`${BUILD[e.kind].name} taken down: ⚡${Math.round(BUILD[e.kind].cost * BUILD.refund)} back`, '#e8b02a', 1.8);
   }
   construction.events.length = 0;
   if (match) { match.step(dt); ai.step(dt); }
   for (const e of units.events) {
-    if (e.type === 'fire') effects.muzzle(e.x, e.y, e.z, e.kind === 'mg' ? 0.4 : e.kind === 'autocannon' ? 0.6 : e.kind === 'cannon' ? 0.8 : e.kind === 'missile' ? 0.5 : 1.3);
+    if (e.type === 'fire') effects.muzzle(e.x, e.y, e.z, e.kind === 'rifle' ? 0.22 : e.kind === 'mg' ? 0.4 : e.kind === 'autocannon' ? 0.6 : e.kind === 'cannon' ? 0.8 : e.kind === 'missile' ? 0.5 : 1.3);
     else if (e.type === 'hit') {
-      effects.sparksAt(e.x, e.y, e.z, e.kind === 'mg' ? 3 : 8);
+      effects.sparksAt(e.x, e.y, e.z, e.kind === 'rifle' ? 1 : e.kind === 'mg' ? 3 : 8);
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
     else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); }
+    else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
+    else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
+    else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
+    else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
   }
   units.events.length = 0;
   if (match) {
@@ -339,6 +345,7 @@ function refreshCosts() {
 function setPlacing(kind) {
   commander.setPlacing(kind);
   document.getElementById('btnRepair')?.classList.remove('on');
+  document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
   buildHint.style.display = kind ? 'block' : 'none';
   buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes' : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
@@ -350,6 +357,14 @@ btnRepair.addEventListener('pointerup', () => {
   const on = commander.placing !== 'repair';
   setPlacing(null);
   if (on) { commander.setPlacing('repair'); btnRepair.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap the mech, turret or HQ to repair'; }
+});
+// Demolish: tap one of your turrets or walls.
+const btnDemolish = document.getElementById('btnDemolish');
+btnDemolish.addEventListener('pointerup', () => {
+  selectWeapon('move');
+  const on = commander.placing !== 'demolish';
+  setPlacing(null);
+  if (on) { commander.setPlacing('demolish'); btnDemolish.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap one of your turrets or walls to take it down'; }
 });
 const placeBar = document.getElementById('placebar');
 commander.onPending = p => {
@@ -366,7 +381,8 @@ buildBtns.forEach(b => b.addEventListener('pointerup', () => { selectWeapon('mov
 commander.onPlaced = (r, kind) => {
   setPlacing(null);
   commander.onPending(null);
-  if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.t.name}` : 'Tap one of your mechs to repair it', '#e8b02a', 1.5); return; }
+  if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : 'Tap one of your mechs to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
+  if (kind === 'demolish') { hud.banner(r.demolish ? `Taking down the ${r.demolish.building ? 'wall' : 'turret'}` : 'Tap one of your turrets or walls to take it down', '#e8b02a', 1.5); return; }
   if (r.refused === 'poor' || r.refused === 'bv') hud.refused(r.refused);
   else if (r.refused === 'site' && !r.jobs.length) hud.banner("Can't build there", '#ffd25a', 1.8);
   else if (r.jobs.length) hud.banner(`${r.jobs.length > 1 ? r.jobs.length + ' ' : ''}${BUILD[kind].name}${r.jobs.length > 1 ? (kind === 'trench' ? ' sections' : 's') : ''} ordered`, '#e8b02a', 1.5);
@@ -420,6 +436,20 @@ function updateDeployBtn() {
   btnDeploy.textContent = want ? 'Travel' : 'Deploy';
   btnDeploy.classList.toggle('on', want);
 }
+// Resupply: shown while Infantry are selected. They go back to the HQ for lost soldiers.
+const btnResupply = document.getElementById('btnResupply');
+const selectedInfantry = () => [...selected].filter(u => u.alive && u.t.infantry);
+btnResupply.addEventListener('pointerup', () => {
+  const inf = selectedInfantry();
+  if (!inf.length) return;
+  if (units.resupply(inf)) { hud.banner(inf.every(u => u.hp >= u.maxHp) ? 'Going back to the HQ (at full strength)' : 'Resupplying at the HQ', '#7cb8ff', 1.5); const h = units.supplyPoints(0)[0]; if (h) effects.orderMarker(h.x, h.y, h.z, 'move'); }
+  else hud.banner('No HQ to resupply at', '#ffd25a', 1.8);
+});
+function updateResupplyBtn() { btnResupply.style.display = selectedInfantry().length ? '' : 'none'; }
+commander.onEnter = (ok, bi, inf) => {
+  if (!ok) hud.banner("Infantry can't go in there", '#ffd25a', 1.6);
+  else if (!inf.some(u => units.canEnter(u, bi))) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
+};
 function updateDefendBtn() {
   const sel = [...selected].filter(u => u.alive);
   btnDefend.classList.toggle('on', sel.length > 0 && sel.every(u => u.defend));
@@ -553,6 +583,7 @@ function frame(now) {
   updateBuildPanel();
   updateDefendBtn();
   updateDeployBtn();
+  updateResupplyBtn();
   updateHoldFireBtn();
   view.render();
   debug.frame(dt);

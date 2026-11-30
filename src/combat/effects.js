@@ -174,6 +174,7 @@ class Pool {
 // Smoke trails behind rounds: every `every` seconds of flight, a puff of this size, life and opacity.
 export const SHOT_TRAIL = {
   mg:         { every: 0.035, size: 0.14, life: 0.4,  alpha: 0.32 },
+  rifle:      { every: 0.06,  size: 0.08, life: 0.25, alpha: 0.18 },
   autocannon: { every: 0.03,  size: 0.2,  life: 0.55, alpha: 0.36 },
   cannon:     { every: 0.025, size: 0.3,  life: 0.75, alpha: 0.4 },
   shell:      { every: 0.03,  size: 0.5,  life: 1.3,  alpha: 0.42 },

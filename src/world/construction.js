@@ -15,6 +15,11 @@
 // Repair: a Builder ordered to repair a friendly mech, turret or HQ walks over and mends it (UNIT_TYPES.builder.repair
 // hp per second; several Builders add up) until it is whole. Builders only repair when ordered to (the player
 // picks what to mend). Repairs are free.
+// Infantry can't be repaired (they get lost soldiers back by resupplying at the HQ).
+//
+// Demolish: a Builder ordered to take down one of its side's turrets or walls (ones Builders made) walks over and
+// takes it apart (BUILD.demolish x its build time; several Builders share the work). It is gone without rubble or
+// a wreck, and BUILD.refund of its cost comes back. An unfinished turret can be taken down too.
 import { BUILD, MAP_SIZE } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
 import { flattenFootprint } from './buildings.js';
@@ -25,9 +30,11 @@ export const newJobId = () => nextJob++;
 export class Construction {
   // world: { hf, surface, water, buildings, nav, units }   pay(team, cost): true if paid (sandbox: always)
   // onBuilding(): called after a wall is added to world.buildings (the view redraws them)
-  constructor(world, { pay = () => true, onBuilding = () => {}, enemyDir = team => (team === 0 ? -1 : 1) } = {}) {
+  // refund(team, credits): power given back (demolished things)
+  constructor(world, { pay = () => true, refund = () => {}, onBuilding = () => {}, enemyDir = team => (team === 0 ? -1 : 1) } = {}) {
     this.world = world;
     this.pay = pay;
+    this.refund = refund;
     this.onBuilding = onBuilding;
     this.enemyDir = enemyDir;        // which way (z) the enemy is from a team: spoil banks face that way
     this.jobs = [];
@@ -125,6 +132,7 @@ export class Construction {
     for (const u of units.list) {
       if (!u.jobs || !u.alive) continue;
       if (u.order === 'repair') { this._repair(u, dt); continue; }
+      if (u.order === 'demolish') { this._demolish(u, dt); continue; }
       if (u.order !== 'build') {
         if (u.jobs.length) u.jobs = [];
         u.working = false;
@@ -154,13 +162,85 @@ export class Construction {
 
   // Order Builders to repair a friendly unit or structure.
   repair(builders, target) {
+    if (!this.canRepair(target)) return false;
     for (const u of builders) {
       if (!u.alive || !u.jobs || u === target || u.team !== target.team) continue;
       u.order = 'repair'; u.repairTarget = target; u.goal = null; u.attackTarget = null; u.workT = 0; u.defend = false;
       u.jobs = [];
     }
+    return true;
   }
+  canRepair(target) { return !!target && !target.t?.infantry; }
 
+  // ---------- demolish ----------
+  // What can be taken down: a turret of this team (finished or not), or a wall its Builders made (a building with
+  // def.team). target: a structure, or { building } (an entry of world.buildings.list).
+  canDemolish(target, team) {
+    if (!target) return false;
+    if (target.building) { const d = target.building.def; return d.type === 'wall' && d.team === team && this._wallAlive(target.building); }
+    return target.isStructure && target.type === 'turret' && target.alive && target.team === team;
+  }
+  demolish(builders, target) {
+    const team = builders.find(u => u.alive && u.jobs)?.team;
+    if (team === undefined || !this.canDemolish(target, team)) return false;
+    // One shared record per thing being taken down (several Builders add up).
+    const key = target.building || target;
+    key.demolishing ||= { progress: 0 };
+    for (const u of builders) {
+      if (!u.alive || !u.jobs || u.team !== team) continue;
+      u.order = 'demolish'; u.demolishTarget = target; u.goal = null; u.attackTarget = null; u.repairTarget = null; u.workT = 0; u.defend = false;
+      u.jobs = [];
+    }
+    return true;
+  }
+  _wallAlive(b) { const B = this.world.buildings; for (let i = b.first; i < b.first + b.count; i++) if (B.pieces[i].alive) return true; return false; }
+
+  _demolish(u, dt) {
+    const tg = u.demolishTarget, units = this.units;
+    u.working = false;
+    const wall = tg?.building;
+    if (!tg || (wall ? !this._wallAlive(wall) : !tg.alive)) { u.demolishTarget = null; units.stop([u]); return; }
+    // Where to stand: beside the wall (its nearest point) or by the turret.
+    let tx, tz, d;
+    if (wall) {
+      const df = wall.def, L = BUILD.wall.len, dx = Math.cos(df.rot || 0), dz = -Math.sin(df.rot || 0);
+      const j = { ax: df.x - dx * L / 2, az: df.z - dz * L / 2, bx: df.x + dx * L / 2, bz: df.z + dz * L / 2 };
+      const vx = j.bx - j.ax, vz = j.bz - j.az, t = Math.max(0, Math.min(1, ((u.x - j.ax) * vx + (u.z - j.az) * vz) / (vx * vx + vz * vz)));
+      tx = j.ax + vx * t; tz = j.az + vz * t;
+      d = Math.hypot(u.x - tx, u.z - tz) - u.radius;
+    } else { tx = tg.x; tz = tg.z; d = Math.hypot(u.x - tx, u.z - tz) - tg.radius - u.radius; }
+    if (d > (wall ? 2.8 : 1.6)) {
+      if ((u.workT -= dt) <= 0 || u.mover.state === 'idle') {
+        u.workT = 1;
+        const a = Math.atan2(u.x - tx, u.z - tz), r = (wall ? 1.2 : tg.radius) + u.radius + 0.8;
+        units.movers.order([u.mover], tx + Math.sin(a) * r, tz + Math.cos(a) * r);
+      }
+      return;
+    }
+    if (u.mover.state !== 'idle') units.movers.stop(u.mover);
+    u.working = true;
+    u.yaw = Math.atan2(tx - u.x, tz - u.z);
+    u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
+    const kind = wall ? 'wall' : 'turret', rec = (wall || tg).demolishing ||= { progress: 0 };
+    rec.progress = Math.min(1, rec.progress + dt / (BUILD[kind].work * BUILD.demolish));
+    // A turret sinks back into the ground as it is taken apart (and stops shooting).
+    if (!wall) tg.built = Math.min(tg.built, 1 - rec.progress);
+    if (Math.random() < dt * 5) this.events.push({ type: 'work', kind: 'demolish', x: tx + (Math.random() - 0.5), y: this.world.hf.heightAt(tx, tz) + 0.8 + Math.random(), z: tz + (Math.random() - 0.5) });
+    if (rec.progress < 1) return;
+    // Gone.
+    if (wall) {
+      this.world.buildings.remove(wall);
+      this.world.nav?.markDirty(wall.def.x, wall.def.z, BUILD.wall.len / 2 + 3);
+      this.onBuilding();
+    } else {
+      const job = this.jobs.find(j => j.structure === tg);
+      if (job) { job.done = true; this.jobs = this.jobs.filter(o => o !== job); }
+      units.removeStructure(tg);
+    }
+    this.refund(u.team, BUILD[kind].cost * BUILD.refund);
+    this.events.push({ type: 'demolished', kind, team: u.team, x: tx, z: tz });
+    for (const o of units.list) if (o.demolishTarget === tg) { o.demolishTarget = null; units.stop([o]); }
+  }
 
 
   _repair(u, dt) {
@@ -228,7 +308,7 @@ export class Construction {
     j.done = true;
     if (j.kind === 'wall') {
       const { hf, buildings, nav } = this.world;
-      const def = { type: 'wall', x: j.x, z: j.z, rot: j.rot };
+      const def = { type: 'wall', x: j.x, z: j.z, rot: j.rot, team: j.team };     // team: its side can demolish it
       flattenFootprint(hf, def, 1.5);
       buildings._add(def);
       nav?.markDirty(j.x, j.z, BUILD.wall.len / 2 + 3);

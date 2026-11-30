@@ -31,6 +31,7 @@ export const TERRAIN_DAMAGE = {
   autocannon: { radius: 1.0, depth: 0.1, rim: 0.2, erode: 0.05, wear: 0.6, scorch: 0.2, wearRadius: 1.5, fxSize: 0.6, treeFall: 1.2, ignite: 0.06 },
   cannon: { radius: 1.8, depth: 0.3,  rim: 0.3, erode: 0.25, wear: 1.2,  scorch: 0.3,  wearRadius: 1.8, fxSize: 1.2,  treeFall: 3,   ignite: 0.15 },
   shell:  { radius: 3.6, depth: 0.8,  rim: 0.3, erode: 0.6,  wear: 1.6,  scorch: 0.45, wearRadius: 1.8, fxSize: 2.6,  treeFall: 6.5, ignite: 0.4 },
+  rifle:  { radius: 0.4, depth: 0.01, rim: 0,   erode: 0,    wear: 0.12, scorch: 0.03, wearRadius: 1.2, fxSize: 0.18, treeFall: 0,   ignite: 0.005 },   // Infantry rifles
   missile: { radius: 1.6, depth: 0.25, rim: 0.25, erode: 0.15, wear: 0.9, scorch: 0.35, wearRadius: 1.6, fxSize: 0.9, treeFall: 2.5, ignite: 0.2 },   // the Assault Mech's missiles (several per salvo)
 };
 
@@ -80,12 +81,27 @@ export const UNIT_TYPES = {
   // Unarmed: builds walls and turrets and digs trenches (see BUILD). Spots for Titans like any mech.
   // Artillery (David's model, assets/artillery.gltf): a tracked gun with two states. Travel: it drives but can't fire.
   // Deployed (anchors down, barrel raised; `deploy` seconds to change): it fires long-range shells but can't move.
-  artillery: { name: 'Artillery', short: 'Artillery', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 300, range: 50, minRange: 0, sight: 40, dmg: 200, rof: 3, proj: 'shell', projSpeed: 45, splash: 5, scale: 1, turn: 2, accuracy: 0.5, indirect: true, speed: 3 / 3.6, deploy: 3, vehicle: true },
+  artillery: { name: 'Artillery', short: 'Artillery', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 300, range: 50, minRange: 15, sight: 40, dmg: 200, rof: 3, proj: 'shell', projSpeed: 45, splash: 5, scale: 1, turn: 2, accuracy: 0.5, indirect: true, speed: 3 / 3.6, deploy: 3, vehicle: true },
+  // Infantry: a squad of `squad` soldiers moved and ordered as one unit. hp is the whole squad's (hp / squad per
+  // soldier: a soldier falls at every 20% of the bar); dmg is per soldier still standing. Can't be repaired: they
+  // get soldiers back by resupplying at their HQ (INFANTRY). They can go into buildings (INFANTRY.capacity).
+  infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 50, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, range: 16, minRange: 0, sight: 36, dmg: 2, rof: 0.1, proj: 'rifle', projSpeed: 100, splash: 0, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true },
   builder: { name: 'Builder', short: 'Builder', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, range: 0, sight: 30,  dmg: 0,   rof: 1,    proj: null,     projSpeed: 0,  splash: 0,   scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25 },   // repair: hp per second it mends
 };
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
-export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder'];
+export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder', 'infantry'];
+// Infantry squads (UNIT_TYPES.infantry).
+//   resupply: next to their HQ (within `resupplyRange` of its edge) they get a lost soldier back every
+//   `resupplyTime` seconds (free). capacity: squads that fit in a building of each type; inside, they can't be
+//   hurt (shots and blasts hit the building), and they come out when it is reduced to rubble.
+export const INFANTRY = {
+  resupplyRange: 8,
+  resupplyTime: 4,
+  capacity: { house: 2, bunker: 2, factory: 4 },
+  enterDist: 3,              // a squad goes in once this close to the building's wall
+  windowHeight: 1.6,         // soldiers inside fire (and are seen) from windows this high above the floor
+};
 export const COMBAT_KEYS = ['scout', 'medium', 'assault', 'titan'];
 
 export const COMBAT = {
@@ -119,6 +135,7 @@ export const ECONOMY = {
   queueMax: 8,               // build queue length per HQ
   bvStart: 30,               // Battle Value a side may field at the start (units alive + queued + turrets)
   bvPerPoint: 5,             // + per capture point held
+  maxCredits: 2000,          // power can't be stored beyond this (income stops at the cap)
 };
 // The HQ: produces mechs, defends itself with a twin-cannon turret, and losing it loses the match.
 export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, range: 26, minRange: 0, sight: 40, dmg: 26, rof: 0.7, proj: 'cannon', projSpeed: 60, splash: 1.5,
@@ -137,6 +154,8 @@ export const BUILD = {
   turret: { name: 'Turret', cost: 180, work: 12 },
   trench: { name: 'Trench', cost: 30,  work: 7,  len: 10, depth: 1.4, halfWidth: 1.7, bank: 0.7 },
   reach: 3,                  // a Builder works from this close to the site
+  demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Builder-seconds)
+  refund: 0.5,               // ... and gives back this much of its cost
 };
 export const BUILD_KEYS = ['wall', 'turret', 'trench'];
 

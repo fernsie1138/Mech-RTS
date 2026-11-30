@@ -22,6 +22,7 @@ export const BUILDING = {
 // d = distance from the blast to the piece's surface.
 export const BUILDING_DAMAGE = {
   mg: { power: 6, radius: 1.2 },
+  rifle: { power: 1.5, radius: 0.8 },
   autocannon: { power: 30, radius: 2 },
   cannon: { power: 80, radius: 3.5 },
   shell: { power: 170, radius: 6 },
@@ -361,6 +362,18 @@ export class Buildings {
   }
 
   _rand() { this._seed = (this._seed * 16807) % 2147483647; return this._seed / 2147483647; }
+
+  // Take a whole building away (a demolished wall): its pieces vanish, leaving no rubble.
+  remove(b) {
+    for (let i = b.first; i < b.first + b.count; i++) {
+      const p = this.pieces[i];
+      if (!p.alive) continue;
+      p.alive = false; p.hp = 0;
+      if (p.brk) this.brokenChanged = true;
+      this.changed.add(i);
+    }
+    b.state = 'rubble';
+  }
 
   // Destroy a piece directly (tests, scripted events).
   destroy(i) { this._destroy(i, this.pieces[i].px, this.pieces[i].py - 3, this.pieces[i].pz); this._settle(this.list[this.pieces[i].b]); return this._takeRubble(); }

@@ -1,0 +1,565 @@
+{
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 20,
+      "min": [-0.5, -0.5, -0.5],
+      "max": [0.5, 0.5, 0.215052515]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 108
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 18,
+      "min": [-0.49999997, -0.227763534, -0.5],
+      "max": [0.49999997, 0.5, 0.499999881]
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 96
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 12,
+      "min": [-0.331350774, -0.479970276, -0.249281526],
+      "max": [0.331350803, 0.479970247, 0.249281541]
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 60
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 12,
+      "min": [-0.331350803, -0.479970276, -0.249281526],
+      "max": [0.331350774, 0.479970247, 0.249281541]
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 60
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 14,
+      "min": [-0.349999994, -0.5, 0.0224209428],
+      "max": [0.349999994, 0.5, 0.5]
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 72
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 26,
+      "min": [0.508832335, -0.0262002647, -0.530330658],
+      "max": [0.971582055, 0.686549425, 0.00312969089]
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 144
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 26,
+      "min": [-0.971582055, -0.0262002647, -0.530330658],
+      "max": [-0.508832335, 0.686549425, 0.00312969089]
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 144
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 16,
+      "min": [-0.5, -0.0887624547, -0.5],
+      "max": [0.712132096, 0.5, -0.202094257]
+    },
+    {
+      "bufferView": 15,
+      "componentType": 5125,
+      "type": "SCALAR",
+      "count": 84
+    }
+  ],
+  "asset": {
+    "generator": "Valence 3D",
+    "version": "2.0"
+  },
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 240,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 432,
+      "byteOffset": 240,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 216,
+      "byteOffset": 672,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 384,
+      "byteOffset": 888,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 144,
+      "byteOffset": 1272,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 240,
+      "byteOffset": 1416,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 144,
+      "byteOffset": 1656,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 240,
+      "byteOffset": 1800,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 168,
+      "byteOffset": 2040,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 288,
+      "byteOffset": 2208,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 312,
+      "byteOffset": 2496,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 576,
+      "byteOffset": 2808,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 312,
+      "byteOffset": 3384,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 576,
+      "byteOffset": 3696,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 192,
+      "byteOffset": 4272,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 336,
+      "byteOffset": 4464,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "data:application/octet-stream;base64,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",
+      "byteLength": 4800
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "indices": 1,
+          "material": 0,
+          "attributes": {
+            "POSITION": 0
+          }
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "indices": 3,
+          "material": 1,
+          "attributes": {
+            "POSITION": 2
+          }
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "indices": 5,
+          "material": 2,
+          "attributes": {
+            "POSITION": 4
+          }
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "indices": 7,
+          "material": 3,
+          "attributes": {
+            "POSITION": 6
+          }
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "indices": 9,
+          "material": 4,
+          "attributes": {
+            "POSITION": 8
+          }
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "indices": 11,
+          "material": 5,
+          "attributes": {
+            "POSITION": 10
+          }
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "indices": 13,
+          "material": 6,
+          "attributes": {
+            "POSITION": 12
+          }
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "indices": 15,
+          "material": 7,
+          "attributes": {
+            "POSITION": 14
+          }
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Body_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    },
+    {
+      "name": "Head_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    },
+    {
+      "name": "left_leg_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    },
+    {
+      "name": "Right_leg_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    },
+    {
+      "name": "backpack_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    },
+    {
+      "name": "Left_Arm_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    },
+    {
+      "name": "Right_Arm_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    },
+    {
+      "name": "Gun_material",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.0625,
+        "baseColorFactor": [0.842387319, 0.842387319, 0.842387319, 1]
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+        },
+        "KHR_materials_ior": {
+        },
+        "KHR_materials_specular": {
+          "specularFactor": 0.5,
+          "specularColorFactor": [0, 0, 0]
+        },
+        "KHR_materials_transmission": {
+        }
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "children": [ 1, 2, 3, 4, 5, 6, 7, 8, 9 ],
+      "name": "Scene"
+    },
+    {
+      "mesh": 0,
+      "name": "Body"
+    },
+    {
+      "mesh": 1,
+      "name": "Head",
+      "translation": [0, 0.633521199, -0.271002382],
+      "rotation": [0, 2.98023224e-08, 0, 1],
+      "scale": [0.633646369, 0.543125451, 0.452604532]
+    },
+    {
+      "mesh": 2,
+      "name": "left_leg",
+      "translation": [0.553958654, -0.637003958, -0.190925658],
+      "rotation": [0.00645455159, 0.173090711, 0.0123137934, 0.98480773]
+    },
+    {
+      "mesh": 3,
+      "name": "Right_leg",
+      "translation": [-0.553958654, -0.637003958, -0.190925658],
+      "rotation": [-0.027272528, -0.171045989, -0.0123760961, 0.98480773]
+    },
+    {
+      "mesh": 4,
+      "name": "backpack",
+      "translation": [0, 0, -1]
+    },
+    {
+      "mesh": 5,
+      "name": "Left_Arm",
+      "translation": [-0.138911441, -0.0128148543, -0.0885902196],
+      "rotation": [-0.0014753479, -0.216407031, -0.00345381652, 0.976296008]
+    },
+    {
+      "mesh": 6,
+      "name": "Right_Arm",
+      "translation": [0.25, 0.25, 0.272244275],
+      "rotation": [-0.273410559, 0.20301953, 0.119280085, 0.932631731]
+    },
+    {
+      "mesh": 7,
+      "name": "Gun",
+      "translation": [0.596518219, 6.67271394e-09, 0.796797633],
+      "rotation": [0, 0.707106769, 0, 0.707106769]
+    },
+    {
+      "name": "Perspective_Camera",
+      "translation": [6.52639103, 4.12144756, -0.973869681],
+      "rotation": [-0.13761431, 0.766038537, 0.174802557, 0.603068233],
+      "camera": 0
+    }
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [ 0 ]
+    }
+  ],
+  "cameras": [
+    {
+      "type": "perspective",
+      "name": "Perspective_Camera",
+      "perspective": {
+        "aspectRatio": 1.33333337,
+        "yfov": 0.785398185,
+        "zfar": 1000,
+        "znear": 0.00999999978
+      }
+    }
+  ],
+  "extensionsUsed": [
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_materials_transmission"
+  ]
+}
