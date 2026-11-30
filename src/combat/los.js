@@ -25,13 +25,15 @@ export function lineOfSight(world, ax, ay, az, bx, by, bz, skip = 1.5) {
 
 // How well covered is a unit at (x, z)? 0 = in the open, up to ~0.6 = deep in forest or among ruins.
 // Hit chance against it is multiplied by (1 - cover).
-export function coverAt(world, x, z) {
+// infantry: soldiers take full cover (as good as a trench) in cratered, torn-up ground and on rubble.
+export function coverAt(world, x, z, infantry = false) {
   const { hf, surface, forest, buildings } = world;
   let cover = 0;
   if (forest) cover = Math.max(cover, forest.coverAt(x, z, 4) * COMBAT.forestCover);
   const k = hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)));
   if (surface.base[k] === SURFACE.RUBBLE) cover = Math.max(cover, COMBAT.rubbleCover);
   if (surface.features[k] & FEATURE.TRENCH) cover = Math.max(cover, COMBAT.trenchCover);
+  if (infantry && (surface.base[k] === SURFACE.RUBBLE || surface.damage[k] >= COMBAT.infantryRough)) cover = Math.max(cover, COMBAT.trenchCover);
   if (buildings) {
     // Hugging a standing wall (within 3 units, but not inside it).
     for (let a = 0; a < 6.28; a += 0.785) {

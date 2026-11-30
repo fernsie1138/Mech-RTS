@@ -85,7 +85,7 @@ export const UNIT_TYPES = {
   // Infantry: a squad of `squad` soldiers moved and ordered as one unit. hp is the whole squad's (hp / squad per
   // soldier: a soldier falls at every 20% of the bar); dmg is per soldier still standing. Can't be repaired: they
   // get soldiers back by resupplying at their HQ (INFANTRY). They can go into buildings (INFANTRY.capacity).
-  infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 50, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, range: 16, minRange: 0, sight: 36, dmg: 2, rof: 0.1, proj: 'rifle', projSpeed: 100, splash: 0, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true },
+  infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 30, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, range: 22, minRange: 0, sight: 36, dmg: 2, rof: 0.1, proj: 'rifle', projSpeed: 100, splash: 0, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true },
   builder: { name: 'Builder', short: 'Builder', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, range: 0, sight: 30,  dmg: 0,   rof: 1,    proj: null,     projSpeed: 0,  splash: 0,   scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25 },   // repair: hp per second it mends
 };
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
@@ -117,11 +117,12 @@ export const COMBAT = {
   wreckTime: 40,             // seconds a wreck stays before sinking away
   trenchCover: 0.5,          // hit chance x (1 - this) for a mech standing in a trench
   trenchDetect: 0.8,         // detection factor x this for a unit in a trench (on top of its own)
-  minDetect: 0.4,            // no unit's detection factor ever goes below this in total
+  minDetect: 0.4,            // a trench never takes a unit's detection factor below this (a unit's own factor may be lower)
   fireReveal: 5,             // seconds after firing that a unit's detection factor is doubled (muzzle flash)
   defendHit: 0.55,           // Defend stance: incoming hit chance x this (on top of cover, e.g. a trench)
   defendSplash: 0.65,        // ... and splash damage (shells, cannon bursts) x this
   trenchSplash: 0.6,         // splash damage x this for a mech in a trench
+  infantryRough: 1,          // Infantry on ground worn this much (cratered, torn up) or on rubble: full cover (as a trench)
   goodCover: 0.4,            // icons over units: cover this good shows a green C (less: yellow)
   someHigh: 2,               // ... standing this much higher than its enemy: a yellow H
   goodHigh: 6,               // ... this much higher: a green H

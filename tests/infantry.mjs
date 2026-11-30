@@ -194,6 +194,31 @@ check(fx.minRange === 15, `Artillery minimum range is 15 (${fx.minRange})`);
 check(fx.built && fx.okT && fx.okW && fx.turretGone && fx.wallGone && fx.wrecks === 0, 'Builders take down a turret and a wall they built (no wreck left)');
 check(fx.notMap === false, "walls that came with the map can't be demolished");
 
+// ---- v35: detection 30%, range 22, full cover on cratered ground, bigger muzzle flash ----
+const v35 = await page.evaluate(() => {
+  const G = window.__game, U = G.units, S = G.surface, hf = G.hf, C = G.config.COMBAT;
+  for (const u of [...U.list]) G.movers.remove(u.mover); U.list.length = 0;
+  const s = U.spawn('infantry', 0, -20, 60), m = U.spawn('scout', 0, -14, 60), foe = U.spawn('scout', 1, -20, 80);
+  U.stop([s, m, foe]);
+  const det = U.detectOf(s), range = s.t.range;
+  const open = U.hitChance(foe, s);
+  // Churn the ground under both to cratered earth (wear 1+).
+  for (const x of [-20, -14]) { const k = hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(60))); for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) S.damage[k + dj * hf.verts + di] = 1.5; }
+  const rough = U.hitChance(foe, s), mechRough = U.hitChance(foe, m);
+  G.step(0.5);
+  // Muzzle flash size for a rifle shot.
+  const sizes = []; const mz = G.effects.muzzle.bind(G.effects);
+  G.effects.muzzle = (x, y, z, size) => { sizes.push(size); return mz(x, y, z, size); };
+  foe.hp = foe.maxHp = 1e6;
+  G.step(1);
+  G.effects.muzzle = mz;
+  return { det, range, open, rough, mechRough, level: s.coverLevel, mlevel: m.coverLevel, rifle: Math.max(0, ...sizes), trench: C.trenchCover };
+});
+check(Math.abs(v35.det - 0.3) < 1e-9 && v35.range === 22, `Infantry detection 30% (${(v35.det * 100).toFixed(0)}%), range 22 (${v35.range})`);
+check(Math.abs(v35.rough - v35.open * (1 - v35.trench)) < 0.02 && v35.level === 2, `on cratered ground Infantry take full cover: hit chance ${(v35.open * 100).toFixed(0)}% -> ${(v35.rough * 100).toFixed(0)}%, a green C`);
+check(v35.mechRough > v35.rough && v35.mlevel === 0, `(a mech on the same ground gets nothing: ${(v35.mechRough * 100).toFixed(0)}%)`);
+check(v35.rifle >= 0.5, `rifle muzzle flashes are bigger (size ${v35.rifle}, was 0.22; a Light Mech's MG is 0.4)`);
+
 check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
 
 // ---- in a match: power capped at 2000; a demolished turret gives half its cost back ----

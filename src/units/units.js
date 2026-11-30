@@ -286,14 +286,15 @@ export class Units {
   }
 
   // Detection factor of a unit or structure, 0..1: its own (UNIT_TYPES[..].detect, a percentage), x0.8 in a trench,
-  // never below COMBAT.minDetect.
+  // never below COMBAT.minDetect (or its own factor, if that is lower).
   // Firing doubles it for COMBAT.fireReveal seconds (the muzzle flash gives the shooter away).
   detectOf(e) {
     let f = (e.t.detect ?? 100) / 100;
     if (e.firedT > this.time) f *= 2;
+    const own = f;
     const { hf, surface } = this.world;
     if (surface && (surface.features[hf.index(Math.round(hf.gx(e.x)), Math.round(hf.gz(e.z)))] & FEATURE.TRENCH)) f *= COMBAT.trenchDetect;
-    return Math.max(COMBAT.minDetect, f);
+    return Math.max(Math.min(own, COMBAT.minDetect), f);     // (the floor never raises a unit above its own factor: Infantry 30%)
   }
 
   _findTargets(u) {
@@ -345,7 +346,7 @@ export class Units {
   //   coverLevel: its cover where it stands (good: a trench or deep forest; moderate: rubble, a wall, light forest)
   //   highLevel:  height above the enemy it is fighting or facing (moderate: 2+ units higher, good: 6+)
   _standing(u) {
-    const c = coverAt(this.world, u.x, u.z);
+    const c = coverAt(this.world, u.x, u.z, !!u.t.infantry);
     u.coverLevel = c >= COMBAT.goodCover ? 2 : c > 0.05 ? 1 : 0;
     const foe = u.target || u.attackTarget || u.near;
     const dh = foe && foe.alive ? u.y - foe.y : 0;
@@ -480,7 +481,7 @@ export class Units {
 
   // Chance that a direct shot from u hits e.
   hitChance(u, e) {
-    const cover = coverAt(this.world, e.x, e.z);
+    const cover = coverAt(this.world, e.x, e.z, !!e.t?.infantry);
     const high = Math.max(-1, Math.min(2, (u.y - e.y) / 4)) * COMBAT.highGround;
     const p = u.t.accuracy * (1 - cover) + high;
     return Math.max(0.03, Math.min(0.98, e.defend ? p * COMBAT.defendHit : p));
