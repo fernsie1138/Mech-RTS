@@ -29,7 +29,7 @@ const t0 = await g(() => window.__game.state.time);
 await page.waitForTimeout(800);
 check(await g(() => window.__game.state.time) === t0, 'nothing moves until Start is pressed');
 const s0 = await g(() => ({ mine: window.__game.units.list.filter(u => u.team === 0).length, foes: window.__game.units.list.filter(u => u.team === 1).length, hqs: window.__game.units.structures.length }));
-check(s0.mine === 3 && s0.foes === 3 && s0.hqs === 2, `each side starts with an HQ and a squad (${s0.mine} vs ${s0.foes}, ${s0.hqs} HQs)`);
+check(s0.mine === 4 && s0.foes === 4 && s0.hqs === 2, `each side starts with an HQ and a squad and a Builder (${s0.mine} vs ${s0.foes}, ${s0.hqs} HQs)`);
 await page.tap('#btnStart');
 await page.waitForTimeout(600);
 check(!(await visible('#startScreen')) && (await g(() => window.__game.state.time)) > t0, 'Start closes the screen and the match runs');
@@ -44,6 +44,15 @@ check(!(await visible('#btnSpawn')) && (await visible('#btnDev')), 'test tools a
 await page.tap('#btnDev');
 check(await visible('#btnSpawn') && await visible('[data-weapon="shell"]'), 'Dev shows the test tools');
 await page.tap('#btnDev');
+// Mechs need a Mech Lab (production.mjs tests a Builder putting one up): one beside the HQ.
+check(await g(() => {
+  const G = window.__game, h = G.match.teams[0].hq;
+  for (const d of [14, 17, 11]) for (let k = 0; k < 16; k++) {
+    const x = h.x + Math.sin(k / 16 * Math.PI * 2) * d, z = h.z + Math.cos(k / 16 * Math.PI * 2) * d;
+    if (G.construction.plan('mechlab', x, z, null, null, 0, 0)[0].ok) { G.units.addStructure('mechlab', 0, x, z); G.nav.flush(); return true; }
+  }
+  return false;
+}), 'a Mech Lab beside the HQ');
 const cr0 = await g(() => window.__game.match.teams[0].credits);
 await page.tap('.card[data-type="scout"]');
 const q1 = await g(() => ({ c: window.__game.match.teams[0].credits, q: [...window.__game.match.teams[0].queue] }));
@@ -60,7 +69,7 @@ await touch("touchStart", card.x + card.width / 2, card.y + card.height / 2); aw
 const qh = await g(() => window.__game.match.teams[0].queue.join());
 check(qh === 'scout', `press and hold on a build button cancels one (queue: ${qh})`);
 const built = await g(() => { const G = window.__game; G.step(5); return G.units.list.filter(u => u.team === 0).length; });
-check(built === 4, `the Scout is built and joins the army (${built} mechs)`);
+check(built === 5, `the Scout is built and joins the army (${built} mechs)`);
 // A Medium Mech: built like the others, drawn with its own model.
 const med = await g(() => {
   const G = window.__game, m = G.match; m.teams[0].credits += 500;
@@ -97,11 +106,11 @@ const hqTap = await g(() => {
   const G = window.__game, H = G.units.structures[1];
   G.rts.target.set(H.x, 0, H.z + 20); G.rts.distance = 80; G.rts.update(0); G.render();
   G.commander.setSelection(G.commander.mine());
-  const v = new G.THREE.Vector3(H.x, H.y + 6, H.z).project(G.camera);
+  const v = new G.THREE.Vector3(H.x, H.y + 3, H.z).project(G.camera);
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
 });
 await tap(hqTap.x, hqTap.y);
-check(await g(() => window.__game.units.list.filter(u => u.team === 0).every(u => u.order === 'attack' && u.attackTarget?.isHQ)), 'tapping the enemy HQ orders the selected mechs to attack it');
+check(await g(() => window.__game.units.list.filter(u => u.team === 0 && !u.t.unarmed).every(u => u.order === 'attack' && u.attackTarget?.isHQ)), 'tapping the enemy HQ orders the selected mechs to attack it (Builders are unarmed)');
 await page.screenshot({ path: join(out, 'match-hq.png') });
 
 // ---------- a stretch of real play: the AI builds, attacks, and the map wears down ----------
@@ -136,7 +145,7 @@ await page.screenshot({ path: join(out, 'match-victory.png') });
 // ---------- play again, then a defeat ----------
 await page.tap('#btnAgain');
 const again = await g(() => { const G = window.__game; return { over: G.match.over, hqs: G.units.structures.map(h => h.alive), n: G.units.list.length, t: G.match.time }; });
-check(!(await visible('#endScreen')) && again.over === null && again.hqs.every(Boolean) && again.n === 6 && again.t === 0, 'Play again starts a fresh match (both HQs back, a squad each)');
+check(!(await visible('#endScreen')) && again.over === null && again.hqs.every(Boolean) && again.n === 8 && again.t === 0, `Play again starts a fresh match (both HQs back, a squad and a Builder each: ${again.n})`);
 const lose = await g(() => { const G = window.__game, H = G.units.structures[0]; H.hp = 1; G.damage.hitUnit(H, 10); G.step(4); return G.match.over; });
 await page.waitForTimeout(400);
 check(lose?.winner === 1 && (await page.textContent('#endTitle')) === 'DEFEAT', 'losing your HQ ends the match in defeat');

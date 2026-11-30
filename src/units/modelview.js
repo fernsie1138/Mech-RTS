@@ -1,7 +1,8 @@
 // Units drawn from David's glTF models (assets/*.gltf, one mesh per named part): one InstancedMesh per part.
 // Used for the Light Mech (assets/light-mech.gltf), Heavy Mech (assets/heavy-mech.gltf), Assault Mech
-// (assets/assault-mech.gltf) and the auto turret (assets/turret.gltf). (The Medium Mech, with
-// its digitigrade legs, has its own view: mediummech.js.)
+// (assets/assault-mech.gltf), the auto turret (assets/turret.gltf) and the Mech Lab and Barracks
+// (assets/mech-lab.gltf, assets/barracks.gltf). (The Medium Mech, with its digitigrade legs, has its own view:
+// mediummech.js. The HQ is drawn with the map markers, world/markers.js, from MODELS.hq.)
 //
 // A model spec says which node is which part, how big the model is in the world, where its feet are, which way it
 // faces, and how each part moves:
@@ -19,8 +20,9 @@ import { paintedMaterial } from './mediummech.js';
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
 
-// Specs. size: model units -> world units; origin: model point that stands on the unit's position; yaw: turn the
-// model so its front faces +z; parts: key -> [node name, group, colour ('team' or hex)].
+// Specs. height: the model's height in world units (or scale: world units per model unit); origin: model point that
+// stands on the unit's position; yaw: turn the model so its front faces +z; parts: key -> [node name (or node
+// number, where names repeat), group, colour ('team' or hex)].
 // Heights match the old box models (3.6 x the unit's scale), so the game's sizes are unchanged; the Heavy Mech is
 // 60% bigger (scale 1.84).
 export const MODELS = {
@@ -63,7 +65,70 @@ export const MODELS = {
     },
     torsoPivot: 'head',
   },
+  // Buildings: every part stays put. Their front (+z) faces the middle of the map (units come out that way).
+  // The HQ: the main building on a big pad that spreads out in front of it (the pad is open ground).
+  hq: {
+    url: 'assets/hq.gltf', scale: 7.5, origin: [0, -0.655, 0], yaw: Math.PI * 0.75,
+    parts: {
+      main: [1, 'root', 'team'], mast: [2, 'root', 0x3a3f45], crate: [3, 'root', 0x8a949c], pad: [4, 'root', 0x59616a],
+      light0: [5, 'root', 0xe8b02a], light1: [6, 'root', 0xe8b02a], tank0: [7, 'root', 0x9aa3ab], tank1: [8, 'root', 0x9aa3ab],
+    },
+  },
+  mechlab: {
+    url: 'assets/mech-lab.gltf', scale: 4.4, origin: [0.25, -0.6, 0.1], yaw: 0,
+    parts: {
+      valve: [1, 'root', 0xe8b02a], main: [2, 'root', 'team'], tank0: [3, 'root', 0x9aa3ab], tank1: [4, 'root', 0x9aa3ab],
+      pad0: [5, 'root', 0x59616a], pad1: [6, 'root', 0x59616a],
+    },
+  },
+  barracks: {
+    url: 'assets/barracks.gltf', scale: 5.8, origin: [0.1, -0.55, -0.06], yaw: 0,
+    parts: {
+      main: [1, 'root', 'team'], tank: [2, 'root', 0x9aa3ab], crate0: [3, 'root', 0x6f6a58], crate1: [4, 'root', 0x6f6a58],
+    },
+  },
 };
+
+// Read a glTF file's mesh nodes: node (by name or number) -> BufferGeometry in model space (node transform applied).
+// A node may hold several primitives sharing one vertex list (one per material): they are drawn as one.
+export async function loadGltf(url) {
+  const g = await (await fetch(url)).json();
+  const bin = Uint8Array.from(atob(g.buffers[0].uri.split(',')[1]), c => c.charCodeAt(0)).buffer;
+  const acc = i => {
+    const a = g.accessors[i], bv = g.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+    const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType];
+    return new T(bin, (bv.byteOffset || 0) + (a.byteOffset || 0), a.count * n);
+  };
+  return {
+    json: g,
+    node(name) {
+      const node = typeof name === 'number' ? g.nodes[name] : g.nodes.find(n => n.name === name);
+      if (!node || node.mesh === undefined) throw new Error(`${url}: no part "${name}"`);
+      const prims = g.meshes[node.mesh].primitives, prim = prims[0];
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(acc(prim.attributes.POSITION)), 3));
+      if (prim.indices !== undefined) geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(prims.flatMap(p => [...acc(p.indices)])), 1));
+      geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1]))));
+      return geo;
+    },
+  };
+}
+
+// The parts of a model spec as geometries in world units (origin on the ground, front +z). Returns { geos, scale }.
+export async function modelGeometries(spec, base = '') {
+  const file = await loadGltf(base + spec.url), geos = {}, all = new THREE.Box3();
+  for (const [key, [name]] of Object.entries(spec.parts)) {
+    const geo = file.node(name);
+    geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-spec.origin[0], -spec.origin[1], -spec.origin[2]));
+    geo.applyMatrix4(new THREE.Matrix4().makeRotationY(spec.yaw || 0));
+    geo.computeBoundingBox();
+    all.union(geo.boundingBox);
+    geos[key] = geo;
+  }
+  const K = spec.scale || spec.height / (all.max.y - all.min.y);
+  for (const geo of Object.values(geos)) { geo.applyMatrix4(new THREE.Matrix4().makeScale(K, K, K)); geo.computeBoundingBox(); }
+  return { geos, scale: K };
+}
 
 
 export class ModelView {
@@ -81,35 +146,11 @@ export class ModelView {
   }
 
   async load(base = '') {
-    const S = this.spec, g = await (await fetch(base + S.url)).json();
-    const bin = Uint8Array.from(atob(g.buffers[0].uri.split(',')[1]), c => c.charCodeAt(0)).buffer;
-    const acc = i => {
-      const a = g.accessors[i], bv = g.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
-      const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType];
-      return new T(bin, (bv.byteOffset || 0) + (a.byteOffset || 0), a.count * n);
-    };
+    const S = this.spec;
     // Model -> world: stand the origin on the ground, face +z, scale to the unit's height.
-    const geos = {}, all = new THREE.Box3();
-    for (const [key, [name]] of Object.entries(S.parts)) {
-      const node = g.nodes.find(n => n.name === name);
-      if (!node) throw new Error(`${S.url}: no part "${name}"`);
-      // A part may be several primitives sharing one vertex list (one per material): draw them as one.
-      const prims = g.meshes[node.mesh].primitives, prim = prims[0];
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(acc(prim.attributes.POSITION)), 3));
-      if (prim.indices !== undefined) geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(prims.flatMap(p => [...acc(p.indices)])), 1));
-      geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1]))));
-      geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-S.origin[0], -S.origin[1], -S.origin[2]));
-      geo.applyMatrix4(new THREE.Matrix4().makeRotationY(S.yaw || 0));
-      geo.computeBoundingBox();
-      all.union(geo.boundingBox);
-      geos[key] = geo;
-    }
-    const K = S.height / (all.max.y - all.min.y);
+    const { geos, scale: K } = await modelGeometries(S, base);
     this.joints = {};
     for (const [key, geo] of Object.entries(geos)) {
-      geo.applyMatrix4(new THREE.Matrix4().makeScale(K, K, K));
-      geo.computeBoundingBox();
       const b = geo.boundingBox;
       // Joint: the middle of the part's highest points (the top 12% of its height).
       const pos = geo.attributes.position, top = b.max.y - (b.max.y - b.min.y) * 0.12, j = new THREE.Vector3();
@@ -130,7 +171,7 @@ export class ModelView {
     // The torso turns about the middle of the body (or the turret head).
     const tb = new THREE.Box3();
     for (const [key, [, grp]] of Object.entries(S.parts)) if (grp === 'torso' && (!S.torsoPivot || key === S.torsoPivot)) tb.union(this.meshes[key].geometry.boundingBox || (this.meshes[key].geometry.computeBoundingBox(), this.meshes[key].geometry.boundingBox));
-    this.torsoPivot = tb.getCenter(new THREE.Vector3());
+    this.torsoPivot = tb.isEmpty() ? new THREE.Vector3() : tb.getCenter(new THREE.Vector3());
     this.scale = K;
     this.ready = true;
   }

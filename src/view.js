@@ -50,6 +50,7 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
   }
 
   const markers = new MarkerView(scene);
+  markers.load().catch(e => console.warn('The HQ model did not load:', e.message));
 
   // Ground beyond the map edge: a frame around the map, so it never shows through the terrain.
   function makeOutside(size) {
@@ -81,7 +82,10 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     view.forest = new Forest(Forest.fromSnapshot(m.trees || []), m.hf.size);
     if (view.trees) view.trees.setForest(view.forest);
     else view.trees = new TreeView(scene, view.forest, heightAt);
-    view.buildingView ||= new BuildingView(scene, heightAt);
+    if (!view.buildingView) {
+      view.buildingView = new BuildingView(scene, heightAt);
+      view.buildingView.load().catch(e => console.warn('The wall model did not load:', e.message));
+    }
     reloadBuildings();
     // When the ground changes, trees standing on it move with it.
     m.hf.onChange((i0, j0, i1, j1) => {

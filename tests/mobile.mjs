@@ -75,13 +75,18 @@ for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['port
   if (name === 'landscape') {
     // Tap just beside a small mech: it is selected.
     const cdp = await ctx.newCDPSession(page);
-    const p = await page.evaluate(() => { const G = window.__game, u = G.units.list.find(u => u.team === 0 && u.type === 'scout'); G.commander.setSelection([]); G.render(); const q = G.commander.screen(u); return { x: q.x + 18, y: q.y + 6, id: u.id }; });
+    const p = await page.evaluate(() => {
+      const G = window.__game, u = G.units.list.find(u => u.team === 0 && u.type === 'scout'); G.commander.setSelection([]); G.render();
+      // A finger-width off it, below its feet (other units stand in a row beside it).
+      const q = G.commander.screen(u);
+      return { x: q.x + 4, y: q.y + 16, id: u.id };
+    });
     await page.evaluate(() => { window.__game.config.CAMERA.tapMaxTime = 1e5; });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 0, radiusX: 1, radiusY: 1, force: 1 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(200);
     const sel = await page.evaluate(() => [...window.__game.selected].map(u => u.id));
-    check(sel.length === 1 && sel[0] === p.id, 'a tap a finger-width beside a Scout selects it');
+    check(sel.length === 1 && sel[0] === p.id, `a tap a finger-width beside a Scout selects it (${await page.evaluate(() => [...window.__game.selected].map(u => u.type).join(',') || 'nothing')})`);
     // Toggle off: remembered after a reload.
     await page.tap('#btnMobile');
     check(!(await page.evaluate(() => document.body.classList.contains('mobile'))), 'the Mobile button turns it off');

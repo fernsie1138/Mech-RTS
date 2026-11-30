@@ -37,6 +37,12 @@ export function helpHTML() {
   <h3>Defend</h3>
   <p>Selected mechs crouch and hold their ground, still firing but not chasing. Hit &times; ${num(C.defendHit)}, splash &times; ${num(C.defendSplash)}; stacks with a trench. Any move or attack order stands them up.</p>
 
+  <h3>Making units</h3>
+  <p>Your HQ only makes <b>Builders</b>. A Builder can put up a <b>Mech Lab</b> (⚡${BUILD.mechlab.cost}; it makes mechs and Artillery) and <b>Barracks</b> (⚡${BUILD.barracks.cost}; they train Infantry), each within ${BUILD.nearHQ} of your HQ (a yellow ring shows how far). Until you have one, those buttons are locked. Each building makes its units one at a time; with two Mech Labs you make two mechs at once. If one is destroyed, what was waiting in its queue is refunded.</p>
+
+  <h3>Walls</h3>
+  <p>A wall is five segments. Each shows its damage: below two thirds of its strength it is battered, below a third it is knocked down to half height, low enough to see and shoot over (but still in the way).</p>
+
   <h3>Trenches</h3>
   <p>Dug by Builders, 10 units a section (⚡${BUILD.trench.cost}), about ${num(BUILD.trench.depth)} deep with a bank on the enemy's side. In a trench: cover ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}, and it stands lower behind the bank. Every mech can cross them.</p>
 

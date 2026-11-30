@@ -13,6 +13,7 @@ import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { EnemyAI } from '../src/ai/enemy.js';
+import { Construction } from '../src/world/construction.js';
 import { deserializeMap } from '../src/maps/format.js';
 import { TERRAIN, MAP_SIZE, ECONOMY, UNIT_TYPES, CAPTURE, TURRET_TYPE } from '../src/config.js';
 import { checker } from './harness.mjs';
@@ -26,10 +27,11 @@ function wire(w, seed) {
   w.movers = new Movers(w.nav);
   w.damage = new Damage(w);
   w.units = new Units(w, w.movers, w.damage, seed);
+  w.construction = new Construction(w);
   w.run = (secs, every = null, until = () => false) => {
     let t = 0;
     for (; t < secs && !until(); t += 1 / 60) {
-      w.nav.update(); w.damage.update(1 / 60); w.movers.step(1 / 60); w.units.step(1 / 60);
+      w.nav.update(); w.damage.update(1 / 60); w.movers.step(1 / 60); w.units.step(1 / 60); w.construction.step(1 / 60);
       w.match?.step(1 / 60); w.ai?.step(1 / 60); w.ai0?.step(1 / 60);
       for (const e of w.units.events) if (e.type === 'death') w.match?.unitLost(e.unit);
       w.units.events.length = 0;
@@ -54,6 +56,12 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const c0 = m.teams[0].credits;
   w.run(10);
   check(Math.abs(m.teams[0].credits - c0 - 10 * ECONOMY.baseIncome) < 0.5, `base income: +${ECONOMY.baseIncome}/s (${c0} -> ${m.teams[0].credits.toFixed(0)} in 10 s)`);
+  // Only Builders come from the HQ: mechs need a Mech Lab, Infantry Barracks.
+  check(m.enqueue(0, 'scout') === 'nolab' && m.enqueue(0, 'infantry') === 'nobarracks', 'without a Mech Lab or Barracks, mechs and Infantry are refused');
+  check(m.enqueue(0, 'builder') === true && m.dequeue(0, 'builder'), 'the HQ makes Builders');
+  const lab = w.units.addStructure('mechlab', 0, 18, 100);
+  w.units.addStructure('mechlab', 1, 18, -100);
+  w.nav.flush();
   const before = m.teams[0].credits;
   check(m.enqueue(0, 'scout') === true && Math.abs(m.teams[0].credits - (before - UNIT_TYPES.scout.cost)) < 1e-6, 'queueing a Scout pays for it up front');
   check(m.enqueue(0, 'titan') === 'poor', `can't queue a Titan without ${UNIT_TYPES.titan.cost} credits`);
@@ -62,15 +70,15 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(w.units.counts()[0] === 0, `nothing comes out before the build time (${UNIT_TYPES.scout.build} s)`);
   w.run(0.4);
   const u = w.units.list.find(u => u.team === 0);
-  check(!!u && u.type === 'scout' && m.teams[0].built === 1, 'the Scout comes out of the HQ when it is built');
+  const out = m.exitOf(lab);
+  check(!!u && u.type === 'scout' && m.teams[0].built === 1 && Math.hypot(u.x - out.spawn.x, u.z - out.spawn.z) < 3, 'the Scout comes out of the Mech Lab when it is built');
   w.run(8);
-  const T = m.teams[0];
-  check(u && Math.hypot(u.x - T.rally.x, u.z - T.rally.z) < 12 && Math.hypot(u.x - T.hq.x, u.z - T.hq.z) > T.hq.radius + 5, `it walks out to the rally point in front of the HQ (${Math.hypot(u.x - T.rally.x, u.z - T.rally.z).toFixed(1)} from it)`);
+  check(u && Math.hypot(u.x - out.rally.x, u.z - out.rally.z) < 12 && Math.hypot(u.x - lab.x, u.z - lab.z) > lab.radius + 5, `it walks out to the rally point in front of the Mech Lab (${Math.hypot(u.x - out.rally.x, u.z - out.rally.z).toFixed(1)} from it)`);
   m.teams[0].credits = 1e6;
   let n = 0; while (m.enqueue(0, 'scout') === true) n++;
   check(n === ECONOMY.queueMax && m.enqueue(0, 'scout') === 'full', `the build queue holds ${ECONOMY.queueMax}`);
   // Battle Value: a side's mechs (alive and queued) and turrets add up to at most 30, +5 per capture point.
-  m.teams[0].queue.length = 0;
+  for (const h of m.producers) h.queue.length = 0;
   check(m.bvCap(0) === 30 && m.bvUsed(0) === UNIT_TYPES.scout.bv, `Battle Value: limit ${m.bvCap(0)} at the start; one Light Mech uses ${m.bvUsed(0)}`);
   check([['scout', 1], ['medium', 2], ['builder', 3], ['assault', 4], ['titan', 6]].every(([k, v]) => UNIT_TYPES[k].bv === v) && TURRET_TYPE.bv === 1, 'BV: Light 1, Medium 2, Builder 3, Heavy 4, Assault 6, Turret 1');
   for (let k = 0; k < 4; k++) w.units.spawn('titan', 0, -60 + k * 8, 60);           // 24
@@ -132,9 +140,13 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 
 // ---------- the AI ----------
 {
-  const w = flat(), m = w.match = new Match(w.units, MARKS), ai = w.ai = new EnemyAI(m);
-  w.run(90);
-  check(m.teams[1].built >= 4, `the AI builds mechs (${m.teams[1].built} in 90 s)`);
+  const w = flat(), m = w.match = new Match(w.units, MARKS), ai = w.ai = new EnemyAI(m, 1, { construction: w.construction });
+  w.run(150);
+  const made = w.units.list.filter(u => u.team === 1 && !u.t.unarmed).length;
+  const lab = w.units.structures.find(h => h.team === 1 && h.type === 'mechlab'), bar = w.units.structures.find(h => h.team === 1 && h.type === 'barracks');
+  check(lab && lab.built >= 1 && Math.hypot(lab.x - m.teams[1].hq.x, lab.z - m.teams[1].hq.z) <= 20, `the AI makes a Builder, which puts up a Mech Lab by its HQ (${lab ? Math.hypot(lab.x - m.teams[1].hq.x, lab.z - m.teams[1].hq.z).toFixed(1) + ' from it' : 'none'})`);
+  check(!!bar, `and Barracks (${bar ? (bar.built >= 1 ? 'finished' : 'going up') : 'none'})`);
+  check(made >= 4, `the AI builds mechs (${made} in 150 s)`);
   check(ai.wave >= 1 && m.held(1) >= 1, `it sends waves (${ai.wave}) and takes capture points (${m.held(1)} held)`);
   // Player mechs near its HQ: it defends.
   const raid = [0, 1, 2].map(k => w.units.spawn('assault', 0, -8 + k * 8, -60));
@@ -148,7 +160,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const m0 = await deserializeMap(JSON.parse(readFileSync(new URL('../maps/sample.json', import.meta.url), 'utf8')));
   const w = wire({ hf: m0.hf, surface: m0.surface, water: new Water(m0.hf, m0.surface), forest: new Forest(Forest.fromSnapshot(m0.trees), MAP_SIZE), buildings: new Buildings(m0.buildings, m0.hf) }, 11);
   const m = w.match = new Match(w.units, m0.markers);
-  w.ai = new EnemyAI(m, 1); w.ai0 = new EnemyAI(m, 0);
+  w.ai = new EnemyAI(m, 1, { construction: w.construction }); w.ai0 = new EnemyAI(m, 0, { construction: w.construction });
   w.ai0.waveSize = 5;                      // a little different from its opponent, so it isn't a perfect mirror
   const last = new Map();
   const stuckInfo = [];

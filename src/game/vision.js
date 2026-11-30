@@ -9,6 +9,7 @@
 //     above that horizon. So hills, ridges and walls cast "shadows" you can't see into, as with mechs.
 // Trees don't block sight (as in combat; they give cover instead).
 import { VISION, MAP_SIZE } from '../config.js';
+import { wallStage, WALLSEG } from '../world/buildings.js';
 
 export class Vision {
   // world: { hf, buildings }   units: Units   teams: which sides to compute the ground grid for (default the player)
@@ -46,14 +47,14 @@ export class Vision {
     const B = this.world.buildings;
     if (!B) return;
     let sig = B.list.length * 7919;
-    for (const p of B.pieces) if (p.alive) sig++;
+    for (const p of B.pieces) if (p.alive) sig += p.kind === 'wallseg' && wallStage(p) === 2 ? 2 : 1;     // (a wall segment knocked down to half height counts as a change)
     if (sig === this._bSig) return;
     this._bSig = sig;
     const g = this.bTop, n = this.bn, h = MAP_SIZE / 2;
     g.fill(-Infinity);
     for (const p of B.pieces) {
       if (!p.alive || p.detail || p.role === 'floor' || p.role === 'deck' || p.role === 'pillar') continue;
-      const r = Math.hypot(p.sx, p.sz) / 2, top = p.py + p.sy / 2;
+      const r = Math.hypot(p.sx, p.sz) / 2, top = p.kind === 'wallseg' && wallStage(p) === 2 ? p.py - p.sy / 2 + p.sy * WALLSEG.lowTop : p.py + p.sy / 2;
       const i0 = Math.max(0, Math.floor(p.px - r + h)), i1 = Math.min(n - 1, Math.floor(p.px + r + h));
       const j0 = Math.max(0, Math.floor(p.pz - r + h)), j1 = Math.min(n - 1, Math.floor(p.pz + r + h));
       const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0);

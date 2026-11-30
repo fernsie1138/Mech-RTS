@@ -71,7 +71,8 @@ export class MechView {
     // Light, Heavy and Assault Mechs and turrets too (until their models are loaded they are drawn from boxes).
     this.artillery = new ArtilleryView(this.group);    // the Artillery (Travel / Deployed)
     this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
-    this.models = { scout: new ModelView(this.group, MODELS.light), assault: new ModelView(this.group, MODELS.heavy), titan: new ModelView(this.group, MODELS.assault), turret: new ModelView(this.group, MODELS.turret, 120) };
+    this.models = { scout: new ModelView(this.group, MODELS.light), assault: new ModelView(this.group, MODELS.heavy), titan: new ModelView(this.group, MODELS.assault), turret: new ModelView(this.group, MODELS.turret, 120),
+      mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24) };
     this.group.name = 'mechs';
     scene.add(this.group);
     this.parts = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), MAX_PARTS);
@@ -166,10 +167,10 @@ export class MechView {
       n = this._pose(n, u.type, u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch });
     }
     for (const h of units.structures || []) {
-      // Turrets rise out of the ground while they are being built.
-      if (h.type !== 'turret' || !h.alive || !this.shown(h)) continue;
-      const ts = { x: h.x, y: h.y, z: h.z, yaw: h.yaw, torsoYaw: h.torsoYaw, phase: 0, amp: 0, flash: h.hitT, sink: (1 - h.built) * h.height };
-      if (this._model('turret')) this.models.turret.pose(h.team, ts); else n = this._pose(n, 'turret', h.team, ts);
+      // Turrets, Mech Labs and Barracks rise out of the ground while they are being built. (HQs: the markers.)
+      if (h.isHQ || !h.alive || !this.shown(h)) continue;
+      const ts = { x: h.x, y: h.y, z: h.z, yaw: h.yaw, torsoYaw: h.torsoYaw, phase: 0, amp: 0, flash: h.hitT, sink: (1 - h.built) * h.height * (h.type === 'turret' ? 1 : 1.25) };
+      if (this._model(h.type)) this.models[h.type].pose(h.team, ts); else if (h.type === 'turret') n = this._pose(n, 'turret', h.team, ts);
     }
     n = this._sites(n, this.construction, this.preview);
     for (const w of units.wrecks) {
@@ -178,6 +179,12 @@ export class MechView {
       const fall = Math.min(1, w.t / 0.8);
       const ws = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, torsoYaw: w.torsoYaw, phase: w.phase, amp: 0.3,
         tiltX: 0.35 * fall, tiltZ: w.tilt * 1.1 * fall, wreck: true, sink: (w.sink0 || 0) + Math.max(0, w.t - COMBAT.wreckTime) * 1.5 };
+      if (w.type === 'mechlab' || w.type === 'barracks') {
+        // A building doesn't topple: it slumps a little, burnt out, and stays as long as a wreck does.
+        ws.tiltX = 0.04 * fall; ws.tiltZ = w.tilt * 0.05 * fall; ws.sink += 0.8 * fall; ws.amp = 0;
+        if (this._model(w.type)) this.models[w.type].pose(w.team, ws);
+        continue;
+      }
       if (w.type === 'soldier') this.infantry.body(w.team, w, ws.sink);
       else if (w.type === 'medium') this.medium.pose(w.team, ws);
       else if (w.type === 'artillery') this.artillery.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
@@ -273,6 +280,20 @@ export class MechView {
     const draw = (j, color, planned) => {
       const y = hf(j.x, j.z);
       if (j.kind === 'turret') { if (planned || !j.structure) box(j.x, y + 0.08, j.z, 0, 3, 0.16, 3, color); return; }
+      if (j.kind === 'mechlab' || j.kind === 'barracks') {
+        // A marked-out square the size of the building, with corner posts (until it starts going up).
+        if (!planned && j.structure) return;
+        const r = STRUCTURE_TYPES[j.kind].radius + 0.6, c = Math.cos(j.rot), s = Math.sin(j.rot);
+        for (const [ox, oz, w, d] of [[0, r, 2 * r, 0.3], [0, -r, 2 * r, 0.3], [r, 0, 0.3, 2 * r], [-r, 0, 0.3, 2 * r]]) {
+          const px = j.x + ox * c + oz * s, pz = j.z - ox * s + oz * c;
+          box(px, hf(px, pz) + 0.12, pz, j.rot, w, 0.24, d, color);
+        }
+        for (const [ox, oz] of [[r, r], [r, -r], [-r, r], [-r, -r]]) {
+          const px = j.x + ox * c + oz * s, pz = j.z - ox * s + oz * c;
+          box(px, hf(px, pz) + 0.9, pz, j.rot, 0.25, 1.8, 0.25, planned ? color : ROLE.hazard);
+        }
+        return;
+      }
       if (j.kind === 'wall') {
         const h = planned ? 0.7 : Math.max(0.12, 2.6 * j.progress);
         box(j.x, y + (planned ? 0.1 : h / 2), j.z, j.rot, j.len, h, planned ? 0.5 : 0.8, color);
@@ -287,6 +308,12 @@ export class MechView {
     };
     if (construction) for (const j of construction.jobs) if (!j.done && j.team === 0) draw(j, SITE.plan, false);
     if (preview) for (const p of preview) draw(p, p.ok ? SITE.ok : SITE.bad, true);
+    // Placing a Mech Lab or Barracks: a ring of markers round the HQ shows how far from it it may go.
+    const hq = preview?.length && (preview[0].kind === 'mechlab' || preview[0].kind === 'barracks') && construction?.units?.structures.find(h => h.isHQ && h.team === 0 && h.alive);
+    if (hq) for (let k = 0; k < 40; k++) {
+      const a = k / 40 * Math.PI * 2, px = hq.x + Math.sin(a) * BUILD.nearHQ, pz = hq.z + Math.cos(a) * BUILD.nearHQ;
+      box(px, hf(px, pz) + 0.15, pz, -a, 1.4, 0.3, 0.3, SITE.plan);
+    }
     return n;
   }
 

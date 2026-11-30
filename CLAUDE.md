@@ -57,11 +57,11 @@ src/
   world/
     forest.js         tree data, placement, damage states, fire (no three.js)
     trees.js          instanced tree rendering
-    markers.js        HQ and capture-point markers
+    markers.js        HQ (David's model, assets/hq.gltf) and capture-point markers
     buildings.js      modular destructible buildings, bridges and rubble (no three.js)
     buildingview.js   instanced building rendering (blast marks, holes and framework in its shader)
     shapes.js         unit shapes for building pieces and the HQ (sloped panel, roof slab, buttress, ...)
-    construction.js   Builders' jobs: walls, auto turrets, trenches (no three.js)
+    construction.js   Builders' jobs: walls, auto turrets, trenches, Mech Labs, Barracks (no three.js)
     fogview.js        fog of war drawing: a fog texture every material samples
     decals.js         crater and rubble pictures (assets/craters.png, assets/rubble.png; tools/make-craters.mjs, make-rubble.mjs) baked into a ground texture; every stamp logged for saves
     props.js          rocks, debris, wrecks
@@ -76,7 +76,7 @@ src/
     infantry.js       where each soldier of an Infantry squad stands (no three.js)
     infantryview.js   instanced Infantry soldiers (assets/infantry.gltf), walk, bodies, outlines inside buildings
     artilleryview.js  the Artillery's model (assets/artillery.gltf): Travel / Deployed parts, animated between, turret turn
-    modelview.js      glTF models with named parts (Light, Heavy and Assault Mechs, turret: assets/*.gltf): instanced parts, walk, torso turn
+    modelview.js      glTF models with named parts (Light, Heavy and Assault Mechs, turret, Mech Lab, Barracks, HQ: assets/*.gltf): instanced parts, walk, torso turn; loadGltf / modelGeometries
   combat/
     projectiles.js    bullets, cannon rounds and arcing shells (no three.js)
     los.js            line of sight (terrain, walls and smoke), cover (forest, rubble, walls)
@@ -160,6 +160,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - Each piece has its own three stages: blast marks where hit → broken (below half strength: a jagged hole showing its framework) → blown away. Chips pile up at the foot of a wall as it is hit.
 - Look: simple sci-fi structures (sloped armour panels, chamfered corners, buttresses, flat sloped roofs; no pitched roofs). Shapes are in `world/shapes.js`.
 - Rubble stays in the world as **cover and an obstacle**, and updates the nav grid. Rubble heap pictures are baked into the ground round damaged buildings.
+- Walls: five segments of David's model (`assets/wall-segment.gltf`, kind `wallseg`), each in three damage stages (`wallStage`: intact, battered below 2/3, half height below 1/3; at half height it can be seen and shot over, `WALLSEG.lowTop`). `buildingview.js` keeps one mesh per stage.
 - Types: six houses (house, house2–6), factory, bunker, walls, bridges, and infrastructure: gas tanks (explode when destroyed: `explosive` pieces), crane, storage crates, wire fence, bio-dome, landing pad, farmland (`BUILDING_NAMES`). Bridges can be destroyed, which cuts the river crossing. High or see-through parts (crane jib, fence, crops) are `detail` pieces: they block neither sight nor movement.
 
 ### 6.3 Roads
@@ -231,14 +232,15 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 The single-file prototype v1 (`prototype/index.html`) contains a working version of the parts below. Reuse its ideas, but rebuild them on the new terrain.
 
 - **Mech classes** (shown names; internal keys in brackets, kept so saved stats and tests still work)
-  - **Light Mech** [scout]: fast, machine gun. David's model (`assets/light-mech.gltf`, `units/modelview.js`).
+  - **Light Mech** [scout]: fast, machine gun, sight 50. David's model (`assets/light-mech.gltf`, `units/modelview.js`).
   - **Medium Mech** [medium]: between Light and Heavy; autocannon. David's model (`assets/medium-mech.gltf`, drawn by `units/mediummech.js`): digitigrade legs, walk and crouch animated in code, colours and panel lines painted in the shader.
   - **Heavy Mech** [assault]: twin cannons (forearm guns), scale 1.84 (the tallest). David's model (`assets/heavy-mech.gltf`, drawn by `units/modelview.js`).
   - **Assault Mech** [titan]: slow; fires salvos of small arcing missiles (indirect fire; `salvo` missiles `salvoGap` s apart, together its `dmg`, each with splash) that can miss fast targets. Minimum range 10 (`minRange`): it can't fire at anything closer, and backs off when ordered to attack something that close. David's model (`assets/assault-mech.gltf`, `units/modelview.js`).
 - **Artillery** [artillery]: a tracked gun (`vehicle`), David's model (`assets/artillery.gltf`, drawn by `units/artilleryview.js`; the file holds Travel and Deployed copies of every part, animated between). Two states: Travel (drives, can't fire) and Deployed (fires, can't move); `deploy` seconds to change. Deploy/Travel button; deploys by itself when idle or on attack-move with a target, packs up for move orders. Range 50 beyond sight 40: needs spotters.
 - Mechs have animated walking legs and a **torso that turns independently** of the legs, so they can fire while moving.
 - **Infantry** [infantry]: a squad of `squad` (5) soldiers as one unit (`units/infantry.js` places each soldier; `units/infantryview.js` draws David's model `assets/infantry.gltf`). hp is the squad's; a soldier falls at each 1/squad of it (`u.soldiers`) and `dmg` is per soldier standing. Can't be repaired; Resupply near its HQ (`INFANTRY` in config.js). Goes into houses, factories and bunkers (`u.garrison` = building index, mover removed): fires from windows (`Units.port`), takes no damage (the building does), drawn as green / red outlines; out when the building is rubble or on a move order. Full cover (as a trench) on cratered ground (`COMBAT.infantryRough`) or rubble.
-- **Builder:** unarmed; builds walls and auto turrets, digs trenches (cover) and repairs friendly mechs, turrets and the HQ (only when ordered: the player picks the target). Demolishes its side's own turrets and Builder-made walls (half the build time, half the cost back). Walls and trenches are planned first (tap or drag), can be turned in 15° steps, then built. Later: buildings that produce other units (new kinds go in `BUILD` in config.js and `world/construction.js`).
+- **Production:** the HQ makes only Builders. Builders put up a **Mech Lab** (mechs and Artillery) and **Barracks** (Infantry), ⚡200 each, within `BUILD.nearHQ` (20) of their HQ (structures `mechlab` / `barracks`, David's models; not placeable in the editor). Each such building has its own queue (`h.queue`, `game/match.js`; `PRODUCER` in config.js says which makes what); units come out in front of it. A destroyed one refunds its queue. Each side starts with a Builder. The HQ (David's model, `assets/hq.gltf`) sits on a pad that is levelled in a match (`levelPad`).
+- **Builder:** unarmed; builds walls, auto turrets, Mech Labs and Barracks, digs trenches (cover) and repairs friendly mechs, turrets and the HQ (only when ordered: the player picks the target). Demolishes its side's own turrets and Builder-made walls (half the build time, half the cost back). Walls and trenches are planned first (tap or drag), can be turned in 15° steps, then built. Later: buildings that produce other units (new kinds go in `BUILD` in config.js and `world/construction.js`).
 - **Detection factor** (`detect`, % per unit type; Infantry 30, Light Mech 45, Medium 65, others 100): an enemy spots a unit only within its own sight × that factor (and with a clear line of sight); fog of war still clears as normal. In a trench it is ×0.8, and never below 40% in total (or the unit's own factor, if lower). Firing doubles it for `COMBAT.fireReveal` (5) seconds.
 - **Hold Fire** (button; `u.holdFire`): the unit keeps its orders but doesn't shoot or chase; an attack order lifts it. All accuracies are 0.5.
 - Move orders show a small marker (`effects.orderMarker`).
@@ -251,7 +253,7 @@ The single-file prototype v1 (`prototype/index.html`) contains a working version
 - **Economy:** base income plus capture points that add income; power is capped at `ECONOMY.maxCredits` (2000). The HQ produces units from a queue.
 - **Battle Value (BV)** instead of a unit cap (`bv` per type in config.js): Turret 1, Light 1, Medium 2, Infantry 2, Builder 3, Heavy 4, Assault 6, Artillery 6. A side's mechs (alive and queued) and turrets may total `ECONOMY.bvStart` (30) + `bvPerPoint` (5) per capture point held.
 - **Orders:** move (default: a tap on the ground; mechs always obey it, shoot on the way, then hold their ground without chasing), attack-move (the A-Move toggle: stop to fight anything met), and attack a specific target (a tap on the enemy's body). Touch: tap to select, double-tap to select all of a type, one-finger drag to box-select, two-finger pan, pinch zoom, minimap tap to jump.
-- **Enemy AI:** builds a unit mix, sends growing waves at capture points and the HQ, and defends its base.
+- **Enemy AI:** keeps a Builder, which puts up its Mech Lab and Barracks (and repairs its HQ); builds a unit mix, sends growing waves at capture points and the HQ, and defends its base.
 - Weapons damage terrain as well as units, so every weapon type needs a terrain-damage profile.
 - Terrain should affect combat: line of sight is blocked by mountains and buildings, and high ground helps. Titans fire indirectly over obstacles.
 - **Fog of war** (on in a match): a side sees an enemy only while one of its units has a clear line of sight to it within its sight range. Ground never seen is black, ground seen before is dimmed, and hidden enemies aren't drawn, tappable or on the minimap. The enemy AI does not use the fog yet (it knows where everything is).

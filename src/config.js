@@ -73,7 +73,7 @@ export const SIM = {
 //   bv: Battle Value. A side's units (alive and queued) and turrets may add up to ECONOMY.bvStart, plus bvPerPoint
 //   for each capture point it holds, so nobody can field only the biggest mechs.
 export const UNIT_TYPES = {
-  scout:   { name: 'Light Mech', short: 'Light', cls: 0, detect: 45, bv: 1, cost: 100, build: 4,  hp: 140, range: 18, minRange: 0, sight: 46,  dmg: 9,   rof: 0.22, proj: 'mg',     projSpeed: 90, splash: 0,   scale: 0.8,  turn: 6, accuracy: 0.5 },
+  scout:   { name: 'Light Mech', short: 'Light', cls: 0, detect: 45, bv: 1, cost: 100, build: 4,  hp: 140, range: 18, minRange: 0, sight: 50,  dmg: 9,   rof: 0.22, proj: 'mg',     projSpeed: 90, splash: 0,   scale: 0.8,  turn: 6, accuracy: 0.5 },
   // Medium Mech (David's model, units/mediummech.js): between the Light and Heavy. Autocannon, digitigrade legs.
   medium:  { name: 'Medium Mech', short: 'Medium', cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 250, range: 21, minRange: 0, sight: 40, dmg: 15, rof: 0.45, proj: 'autocannon', projSpeed: 75, splash: 0.6, scale: 1, turn: 5, accuracy: 0.5, speed: 1.25 },
   assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 360, range: 23, minRange: 0, sight: 36,  dmg: 28,  rof: 0.9,  proj: 'cannon', projSpeed: 60, splash: 1.5, scale: 1.84, turn: 4, accuracy: 0.5 },
@@ -138,9 +138,23 @@ export const ECONOMY = {
   bvPerPoint: 5,             // + per capture point held
   maxCredits: 2000,          // power can't be stored beyond this (income stops at the cap)
 };
-// The HQ: produces mechs, defends itself with a twin-cannon turret, and losing it loses the match.
+// The HQ (David's model, assets/hq.gltf): produces Builders, defends itself with its gun, and losing it loses the
+// match. Mechs come from a Mech Lab and Infantry from Barracks, which Builders put up near the HQ (BUILD).
+// radius / height: the main building (what is shot at and repaired); the pad in front of it is open ground.
+// blockers: more obstacles round a structure besides the main building, [x, z, r] in its own frame (+z = its front,
+// which faces the middle of the map): tanks, crates.
 export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, range: 26, minRange: 0, sight: 40, dmg: 26, rof: 0.7, proj: 'cannon', projSpeed: 60, splash: 1.5,
-  scale: 1, turn: 2.5, accuracy: 0.5, radius: 6.5, height: 12 };
+  scale: 1, turn: 2.5, accuracy: 0.5, radius: 4.8, height: 5.5, blockers: [[-3.8, 4.7, 3.3], [-6.4, 9.2, 2.8]],
+  pad: { z: 7.4, half: 12.4, turn: Math.PI / 4, blend: 4 } };   // the pad: a square (turned 45°) in front; the ground under it is levelled for a match
+// Production buildings, put up by Builders within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
+// assets/barracks.gltf). Unarmed. A side needs a Mech Lab to build mechs (and Artillery) and Barracks to train
+// Infantry; with more than one, each has its own queue.
+export const MECHLAB_TYPE = { name: 'Mech Lab', cls: 2, detect: 100, hp: 3000, range: 0, minRange: 0, sight: 24, dmg: 0, rof: 1, proj: null, projSpeed: 0, splash: 0,
+  scale: 1, turn: 0, accuracy: 0.5, radius: 4.6, height: 6, unarmed: true, blockers: [[-2.4, 5.3, 2.6], [2.6, -5.0, 2.2], [6.0, -0.4, 2.2]] };
+export const BARRACKS_TYPE = { name: 'Barracks', cls: 2, detect: 100, hp: 2000, range: 0, minRange: 0, sight: 24, dmg: 0, rof: 1, proj: null, projSpeed: 0, splash: 0,
+  scale: 1, turn: 0, accuracy: 0.5, radius: 3.8, height: 5, unarmed: true, blockers: [[-5.3, 0.35, 1.4], [-4.2, 4.2, 1.9]] };
+// Which building makes each unit type.
+export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab' };
 // Auto turret, built by Builders: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', cls: 1, detect: 100, bv: 1, hp: 700, range: 35, minRange: 0, sight: 30, dmg: 9, rof: 0.16, proj: 'mg', projSpeed: 90, splash: 0,
   scale: 1, turn: 3, accuracy: 0.5, radius: 1.7, height: 3.4 };
@@ -150,15 +164,22 @@ export const TURRET_TYPE = { name: 'Turret', cls: 1, detect: 100, bv: 1, hp: 700
 //   turret: an auto turret (TURRET_TYPE).
 //   trench: a 10-unit length of trench, ~1.4 deep, with a spoil bank on the side facing the enemy. Mechs in it
 //   are harder to hit and partly hidden behind the bank. Longer lines are split into 10-unit pieces.
+//   mechlab / barracks: production buildings (MECHLAB_TYPE, BARRACKS_TYPE); their middle must be within `nearHQ`
+//   of their side's HQ.
 export const BUILD = {
   wall:   { name: 'Wall',   cost: 60,  work: 8,  len: 10 },
   turret: { name: 'Turret', cost: 180, work: 12 },
   trench: { name: 'Trench', cost: 30,  work: 7,  len: 10, depth: 1.4, halfWidth: 1.7, bank: 0.7 },
+  mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
+  barracks: { name: 'Barracks', cost: 200, work: 15 },
+  nearHQ: 20,                // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
   reach: 3,                  // a Builder works from this close to the site
   demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Builder-seconds)
   refund: 0.5,               // ... and gives back this much of its cost
 };
-export const BUILD_KEYS = ['wall', 'turret', 'trench'];
+export const BUILD_KEYS = ['wall', 'turret', 'trench', 'mechlab', 'barracks'];
+// Things Builders put up as a structure (a point site, not a line).
+export const SITE_KINDS = ['turret', 'mechlab', 'barracks'];
 
 export const CAPTURE = {
   radius: 8,                 // mechs inside this ring capture it

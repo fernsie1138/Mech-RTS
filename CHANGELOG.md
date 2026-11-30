@@ -1,5 +1,17 @@
 # Changelog
 
+## v39 — Mech Lab, Barracks, new HQ and walls
+- **The HQ** is David's model: the main building on a big pad that spreads out in front of it, toward the middle of the map. In a match the ground under the pad is levelled. The HQ still fires its gun.
+- **Only Builders come from the HQ now.** Each side starts with a Builder as well as its squad. A Builder can put up:
+  - a **Mech Lab** (⚡200, David's model): makes all the mechs and Artillery;
+  - **Barracks** (⚡200, David's model): train Infantry.
+- Both must go within **20 of your HQ**. While you place one, a yellow ring round the HQ shows the limit; red means it can't go there. Neither can be placed in the editor.
+- Mech and Infantry buttons are locked (🔒) until you have the building for them; tapping one says what's needed. Each building has its own queue, and new units come out in front of the building that made them. Two Mech Labs make two mechs at once. A destroyed Lab or Barracks leaves a burnt-out wreck and refunds whatever was waiting in its queue.
+- **The enemy AI** has to do the same: its Builder puts up a Mech Lab, then Barracks, next to its HQ (again if they're destroyed), and repairs its HQ when it's hurt.
+- **Walls** are David's wall segment model, five per wall, each showing three damage stages: intact; battered below 2/3 strength; knocked down to half height below 1/3. At half height a segment can be seen and shot over, but it still blocks movement.
+- **Light Mech sight 50** (was 46).
+- Saved games keep each building's queue. Older saves come back with their queued units refunded. In older saves that have walls, buildings come back undamaged, because walls are now made of different pieces.
+
 ## v38 — Cliffs, biomes, random maps
 - **Cliffs:** ground raised steep enough to turn grey is now a cliff, and no unit can cross it. Paths go round.
   - Grey now always means cliff. Steep ground that isn't a cliff shows bare brown earth.

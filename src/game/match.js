@@ -1,14 +1,38 @@
-// A match (CLAUDE.md §9): credits and income, HQ build queues, capture points, and winning or losing.
+// A match (CLAUDE.md §9): credits and income, build queues, capture points, and winning or losing.
 // Pure: no three.js. Team 0 is the player, team 1 the enemy.
 //
-// Income = baseIncome + pointIncome x capture points held, every second. Each HQ builds the mechs in its queue
-// one at a time (paid when queued) and sends them to a rally point in front of it. A capture point has a control
+// Income = baseIncome + pointIncome x capture points held, every second. Units are made by buildings (PRODUCER):
+// the HQ makes Builders, a Mech Lab mechs and Artillery, Barracks Infantry. Builders put up Mech Labs and Barracks
+// near their HQ. Each of these buildings has its own queue (h.queue, h.prog) and makes its units one at a time
+// (paid when queued), sending them to a rally point in front of it; a new order goes to the one with the shortest
+// queue. If one is destroyed, what was waiting in its queue is refunded. A capture point has a control
 // value from -1 (enemy) to +1 (player): mechs of one side alone in the ring push it their way; when it reaches
 // +-1 that side owns it, and it is neutral again once control crosses 0. Destroying the other HQ wins.
 // Battle Value (BV): every mech and turret has one (bigger ones more). A side's mechs alive and queued, and its
 // turrets (standing, being built, or ordered), may add up to bvStart + bvPerPoint x capture points held. Losing a
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
-import { ECONOMY, CAPTURE, UNIT_TYPES, TURRET_TYPE } from '../config.js';
+import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE } from '../config.js';
+
+// Level the ground under an HQ's pad (HQ_TYPE.pad) to the height at the HQ, blending into the land round it, so the
+// pad sits flat on a slope. (The match's own copy of the ground: the map file is never changed.)
+export function levelPad(hf, x, z, yaw) {
+  const P = HQ_TYPE.pad, h0 = hf.heightAt(x, z), c = Math.cos(yaw), s = Math.sin(yaw);
+  const cx = x + P.z * s, cz = z + P.z * c, R = P.half * Math.SQRT2 + P.blend;
+  const { i0, i1, j0, j1 } = hf.rect(cx, cz, R);
+  const a = yaw + P.turn, ca = Math.cos(a), sa = Math.sin(a);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const dx = hf.wx(i) - cx, dz = hf.wz(j) - cz;
+    const u = dx * ca - dz * sa, v = dx * sa + dz * ca;               // in the pad's own (turned) frame
+    const out = Math.max(Math.abs(u), Math.abs(v)) - P.half;
+    if (out >= P.blend) continue;
+    const t = out <= 0 ? 1 : 1 - out / P.blend, k = j * hf.verts + i, w = t * t * (3 - 2 * t);
+    hf.h[k] += (h0 - hf.h[k]) * w;
+  }
+  hf.changed(i0, j0, i1, j1);
+}
+
+// Why a unit can't be queued, when the building that makes it is missing.
+export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks' };
 
 export class Match {
   // units: Units   markers: { playerHQ, enemyHQ, capturePoints }
@@ -17,77 +41,119 @@ export class Match {
     this.time = 0;
     this.over = null;                    // { winner, time } once an HQ falls
     this.events = [];                    // { type: 'captured' | 'lost' | 'built' | 'hqHit' | 'end', ... } for the HUD
-    const hqs = [markers.playerHQ, markers.enemyHQ].map((p, team) => units.addHQ(team, p.x, p.z));
+    this.producers = [];                 // every building with a queue (HQs, Mech Labs, Barracks)
+    const hf = units.world?.hf;
+    const hqs = [markers.playerHQ, markers.enemyHQ].map((p, team) => {
+      if (hf && !units.world.keepGround) levelPad(hf, p.x, p.z, Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (team === 0 ? Math.PI : 0));
+      return units.addHQ(team, p.x, p.z);
+    });
     this.teams = hqs.map((hq, team) => {
-      // Units come out of the side of the HQ facing the middle of the map, and gather a little further on.
-      const dx = -hq.x, dz = -hq.z, d = Math.hypot(dx, dz) || 1, ux = d > 1 ? dx / d : 0, uz = d > 1 ? dz / d : (team ? 1 : -1);
-      const out = hq.radius + 4;
+      this._prod(hq);
+      const self = this;
       return {
-        team, hq, credits: ECONOMY.startCredits, queue: [], prog: 0,
-        spawn: { x: hq.x + ux * out, z: hq.z + uz * out },
-        rally: { x: hq.x + ux * (out + 14), z: hq.z + uz * (out + 14) },
-        built: 0, lost: 0,
+        team, hq, credits: ECONOMY.startCredits, built: 0, lost: 0,
+        // Where the HQ's units come out and gather (the Builders it makes).
+        get spawn() { return self.exitOf(hq).spawn; }, get rally() { return self.exitOf(hq).rally; },
+        // Everything waiting in this side's queues (read only).
+        get queue() { return self.queued(team); },
       };
     });
     this.points = (markers.capturePoints || []).map((p, index) => ({ index, x: p.x, z: p.z, control: 0, owner: null, count: [0, 0] }));
     this.size = size;
   }
 
+  // A building that makes units: give it a queue.
+  _prod(h) { if (!h.queue) { h.queue = []; h.prog = 0; this.producers.push(h); } return h; }
+  // Where a building's units come out (in front of it, on the side facing the middle of the map) and gather.
+  exitOf(h) {
+    const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), out = h.radius + (h.isHQ ? 6 : 5.5);
+    return { spawn: { x: h.x + fx * out, z: h.z + fz * out }, rally: { x: h.x + fx * (out + 14), z: h.z + fz * (out + 14) } };
+  }
+  // A side's finished buildings of a kind ('hq', 'mechlab', 'barracks') that can make units.
+  producersOf(team, kind) {
+    return this.units.structures.filter(h => h.alive && h.team === team && h.type === kind && h.built >= 1);
+  }
+  // Can this side make this unit type now (has the building for it)?
+  canMake(team, type) { return this.producersOf(team, PRODUCER[type]).length > 0; }
+  // Everything this side has queued, in all its buildings.
+  queued(team) { return this.producers.filter(h => h.alive && h.team === team).flatMap(h => h.queue); }
+
   income(team) { return ECONOMY.baseIncome + ECONOMY.pointIncome * this.points.filter(p => p.owner === team).length; }
   held(team) { return this.points.filter(p => p.owner === team).length; }
-  army(team) { return this.units.list.filter(u => u.alive && u.team === team).length + this.teams[team].queue.length; }
+  army(team) { return this.units.list.filter(u => u.alive && u.team === team).length + this.queued(team).length; }
   // Battle Value: the limit, what is used, and what is left.
   bvCap(team) { return ECONOMY.bvStart + ECONOMY.bvPerPoint * this.held(team); }
   bvUsed(team) {
     let n = this.pendingBV(team);
     for (const u of this.units.list) if (u.alive && u.team === team) n += u.t.bv || 0;
     for (const s of this.units.structures) if (s.alive && s.team === team && !s.isHQ) n += s.t.bv || 0;
-    for (const k of this.teams[team].queue) n += UNIT_TYPES[k].bv || 0;
+    for (const k of this.queued(team)) n += UNIT_TYPES[k].bv || 0;
     return n;
   }
   bvLeft(team) { return this.bvCap(team) - this.bvUsed(team); }
   // BV of things ordered but not yet on the map (turret jobs not started). Set by the game (main.js).
   pendingBV() { return 0; }
 
-  // Queue a mech. Returns true, or the reason it can't: 'poor', 'full' (queue), 'bv' (Battle Value limit), 'over'.
+  // Queue a unit at the building that makes it (the one with the shortest queue). Returns true, or the reason it
+  // can't: 'nolab' / 'nobarracks' / 'nohq' (no such building), 'poor', 'full' (queue), 'bv' (Battle Value), 'over'.
   enqueue(team, type) {
     const T = this.teams[team], cost = UNIT_TYPES[type].cost;
     if (this.over || !T.hq.alive) return 'over';
-    if (T.queue.length >= ECONOMY.queueMax) return 'full';
+    const kind = PRODUCER[type] || 'hq', ps = this.producersOf(team, kind).map(h => this._prod(h));
+    if (!ps.length) return NEEDS[kind];
+    const h = ps.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
+    if (h.queue.length >= ECONOMY.queueMax) return 'full';
     if (this.bvLeft(team) < (UNIT_TYPES[type].bv || 0)) return 'bv';
     if (T.credits < cost) return 'poor';
     T.credits -= cost;
-    T.queue.push(type);
+    h.queue.push(type);
     return true;
   }
-  // Take the last queued mech of a type back off the queue, with a refund.
+  // Take the last queued unit of a type back off a queue, with a refund (one not started yet, if there is one).
   dequeue(team, type) {
-    const T = this.teams[team], i = T.queue.lastIndexOf(type);
-    if (i < 0) return false;
-    T.queue.splice(i, 1);
-    if (i === 0) T.prog = 0;
+    const T = this.teams[team];
+    const ps = this.producers.filter(h => h.alive && h.team === team && h.queue.includes(type));
+    if (!ps.length) return false;
+    const h = ps.find(p => p.queue.lastIndexOf(type) > 0) || ps[ps.length - 1], i = h.queue.lastIndexOf(type);
+    h.queue.splice(i, 1);
+    if (i === 0) h.prog = 0;
     T.credits = Math.min(ECONOMY.maxCredits, T.credits + UNIT_TYPES[type].cost);
     return true;
+  }
+  // How far along the first unit of this type being made is (0..1), or -1 if none is.
+  progress(team, type) {
+    let best = -1;
+    for (const h of this.producers) if (h.alive && h.team === team && h.queue[0] === type) best = Math.max(best, Math.min(1, h.prog / UNIT_TYPES[type].build));
+    return best;
   }
 
   step(dt) {
     if (this.over) return;
     this.time += dt;
-    for (const T of this.teams) {
-      T.credits = Math.min(ECONOMY.maxCredits, T.credits + this.income(T.team) * dt);
-      if (!T.hq.alive || !T.queue.length) continue;
-      T.prog += dt;
-      const type = T.queue[0];
-      if (T.prog >= UNIT_TYPES[type].build) {
-        T.prog = 0; T.queue.shift();
-        const u = this.units.spawn(type, T.team, T.spawn.x, T.spawn.z);
+    for (const T of this.teams) T.credits = Math.min(ECONOMY.maxCredits, T.credits + this.income(T.team) * dt);
+    for (const h of this.producers) {
+      const T = this.teams[h.team];
+      if (!h.alive) {
+        // Destroyed: what was waiting is refunded.
+        for (const k of h.queue) T.credits = Math.min(ECONOMY.maxCredits, T.credits + UNIT_TYPES[k].cost);
+        h.queue.length = 0; h.prog = 0;
+        continue;
+      }
+      if (!h.queue.length || h.built < 1 || !T.hq.alive) continue;
+      h.prog += dt;
+      const type = h.queue[0];
+      if (h.prog >= UNIT_TYPES[type].build) {
+        h.prog = 0; h.queue.shift();
+        const { spawn, rally } = this.exitOf(h);
+        const u = this.units.spawn(type, T.team, spawn.x, spawn.z, h.yaw);
         T.built++;
-        // Spread out round the rally point so a stream of new mechs doesn't pile up.
+        // Spread out round the rally point so a stream of new units doesn't pile up.
         const a = this.units.rng() * Math.PI * 2, r = 3 + this.units.rng() * 7;
-        this.units.order([u], 'amove', T.rally.x + Math.cos(a) * r, T.rally.z + Math.sin(a) * r);
-        this.events.push({ type: 'built', team: T.team, unit: u });
+        this.units.order([u], 'amove', rally.x + Math.cos(a) * r, rally.z + Math.sin(a) * r);
+        this.events.push({ type: 'built', team: T.team, unit: u, at: h });
       }
     }
+    this.producers = this.producers.filter(h => h.alive || h.isHQ);
     this._capture(dt);
     for (const T of this.teams) if (!T.hq.alive && !this.over) {
       this.over = { winner: 1 - T.team, time: this.time };

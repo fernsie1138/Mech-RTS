@@ -19,10 +19,18 @@
 // (resupply). Ordered onto a building it goes in (u.garrison = the building's index): its mover is put away, it
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, INFANTRY, SMOKE } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, INFANTRY, SMOKE } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
-export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE };
+export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE, mechlab: MECHLAB_TYPE, barracks: BARRACKS_TYPE };
+// A structure's obstacles in the world: its main building (radius) and any others round it (t.blockers, in its own
+// frame, turned by its yaw).
+export function structureBlockers(t, x, z, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return [{ x, z, r: t.radius + 0.5 }, ...(t.blockers || []).map(([dx, dz, r]) => ({ x: x + dx * c + dz * s, z: z - dx * s + dz * c, r }))];
+}
+// Which way a building faces: toward the middle of the map (its front, where units come out).
+export function faceMiddle(x, z, team) { return Math.hypot(x, z) > 1 ? Math.atan2(-x, -z) : (team === 0 ? Math.PI : 0); }
 import { NAV_CLASSES } from '../nav/navgrid.js';
 import { lineOfSight, coverAt } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
@@ -91,29 +99,37 @@ export class Units {
   // An HQ at (x, z): blocks movement (world.blockers), has a turret, and is a target.
   addHQ(team, x, z) { return this.addStructure('hq', team, x, z); }
 
-  // A structure (HQ or auto turret): doesn't move, blocks movement, turret shoots what comes in range.
-  // built: 0..1 while under construction (a turret only shoots once finished).
-  addStructure(type, team, x, z, built = 1) {
+  // A structure (HQ, auto turret, Mech Lab, Barracks): doesn't move, blocks movement; an armed one (HQ, turret)
+  // shoots what comes in range. built: 0..1 while under construction (it only works once finished). yaw: which way
+  // it faces (default: a turret toward the enemy, a building toward the middle of the map).
+  addStructure(type, team, x, z, built = 1, yaw = null) {
     const t = STRUCTURE_TYPES[type], y = this.world.hf.heightAt(x, z);
+    yaw ??= type === 'turret' ? (team === 0 ? Math.PI : 0) : faceMiddle(x, z, team);
     const h = {
       id: nextId++, type, isHQ: type === 'hq', isStructure: true, t, team, alive: true, hp: t.hp * Math.max(0.1, built), maxHp: t.hp,
-      x, z, y, yaw: team === 0 ? Math.PI : 0, torsoYaw: 0, radius: t.radius, height: t.height, built,
+      x, z, y, yaw, torsoYaw: 0, radius: t.radius, height: t.height, built,
       target: null, near: null, cool: 0, retargetT: 0, gun: 0, seenBy: [0, 0], hitT: 0,
     };
     this.structures.push(h);
-    h.blocker = { x, z, r: t.radius + 0.5 };
-    (this.world.blockers ||= []).push(h.blocker);
-    this.world.nav?.markDirty(x, z, t.radius + 4);
+    h.blockers = structureBlockers(t, x, z, yaw);
+    h.blocker = h.blockers[0];
+    (this.world.blockers ||= []).push(...h.blockers);
+    this.world.nav?.markDirty(x, z, this._reach(h) + 4);
     return h;
+  }
+  // How far a structure's obstacles reach from its middle.
+  _reach(h) { return Math.max(...h.blockers.map(b => Math.hypot(b.x - h.x, b.z - h.z) + b.r)); }
+  _unblock(h) {
+    const b = this.world.blockers;
+    if (b) for (const o of h.blockers || [h.blocker]) { const i = b.indexOf(o); if (i >= 0) b.splice(i, 1); }
+    this.world.nav?.markDirty(h.x, h.z, (h.blockers ? this._reach(h) : h.radius) + 4);
   }
 
   // Take a structure off the map without a fight (a demolished turret): no wreck, the ground is free again.
   removeStructure(h) {
     h.alive = false;
     this.structures = this.structures.filter(o => o !== h);
-    const b = this.world.blockers;
-    if (b && b.includes(h.blocker)) b.splice(b.indexOf(h.blocker), 1);
-    this.world.nav?.markDirty(h.x, h.z, h.radius + 4);
+    this._unblock(h);
   }
 
   // ---------- orders ----------
@@ -472,7 +488,7 @@ export class Units {
       if (u.hitT > 0) u.hitT -= dt;
       u.crouch = (u.crouch || 0) + ((u.defend ? 1 : 0) - (u.crouch || 0)) * Math.min(1, dt * 5);
     }
-    for (const h of this.structures) if (h.alive && h.built >= 1) this._stepHQ(h, dt);
+    for (const h of this.structures) if (h.alive && h.built >= 1 && !h.t.unarmed) this._stepHQ(h, dt);
     this.projectiles.step(dt);
     for (const w of this.wrecks) w.t += dt;
     this.wrecks = this.wrecks.filter(w => w.t < COMBAT.wreckTime + 3);
@@ -600,12 +616,10 @@ export class Units {
     if (u.isStructure) {
       u.alive = false; u.hp = 0;
       if (u.isHQ) { this.events.push({ type: 'hqDestroyed', team: u.team, x: u.x, y: u.y + u.height * 0.5, z: u.z, unit: u }); return; }
-      // A turret: a wreck in its place, and the ground is free again.
+      // A turret, Mech Lab or Barracks: a wreck in its place, and the ground is free again.
       this.stats.kills++;
       this.structures = this.structures.filter(o => o !== u);
-      const b = this.world.blockers;
-      if (b) b.splice(b.indexOf(u.blocker), 1);
-      this.world.nav?.markDirty(u.x, u.z, u.radius + 4);
+      this._unblock(u);
       this.wrecks.push({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, type: u.type, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: 0, sink0: (1 - u.built) * u.height });
       this.events.push({ type: 'death', x: u.x, y: u.y + u.height * 0.5, z: u.z, unit: u });
       return;

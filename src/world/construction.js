@@ -1,4 +1,5 @@
-// Construction by Builders: walls, auto turrets and trenches (see BUILD in config.js). Pure: no three.js.
+// Construction by Builders: walls, auto turrets, trenches, Mech Labs and Barracks (see BUILD in config.js).
+// Pure: no three.js.
 //
 // A job is one wall (10 units), one turret, or one 10-unit length of trench; a line drawn with a finger is split
 // into several jobs. Jobs are paid for when ordered. Each Builder works through its own list of jobs in order:
@@ -10,6 +11,9 @@
 //   turret: a structure (units.structures) that rises out of the ground as it is built and starts shooting
 //           when finished. It can be shot at while being built.
 //   trench: dug progressively as the Builder works along it. The spoil is heaped on the side facing the enemy.
+//   mechlab, barracks: production buildings (structures, like a turret: they rise as they are built and start
+//           making units once finished). Their middle must be within BUILD.nearHQ of their side's HQ, and they
+//           can't stand where the HQ's units come out.
 // Kinds are a table (BUILD), so new things to build (e.g. factories) slot in the same way.
 //
 // Repair: a Builder ordered to repair a friendly mech, turret or HQ walks over and mends it (UNIT_TYPES.builder.repair
@@ -20,9 +24,10 @@
 // Demolish: a Builder ordered to take down one of its side's turrets or walls (ones Builders made) walks over and
 // takes it apart (BUILD.demolish x its build time; several Builders share the work). It is gone without rubble or
 // a wreck, and BUILD.refund of its cost comes back. An unfinished turret can be taken down too.
-import { BUILD, MAP_SIZE } from '../config.js';
+import { BUILD, MAP_SIZE, SITE_KINDS } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
 import { flattenFootprint } from './buildings.js';
+import { STRUCTURE_TYPES, structureBlockers, faceMiddle } from '../units/units.js';
 
 let nextJob = 1;
 export const newJobId = () => nextJob++;
@@ -45,9 +50,15 @@ export class Construction {
 
   // Plan jobs for a line from a to b (or a single piece at a when b is null / too close). Returns
   // [{ kind, x, z, rot, ax, az, bx, bz, len, ok }]: ok = false where it can't be built.
-  plan(kind, ax, az, bx = null, bz = null, defaultRot = 0) {
+  // team: whose (a Mech Lab or Barracks must be near that side's HQ).
+  plan(kind, ax, az, bx = null, bz = null, defaultRot = 0, team = 0) {
     const spec = BUILD[kind], out = [];
     if (kind === 'turret') { out.push({ kind, x: ax, z: az, rot: 0, ok: this._siteOk(kind, ax, az) }); return out; }
+    if (SITE_KINDS.includes(kind)) {
+      const rot = faceMiddle(ax, az, team), why = this._buildingSite(kind, ax, az, rot, team);
+      out.push({ kind, x: ax, z: az, rot, ok: !why, why });
+      return out;
+    }
     let dx = bx === null ? 0 : bx - ax, dz = bz === null ? 0 : bz - az, L = Math.hypot(dx, dz);
     if (L < spec.len * 0.5) {
       // A single piece centred on a, across the view (defaultRot).
@@ -79,8 +90,39 @@ export class Construction {
       if (j.done) continue;
       const d = j.kind === 'turret' || kind === 'turret' ? 3.5 : 1.5;
       if (segDist(x, z, j) < d && (kind !== 'trench' || j.kind !== 'trench')) return false;
+      if (j.kind !== 'turret' && SITE_KINDS.includes(j.kind) && segDist(x, z, j) < STRUCTURE_TYPES[j.kind].radius + 2) return false;
     }
     return true;
+  }
+
+  // A Mech Lab or Barracks at (x, z) facing `rot`: null if it can go there, else why not: 'far' (more than
+  // BUILD.nearHQ from its HQ), 'nohq', or 'site' (water, steep ground, buildings, other structures in the way).
+  _buildingSite(kind, x, z, rot, team) {
+    const hq = this.units?.structures.find(h => h.isHQ && h.team === team && h.alive);
+    if (!hq) return 'nohq';
+    if (Math.hypot(x - hq.x, z - hq.z) > BUILD.nearHQ) return 'far';
+    const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3;
+    const circles = structureBlockers(STRUCTURE_TYPES[kind], x, z, rot);
+    // Keep clear of where the HQ's units come out.
+    const fx = Math.sin(hq.yaw), fz = Math.cos(hq.yaw), out = hq.radius + 6;
+    const exit = [{ x: hq.x + fx * out, z: hq.z + fz * out, r: 4 }, { x: hq.x + fx * (out + 7), z: hq.z + fz * (out + 7), r: 4 }];
+    for (const c of circles) {
+      if (exit.some(e => Math.hypot(c.x - e.x, c.z - e.z) < c.r + e.r)) return 'site';
+      const pts = [[c.x, c.z], ...[...Array(8)].map((_, k) => [c.x + Math.cos(k * Math.PI / 4) * c.r, c.z + Math.sin(k * Math.PI / 4) * c.r])];
+      for (const [px, pz] of pts) {
+        if (Math.abs(px) > L || Math.abs(pz) > L) return 'site';
+        if (water && water.depthAt(px, pz) > 0.05) return 'site';
+        if (buildings && buildings.blockedAt(px, pz, 0.5)) return 'site';
+        if (nav?._blocker(px, pz)) return 'site';
+        if (nav && ((nav.slope && nav.slope[nav.idx(px, pz)] > 1.0) || nav.cliff?.[nav.idx(px, pz)])) return 'site';
+      }
+    }
+    for (const j of this.jobs) {
+      if (j.done) continue;
+      const r = SITE_KINDS.includes(j.kind) && j.kind !== 'turret' ? STRUCTURE_TYPES[j.kind].radius + 2 : 2;
+      if (segDist(x, z, j) < STRUCTURE_TYPES[kind].radius + r) return 'site';
+    }
+    return null;
   }
 
   // Order Builders to build a planned line. Pays for as many pieces as can be afforded.
@@ -92,7 +134,7 @@ export class Construction {
     const team = builders[0].team, jobs = [];
     let refused = null;
     for (const p of plan) {
-      if (!p.ok) { refused = refused || 'site'; continue; }
+      if (!p.ok) { refused = refused || p.why || 'site'; continue; }
       const paid = this.pay(team, BUILD[p.kind].cost, p.kind);
       if (paid !== true) { refused = paid || 'poor'; break; }
       const j = { id: nextJob++, ...p, team, progress: 0, done: false, structure: null, dug: 0 };
@@ -144,7 +186,9 @@ export class Construction {
       if (!j) { units.stop([u]); continue; }
       const spot = this._spot(j, u);
       const d = Math.hypot(spot.x - u.x, spot.z - u.z);
-      if (d > BUILD.reach) {
+      // (By a big building: close enough once beside it, wherever its tanks and crates put the Builder.)
+      const near = SITE_KINDS.includes(j.kind) && j.kind !== 'turret' && Math.hypot(j.x - u.x, j.z - u.z) - u.radius < STRUCTURE_TYPES[j.kind].radius + 3.2;
+      if (d > BUILD.reach && !near) {
         // Walk there (re-plan now and then in case it was pushed away).
         if ((u.workT -= dt) <= 0 || u.mover.state === 'idle') { u.workT = 2; units.movers.order([u.mover], spot.x, spot.z); }
         continue;
@@ -272,9 +316,9 @@ export class Construction {
   // Where a Builder stands to work: beside the wall (on its side of it), by the turret, or along the trench
   // at the point being dug (on the side away from the spoil bank).
   _spot(j, u) {
-    if (j.kind === 'turret') {
-      const a = Math.atan2(u.x - j.x, u.z - j.z);
-      return { x: j.x + Math.sin(a) * 2.6, z: j.z + Math.cos(a) * 2.6 };
+    if (SITE_KINDS.includes(j.kind)) {
+      const a = Math.atan2(u.x - j.x, u.z - j.z), r = j.kind === 'turret' ? 2.6 : STRUCTURE_TYPES[j.kind].radius + 1.6;
+      return { x: j.x + Math.sin(a) * r, z: j.z + Math.cos(a) * r };
     }
     const dx = (j.bx - j.ax) / j.len, dz = (j.bz - j.az) / j.len;
     let nx = -dz, nz = dx;                                   // normal to the line
@@ -290,8 +334,8 @@ export class Construction {
   _work(j, amount) {
     if (j.done) return;
     j.progress = Math.min(1, j.progress + amount);
-    if (j.kind === 'turret') {
-      if (!j.structure) j.structure = this.units.addStructure('turret', j.team, j.x, j.z, 0);
+    if (SITE_KINDS.includes(j.kind)) {
+      if (!j.structure) j.structure = this.units.addStructure(j.kind, j.team, j.x, j.z, 0, j.kind === 'turret' ? null : j.rot);
       const s = j.structure;
       if (!s.alive) { j.done = true; return; }                      // shot down while being built
       const before = s.built;
@@ -362,9 +406,9 @@ export class Construction {
   clear() { this.jobs.length = 0; this.events.length = 0; }
 }
 
-// Distance from (x, z) to a job: its line, or its centre for a turret.
+// Distance from (x, z) to a job: its line, or its centre for a turret, Mech Lab or Barracks.
 function segDist(x, z, j) {
-  if (j.kind === 'turret' || j.ax === undefined) return Math.hypot(x - j.x, z - j.z);
+  if (SITE_KINDS.includes(j.kind) || j.ax === undefined) return Math.hypot(x - j.x, z - j.z);
   const vx = j.bx - j.ax, vz = j.bz - j.az, L2 = vx * vx + vz * vz || 1;
   const t = Math.max(0, Math.min(1, ((x - j.ax) * vx + (z - j.az) * vz) / L2));
   return Math.hypot(x - (j.ax + vx * t), z - (j.az + vz * t));

@@ -61,8 +61,10 @@ export class Hud {
   refused(reason) {
     const m = this.getMatch();
     const msg = { poor: 'Not enough power', full: 'Build queue full', over: 'The match is over',
+      nolab: 'Needs a Mech Lab: a Builder can put one up near your HQ', nobarracks: 'Needs Barracks: a Builder can put them up near your HQ',
+      nohq: 'No HQ',
       bv: m ? `Battle Value limit (${m.bvUsed(0)}/${m.bvCap(0)}): take capture points to raise it` : 'Battle Value limit' }[reason];
-    if (msg) this.banner(msg, '#ffd25a', reason === 'bv' ? 2.5 : 1.8);
+    if (msg) this.banner(msg, '#ffd25a', reason === 'bv' || reason === 'nolab' || reason === 'nobarracks' ? 2.5 : 1.8);
   }
 
   end(won, m) {
@@ -82,7 +84,8 @@ export class Hud {
     const T = m.teams[0];
     for (const k of UNIT_KEYS) {
       const c = this.cards[k];
-      c.querySelector('.pb').style.width = T.queue[0] === k ? `${Math.min(100, T.prog / UNIT_TYPES[k].build * 100)}%` : '0';
+      const pr = m.progress(0, k);
+      c.querySelector('.pb').style.width = pr >= 0 ? `${pr * 100}%` : '0';
     }
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
@@ -96,8 +99,11 @@ export class Hud {
     this.el.army.textContent = `BV ${used}/${cap}`;
     this.el.army.classList.toggle('full', used >= cap);
     this.el.clock.textContent = fmtTime(m.time);
+    const queued = T.queue;
     for (const k of UNIT_KEYS) {
-      const c = this.cards[k], n = T.queue.filter(q => q === k).length;
+      const c = this.cards[k], n = queued.filter(q => q === k).length;
+      // Greyed out until there is a building that makes it (a Mech Lab, Barracks).
+      c.classList.toggle('nobuilding', !m.canMake(0, k));
       c.querySelector('.q').textContent = n ? `×${n}` : '';
       c.classList.toggle('poor', T.credits < UNIT_TYPES[k].cost);
       c.classList.toggle('nobv', used + (UNIT_TYPES[k].bv || 0) > cap);

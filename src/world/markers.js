@@ -1,8 +1,10 @@
 // Gameplay markers drawn in the world: player HQ (blue), enemy HQ (red), capture points (yellow flags).
-// In a match the game drives them: the HQ turret turns, a destroyed HQ is a blackened ruin, and capture flags and
-// rings take the colour of the side that controls them (setHQ / setCapture).
+// In a match the game drives them: a destroyed HQ is a blackened ruin, and capture flags and rings take the colour of
+// the side that controls them (setHQ / setCapture).
 import * as THREE from 'three';
-import { SHAPES } from './shapes.js';
+import { MODELS, modelGeometries } from '../units/modelview.js';
+
+const HQ_TEAM = [0x3d7be0, 0xd0453a];
 
 const CAP_NEUTRAL = new THREE.Color(0xffd23a), CAP_TEAM = [new THREE.Color(0x3d8bff), new THREE.Color(0xe0453a)];
 
@@ -13,45 +15,14 @@ export class MarkerView {
     scene.add(this.group);
     this.items = [];
     this.time = 0;
-    // Command centre: an octagonal, battered base on a skirt, buttresses round it, a stepped deck, a tapered
-    // command tower with the gun turret on top, an antenna mast and a dish. Grey armour with team-coloured bands.
-    const oct = (rt, rb, h, y) => new THREE.CylinderGeometry(rt, rb, h, 8).rotateY(Math.PI / 8).translate(0, y + h / 2, 0);
-    const parts = {
-      skirt: oct(6.4, 7.0, 1.2, 0), body: oct(5.0, 6.0, 4.2, 1.2), band: oct(5.05, 5.25, 0.5, 4.4), deck: oct(3.9, 5.0, 1.0, 5.4),
-      tower: new THREE.CylinderGeometry(1.7, 2.5, 5.2, 6).translate(0, 9.0, 0), crown: new THREE.CylinderGeometry(2.3, 1.7, 0.9, 6).translate(0, 12.05, 0),
-      ring: new THREE.CylinderGeometry(2.55, 2.55, 0.4, 6).translate(0, 8.0, 0),
-    };
-    const strutGeo = SHAPES.wedge();
-    const mastGeo = new THREE.BoxGeometry(0.22, 5, 0.22).translate(0, 2.5, 0);
-    const dishGeo = new THREE.ConeGeometry(1.3, 0.5, 10, 1, true).rotateX(Math.PI);
-    const turretGeo = new THREE.BoxGeometry(2.4, 1.3, 2.4), barrelGeo = new THREE.BoxGeometry(0.35, 0.35, 2.6).translate(0, 0, 1.6);
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a2f35 });
+    // The HQ: David's model (assets/hq.gltf, MODELS.hq): the main building in the team colour on a big pad that
+    // spreads out in front of it, with a mast, tanks, a crate and landing lights. It faces the middle of the map.
+    // Until the model has loaded the HQ group is empty; load() fills every HQ in.
+    this.hqParts = null;
     this.hq = (color) => {
       const g = new THREE.Group();
-      const mat = new THREE.MeshLambertMaterial({ color, flatShading: true });              // team colour
-      const armour = new THREE.MeshLambertMaterial({ color: 0xa9b1b8, flatShading: true });
-      const trim = new THREE.MeshLambertMaterial({ color: 0x59626b, flatShading: true });
-      const add = (geo, m, setup) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; setup?.(o); g.add(o); return o; };
-      add(parts.skirt, trim); add(parts.body, armour); add(parts.band, mat); add(parts.deck, trim); add(parts.ring, mat);
-      const tower = new THREE.Group();
-      tower.add(...[add(parts.tower, armour), add(parts.crown, mat)]);
-      g.add(tower);
-      for (let k = 0; k < 8; k++) {           // buttresses on the corners of the base, sloping out
-        const a = (k + 0.5) / 8 * Math.PI * 2;
-        add(strutGeo, trim, o => { o.scale.set(0.9, 4.2, 1.8); o.position.set(Math.sin(a) * 6.35, 2.1, Math.cos(a) * 6.35); o.rotation.y = a + Math.PI; });
-      }
-      add(mastGeo, darkMat, o => o.position.set(3.2, 6.4, -1.5));
-      add(dishGeo, armour, o => { o.position.set(-2.8, 7.4, 2.2); o.rotation.set(-0.6, 0.8, 0); });
-      add(new THREE.CylinderGeometry(0.15, 0.25, 1.2, 6), darkMat, o => o.position.set(-2.8, 6.8, 2.2));
-      // Roof turret (turns toward what the HQ is shooting at).
-      const turret = new THREE.Group();
-      turret.position.y = 12.6;
-      const tb = new THREE.Mesh(turretGeo, trim), b0 = new THREE.Mesh(barrelGeo, darkMat), b1 = new THREE.Mesh(barrelGeo, darkMat);
-      b0.position.set(-0.4, 0.1, 0); b1.position.set(0.4, 0.1, 0);
-      tb.castShadow = true;
-      turret.add(tb, b0, b1);
-      g.add(turret);
-      g.userData = { turret, tower, mats: [mat, armour, trim], colors: [new THREE.Color(color), armour.color.clone(), trim.color.clone()] };
+      g.userData = { color, mats: [], colors: [], parts: {} };
+      if (this.hqParts) this._fillHQ(g);
       return g;
     };
     const poleGeo = new THREE.CylinderGeometry(0.15, 0.15, 6, 6).translate(0, 3, 0);
@@ -74,39 +45,64 @@ export class MarkerView {
     };
   }
 
+  // Load the HQ model (once); HQs already on the map get their parts.
+  async load(base = '') {
+    if (this.hqParts) return;
+    const { geos } = await modelGeometries(MODELS.hq, base);
+    this.hqParts = Object.entries(MODELS.hq.parts).map(([key, [, , color]]) => {
+      const geo = geos[key].toNonIndexed();
+      geo.computeVertexNormals();
+      return { key, geo, color };
+    });
+    for (const it of this.items) if (it.kind !== 'capture') this._fillHQ(it.obj);
+  }
+  _fillHQ(g) {
+    const u = g.userData;
+    if (u.filled) return;
+    u.filled = true;
+    for (const { key, geo, color } of this.hqParts) {
+      const c = color === 'team' ? u.color : color;
+      const m = new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+      const o = new THREE.Mesh(geo, m);
+      o.castShadow = o.receiveShadow = true;
+      g.add(o);
+      u.mats.push(m); u.colors.push(new THREE.Color(c)); u.parts[key] = o;
+    }
+    if (u.dead) { u.dead = false; this._ruin(u, true); }
+  }
+  _ruin(u, dead) {
+    u.dead = dead;
+    u.mats.forEach((m, k) => m.color.copy(u.colors[k]).multiplyScalar(dead ? 0.18 : 1));
+    const main = u.parts.main, mast = u.parts.mast;
+    if (main) { main.scale.y = dead ? 0.55 : 1; main.rotation.z = dead ? 0.06 : 0; }
+    if (mast) mast.visible = !dead;
+  }
+
   // markers = { playerHQ, enemyHQ, capturePoints }
   set(markers) {
     for (const it of this.items) this.group.remove(it.obj);
     this.items = [];
     if (!markers) return;
-    if (markers.playerHQ) this._add(this.hq(0x3d7be0), markers.playerHQ, 'playerHQ');
-    if (markers.enemyHQ) this._add(this.hq(0xd0453a), markers.enemyHQ, 'enemyHQ');
+    if (markers.playerHQ) this._add(this.hq(HQ_TEAM[0]), markers.playerHQ, 'playerHQ');
+    if (markers.enemyHQ) this._add(this.hq(HQ_TEAM[1]), markers.enemyHQ, 'enemyHQ');
     (markers.capturePoints || []).forEach((p, i) => this._add(this.cap(), p, 'capture', i));
   }
 
   _add(obj, p, kind, index) {
     obj.position.set(p.x, 0, p.z);
+    // An HQ faces the middle of the map (as units.addStructure has it).
+    if (kind !== 'capture') obj.rotation.y = Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (kind === 'playerHQ' ? Math.PI : 0);
     this.group.add(obj);
     this.items.push({ obj, p, kind, index });
   }
 
-  // HQ state from the match: turret yaw (world), alive (a dead HQ is a dark, slumped ruin).
+  // HQ state from the match: alive or not (a dead HQ is a dark, slumped ruin). (yaw: unused, the HQ has no turret.)
   setHQ(team, yaw, alive) {
     const it = this.items.find(i => i.kind === (team === 0 ? 'playerHQ' : 'enemyHQ'));
     if (!it) return;
     const u = it.obj.userData;
-    u.turret.rotation.y = yaw;
-    if (!alive && !u.dead) {
-      u.dead = true;
-      u.mats.forEach((m, k) => m.color.copy(u.colors[k]).multiplyScalar(0.18));
-      u.tower.scale.y = 0.45; u.tower.position.y = 1.5; u.tower.rotation.z = 0.25;
-      u.turret.visible = false;
-    } else if (alive && u.dead) {
-      u.dead = false;
-      u.mats.forEach((m, k) => m.color.copy(u.colors[k]));
-      u.tower.scale.y = 1; u.tower.position.y = 0; u.tower.rotation.z = 0;
-      u.turret.visible = true;
-    }
+    if (!!u.dead === !alive) return;
+    if (u.filled) this._ruin(u, !alive); else u.dead = !alive;
   }
 
   // Capture point colour: control -1 (enemy, red) .. 0 (neutral, yellow) .. +1 (player, blue).
