@@ -9,20 +9,20 @@
 <meta name="apple-mobile-web-app-title" content="Mech RTS">
 <meta name="theme-color" content="#0b1015">
 <!-- Must match VERSION in src/version.js. If they differ, the HUD warns that Safari served stale code. -->
-<meta name="build" content="v35">
+<meta name="build" content="v36">
 <title>Mech RTS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 <style>
   #topright { position:fixed; top:calc(env(safe-area-inset-top) + 10px); right:calc(env(safe-area-inset-right) + 12px);
               display:flex; gap:8px; z-index:35; }
   #fire { position:fixed; bottom:calc(env(safe-area-inset-bottom) + 12px); left:50%; transform:translateX(-50%);
           display:flex; gap:8px; padding:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
   body.match #fire { max-width:calc(100vw - 420px); }      /* clear of the build buttons and the minimap */
-  body.match.devopen:not(.mobile) #buildpanel { bottom:calc(env(safe-area-inset-bottom) + 140px); }
-  body.match.devopen:not(.mobile) #buildhint { bottom:calc(env(safe-area-inset-bottom) + 202px); }
+  body.match.devopen:not(.compact) #buildpanel { bottom:calc(env(safe-area-inset-bottom) + 140px); }
+  body.match.devopen:not(.compact) #buildhint { bottom:calc(env(safe-area-inset-bottom) + 202px); }
   #fire .lbl { font-size:13px; color:#b9c7d2; padding:0 4px 0 6px; }
   #fire .sep, #fire .lbl { display:flex; align-items:center; }
   #fire .sep { width:1px; align-self:stretch; background:rgba(160,200,230,.25); margin:0 2px; }
@@ -59,17 +59,24 @@
   label.btn input[type=file] { display:none; }
   .screen .btn { display:inline-flex; margin:14px 6px 0; min-width:150px; height:50px; font-size:17px; }
   .btn.go { background:rgba(40,110,60,.95); border-color:#7cff9a; }
+  #btnSmoke.wait { color:#9aa7b2; }
+  #startScreen .menu { display:flex; flex-direction:column; align-items:center; gap:10px; margin:18px 0 6px; }
+  #startScreen .menu .btn { margin:0; width:240px; height:52px; font-size:18px; }
+  #startScreen .msg { color:#ffb09a; font-size:14px; min-height:0; }
+  #instructions .help { max-height:min(56vh, 420px); overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+  body.compact #startScreen .menu .btn { width:200px; height:44px; font-size:16px; }
+  body.mobile #startScreen .menu { gap:6px; margin:8px 0 2px; } body.mobile #startScreen .menu .btn { width:170px; height:34px; font-size:13px; }
   #buildpanel { position:fixed; bottom:calc(env(safe-area-inset-bottom) + 84px); left:50%; transform:translateX(-50%);
                 display:none; gap:8px; padding:8px; align-items:center; }
   #buildpanel .lbl { font-size:13px; color:#e8b02a; font-weight:700; padding:0 4px; }
   #buildpanel .btn .c { color:#ffd25a; font-size:12px; margin-left:6px; }
   #placebar { position:fixed; bottom:calc(env(safe-area-inset-bottom) + 146px); left:50%; transform:translateX(-50%);
               display:none; gap:8px; padding:8px; align-items:center; z-index:7; }
-  body.match.devopen:not(.mobile) #placebar { bottom:calc(env(safe-area-inset-bottom) + 202px); }
+  body.match.devopen:not(.compact) #placebar { bottom:calc(env(safe-area-inset-bottom) + 202px); }
   body.pending #buildhint { bottom:calc(env(safe-area-inset-bottom) + 208px); }
-  body.match.devopen.pending:not(.mobile) #buildhint { bottom:calc(env(safe-area-inset-bottom) + 264px); }
-  body.mobile.pending #buildhint { bottom:calc(env(safe-area-inset-bottom) + 96px); }
-  body.mobile #placebar { bottom:calc(env(safe-area-inset-bottom) + 50px); gap:4px; padding:4px; border-radius:8px; }
+  body.match.devopen.pending:not(.compact) #buildhint { bottom:calc(env(safe-area-inset-bottom) + 264px); }
+  body.compact.pending #buildhint { bottom:calc(env(safe-area-inset-bottom) + 96px); }
+  body.compact #placebar { bottom:calc(env(safe-area-inset-bottom) + 50px); gap:4px; padding:4px; border-radius:8px; }
   #buildhint { position:fixed; bottom:calc(env(safe-area-inset-bottom) + 146px); left:50%; transform:translateX(-50%);
                font-size:14px; color:#fff; text-shadow:0 1px 4px #000; pointer-events:none; white-space:nowrap; display:none; }
   /* Dev: unit stats dialog */
@@ -84,7 +91,7 @@
   #helpScreen .ic { display:inline-block; width:20px; height:20px; line-height:20px; text-align:center; border-radius:4px; background:#111; font-weight:700; margin-right:2px; }
   #helpScreen .ic.g { color:#3dff5a; } #helpScreen .ic.y { color:#ffe62e; }
   #helpScreen .actions { display:flex; justify-content:flex-end; margin-top:10px; } #helpScreen .actions .btn { margin:0; min-width:110px; height:42px; }
-  body.mobile #helpScreen .box { padding:10px 12px; } body.mobile #helpScreen .scroll { font-size:12px; }
+  body.compact #helpScreen .box { padding:10px 12px; } body.compact #helpScreen .scroll { font-size:12px; }
   #statsDialog .box { width:min(860px, calc(100% - 24px)); max-height:calc(100% - 24px); display:flex; flex-direction:column; text-align:left; padding:16px 18px; }
   #statsDialog h2 { margin:0 0 4px; font-size:20px; } #statsDialog h3 { margin:14px 0 6px; font-size:15px; color:#e8b02a; }
   #statsDialog .sub { margin:0 0 10px; font-size:13px; }
@@ -97,122 +104,153 @@
   #statsDialog input.mod { border-color:#ffd25a; color:#ffd25a; }
   #statsDialog .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
   #statsDialog .actions .btn { margin:0; min-width:90px; height:42px; font-size:15px; }
-  body.mobile #statsDialog .box { padding:10px 12px; } body.mobile #statsDialog h2 { font-size:16px; }
-  body.mobile #statsDialog input { width:52px; height:26px; font-size:13px; } body.mobile #statsDialog table { font-size:11px; }
+  body.compact #statsDialog .box { padding:10px 12px; } body.compact #statsDialog h2 { font-size:16px; }
+  body.compact #statsDialog input { width:52px; height:26px; font-size:13px; } body.compact #statsDialog table { font-size:11px; }
   body.match .dev { display:none !important; }
   body.match.devopen .dev { display:flex !important; }
   body:not(.match) #res, body:not(.match) #build, body:not(.match) #minimap, body:not(.match) #btnDev { display:none; }
 
   /* ---------- Mobile Mode (phones): everything smaller, the map gets the space ---------- */
-  body.mobile .btn { height:32px; min-width:34px; padding:0 8px; font-size:12px; border-radius:8px; }
-  body.mobile #topright { top:calc(env(safe-area-inset-top) + 6px); right:calc(env(safe-area-inset-right) + 6px); gap:5px; }
-  body.mobile #mapname { display:none; }
-  body.mobile #topleft { top:calc(env(safe-area-inset-top) + 6px); left:calc(env(safe-area-inset-left) + 6px); gap:5px; }
-  body.mobile #res { gap:8px; padding:4px 8px; font-size:12px; border-radius:8px; }
-  body.mobile #credits { font-size:14px; } body.mobile #income, body.mobile #clock { font-size:11px; }
-  body.mobile #build { top:calc(env(safe-area-inset-top) + 42px); left:calc(env(safe-area-inset-left) + 6px); gap:4px; }
-  body.mobile .card { width:72px; height:26px; padding:0 7px; line-height:1.05; }
-  body.mobile #startScreen .tip { display:none; }
-  body.mobile .card .nm { font-size:11px; } body.mobile .card .cost { font-size:10px; }
-  body.mobile .card .q { font-size:11px; right:6px; top:3px; } body.mobile .card .bv { font-size:9px; right:5px; bottom:3px; } body.mobile .card .pb { height:3px; }
-  body.mobile #fire { bottom:calc(env(safe-area-inset-bottom) + 6px); gap:4px; padding:4px; flex-wrap:wrap; justify-content:center;
+  body.compact .btn { height:32px; min-width:34px; padding:0 8px; font-size:12px; border-radius:8px; }
+  body.compact #topright { top:calc(env(safe-area-inset-top) + 6px); right:calc(env(safe-area-inset-right) + 6px); gap:5px; }
+  body.compact #mapname { display:none; }
+  body.compact #topleft { top:calc(env(safe-area-inset-top) + 6px); left:calc(env(safe-area-inset-left) + 6px); gap:5px; }
+  body.compact #res { gap:8px; padding:4px 8px; font-size:12px; border-radius:8px; }
+  body.compact #credits { font-size:14px; } body.compact #income, body.compact #clock { font-size:11px; }
+  body.compact #build { top:calc(env(safe-area-inset-top) + 42px); left:calc(env(safe-area-inset-left) + 6px); gap:4px; }
+  body.compact .card { width:72px; height:26px; padding:0 7px; line-height:1.05; }
+  body.compact #startScreen .tip { display:none; }
+  body.compact .card .nm { font-size:11px; } body.compact .card .cost { font-size:10px; }
+  body.compact .card .q { font-size:11px; right:6px; top:3px; } body.compact .card .bv { font-size:9px; right:5px; bottom:3px; } body.compact .card .pb { height:3px; }
+  body.compact #fire { bottom:calc(env(safe-area-inset-bottom) + 6px); gap:4px; padding:4px; flex-wrap:wrap; justify-content:center;
                       max-width:calc(100vw - 260px); border-radius:8px; }
-  body.mobile #fire .lbl, body.mobile #fire .sep { display:none !important; }
-  body.mobile.devopen #selinfo { display:none !important; }
-  body.mobile #buildpanel { left:auto; right:calc(env(safe-area-inset-right) + 6px); top:calc(env(safe-area-inset-top) + 44px); bottom:auto;
+  body.compact #fire .lbl, body.compact #fire .sep { display:none !important; }
+  body.compact.devopen #selinfo { display:none !important; }
+  body.compact #buildpanel { left:auto; right:calc(env(safe-area-inset-right) + 6px); top:calc(env(safe-area-inset-top) + 44px); bottom:auto;
                             transform:none; flex-direction:row; flex-wrap:wrap; width:156px; align-items:stretch; gap:4px; padding:4px; border-radius:8px; }
-  body.mobile #buildpanel .lbl { display:none; }      /* (room for five buttons: the Builder is selected, so the title isn't needed) */
-  body.mobile #buildpanel .btn { flex:0 0 auto; box-sizing:border-box; width:calc(50% - 2px); min-width:0; padding:0 2px; flex-direction:column; height:30px; line-height:1.0; }
-  body.mobile #buildpanel .btn .c { margin-left:0; }
-  body.mobile #buildpanel .lbl { font-size:11px; } body.mobile #buildpanel .btn .c { font-size:10px; margin-left:4px; }
-  body.mobile #buildhint { bottom:calc(env(safe-area-inset-bottom) + 92px); font-size:12px; }
-  body.mobile #selinfo { left:calc(env(safe-area-inset-left) + 6px); top:calc(env(safe-area-inset-top) + 272px); bottom:auto; font-size:11px; padding:3px 7px; max-width:150px; }
-  body.mobile #minimap { width:112px; height:112px; right:calc(env(safe-area-inset-right) + 6px); bottom:calc(env(safe-area-inset-bottom) + 16px); border-radius:6px; }
-  body.mobile #banner { top:calc(env(safe-area-inset-top) + 40px); font-size:15px; }
-  body.mobile #ver { font-size:10px; bottom:calc(env(safe-area-inset-bottom) + 2px); }
-  body.mobile #debug { font-size:10px; padding:4px 8px; }
-  body.mobile .screen .box { padding:12px 16px; max-height:calc(100% - 20px); overflow:auto; }
-  body.mobile .screen h1 { font-size:22px; margin-bottom:4px; }
-  body.mobile .screen p { font-size:13px; margin:4px 0; }
-  body.mobile .screen .help { font-size:11px; line-height:1.3; gap:1px 10px; margin:6px 0; }
-  body.mobile .screen .btn { height:40px; min-width:120px; font-size:15px; margin-top:8px; }
+  body.compact #buildpanel .lbl { display:none; }      /* (room for five buttons: the Builder is selected, so the title isn't needed) */
+  body.compact #buildpanel .btn { flex:0 0 auto; box-sizing:border-box; width:calc(50% - 2px); min-width:0; padding:0 2px; flex-direction:column; height:30px; line-height:1.0; }
+  body.compact #buildpanel .btn .c { margin-left:0; }
+  body.compact #buildpanel .lbl { font-size:11px; } body.compact #buildpanel .btn .c { font-size:10px; margin-left:4px; }
+  body.compact #buildhint { bottom:calc(env(safe-area-inset-bottom) + 92px); font-size:12px; }
+  body.compact #selinfo { left:calc(env(safe-area-inset-left) + 6px); top:calc(env(safe-area-inset-top) + 272px); bottom:auto; font-size:11px; padding:3px 7px; max-width:150px; }
+  body.compact #minimap { width:112px; height:112px; right:calc(env(safe-area-inset-right) + 6px); bottom:calc(env(safe-area-inset-bottom) + 16px); border-radius:6px; }
+  body.compact #banner { top:calc(env(safe-area-inset-top) + 40px); font-size:15px; }
+  body.compact #ver { font-size:10px; bottom:calc(env(safe-area-inset-bottom) + 2px); }
+  body.compact #debug { font-size:10px; padding:4px 8px; }
+  body.compact .screen .box { padding:12px 16px; max-height:calc(100% - 20px); overflow:auto; }
+  body.compact .screen h1 { font-size:22px; margin-bottom:4px; }
+  body.compact .screen p { font-size:13px; margin:4px 0; }
+  body.compact .screen .help { font-size:11px; line-height:1.3; gap:1px 10px; margin:6px 0; }
+  body.compact .screen .btn { height:40px; min-width:120px; font-size:15px; margin-top:8px; }
   /* Phone held upright: buttons down the right edge, order bars from the left, clear of the minimap. */
   @media (orientation: portrait) {
-    body.mobile #topright { flex-direction:column; }
-    body.mobile #fire { left:calc(env(safe-area-inset-left) + 6px); transform:none; max-width:calc(100vw - 136px); justify-content:flex-start; }
-    body.mobile #buildpanel { top:calc(env(safe-area-inset-top) + 172px); }
-    body.mobile #buildhint { bottom:calc(env(safe-area-inset-bottom) + 170px); white-space:normal; width:80vw; text-align:center; }
-    body.mobile #placebar { left:calc(env(safe-area-inset-left) + 6px); transform:none; bottom:calc(env(safe-area-inset-bottom) + 96px);
+    body.compact #topright { flex-direction:column; }
+    body.compact #fire { left:calc(env(safe-area-inset-left) + 6px); transform:none; max-width:calc(100vw - 136px); justify-content:flex-start; }
+    body.compact #buildpanel { top:calc(env(safe-area-inset-top) + 172px); }
+    body.compact #buildhint { bottom:calc(env(safe-area-inset-bottom) + 170px); white-space:normal; width:80vw; text-align:center; }
+    body.compact #placebar { left:calc(env(safe-area-inset-left) + 6px); transform:none; bottom:calc(env(safe-area-inset-bottom) + 96px);
                             max-width:calc(100vw - 136px); flex-wrap:wrap; }
-    body.mobile.pending #buildhint { left:calc(env(safe-area-inset-left) + 6px); transform:none; width:calc(100vw - 136px);
+    body.compact.pending #buildhint { left:calc(env(safe-area-inset-left) + 6px); transform:none; width:calc(100vw - 136px);
                                      bottom:calc(env(safe-area-inset-bottom) + 182px); text-align:left; }
-    body.mobile #banner { font-size:13px; white-space:normal; width:70vw; text-align:center; top:calc(env(safe-area-inset-top) + 100px); }
+    body.compact #banner { font-size:13px; white-space:normal; width:70vw; text-align:center; top:calc(env(safe-area-inset-top) + 100px); }
   }
   #mapname { position:fixed; top:calc(env(safe-area-inset-top) + 10px); left:50%; transform:translateX(-50%);
              padding:6px 14px; font-size:14px; font-weight:600; pointer-events:none; }
+
+  /* ---------- Mobile Mode (phones): smaller still, on top of the compact layout above ---------- */
+  body.mobile .btn { height:26px; min-width:28px; padding:0 6px; font-size:10.5px; border-radius:6px; }
+  body.mobile #topright, body.mobile #topleft { top:calc(env(safe-area-inset-top) + 4px); gap:4px; }
+  body.mobile #topright { right:calc(env(safe-area-inset-right) + 4px); } body.mobile #topleft { left:calc(env(safe-area-inset-left) + 4px); }
+  body.mobile #res { gap:6px; padding:3px 6px; font-size:10px; border-radius:6px; }
+  body.mobile #credits { font-size:12px; } body.mobile #income, body.mobile #clock { font-size:9px; }
+  body.mobile #build { top:calc(env(safe-area-inset-top) + 34px); left:calc(env(safe-area-inset-left) + 4px); gap:3px; }
+  body.mobile .card { width:60px; height:22px; padding:0 5px; border-radius:6px; }
+  body.mobile .card .nm { font-size:9.5px; } body.mobile .card .cost { font-size:8.5px; }
+  body.mobile .card .q { font-size:9px; right:4px; top:2px; } body.mobile .card .bv { font-size:7.5px; right:4px; bottom:2px; }
+  body.mobile #fire { bottom:calc(env(safe-area-inset-bottom) + 4px); gap:3px; padding:3px; max-width:calc(100vw - 210px); border-radius:6px; }
+  body.mobile #selinfo { left:calc(env(safe-area-inset-left) + 4px); top:calc(env(safe-area-inset-top) + 228px); font-size:9.5px; padding:2px 6px; max-width:124px; }
+  body.mobile #buildpanel { right:calc(env(safe-area-inset-right) + 4px); top:calc(env(safe-area-inset-top) + 36px); width:128px; gap:3px; padding:3px; border-radius:6px; }
+  body.mobile #buildpanel .btn { width:calc(50% - 1.5px); height:25px; padding:0 2px; }
+  body.mobile #buildpanel .btn .c { font-size:8.5px; }
+  body.mobile #buildhint { bottom:calc(env(safe-area-inset-bottom) + 74px); font-size:10.5px; }
+  body.mobile.pending #buildhint { bottom:calc(env(safe-area-inset-bottom) + 112px); }
+  body.mobile #placebar { bottom:calc(env(safe-area-inset-bottom) + 76px); gap:3px; padding:3px; border-radius:6px; }
+  body.mobile #minimap { width:90px; height:90px; right:calc(env(safe-area-inset-right) + 4px); bottom:calc(env(safe-area-inset-bottom) + 14px); }
+  body.mobile #banner { top:calc(env(safe-area-inset-top) + 32px); font-size:13px; }
+  body.mobile #ver { font-size:9px; }
+  @media (orientation: portrait) {
+    body.mobile #fire { left:calc(env(safe-area-inset-left) + 4px); max-width:calc(100vw - 108px); }
+    body.mobile #buildpanel { top:calc(env(safe-area-inset-top) + 128px); }
+    body.mobile #buildhint { bottom:calc(env(safe-area-inset-bottom) + 140px); }
+    body.mobile #placebar { left:calc(env(safe-area-inset-left) + 4px); bottom:calc(env(safe-area-inset-bottom) + 100px); max-width:calc(100vw - 108px); }
+    body.mobile.pending #buildhint { left:calc(env(safe-area-inset-left) + 4px); width:calc(100vw - 108px); bottom:calc(env(safe-area-inset-bottom) + 160px); }
+    body.mobile #banner { top:calc(env(safe-area-inset-top) + 80px); }
+  }
 </style>
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.js?v=35",
-    "./editor/editor.js": "./editor/editor.js?v=35",
-    "./editor/history.js": "./editor/history.js?v=35",
-    "./editor/tools/features.js": "./editor/tools/features.js?v=35",
-    "./editor/tools/markers.js": "./editor/tools/markers.js?v=35",
-    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=35",
-    "./src/ai/enemy.js": "./src/ai/enemy.js?v=35",
-    "./src/combat/damage.js": "./src/combat/damage.js?v=35",
-    "./src/combat/effects.js": "./src/combat/effects.js?v=35",
-    "./src/combat/los.js": "./src/combat/los.js?v=35",
-    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=35",
-    "./src/config.js": "./src/config.js?v=35",
-    "./src/game/match.js": "./src/game/match.js?v=35",
-    "./src/game/savegame.js": "./src/game/savegame.js?v=35",
-    "./src/game/vision.js": "./src/game/vision.js?v=35",
-    "./src/main.js": "./src/main.js?v=35",
-    "./src/maps/format.js": "./src/maps/format.js?v=35",
-    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=35",
-    "./src/maps/loader.js": "./src/maps/loader.js?v=35",
-    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=35",
-    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=35",
-    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=35",
-    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=35",
-    "./src/terrain/surface.js": "./src/terrain/surface.js?v=35",
-    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=35",
-    "./src/terrain/water.js": "./src/terrain/water.js?v=35",
-    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=35",
-    "./src/ui/camera.js": "./src/ui/camera.js?v=35",
-    "./src/ui/command.js": "./src/ui/command.js?v=35",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=35",
-    "./src/ui/help.js": "./src/ui/help.js?v=35",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=35",
-    "./src/ui/minimap.js": "./src/ui/minimap.js?v=35",
-    "./src/ui/mobile.js": "./src/ui/mobile.js?v=35",
-    "./src/ui/stats.js": "./src/ui/stats.js?v=35",
-    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=35",
-    "./src/units/infantry.js": "./src/units/infantry.js?v=35",
-    "./src/units/infantryview.js": "./src/units/infantryview.js?v=35",
-    "./src/units/mech.js": "./src/units/mech.js?v=35",
-    "./src/units/mediummech.js": "./src/units/mediummech.js?v=35",
-    "./src/units/modelview.js": "./src/units/modelview.js?v=35",
-    "./src/units/movers.js": "./src/units/movers.js?v=35",
-    "./src/units/units.js": "./src/units/units.js?v=35",
-    "./src/version.js": "./src/version.js?v=35",
-    "./src/view.js": "./src/view.js?v=35",
-    "./src/world/buildings.js": "./src/world/buildings.js?v=35",
-    "./src/world/buildingview.js": "./src/world/buildingview.js?v=35",
-    "./src/world/construction.js": "./src/world/construction.js?v=35",
-    "./src/world/decals.js": "./src/world/decals.js?v=35",
-    "./src/world/fogview.js": "./src/world/fogview.js?v=35",
-    "./src/world/forest.js": "./src/world/forest.js?v=35",
-    "./src/world/markers.js": "./src/world/markers.js?v=35",
-    "./src/world/shapes.js": "./src/world/shapes.js?v=35",
-    "./src/world/trees.js": "./src/world/trees.js?v=35"
+    "three": "./lib/three.module.js?v=36",
+    "./editor/editor.js": "./editor/editor.js?v=36",
+    "./editor/history.js": "./editor/history.js?v=36",
+    "./editor/tools/features.js": "./editor/tools/features.js?v=36",
+    "./editor/tools/markers.js": "./editor/tools/markers.js?v=36",
+    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=36",
+    "./src/ai/enemy.js": "./src/ai/enemy.js?v=36",
+    "./src/combat/damage.js": "./src/combat/damage.js?v=36",
+    "./src/combat/effects.js": "./src/combat/effects.js?v=36",
+    "./src/combat/los.js": "./src/combat/los.js?v=36",
+    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=36",
+    "./src/combat/smoke.js": "./src/combat/smoke.js?v=36",
+    "./src/config.js": "./src/config.js?v=36",
+    "./src/game/match.js": "./src/game/match.js?v=36",
+    "./src/game/savegame.js": "./src/game/savegame.js?v=36",
+    "./src/game/vision.js": "./src/game/vision.js?v=36",
+    "./src/main.js": "./src/main.js?v=36",
+    "./src/maps/format.js": "./src/maps/format.js?v=36",
+    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=36",
+    "./src/maps/loader.js": "./src/maps/loader.js?v=36",
+    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=36",
+    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=36",
+    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=36",
+    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=36",
+    "./src/terrain/surface.js": "./src/terrain/surface.js?v=36",
+    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=36",
+    "./src/terrain/water.js": "./src/terrain/water.js?v=36",
+    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=36",
+    "./src/ui/camera.js": "./src/ui/camera.js?v=36",
+    "./src/ui/command.js": "./src/ui/command.js?v=36",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=36",
+    "./src/ui/help.js": "./src/ui/help.js?v=36",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=36",
+    "./src/ui/minimap.js": "./src/ui/minimap.js?v=36",
+    "./src/ui/mobile.js": "./src/ui/mobile.js?v=36",
+    "./src/ui/stats.js": "./src/ui/stats.js?v=36",
+    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=36",
+    "./src/units/infantry.js": "./src/units/infantry.js?v=36",
+    "./src/units/infantryview.js": "./src/units/infantryview.js?v=36",
+    "./src/units/mech.js": "./src/units/mech.js?v=36",
+    "./src/units/mediummech.js": "./src/units/mediummech.js?v=36",
+    "./src/units/modelview.js": "./src/units/modelview.js?v=36",
+    "./src/units/movers.js": "./src/units/movers.js?v=36",
+    "./src/units/units.js": "./src/units/units.js?v=36",
+    "./src/version.js": "./src/version.js?v=36",
+    "./src/view.js": "./src/view.js?v=36",
+    "./src/world/buildings.js": "./src/world/buildings.js?v=36",
+    "./src/world/buildingview.js": "./src/world/buildingview.js?v=36",
+    "./src/world/construction.js": "./src/world/construction.js?v=36",
+    "./src/world/decals.js": "./src/world/decals.js?v=36",
+    "./src/world/fogview.js": "./src/world/fogview.js?v=36",
+    "./src/world/forest.js": "./src/world/forest.js?v=36",
+    "./src/world/markers.js": "./src/world/markers.js?v=36",
+    "./src/world/shapes.js": "./src/world/shapes.js?v=36",
+    "./src/world/trees.js": "./src/world/trees.js?v=36"
   }
 }
 </script>
 </head>
-<body>
+<body class="compact">
 <canvas id="view"></canvas>
 <div id="debug" class="panel"></div>
 <div id="mapname" class="panel"></div>
@@ -230,6 +268,8 @@
   <div class="btn" id="btnDefend" title="Defend: crouch and hold, harder to hit">Defend</div>
   <div class="btn" id="btnHoldFire" title="Hold Fire: the selected units don't shoot (until you lift it, or order an attack)">Hold Fire</div>
   <div class="btn" id="btnDeploy" title="Artillery: Deploy to fire (it can't move), Travel to move (it can't fire)" style="display:none">Deploy</div>
+  <div class="btn" id="btnTarget" title="Target Ground: tap a spot; the selected units fire at it until given another order">Target Ground</div>
+  <div class="btn" id="btnSmoke" title="Artillery: tap a spot to fire a smoke shell (a cloud that blocks sight; once a minute)" style="display:none">Smoke</div>
   <div class="btn" id="btnResupply" title="Infantry: go back to the HQ to get lost soldiers back" style="display:none">Resupply</div>
   <div class="btn" id="btnDev" title="Test tools">Dev</div>
   <div class="btn dev" id="btnSpawn">+Squad</div>
@@ -268,8 +308,17 @@
 <canvas id="minimap" width="360" height="360"></canvas>
 <div id="startScreen" class="screen"><div class="box panel">
   <h1>MECH RTS</h1>
-  <p><b>Destroy the enemy HQ</b> (red, north). Hold the yellow capture points for more income.</p>
-  <div class="help">
+  <!-- Title menu -->
+  <div id="titleMenu" class="menu">
+    <div class="btn go" id="btnStart">New Game</div>
+    <label class="btn" id="btnLoadStart">Load Game<input type="file" id="fileLoadStart" accept=".json,application/json"></label>
+    <div class="btn" id="btnTitleEditor">Map Editor</div>
+    <div class="btn" id="btnInstructions">Instructions</div>
+  </div>
+  <!-- Instructions (from the title menu) -->
+  <div id="instructions" style="display:none">
+    <p><b>Destroy the enemy HQ</b> (red, north). Hold the yellow capture points for more income.</p>
+    <div class="help">
     <b>Build</b><span>tap a unit on the left (mechs, Artillery, Builder, Infantry). Hold to cancel one.</span>
     <b>Select</b><span>tap a mech; double-tap for all of that type; drag one finger to box-select.</span>
     <b>Orders</b><span>tap the ground to go there (they shoot on the way, then hold); <b>A-Move</b> makes them stop to fight; tap an enemy or its HQ to attack.</span>
@@ -279,12 +328,15 @@
     <b>Artillery</b><span>tap <b>Deploy</b> to fire (it can't move), <b>Travel</b> to move (it can't fire). Others must spot for it.</span>
     <b>Hold Fire</b><span>selected units stop shooting (stay hidden); tap again, or order an attack, to fire again.</span>
     <b>Defend</b><span>selected mechs crouch where they are: harder to hit, even more so in a trench.</span>
+    <b>Target Ground</b><span>select units, tap <b>Target Ground</b>, then a spot: they fire at it until given another order.</span>
+    <b>Smoke</b><span>select Artillery, tap <b>Smoke</b>, then a spot: a smoke shell makes a cloud that blocks sight for 20–40 s (once a minute).</span>
     <b>Camera</b><span>two fingers pan, pinch to zoom, twist to turn; tap the map (bottom right) to jump.</span>
   </div>
-  <p class="tip">On a phone? Turn on <b>Mobile</b> (top left) for smaller controls, and hold the phone sideways.</p>
-  <div class="btn go" id="btnStart">Start</div>
-  <label class="btn" id="btnLoadStart">Load game<input type="file" id="fileLoadStart" accept=".json,application/json"></label>
-  <p id="startMsg" class="tip"></p>
+    <p class="tip2">On a phone, <b>Mobile</b> (top left) makes the controls smaller still.</p>
+    <div class="btn" id="btnCombatHelp">How combat works</div>
+    <div class="btn go" id="btnInstrBack">Back</div>
+  </div>
+  <p id="startMsg" class="msg"></p>
 </div></div>
 <div id="pauseScreen" class="screen"><div class="box panel">
   <h1>PAUSED</h1>
@@ -302,10 +354,10 @@
 <div id="selinfo" class="panel"></div>
 <div id="boxsel"></div>
 </div>
-<div id="ver">v35</div>
+<div id="ver">v36</div>
 <div id="loading">Loading map…</div>
 <div id="fatal"></div>
-<script src="src/ui/page.js?v=35"></script>
-<script type="module" src="src/main.js?v=35"></script>
+<script src="src/ui/page.js?v=36"></script>
+<script type="module" src="src/main.js?v=36"></script>
 </body>
 </html>

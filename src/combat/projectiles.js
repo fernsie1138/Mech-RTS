@@ -15,7 +15,7 @@ export class Projectiles {
   // o: { kind, team, dmg, splash, from: {x,y,z}, to: {x,y,z}, speed, target (unit or null), willHit, shooter }
   fire(o) {
     const d = Math.hypot(o.to.x - o.from.x, o.to.y - o.from.y, o.to.z - o.from.z);
-    const p = { ...o, x: o.from.x, y: o.from.y, z: o.from.z, t: 0, dur: Math.max(0.05, d / o.speed), arc: o.kind === 'shell' ? d * 0.3 : o.kind === 'missile' ? d * 0.16 : 0, alive: true };
+    const p = { ...o, x: o.from.x, y: o.from.y, z: o.from.z, t: 0, dur: Math.max(0.05, d / o.speed), arc: o.kind === 'shell' || o.kind === 'smoke' ? d * 0.3 : o.kind === 'missile' ? d * 0.16 : 0, alive: true };
     this.list.push(p);
     return p;
   }
@@ -23,7 +23,7 @@ export class Projectiles {
   step(dt) {
     const { hf, buildings } = this.world;
     for (const p of this.list) {
-      if (p.kind === 'shell' || p.kind === 'missile') {
+      if (p.kind === 'shell' || p.kind === 'missile' || p.kind === 'smoke') {
         p.t += dt;
         const k = Math.min(1, p.t / p.dur);
         p.px = p.x; p.py = p.y; p.pz = p.z;

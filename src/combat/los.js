@@ -11,6 +11,7 @@ export function lineOfSight(world, ax, ay, az, bx, by, bz, skip = 1.5) {
   const { hf, buildings } = world;
   const d = Math.hypot(bx - ax, by - ay, bz - az);
   if (d < 1e-6) return { clear: true };
+  if (world.smoke?.list.length && world.smoke.blocks(ax, ay, az, bx, by, bz)) return { clear: false, smoke: true };   // a smoke screen
   const step = 0.5, n = Math.ceil(d / step);
   for (let k = 1; k < n; k++) {
     const t = k / n, along = t * d;

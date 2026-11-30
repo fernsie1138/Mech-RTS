@@ -68,7 +68,9 @@ export class Vision {
 
   // Height that blocks sight at (x, z): the ground, or the top of a standing wall there.
   _occ(x, z) {
-    const g = this.world.hf.heightAt(x, z), n = this.bn, h = MAP_SIZE / 2;
+    let g = this.world.hf.heightAt(x, z);
+    const n = this.bn, h = MAP_SIZE / 2, sm = this.world.smoke;
+    if (sm && sm.list.length) g = Math.max(g, sm.top(x, z));            // smoke screens hide what's behind them
     const i = Math.floor(x + h), j = Math.floor(z + h);
     if (i < 0 || j < 0 || i >= n || j >= n) return g;
     const t = this.bTop[j * n + i];

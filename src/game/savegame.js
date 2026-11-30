@@ -54,11 +54,13 @@ export async function captureSave(G) {
       chunks: B.chunks.filter(c => c.alive).map(c => [r2(c.x), r2(c.z), r2(c.s), c.color, r2(c.rot), r2(c.lift || 0)]),
     },
     decals: decals.log,
+    smoke: (G.world?.smoke?.list || []).map(c => ({ x: r2(c.x), z: r2(c.z), t: r2(c.t), life: r2(c.life) })),
     structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known })),
     units: units.list.filter(u => u.alive).map(u => ({
       id: idOf(u), type: u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
-      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, garrison: u.garrison ?? null, enterB: u.enterB ?? null, attack: idOf(u.attackTarget), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
+      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, garrison: u.garrison ?? null, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
+      attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
       selected: G.selected.has(u),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
@@ -153,6 +155,7 @@ export async function applySave(G, save) {
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;
     if (s.deploy !== undefined && u.t.deploy) { u.deploy = s.deploy; u.deployWant = !!s.deployWant; }
     u.holdFire = !!s.holdFire;
+    u.smokeCool = s.smokeCool || 0;
     if (u.t.infantry) u.soldiers = soldierCount(u);              // (no soldiers falling just for being loaded)
     if (s.guard) u.guard = { ...s.guard };
     byId.set(s.id, u);
@@ -171,6 +174,7 @@ export async function applySave(G, save) {
     const target = s.attack ? byId.get(s.attack) : null;
     if (s.jobs?.length) construction.assign([u], s.jobs.map(k => jobs[k]).filter(Boolean));
     else if (s.order === 'attack' && target?.alive) units.attack([u], target);
+    else if (s.order === 'attack' && s.attackGround) { units.attackGround([u], s.attackGround.x, s.attackGround.z); u.smokeShot = !!s.smokeShot; }
     else if ((s.order === 'move' || s.order === 'amove') && s.goal) units.order([u], s.order, s.goal.x, s.goal.z);
     else if (s.hold || s.defend) units.stop([u]);
     if (s.defend) units.defend([u], true);
@@ -179,6 +183,8 @@ export async function applySave(G, save) {
     else if (s.order === 'enter' && s.enterB != null) units.enter([u], s.enterB);
   }
   units.events.length = 0;
+  // Smoke screens still hanging.
+  if (G.world?.smoke) { G.world.smoke.clear(); for (const c of save.smoke || []) Object.assign(G.world.smoke.add(c.x, c.z, c.life), { t: c.t }); }
   nav.rebuild();
   // Explored ground, and the camera.
   G.setFog(save.fog);

@@ -368,6 +368,18 @@ export class Effects {
       a0: (black ? EFFECTS.blackAlpha : EFFECTS.residualAlpha) * 1.3, a1: 0, drag: 0.4, buoy: 0.5, wind: 3, spin: rand(-0.3, 0.3) });
   }
 
+  // A smoke screen (Artillery smoke shell): big, thick white puffs that roll slowly outward and hang low. The game
+  // keeps adding them while the cloud lasts (combat/smoke.js), so it stays dense, then lets it thin away.
+  smokeScreen(x, y, z, r, burst = false) {
+    const n = burst ? 10 : 1;
+    for (let k = 0; k < n; k++) {
+      const a = rand(0, 6.283), d = Math.sqrt(Math.random()) * r * (burst ? 0.4 : 0.75), g = rand(0.86, 0.96);
+      this.plumes.emit({ x: x + Math.cos(a) * d, y: y + rand(1, 5.5), z: z + Math.sin(a) * d, vx: Math.cos(a) * rand(0.2, 0.8), vy: rand(0.05, 0.3), vz: Math.sin(a) * rand(0.2, 0.8),
+        life: rand(6, 9), s0: r * 0.4, s1: r * rand(0.7, 0.95), c0: [g, g, g], c1: [g * 0.97, g * 0.97, g * 0.96], a0: 0.82, a1: 0,
+        drag: 0.5, buoy: 0, wind: 0.35, spin: rand(-0.15, 0.15) });
+    }
+  }
+
   // Lingering battle haze: a big, very faint puff that sinks to hang low and drifts slowly for up to a minute.
   hazePuff(x, y, z, size = 3) {
     const [l0, l1] = EFFECTS.hazeLife, g = rand(0.45, 0.6);

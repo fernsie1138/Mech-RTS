@@ -56,7 +56,7 @@ await g(() => window.__game.match.teams[0].credits = 2000);
 await page.tap('.card[data-type="assault"]');
 // Press and hold to take it back.
 const card = await page.locator('.card[data-type="assault"]').boundingBox();
-await touch('touchStart', card.x + 30, card.y + 30); await page.waitForTimeout(800); await touch('touchEnd'); await page.waitForTimeout(150);
+await touch("touchStart", card.x + card.width / 2, card.y + card.height / 2); await page.waitForTimeout(800); await touch('touchEnd'); await page.waitForTimeout(150);
 const qh = await g(() => window.__game.match.teams[0].queue.join());
 check(qh === 'scout', `press and hold on a build button cancels one (queue: ${qh})`);
 const built = await g(() => { const G = window.__game; G.step(5); return G.units.list.filter(u => u.team === 0).length; });

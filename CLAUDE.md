@@ -27,7 +27,7 @@ Built with **three.js**, played in **Safari on iPad** (touch first), with mouse 
 
 ## 3. Platform and technical constraints
 
-- **Target:** Safari on iPad, hosted on **GitHub Pages**. Phones are supported through **Mobile Mode** (a compact UI, on by default on phone-sized screens; `tests/mobile.mjs` checks nothing overlaps in landscape or portrait). It must run from the Pages URL with no server-side code.
+- **Target:** Safari on iPad, hosted on **GitHub Pages**. Every screen gets the compact UI (`body.compact` in index.html / editor.html). Phones get **Mobile Mode** on top of it: smaller still (`body.mobile`), on by default on phone-sized screens; `tests/mobile.mjs` checks nothing overlaps in landscape or portrait. It must run from the Pages URL with no server-side code.
 - **No build step.** Plain ES modules loaded by the browser. three.js is loaded through an `importmap`. Prefer a **vendored copy** of three.js in `lib/` so the game doesn't depend on a CDN.
 - ES modules don't load from `file://` in Safari, so testing always happens through Pages (or a local server in headless tests).
 - Safari on iPad blocks the Fullscreen API in normal tabs. Support **Add to Home Screen** (web app manifest plus `apple-mobile-web-app-capable`) for full-screen play.
@@ -79,7 +79,8 @@ src/
     modelview.js      glTF models with named parts (Light, Heavy and Assault Mechs, turret: assets/*.gltf): instanced parts, walk, torso turn
   combat/
     projectiles.js    bullets, cannon rounds and arcing shells (no three.js)
-    los.js            line of sight (terrain and walls), cover (forest, rubble, walls)
+    los.js            line of sight (terrain, walls and smoke), cover (forest, rubble, walls)
+    smoke.js          smoke screens from Artillery smoke shells: clouds that block sight (no three.js)
     damage.js         single entry point for all damage to units and terrain
     effects.js        explosions, smoke, fire, sparks (pooled)
   game/match.js       credits, income, HQ build queues, capture points, win/lose (no three.js)
@@ -104,7 +105,7 @@ tools/                scripts that generate files (e.g. the sample map)
 tests/                headless test scripts (see §11)
 ```
 
-The game opens a match by default; `index.html?sandbox` is the combat sandbox (no AI, test tools showing), which most browser tests use. The Pause button (top right) opens Resume / Save game / Load game. A saved game is one JSON file (`game/savegame.js`); add any new piece of game state to it.
+The game opens on a title screen (New Game, Load Game, Map Editor, Instructions) and then a match; `index.html?sandbox` is the combat sandbox (no AI, test tools showing), which most browser tests use. The Pause button (top right) opens Resume / Save game / Load game. A saved game is one JSON file (`game/savegame.js`); add any new piece of game state to it.
 
 Keep files focused. **All damage**, to units or to the world, goes through `combat/damage.js`, so terrain destruction stays consistent.
 
@@ -189,6 +190,7 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - **Forests:** density spray brush, single-tree placement and an eraser.
 - **Buildings:** place from a palette, rotate and scale.
 - **Gameplay layer:** HQ positions, capture points, start positions.
+- **Arrow tool:** select a building, bridge, wall or tree; drag to move it, Delete to remove it.
 - **Undo/redo.**
 - **Test button:** jumps straight into a match on the current map.
 - **Save/load:** exports a map file to download (to be committed to `maps/`), and can import the two images from §7.1.
@@ -228,6 +230,8 @@ The single-file prototype v1 (`prototype/index.html`) contains a working version
 - **Detection factor** (`detect`, % per unit type; Infantry 30, Light Mech 45, Medium 65, others 100): an enemy spots a unit only within its own sight × that factor (and with a clear line of sight); fog of war still clears as normal. In a trench it is ×0.8, and never below 40% in total (or the unit's own factor, if lower). Firing doubles it for `COMBAT.fireReveal` (5) seconds.
 - **Hold Fire** (button; `u.holdFire`): the unit keeps its orders but doesn't shoot or chase; an attack order lifts it. All accuracies are 0.5.
 - Move orders show a small marker (`effects.orderMarker`).
+- **Target Ground** (button, then tap a spot; `Units.attackGround`): units fire at a spot on the ground (a target with `isGround`) until given another order.
+- **Smoke** (Artillery; button, then tap a spot; `Units.fireSmoke`): one smoke shell, then the gun holds; `SMOKE.cooldown` (60 s) per gun. The cloud (`combat/smoke.js`, `world.smoke`) lasts 20–40 s and blocks line of sight (`los.js`) and the fog of war (`vision.js`), not shots.
 - **Status icons** over each unit's health bar (`units.js _standing`, drawn in `mech.js`): D Defend, C cover, H high ground; green good, yellow moderate (`COMBAT.goodCover`, `someHigh`, `goodHigh`).
 - **How combat works** reference page (`ui/help.js`, Pause menu): written from the live config numbers. Keep it in step when combat rules change.
 - **Spotting:** a unit may fire at any enemy in weapon range that its side has spotted (another unit can spot for it); direct fire still needs its own clear line of fire.

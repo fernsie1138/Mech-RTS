@@ -174,6 +174,11 @@ export const AI = {
   lateGame: 180,             // seconds: after this it builds more Assaults and Titans
 };
 
+// Artillery smoke shells (combat/smoke.js): fired by hand (the Smoke button), once every `cooldown` seconds per gun.
+// The cloud: `radius` wide, `height` tall, grows over `grow` s, lasts lifeMin..lifeMax s; it stops blocking sight
+// `thin` s before it is gone.
+export const SMOKE = { cooldown: 60, radius: 8, height: 7, grow: 3, lifeMin: 20, lifeMax: 40, thin: 3 };
+
 // Fog of war (game/vision.js). sight (per unit type above): how far a unit sees, given a clear line of sight.
 export const VISION = {
   cell: 2,                   // ground grid cell size (world units): 128 x 128 over the map

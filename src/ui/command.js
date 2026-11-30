@@ -99,6 +99,16 @@ export class Commander {
       this.onPlaced?.({ jobs: [], refused: ok ? null : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
       return;
     }
+    if (this.placing === 'ground' || this.placing === 'smoke') {
+      // Target Ground / Smoke: the selected units fire at the spot tapped (Artillery: a smoke shell).
+      const g = this.view.pickGround(cx, cy), kind = this.placing;
+      this.setPlacing(null);
+      const sel = [...this.selected].filter(u => u.alive);
+      const r = !g ? { sent: [], wait: 0 } : kind === 'ground' ? { sent: this.units.attackGround(sel, g.x, g.z), wait: 0 } : this.units.fireSmoke(sel, g.x, g.z);
+      if (r.sent.length) this.effects.orderMarker(g.x, g.y, g.z, 'attack');
+      this.onPlaced?.({ jobs: [], refused: g ? null : 'none', ...r }, kind);
+      return;
+    }
     if (this.placing === 'demolish' && this.construction) {
       // Demolish: tap one of your turrets or walls; the selected Builders take it down.
       const t = this.demolishTargetAt(cx, cy), kind = this.placing;
@@ -194,7 +204,7 @@ export class Commander {
   boxStart(cx, cy) {
     if (this.state.weapon !== 'move') return;
     // Repair mode: a press that lasts a moment or drifts a little (easy with a finger) is still a tap on the mech.
-    if (this.placing === 'repair' || this.placing === 'demolish') { this.repairPress = { cx, cy }; return; }
+    if (['repair', 'demolish', 'ground', 'smoke'].includes(this.placing)) { this.repairPress = { cx, cy }; return; }
     if (this.placing && this.construction && BUILD[this.placing]) {
       const a = this.view.pickGround(cx, cy);
       if (a) { this.line = { a }; this.mechView.preview = this._plan(a, null, cx, cy); }

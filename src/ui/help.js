@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE } from '../config.js';
 
 const pct = v => `${Math.round(v * 100)}%`;
 const num = v => (Math.round(v * 100) / 100).toString();
@@ -42,6 +42,12 @@ export function helpHTML() {
 
   <h3>Sight and line of sight</h3>
   <p>A unit sees enemies within its sight range, if nothing is in the way. Lines of sight run from its "eyes" (${pct(C.eyeHeight)} of its height): hills, walls and buildings block them, trees don't. Taller mechs see over more.</p>
+
+  <h3>Smoke</h3>
+  <p>Artillery can fire a smoke shell by hand (<b>Smoke</b>, then tap a spot; once every ${SMOKE.cooldown} s per gun). It leaves a cloud about ${2 * SMOKE.radius} wide and ${SMOKE.height} tall for ${SMOKE.lifeMin}&ndash;${SMOKE.lifeMax} s. Nothing can see through it, or out of it: no spotting, no direct fire, and the fog of war stays dark behind it. Shells and missiles still land: arcing fire at targets spotted before the smoke came down goes where they were.</p>
+
+  <h3>Target Ground</h3>
+  <p><b>Target Ground</b>, then tap a spot: the selected units fire at that spot (moving into range first) until you give them another order. Use it to shell where you think the enemy is, knock down a building or wall, or dig up the ground.</p>
 
   <h3>Detection: how hard a unit is to spot</h3>
   <p>An enemy spots a unit only within <b>its own sight &times; the unit's detection</b>, with a clear line of sight. In a trench detection is &times; ${num(C.trenchDetect)}, never below ${pct(C.minDetect)} (or the unit's own, if lower). <b>Firing doubles it for ${C.fireReveal} s</b> (muzzle flash). Hold Fire keeps a unit hidden.</p>
