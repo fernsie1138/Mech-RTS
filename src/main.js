@@ -29,6 +29,7 @@ import { FogView } from './world/fogview.js';
 import { Decals } from './world/decals.js';
 import { captureSave, applySave, checkSave, saveMap, saveFileName, stashSave, takeStash } from './game/savegame.js';
 import { downloadJSON } from './maps/loader.js';
+import { HelpPage } from './ui/help.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -507,6 +508,9 @@ async function saveGame() {
   } catch (e) { pauseMsg.textContent = `Could not save: ${e.message}`; return null; }
 }
 document.getElementById('btnSaveGame').addEventListener('pointerup', saveGame);
+// How combat works: the reference page (from the Pause menu).
+const help = new HelpPage();
+document.getElementById('btnHelp').addEventListener('pointerup', () => help.open());
 // Load: read the file, hand it to a fresh page load (?resume).
 async function loadGameFile(file, msgEl) {
   try {
@@ -577,7 +581,7 @@ window.__game = {
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, statsEditor: stats, decals,
   pause(on = true) { paused = on; },
-  setUserPause, get userPaused() { return userPaused; }, saveGame, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
+  setUserPause, get userPaused() { return userPaused; }, help, saveGame, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.
   step(seconds) {
     const n = Math.round(seconds / SIM.stepSeconds);

@@ -202,6 +202,17 @@ export class Units {
     m.speedMult = u.deploy > 0 ? 0 : (t.speed || 1);
   }
 
+  // How well placed a unit is, for the icons over it (0 none, 1 moderate, 2 good):
+  //   coverLevel: its cover where it stands (good: a trench or deep forest; moderate: rubble, a wall, light forest)
+  //   highLevel:  height above the enemy it is fighting or facing (moderate: 2+ units higher, good: 6+)
+  _standing(u) {
+    const c = coverAt(this.world, u.x, u.z);
+    u.coverLevel = c >= COMBAT.goodCover ? 2 : c > 0.05 ? 1 : 0;
+    const foe = u.target || u.attackTarget || u.near;
+    const dh = foe && foe.alive ? u.y - foe.y : 0;
+    u.highLevel = dh >= COMBAT.goodHigh ? 2 : dh >= COMBAT.someHigh ? 1 : 0;
+  }
+
   _goTo(u, x, z) {
     const m = u.mover, g = m.goal;
     if (m.state !== 'idle' && g && Math.hypot(g.x - x, g.z - z) < 4) return;
@@ -219,7 +230,7 @@ export class Units {
       if (u.salvo) this._salvoStep(u, dt);          // a missile salvo still launching
       // Targeting.
       if (u.attackTarget && !u.attackTarget.alive) { u.attackTarget = null; if (u.order === 'attack') { this.stop([u]); u.hold = false; } }   // target down: guard here (take on whatever else is close)
-      if ((u.retargetT -= dt) <= 0) { u.retargetT = COMBAT.retarget; this._findTargets(u); if (u.t.unarmed) u.target = u.near = null; }
+      if ((u.retargetT -= dt) <= 0) { u.retargetT = COMBAT.retarget; this._findTargets(u); if (u.t.unarmed) u.target = u.near = null; this._standing(u); }
       if (u.target && !this.canShootQuick(u, u.target)) u.target = null;
       // An attack order fires only at its target; other orders shoot whatever is in reach.
       let target = u.t.unarmed ? null : u.order === 'attack' && u.attackTarget

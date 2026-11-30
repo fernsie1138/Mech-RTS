@@ -106,6 +106,9 @@ export const COMBAT = {
   defendHit: 0.55,           // Defend stance: incoming hit chance x this (on top of cover, e.g. a trench)
   defendSplash: 0.65,        // ... and splash damage (shells, cannon bursts) x this
   trenchSplash: 0.6,         // splash damage x this for a mech in a trench
+  goodCover: 0.4,            // icons over units: cover this good shows a green C (less: yellow)
+  someHigh: 2,               // ... standing this much higher than its enemy: a yellow H
+  goodHigh: 6,               // ... this much higher: a green H
 };
 
 // ---------------- match: economy, HQs, capture points, enemy AI (milestone 8) ----------------

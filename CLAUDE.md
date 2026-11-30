@@ -90,6 +90,7 @@ src/
   ui/minimap.js       minimap from the live terrain, tap to jump
   ui/mobile.js        Mobile Mode toggle, game and editor (compact UI for phones; CSS under body.mobile in each page)
   ui/stats.js         Dev: edit every unit's stats live (saved on the device)
+  ui/help.js          "How combat works" reference page (Pause menu), written from the live numbers
   maps/
     loader.js         loads map files (maps/, uploaded file, editor hand-off), decodes images
     imageimport.js    image import format (§7.1)
@@ -224,6 +225,8 @@ The single-file prototype v1 (`prototype/index.html`) contains a working version
 - **Detection factor** (`detect`, % per unit type; Light Mech 45, Medium 65, others 100): an enemy spots a unit only within its own sight × that factor (and with a clear line of sight); fog of war still clears as normal. In a trench it is ×0.8, and never below 40% in total. Firing doubles it for `COMBAT.fireReveal` (5) seconds.
 - **Hold Fire** (button; `u.holdFire`): the unit keeps its orders but doesn't shoot or chase; an attack order lifts it. All accuracies are 0.5.
 - Move orders show a small marker (`effects.orderMarker`).
+- **Status icons** over each unit's health bar (`units.js _standing`, drawn in `mech.js`): D Defend, C cover, H high ground; green good, yellow moderate (`COMBAT.goodCover`, `someHigh`, `goodHigh`).
+- **How combat works** reference page (`ui/help.js`, Pause menu): written from the live config numbers. Keep it in step when combat rules change.
 - **Spotting:** a unit may fire at any enemy in weapon range that its side has spotted (another unit can spot for it); direct fire still needs its own clear line of fire.
 - **Defend** stance: selected mechs crouch and hold; harder to hit (×0.55) and less hurt by splash, stacking with trench cover.
 - **Economy:** base income plus capture points that add income. The HQ produces units from a queue.
