@@ -29,7 +29,7 @@ const t0 = await g(() => window.__game.state.time);
 await page.waitForTimeout(800);
 check(await g(() => window.__game.state.time) === t0, 'nothing moves until Start is pressed');
 const s0 = await g(() => ({ mine: window.__game.units.list.filter(u => u.team === 0).length, foes: window.__game.units.list.filter(u => u.team === 1).length, hqs: window.__game.units.structures.length }));
-check(s0.mine === 3 && s0.foes === 3 && s0.hqs === 2, `each side starts with an HQ and a squad (${s0.mine} vs ${s0.foes}, ${s0.hqs} HQs)`);
+check(s0.mine === 4 && s0.foes === 4 && s0.hqs === 2, `each side starts with an HQ and a squad and a Builder (${s0.mine} vs ${s0.foes}, ${s0.hqs} HQs)`);
 await page.tap('#btnStart');
 await page.waitForTimeout(600);
 check(!(await visible('#startScreen')) && (await g(() => window.__game.state.time)) > t0, 'Start closes the screen and the match runs');
@@ -44,6 +44,15 @@ check(!(await visible('#btnSpawn')) && (await visible('#btnDev')), 'test tools a
 await page.tap('#btnDev');
 check(await visible('#btnSpawn') && await visible('[data-weapon="shell"]'), 'Dev shows the test tools');
 await page.tap('#btnDev');
+// Mechs need a Mech Lab (production.mjs tests a Builder putting one up): one beside the HQ.
+check(await g(() => {
+  const G = window.__game, h = G.match.teams[0].hq;
+  for (const d of [14, 17, 11]) for (let k = 0; k < 16; k++) {
+    const x = h.x + Math.sin(k / 16 * Math.PI * 2) * d, z = h.z + Math.cos(k / 16 * Math.PI * 2) * d;
+    if (G.construction.plan('mechlab', x, z, null, null, 0, 0)[0].ok) { G.units.addStructure('mechlab', 0, x, z); G.nav.flush(); return true; }
+  }
+  return false;
+}), 'a Mech Lab beside the HQ');
 const cr0 = await g(() => window.__game.match.teams[0].credits);
 await page.tap('.card[data-type="scout"]');
 const q1 = await g(() => ({ c: window.__game.match.teams[0].credits, q: [...window.__game.match.teams[0].queue] }));
@@ -60,7 +69,7 @@ await touch("touchStart", card.x + card.width / 2, card.y + card.height / 2); aw
 const qh = await g(() => window.__game.match.teams[0].queue.join());
 check(qh === 'scout', `press and hold on a build button cancels one (queue: ${qh})`);
 const built = await g(() => { const G = window.__game; G.step(5); return G.units.list.filter(u => u.team === 0).length; });
-check(built === 4, `the Scout is built and joins the army (${built} mechs)`);
+check(built === 5, `the Scout is built and joins the army (${built} mechs)`);
 // A Medium Mech: built like the others, drawn with its own model.
 const med = await g(() => {
   const G = window.__game, m = G.match; m.teams[0].credits += 500;

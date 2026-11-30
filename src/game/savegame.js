@@ -144,7 +144,9 @@ export async function applySave(G, save) {
   const byId = new Map();
   let mt = null;
   if (save.match) {
+    G.world.keepGround = true;                  // (the saved ground is already as it was: don't level the HQ pads again)
     const m = mt = G.newMatch();
+    G.world.keepGround = false;
     save.structures.filter(s => s.type === 'hq').forEach((s, k) => { const hq = m.teams[k]?.hq; if (hq) byId.set('s' + save.structures.indexOf(s), hq); });
     m.time = save.match.time; m.over = save.match.over;
     save.match.teams.forEach((t, k) => {

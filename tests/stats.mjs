@@ -57,7 +57,7 @@ check(r.mod === 7, `changed values are highlighted (${r.mod})`);
 const bad = await g(() => { const i = document.querySelector('#statsDialog input[data-id="scout.hp"]'); i.value = 'abc'; i.dispatchEvent(new Event('change', { bubbles: true })); return { v: i.value, hp: window.__game.config.UNIT_TYPES.scout.hp }; });
 check(bad.hp === 140 && bad.v === '140', 'a value that isn\'t a number is ignored');
 // A new Scout gets the new stats; queuing costs the new price.
-const q = await g(() => { const G = window.__game, m = G.match, c0 = m.teams[0].credits; m.enqueue(0, 'scout'); return c0 - m.teams[0].credits; });
+const q = await g(() => { const G = window.__game, m = G.match; const h = G.match.teams[0].hq; outer: for (const d of [14, 17, 11]) for (let k = 0; k < 16; k++) { const x = h.x + Math.sin(k / 16 * Math.PI * 2) * d, z = h.z + Math.cos(k / 16 * Math.PI * 2) * d; if (G.construction.plan('mechlab', x, z, null, null, 0, 0)[0].ok) { G.units.addStructure('mechlab', 0, x, z); G.nav.flush(); break outer; } } const c0 = m.teams[0].credits; m.enqueue(0, 'scout'); return c0 - m.teams[0].credits; });
 check(Math.abs(q - 55) < 1e-6, `building a Scout now costs ${q}`);
 await page.tap('#statsDone');
 check(!(await page.isVisible('#statsDialog')), 'Done closes it');
@@ -72,7 +72,7 @@ await page.tap('#btnDev');
 await page.tap('#btnStats');
 await page.tap('#statsReset');
 const back = await g(() => { const C = window.__game.config; return [C.UNIT_TYPES.scout.cost, C.UNIT_TYPES.assault.hp, C.UNIT_TYPES.titan.dmg, C.UNIT_TYPES.scout.sight, C.BUILD.turret.cost, C.ECONOMY.baseIncome, document.querySelectorAll('#statsDialog input.mod').length]; });
-check(back.join() === '100,360,75,46,180,6,0', `Reset to defaults puts everything back (${back.join(', ')})`);
+check(back.join() === '100,360,75,50,180,6,0', `Reset to defaults puts everything back (${back.join(', ')})`);
 
 // On a phone (Mobile Mode) the dialog fits.
 const pctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });

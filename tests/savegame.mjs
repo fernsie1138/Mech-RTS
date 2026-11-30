@@ -44,6 +44,7 @@ const before = await g(() => {
   G.pause(); G.ai.step = () => {};
   const T = G.match.teams[0];
   T.credits = 1234.5;
+  { const h = G.match.teams[0].hq; outer: for (const d of [14, 17, 11]) for (let k = 0; k < 16; k++) { const x = h.x + Math.sin(k / 16 * Math.PI * 2) * d, z = h.z + Math.cos(k / 16 * Math.PI * 2) * d; if (G.construction.plan('mechlab', x, z, null, null, 0, 0)[0].ok) { G.units.addStructure('mechlab', 0, x, z); G.nav.flush(); break outer; } } }
   G.match.enqueue(0, 'medium'); G.match.enqueue(0, 'scout');
   G.match.points[0].control = 0.6;
   // Shell a house (blast marks, holes, rubble), a cannon crater in the open.
@@ -72,7 +73,7 @@ const before = await g(() => {
   return {
     hsum, pieces, defs: B.list.length, chunks: B.chunks.filter(c => c.alive).length, decals: G.decals.log.length, rubbleDecals: G.decals.rubbleCount,
     units: G.units.list.filter(u => u.alive).map(u => `${u.type}/${u.team}/${u.hp.toFixed(0)}`).sort().join(','),
-    wrecks: G.units.wrecks.length, credits: T.credits, queue: T.queue.join(','), prog: T.prog, control: G.match.points[0].control,
+    wrecks: G.units.wrecks.length, credits: T.credits, queue: T.queue.join(','), prog: G.match.progress(0, 'medium'), control: G.match.points[0].control,
     jobs: G.construction.jobs.filter(j => !j.done).length, jobProg: G.construction.jobs.find(j => !j.done)?.progress,
     defend: G.units.list.filter(u => u.defend).length, moving: G.units.list.filter(u => u.order === 'move').length,
     explored: G.vision.explored[0].reduce((s, v) => s + v, 0), time: G.state.time, matchTime: G.match.time,
@@ -116,7 +117,7 @@ const after = await g(() => {
     pieces: B.pieces.map(p => (p.alive ? 1 : 0) + (p.brk ? 2 : 0) + p.marks.length * 4).join(''), defs: B.list.length, chunks: B.chunks.filter(c => c.alive).length,
     decals: G.decals.log.length,
     units: G.units.list.filter(u => u.alive).map(u => `${u.type}/${u.team}/${u.hp.toFixed(0)}`).sort().join(','),
-    wrecks: G.units.wrecks.length, credits: T?.credits, queue: T?.queue.join(','), prog: T?.prog, control: G.match?.points[0].control,
+    wrecks: G.units.wrecks.length, credits: T?.credits, queue: T?.queue.join(','), prog: G.match?.progress(0, 'medium'), control: G.match?.points[0].control,
     jobs: G.construction.jobs.filter(j => !j.done).length, jobProg: G.construction.jobs.find(j => !j.done)?.progress,
     builderJobs: G.units.list.filter(u => u.jobs?.length).length,
     defend: G.units.list.filter(u => u.defend).length, moving: G.units.list.filter(u => u.order === 'move').length,

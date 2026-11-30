@@ -68,7 +68,7 @@ await page.tap('#btnHelp');
 await page.waitForTimeout(200);
 const hp = await page.evaluate(() => { const el = document.getElementById('helpScreen'), t = el.innerText, s = el.querySelector('.scroll'); return { shown: getComputedStyle(el).display === 'flex', t, scrolls: s.scrollHeight > s.clientHeight }; });
 check(hp.shown && /How combat works/.test(hp.t) && /Defend/.test(hp.t) && /Trenches/.test(hp.t) && /Detection/.test(hp.t) && /Sight/.test(hp.t), 'it opens a reference page on defending, cover, trenches, sight and detection');
-check(/Light Mech\s+46\s+45%/.test(hp.t) && /hit chance = accuracy/.test(hp.t) && /0\.55/.test(hp.t), 'with the current numbers (e.g. Light Mech: sight 46, detection 45%)');
+check(/Light Mech\s+50\s+45%/.test(hp.t) && /hit chance = accuracy/.test(hp.t) && /0\.55/.test(hp.t), 'with the current numbers (e.g. Light Mech: sight 50, detection 45%)');
 check(hp.scrolls, 'it scrolls');
 await page.screenshot({ path: join(out, 'help-page.png') });
 await page.tap('#helpClose');
@@ -77,7 +77,7 @@ check(!(await page.isVisible('#helpScreen')) && await page.isVisible('#pauseScre
 await page.evaluate(() => { window.__game.config.UNIT_TYPES.scout.detect = 30; });
 await page.tap('#btnHelp');
 const t2 = await page.evaluate(() => document.getElementById('helpScreen').innerText);
-check(/Light Mech\s+46\s+30%/.test(t2), 'it shows changed stats (Light Mech detection set to 30%)');
+check(/Light Mech\s+50\s+30%/.test(t2), 'it shows changed stats (Light Mech detection set to 30%)');
 await page.evaluate(() => { window.__game.config.UNIT_TYPES.scout.detect = 45; });
 
 // On a phone it fits.
