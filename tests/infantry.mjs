@@ -231,7 +231,7 @@ const m = await mp.evaluate(() => {
   G.pause(); G.game.started = true;
   T.credits = 1990; G.step(5);
   const capped = T.credits;
-  G.render();
+  G.render(); G.hud.update(1);                // (the HUD text refreshes a few times a second: make sure it has)
   const label = document.getElementById('credits').textContent;
   // Demolish refund (it would go over the cap: stays at 2000), then lower.
   T.credits = 1000;
