@@ -15,7 +15,7 @@ import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { Construction } from '../src/world/construction.js';
-import { TERRAIN, MAP_SIZE, UNIT_TYPES, BUILD, ECONOMY } from '../src/config.js';
+import { TERRAIN, MAP_SIZE, UNIT_TYPES, BUILD, ECONOMY, HQ_TYPE } from '../src/config.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -112,6 +112,31 @@ check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ 
   w.run(UNIT_TYPES.infantry.build + 0.3);
   const inf = w.units.list.find(u => u.type === 'infantry');
   check(!!inf && Math.hypot(inf.x - bar.x, inf.z - bar.z) < bar.radius + 8, 'an Infantry squad comes out of the Barracks');
+}
+
+// ---------- turrets on the HQ's yellow pads: power, but no Battle Value ----------
+{
+  const w = world(), m = w.match, T = m.teams[0], C = w.construction, hq = T.hq;
+  // pay as the game does (main.js): turrets need room in the Battle Value, unless they go on a pad.
+  C.pay = (team, cost, kind, plan) => { if (kind === 'turret' && !plan?.pad && m.bvLeft(team) < 1) return 'bv'; if (T.credits < cost) return false; T.credits -= cost; return true; };
+  T.credits = 2000;
+  const c = Math.cos(hq.yaw), sn = Math.sin(hq.yaw), pads = HQ_TYPE.turretPads.map(([lx, lz]) => ({ x: hq.x + lx * c + lz * sn, z: hq.z - lx * sn + lz * c }));
+  const p0 = C.plan('turret', pads[0].x + 1.5, pads[0].z - 1, null, null, 0, 0)[0];
+  check(p0.pad && Math.hypot(p0.x - pads[0].x, p0.z - pads[0].z) < 0.01 && p0.ok, 'a turret tapped near a yellow pad snaps onto it');
+  // Use up the whole Battle Value, then build on both pads anyway.
+  for (let k = 0; k < 5; k++) w.units.spawn('titan', 0, -60 + k * 8, 40);
+  check(m.bvLeft(0) <= 0, `Battle Value used up (${m.bvUsed(0)}/${m.bvCap(0)})`);
+  const b = w.units.spawn('builder', 0, hq.x, hq.z - 14);
+  const off = C.order([b], C.plan('turret', hq.x + 30, hq.z - 30, null, null, 0, 0));
+  check(off.refused === 'bv', 'an ordinary turret is refused at the Battle Value limit');
+  const before = T.credits, bv0 = m.bvUsed(0);
+  const r = C.order([b], [C.plan('turret', pads[0].x, pads[0].z, null, null, 0, 0)[0], C.plan('turret', pads[1].x, pads[1].z, null, null, 0, 0)[0]]);
+  check(r.jobs.length === 2 && Math.abs(before - T.credits - 2 * BUILD.turret.cost) < 1e-6, `but on the HQ pads both are built, for power only (${before} -> ${T.credits})`);
+  check(!C.plan('turret', pads[0].x, pads[0].z, null, null, 0, 0)[0].ok, 'a pad takes only one turret');
+  w.run(80, () => r.jobs.every(j => j.done));
+  const built = w.units.structures.filter(h => h.type === 'turret' && h.free);
+  check(built.length === 2 && built.every(h => h.built >= 1 && h.lift > 1), 'they go up on the octagons (standing on them)');
+  check(m.bvUsed(0) === bv0, `and don't count in the Battle Value (${bv0} used before, ${m.bvUsed(0)} after)`);
 }
 
 // ---------- the wall ----------

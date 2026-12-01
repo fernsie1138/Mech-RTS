@@ -51,7 +51,7 @@ export function patchGrass(material, everywhere = false) {
             vec2 qq = q + off, cell = floor(qq), f = qq - cell;
             vec2 tri = 1.0 - abs(f * 2.0 - 1.0);                      // 1 in the middle of the cell, 0 at its edges
             float w = tri.x * tri.y; w = w * w * w;                       // (sharpened: mostly one tile, blended edges)
-            if (w < 0.03) continue;                                     // (most places need only one tile: a cheap shader)
+            if (w < 0.01) continue;                                     // (most places need one or two tiles; never all four skipped: each is >= 1/64 where they are equal)
             float t = floor(fract(sin(dot(cell + off * 13.0, vec2(127.1, 311.7))) * 43758.5453) * ${G.tiles.toFixed(1)});
             vec2 tile = vec2(mod(t, ${G.cols.toFixed(1)}), floor(t / ${G.cols.toFixed(1)}));
             vec2 uv = vec2((tile.x + 0.02 + f.x * 0.96) / ${G.cols.toFixed(1)}, 1.0 - (tile.y + 0.02 + f.y * 0.96) / ${G.rows.toFixed(1)});

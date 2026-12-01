@@ -169,7 +169,7 @@ export class MechView {
     for (const h of units.structures || []) {
       // Turrets, Mech Labs and Barracks rise out of the ground while they are being built. (HQs: the markers.)
       if (h.isHQ || !h.alive || !this.shown(h)) continue;
-      const ts = { x: h.x, y: h.y, z: h.z, yaw: h.yaw, torsoYaw: h.torsoYaw, phase: 0, amp: 0, flash: h.hitT, sink: (1 - h.built) * h.height * (h.type === 'turret' ? 1 : 1.25) };
+      const ts = { x: h.x, y: h.y + (h.lift || 0), z: h.z, yaw: h.yaw, torsoYaw: h.torsoYaw, phase: 0, amp: 0, flash: h.hitT, sink: (1 - h.built) * h.height * (h.type === 'turret' ? 1 : 1.25) };
       if (this._model(h.type)) this.models[h.type].pose(h.team, ts); else if (h.type === 'turret') n = this._pose(n, 'turret', h.team, ts);
     }
     n = this._sites(n, this.construction, this.preview);

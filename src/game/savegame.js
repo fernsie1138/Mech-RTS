@@ -56,7 +56,7 @@ export async function captureSave(G) {
     },
     decals: decals.log,
     smoke: (G.world?.smoke?.list || []).map(c => ({ x: r2(c.x), z: r2(c.z), t: r2(c.t), life: r2(c.life) })),
-    structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known,
+    structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known, ...(h.free ? { free: 1, lift: h.lift } : {}),
       ...(h.queue ? { queue: [...h.queue], prog: r3(h.prog) } : {}) })),
     units: units.list.filter(u => u.alive).map(u => ({
       id: idOf(u), type: u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
@@ -162,6 +162,7 @@ export async function applySave(G, save) {
     let h = byId.get('s' + k);
     if (!h) { h = units.addStructure(s.type, s.team, s.x, s.z, s.built ?? 1); byId.set('s' + k, h); }
     h.hp = s.hp; h.yaw = s.yaw; h.known = s.known;
+    if (s.free) { h.free = true; h.lift = s.lift; }
     if (s.built !== undefined) h.built = s.built;
     if (s.queue && mt) { mt._prod(h); h.queue = [...s.queue]; h.prog = s.prog || 0; }
     if (!s.alive) units.kill(h);

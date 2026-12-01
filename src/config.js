@@ -145,7 +145,9 @@ export const ECONOMY = {
 // which faces the middle of the map): tanks, crates.
 export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, range: 26, minRange: 0, sight: 40, dmg: 26, rof: 0.7, proj: 'cannon', projSpeed: 60, splash: 1.5,
   scale: 1, turn: 2.5, accuracy: 0.5, radius: 4.8, height: 5.5, blockers: [[-3.8, 4.7, 3.3], [-6.4, 9.2, 2.8]],
-  pad: { z: 7.4, half: 12.4, turn: Math.PI / 4, blend: 4 } };   // the pad: a square (turned 45°) in front; the ground under it is levelled for a match
+  pad: { z: 7.4, half: 12.4, turn: Math.PI / 4, blend: 4 },
+  // The two yellow octagons on the pad (in the HQ's frame): a turret built on one costs power but no Battle Value.
+  turretPads: [[-13.3, 7.5], [13.55, 7.45]], padTop: 1.5, padSnap: 3 };   // the pad: a square (turned 45°) in front; the ground under it is levelled for a match
 // Production buildings, put up by Builders within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
 // assets/barracks.gltf). Unarmed. A side needs a Mech Lab to build mechs (and Artillery) and Barracks to train
 // Infantry; with more than one, each has its own queue.

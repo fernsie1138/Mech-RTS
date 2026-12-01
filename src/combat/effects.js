@@ -388,11 +388,11 @@ export class Effects {
       drag: 0.9, buoy: 0, wind: 0.12, spin: rand(-0.1, 0.1) });
   }
 
-  // A marker where a unit was ordered to go (kind 'move': green, 'amove': orange) or on what it was told to attack
-  // ('attack': red). It pops up, settles and is gone in under a second.
+  // A marker where a unit was ordered to go (kind 'move': green, 'amove': orange), on what it was told to attack
+  // ('attack': red) or on what Builders were sent to mend ('repair': cyan). It pops up, settles and is gone in under a second.
   orderMarker(x, y, z, kind = 'move') {
     if (this.marks.length >= 24) this.marks.shift();
-    this.marks.push({ x, y, z, t: 0, color: kind === 'attack' ? 0xff4a3a : kind === 'amove' ? 0xffa22a : 0x7cff9a });
+    this.marks.push({ x, y, z, t: 0, color: kind === 'attack' ? 0xff4a3a : kind === 'amove' ? 0xffa22a : kind === 'repair' ? 0x46d8ff : 0x7cff9a });
   }
 
   _updateMarks(dt) {

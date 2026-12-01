@@ -24,7 +24,7 @@
 // Demolish: a Builder ordered to take down one of its side's turrets or walls (ones Builders made) walks over and
 // takes it apart (BUILD.demolish x its build time; several Builders share the work). It is gone without rubble or
 // a wreck, and BUILD.refund of its cost comes back. An unfinished turret can be taken down too.
-import { BUILD, MAP_SIZE, SITE_KINDS } from '../config.js';
+import { BUILD, MAP_SIZE, SITE_KINDS, HQ_TYPE } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
 import { flattenFootprint } from './buildings.js';
 import { STRUCTURE_TYPES, structureBlockers, faceMiddle } from '../units/units.js';
@@ -53,7 +53,13 @@ export class Construction {
   // team: whose (a Mech Lab or Barracks must be near that side's HQ).
   plan(kind, ax, az, bx = null, bz = null, defaultRot = 0, team = 0) {
     const spec = BUILD[kind], out = [];
-    if (kind === 'turret') { out.push({ kind, x: ax, z: az, rot: 0, ok: this._siteOk(kind, ax, az) }); return out; }
+    if (kind === 'turret') {
+      // On one of the yellow octagons on the HQ's pad (HQ_TYPE.turretPads): it snaps onto it, and costs no Battle Value.
+      const pad = this.turretPad(ax, az, team);
+      if (pad) { out.push({ kind, x: pad.x, z: pad.z, rot: 0, pad: true, ok: !this._padTaken(pad) }); return out; }
+      out.push({ kind, x: ax, z: az, rot: 0, ok: this._siteOk(kind, ax, az) });
+      return out;
+    }
     if (SITE_KINDS.includes(kind)) {
       const rot = faceMiddle(ax, az, team), why = this._buildingSite(kind, ax, az, rot, team);
       out.push({ kind, x: ax, z: az, rot, ok: !why, why });
@@ -93,6 +99,23 @@ export class Construction {
       if (j.kind !== 'turret' && SITE_KINDS.includes(j.kind) && segDist(x, z, j) < STRUCTURE_TYPES[j.kind].radius + 2) return false;
     }
     return true;
+  }
+
+  // The turret pad (a yellow octagon on the team's HQ pad) within HQ_TYPE.padSnap of (x, z), as { x, z }, or null.
+  turretPad(x, z, team) {
+    const hq = this.units?.structures.find(h => h.isHQ && h.team === team && h.alive);
+    if (!hq) return null;
+    const c = Math.cos(hq.yaw), s = Math.sin(hq.yaw);
+    for (const [lx, lz] of HQ_TYPE.turretPads) {
+      const px = hq.x + lx * c + lz * s, pz = hq.z - lx * s + lz * c;
+      if (Math.hypot(px - x, pz - z) < HQ_TYPE.padSnap) return { x: px, z: pz };
+    }
+    return null;
+  }
+  // Is a turret already standing, or ordered, on this pad?
+  _padTaken(p) {
+    return this.units.structures.some(h => h.alive && h.type === 'turret' && Math.hypot(h.x - p.x, h.z - p.z) < 1) ||
+      this.jobs.some(j => !j.done && j.kind === 'turret' && Math.hypot(j.x - p.x, j.z - p.z) < 1);
   }
 
   // A Mech Lab or Barracks at (x, z) facing `rot`: null if it can go there, else why not: 'far' (more than
@@ -135,7 +158,7 @@ export class Construction {
     let refused = null;
     for (const p of plan) {
       if (!p.ok) { refused = refused || p.why || 'site'; continue; }
-      const paid = this.pay(team, BUILD[p.kind].cost, p.kind);
+      const paid = this.pay(team, BUILD[p.kind].cost, p.kind, p);
       if (paid !== true) { refused = paid || 'poor'; break; }
       const j = { id: nextJob++, ...p, team, progress: 0, done: false, structure: null, dug: 0 };
       if (j.kind === 'trench') this._trenchRef(j);
@@ -310,7 +333,7 @@ export class Construction {
     u.yaw = Math.atan2(t.x - u.x, t.z - u.z);
     u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
     t.hp = Math.min(t.maxHp, t.hp + u.t.repair * dt);
-    if (Math.random() < dt * 5) this.events.push({ type: 'work', kind: 'repair', x: t.x + (Math.random() - 0.5) * t.radius, y: t.y + t.height * (0.3 + Math.random() * 0.5), z: t.z + (Math.random() - 0.5) * t.radius });
+    if (Math.random() < dt * 10) this.events.push({ type: 'work', kind: 'repair', x: t.x + (Math.random() - 0.5) * t.radius, y: t.y + t.height * (0.3 + Math.random() * 0.5), z: t.z + (Math.random() - 0.5) * t.radius });
   }
 
   // Where a Builder stands to work: beside the wall (on its side of it), by the turret, or along the trench
@@ -335,7 +358,10 @@ export class Construction {
     if (j.done) return;
     j.progress = Math.min(1, j.progress + amount);
     if (SITE_KINDS.includes(j.kind)) {
-      if (!j.structure) j.structure = this.units.addStructure(j.kind, j.team, j.x, j.z, 0, j.kind === 'turret' ? null : j.rot);
+      if (!j.structure) {
+        j.structure = this.units.addStructure(j.kind, j.team, j.x, j.z, 0, j.kind === 'turret' ? null : j.rot);
+        if (j.pad) { j.structure.free = true; j.structure.lift = HQ_TYPE.padTop; }      // on an HQ pad: no BV, stands on the octagon
+      }
       const s = j.structure;
       if (!s.alive) { j.done = true; return; }                      // shot down while being built
       const before = s.built;

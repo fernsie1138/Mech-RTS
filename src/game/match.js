@@ -86,7 +86,7 @@ export class Match {
   bvUsed(team) {
     let n = this.pendingBV(team);
     for (const u of this.units.list) if (u.alive && u.team === team) n += u.t.bv || 0;
-    for (const s of this.units.structures) if (s.alive && s.team === team && !s.isHQ) n += s.t.bv || 0;
+    for (const s of this.units.structures) if (s.alive && s.team === team && !s.isHQ && !s.free) n += s.t.bv || 0;     // (free: a turret on an HQ pad)
     for (const k of this.queued(team)) n += UNIT_TYPES[k].bv || 0;
     return n;
   }

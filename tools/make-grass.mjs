@@ -1,4 +1,4 @@
-// Makes assets/grass.jpg (10 grass tiles, 4 x 3 cells of 256 x 256; the last two cells are left empty) from David's
+// Makes assets/grass.jpg (10 grass tiles, 4 x 3 cells of 256 x 256; the last two cells repeat tiles 1 and 2) from David's
 // sheet assets/grass-source.png (ten square grass photos on white). The tiles are found by scanning for the
 // non-white areas, trimmed a little at the edges and scaled to 256 x 256. The game blends them together
 // (terrain/chunks.js), so they don't need to tile seamlessly.
@@ -30,6 +30,8 @@ const out = await page.evaluate(async src => {
     const inset = 4;
     a.drawImage(img, x0 + inset, y0 + inset, x1 - x0 - 2 * inset, y1 - y0 - 2 * inset, (n % COLS) * S, Math.floor(n / COLS) * S, S, S);
   });
+  // The two spare cells get copies of the first tiles, so nothing black can bleed into the tiles from far away (mipmaps).
+  for (const n of [10, 11]) a.drawImage(atlas, ((n - 10) % COLS) * S, 0, S, S, (n % COLS) * S, Math.floor(n / COLS) * S, S, S);
   return { url: atlas.toDataURL('image/jpeg', 0.86), tiles: tiles.length, boxes: tiles.map(t => t.join(',')) };
 }, src);
 await browser.close();

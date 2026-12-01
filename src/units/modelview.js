@@ -84,7 +84,7 @@ export const MODELS = {
     // Painted as a military building (world/buildingpaint.js): which paint each part gets, and the layout.
     paint: {
       parts: { valve: 'valve', main: 'main', tank0: 'tank', tank1: 'tank', pad0: 'crate', pad1: 'crate' },
-      label: 'MECH LAB', plinth: 0.6, windows: [3.0, 3.8], band: [4.6, 5.1], roof: 5.4, door: [-0.25, 1.25, 2.6], name: [-0.25, 0.4, 5.5, 1.6], tankBand: 1.5,
+      label: null, plinth: 0.6, windows: [3.0, 3.8], band: [4.6, 5.1], roof: 5.4, door: [-0.25, 1.25, 2.6], name: [-0.25, 0.4, 5.5, 1.6], tankBand: 1.5,
     },
   },
   barracks: {
@@ -94,7 +94,7 @@ export const MODELS = {
     },
     paint: {
       parts: { main: 'main', tank: 'tank', crate0: 'crate', crate1: 'crate' },
-      label: '*', plinth: 0.35, windows: [1.2, 1.85], band: [1.95, 2.3], roof: 2.6, door: [-0.3, 1.0, 1.75], name: [-0.3, 0.2, 3.8, 3.8], tankBand: 2.0,   // (an emblem on the roof: label '*')
+      label: null, plinth: 0.35, windows: [1.2, 1.85], band: [1.95, 2.3], roof: 2.6, door: [-0.3, 1.0, 1.75], name: [-0.3, 0.2, 3.8, 3.8], tankBand: 2.0,   // (an emblem on the roof: label '*')
     },
   },
 };
