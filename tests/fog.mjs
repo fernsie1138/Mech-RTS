@@ -1,7 +1,7 @@
 // Fog of war browser test: unexplored ground is dark and explored ground dim; enemies out of sight aren't drawn,
 // can't be tapped and aren't on the minimap; scouting reveals them; the Dev Fog button turns it off. Screenshots.
 // Run: node tests/fog.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -15,7 +15,7 @@ const w = watchPage(page, server.url);
 await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await page.evaluate(() => { const c = window.__game.config.CAMERA; c.tapMaxTime = 1e5; });
-await page.tap('#btnStart');
+await newGame(page);
 await page.evaluate(() => { const G = window.__game; G.pause(); G.ai.step = () => {}; });
 const g = fn => page.evaluate(fn);
 

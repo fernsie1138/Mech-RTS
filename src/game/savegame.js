@@ -233,14 +233,21 @@ function db() {
     q.onerror = () => rej(q.error);
   });
 }
-export async function stashSave(text) {
+// key 'resume': a game handed over by Load Game for the next page load; 'continue': the game left with Main Menu
+// (Continue Game on the title screen).
+export async function stashSave(text, key = 'resume') {
   const d = await db();
-  await new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(text, 'resume'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  await new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(text, key); t.oncomplete = res; t.onerror = () => rej(t.error); });
   d.close();
 }
-export async function takeStash() {
+export async function takeStash(key = 'resume') {
   const d = await db();
-  const text = await new Promise((res, rej) => { const t = d.transaction('kv', 'readonly'), q = t.objectStore('kv').get('resume'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  const text = await new Promise((res, rej) => { const t = d.transaction('kv', 'readonly'), q = t.objectStore('kv').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
   d.close();
   return text || null;
+}
+export async function clearStash(key) {
+  const d = await db();
+  await new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(key); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  d.close();
 }

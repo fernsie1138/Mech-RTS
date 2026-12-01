@@ -27,7 +27,7 @@ import { Vision } from './game/vision.js';
 import { StatsEditor } from './ui/stats.js';
 import { FogView } from './world/fogview.js';
 import { Decals } from './world/decals.js';
-import { captureSave, applySave, checkSave, saveMap, saveFileName, stashSave, takeStash } from './game/savegame.js';
+import { captureSave, applySave, checkSave, saveMap, saveFileName, stashSave, takeStash, clearStash } from './game/savegame.js';
 import { downloadJSON } from './maps/loader.js';
 import { HelpPage } from './ui/help.js';
 import { Smoke } from './combat/smoke.js';
@@ -54,10 +54,11 @@ function fatal(msg) {
 
 // ---------- which map ----------
 const params = new URLSearchParams(location.search);
-// ?resume: a saved game handed over by "Load game" (stashed in IndexedDB before the page reloaded).
+// ?resume: a saved game handed over by "Load Game" (stashed in IndexedDB before the page reloaded);
+// ?continue: the game left with Main Menu (kept in the browser), from Continue Game.
 let resumeSave = null;
-if (params.has('resume')) {
-  try { const text = await takeStash(); if (text) resumeSave = checkSave(JSON.parse(text)); } catch (e) { console.warn('Saved game:', e.message); }
+if (params.has('resume') || params.has('continue')) {
+  try { const text = await takeStash(params.has('continue') ? 'continue' : 'resume'); if (text) resumeSave = checkSave(JSON.parse(text)); } catch (e) { console.warn('Saved game:', e.message); }
 }
 const mapParam = resumeSave ? resumeSave.mapId || 'sample' : params.get('map') || 'sample';
 const fromEditor = mapParam === '@test';
@@ -89,8 +90,10 @@ loading.style.display = 'none';
 const pristine = snapshot(map);   // matches never modify the map file: Reset restores this copy
 
 // Editor button: back to the editor (with this map if it came from there).
+// (Shown only when testing a map from the editor, and in the sandbox; otherwise the editor is on the title screen.)
 const btnEditor = document.getElementById('btnEditor');
 btnEditor.textContent = fromEditor ? '◀ Editor' : 'Editor';
+btnEditor.style.display = fromEditor || wantSandbox ? '' : 'none';
 btnEditor.addEventListener('pointerup', () => {
   location.href = fromEditor ? 'editor.html' : `editor.html?map=${encodeURIComponent(mapParam)}`;
 });
@@ -305,7 +308,7 @@ function simStep(dt) {
       else if (e.type === 'ambush' && seesEnemy(e.unit)) hud.banner('Ambush!', '#ff8a70', 2);
     }
     ai.events.length = 0;
-    if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; hud.end(match.over.winner === 0, match); }
+    if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; hud.end(match.over.winner === 0, match); clearStash('continue').catch(() => {}); }   // (nothing left to continue)
   }
   // While your Builders are mending something, a cyan marker pulses on it.
   if ((game.repairPulse = (game.repairPulse || 0) - dt) <= 0) {
@@ -545,17 +548,21 @@ const minimap = new Minimap(document.getElementById('minimap'), { world, rts, un
 // The title screen (or straight into the match when New Game picked this map: ?start).
 if (!sandbox && !resumeSave) { if (params.has('start')) hud.startNow(); else hud.showStart(); }
 // Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
-const editorUrl = () => fromEditor ? 'editor.html' : mapParam.startsWith('@saved:') ? `editor.html?saved=${encodeURIComponent(mapParam.slice(7))}` : `editor.html?map=${encodeURIComponent(mapParam)}`;
-document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = editorUrl(); });
-// New Game: pick a map, from the built-in ones (maps/index.json) and those saved from the editor ("Save to game").
-// With only one map to choose from it starts straight away.
+// (The editor first asks which map to open: ?pick.)
+document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = 'editor.html?pick'; });
+// Continue Game: the game left with Main Menu, if there is one.
+const btnContinue = document.getElementById('btnContinue');
+takeStash('continue').then(t => btnContinue.classList.toggle('dis', !t)).catch(() => btnContinue.classList.add('dis'));
+btnContinue.addEventListener('pointerup', () => { if (!btnContinue.classList.contains('dis')) location.href = `${location.pathname}?continue=${Date.now().toString(36)}`; });
+// New Game: pick a map, from those saved in this browser (from the editor) and the built-in ones (maps/index.json),
+// or Load Map: a map file from the device.
 const mapMenu = document.getElementById('mapMenu'), mapChoices = document.getElementById('mapChoices');
 const playUrl = m => `${location.pathname}?map=${encodeURIComponent(m.saved ? '@saved:' + m.id : m.id)}&start=1`;
 const isLoaded = m => (m.saved ? '@saved:' + m.id : m.id) === mapParam;
 async function mapsToChoose() {
   const builtIn = await listMaps().catch(() => []);
   const saved = await listLibrary().catch(() => []);
-  return [...builtIn.map(m => ({ ...m, saved: false })), ...saved.map(m => ({ ...m, saved: true }))];
+  return [...saved.map(m => ({ ...m, saved: true })), ...builtIn.map(m => ({ ...m, saved: false }))];
 }
 function showMapMenu(on) { mapMenu.style.display = on ? '' : 'none'; titleMenu.style.display = on ? 'none' : ''; }
 async function fillMapMenu() {
@@ -577,15 +584,11 @@ async function fillMapMenu() {
   }
   return maps;
 }
-// (Listed once at start-up, so with a single map New Game starts at once.)
-let mapCount = null;
-if (!sandbox) mapsToChoose().then(m => { mapCount = m.length; });
 hud.onNewGame = async () => {
   // (Testing a map from the editor: play that one.)
-  if (fromEditor || mapCount === 1 || mapCount === 0) { hud.startNow(); return; }
-  const maps = await fillMapMenu();
-  if (maps.length <= 1) { hud.startNow(); return; }
+  if (fromEditor) { hud.startNow(); return; }
   showMapMenu(true);
+  await fillMapMenu();
 };
 document.getElementById('btnMapBack').addEventListener('pointerup', () => showMapMenu(false));
 // A map file from the device: kept in the saved maps too, then played.
@@ -655,9 +658,20 @@ async function saveGame() {
   } catch (e) { pauseMsg.textContent = `Could not save: ${e.message}`; return null; }
 }
 document.getElementById('btnSaveGame').addEventListener('pointerup', saveGame);
-// How combat works: the reference page (from the Pause menu).
+// Main Menu: keep this game in the browser (Continue Game), then back to the title screen.
+// (A finished match isn't kept: there's nothing to continue.)
+async function toMainMenu() {
+  pauseMsg.textContent = 'Saving…';
+  try {
+    if (match?.over) await clearStash('continue');
+    else await stashSave(JSON.stringify(await captureSave(saveParts)), 'continue');
+  } catch (e) { pauseMsg.textContent = `Could not keep the game: ${e.message}`; return false; }
+  location.href = location.pathname;
+  return true;
+}
+document.getElementById('btnMainMenu').addEventListener('pointerup', toMainMenu);
+// How combat works: the reference page (from Instructions).
 const help = new HelpPage();
-document.getElementById('btnHelp').addEventListener('pointerup', () => help.open());
 document.getElementById('btnCombatHelp').addEventListener('pointerup', () => help.open());
 // Load: read the file, hand it to a fresh page load (?resume).
 async function loadGameFile(file, msgEl) {
@@ -669,7 +683,7 @@ async function loadGameFile(file, msgEl) {
     location.href = `${location.pathname}?resume=${Date.now().toString(36)}`;
   } catch (e) { msgEl.textContent = e instanceof SyntaxError ? 'That file is not a Mech RTS saved game.' : e.message; }
 }
-for (const [id, msg] of [['fileLoadGame', pauseMsg], ['fileLoadStart', document.getElementById('startMsg')]]) {
+for (const [id, msg] of [['fileLoadStart', document.getElementById('startMsg')]]) {
   document.getElementById(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadGameFile(f, msg); });
 }
 
@@ -715,7 +729,7 @@ if (resumeSave) {
   try {
     await applySave(saveParts, resumeSave);
     game.started = true;
-    setUserPause(true, `Loaded the game saved ${new Date(resumeSave.savedAt).toLocaleString()}.`);
+    setUserPause(true, `${params.has('continue') ? 'Carrying on with' : 'Loaded'} the game saved ${new Date(resumeSave.savedAt).toLocaleString()}.`);
   } catch (e) { fatal(`Could not load the saved game: ${e.message}`); }
 }
 
@@ -731,7 +745,7 @@ window.__game = {
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },
-  setUserPause, get userPaused() { return userPaused; }, help, saveGame, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
+  setUserPause, get userPaused() { return userPaused; }, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.
   step(seconds) {
     const n = Math.round(seconds / SIM.stepSeconds);

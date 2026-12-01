@@ -8,7 +8,7 @@
 //   (the button counts down); clouds are saved and loaded;
 //   no console errors.
 // Run: node tests/targeting.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -38,7 +38,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
   await page.tap('#btnInstrBack');
   check(await vis('#titleMenu') && !(await vis('#instructions')), 'Back returns to the menu');
   const t0 = await page.evaluate(() => window.__game.state.time);
-  await page.tap('#btnStart');
+  await newGame(page);
   await page.waitForTimeout(500);
   check(!(await vis('#startScreen')) && (await page.evaluate(() => window.__game.state.time)) > t0, 'New Game starts the match');
   // Map Editor (a fresh load).
@@ -46,7 +46,8 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
   await Promise.all([page.waitForURL(/editor\.html/, { timeout: 30000 }), page.tap('#btnTitleEditor')]);
   await page.waitForFunction(() => window.__editor?.ready, null, { timeout: 30000 });
-  check(/editor\.html\?map=sample/.test(page.url()), `Map Editor opens the editor on this map (${page.url().replace(server.url, '')})`);
+  await page.waitForSelector('#dlgOpen.open', { timeout: 10000 }).catch(() => {});
+check(/editor\.html/.test(page.url()) && await page.isVisible('#dlgOpen'), `Map Editor opens the editor, asking which map (${page.url().replace(server.url, '')})`);
   check(w.errors.length === 0, `title: no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
   await ctx.close();
 }

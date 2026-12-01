@@ -1,10 +1,10 @@
-// Pause, save and load: the Pause button stops the match and shows Resume / Save game / Load game; Save game
+// Pause, save and load: the Pause button stops the match and shows Resume / Save / Main Menu (Load Game is on the title screen); Save
 // downloads a JSON file; loading that file (through the real file picker) brings back the same battle: ground,
 // craters and rubble pictures, buildings piece by piece, trees, mechs, structures, wrecks, Builder jobs, credits,
 // queues, capture points, explored ground and the camera. Also: rubble pictures round damaged buildings, and fire
 // smoke drawn as flat puffs. No errors.
 // Run: node tests/savegame.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
@@ -20,7 +20,7 @@ const g = (fn, arg) => page.evaluate(fn, arg);
 
 await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
-await page.tap('#btnStart');
+await newGame(page);
 
 // ---------- pause ----------
 const t0 = await g(() => window.__game.state.time);
@@ -32,7 +32,7 @@ const t2 = await g(() => window.__game.state.time);
 await page.waitForTimeout(800);
 const t3 = await g(() => window.__game.state.time);
 check(t1 > t0 && shown && t3 === t2, `Pause stops the match (time ${t2.toFixed(2)} -> ${t3.toFixed(2)}) and shows the pause menu`);
-check(['#btnResume', '#btnSaveGame', '#btnLoadGame'].every(Boolean) && await page.isVisible('#btnSaveGame') && await page.isVisible('#btnLoadGame'), 'the pause menu has Resume, Save game and Load game');
+check(await page.isVisible('#btnResume') && await page.isVisible('#btnSaveGame') && await page.isVisible('#btnMainMenu'), 'the pause menu has Resume, Save and Main Menu');
 await page.screenshot({ path: join(out, 'pause-menu.png') });
 await page.tap('#btnResume');
 await page.waitForTimeout(500);
@@ -107,7 +107,7 @@ check(text.length < 4e6, 'the save is a reasonable size');
 await page.goto(server.url + '?sandbox');
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await g(() => window.__game.setUserPause(true));
-await Promise.all([page.waitForURL(/resume=/, { timeout: 30000 }), page.setInputFiles('#fileLoadGame', file)]);
+await Promise.all([page.waitForURL(/resume=/, { timeout: 30000 }), page.setInputFiles('#fileLoadStart', file)]);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
 const after = await g(() => {
   const G = window.__game, B = G.buildings, T = G.match?.teams[0];
@@ -154,9 +154,9 @@ check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   '
 await page.goto(server.url + '?sandbox');
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await g(() => window.__game.setUserPause(true));
-await page.setInputFiles('#fileLoadGame', { name: 'map.json', mimeType: 'application/json', buffer: Buffer.from('{"formatVersion":3}') });
-await page.waitForFunction(() => document.getElementById('pauseMsg').textContent, null, { timeout: 5000 }).catch(() => {});
-const msg = await page.textContent('#pauseMsg');
+await page.setInputFiles('#fileLoadStart', { name: 'map.json', mimeType: 'application/json', buffer: Buffer.from('{"formatVersion":3}') });
+await page.waitForFunction(() => document.getElementById('startMsg').textContent, null, { timeout: 5000 }).catch(() => {});
+const msg = await page.textContent('#startMsg');
 check(/not a Mech RTS saved game/.test(msg) && !page.url().includes('resume'), `a file that isn't a saved game is refused ("${msg}")`);
 
 await browser.close();

@@ -53,3 +53,10 @@ export function watchPage(page, baseUrl) {
   page.on('request', r => { if (!r.url().startsWith(baseUrl) && !r.url().startsWith('data:')) external.push(r.url()); });
   return { errors, external };
 }
+
+// Title screen -> New Game -> the map already loaded (marked "go" in the map list): starts the match.
+export async function newGame(page) {
+  await page.tap('#btnStart');
+  await page.waitForSelector('#mapChoices .btn.go', { state: 'visible', timeout: 40000 });
+  await page.tap('#mapChoices .btn.go');
+}

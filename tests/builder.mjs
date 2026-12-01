@@ -1,7 +1,7 @@
 // Builder browser test: build a Builder in a match, select it, and order a wall line, a turret and a trench by
 // touch. Checks the panel, the preview, costs, the finished work, and that there are no errors. Screenshots.
 // Run: node tests/builder.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -15,7 +15,7 @@ const w = watchPage(page, server.url);
 await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await page.evaluate(() => { const c = window.__game.config.CAMERA; c.tapMaxTime = 1e5; c.strokeHoldMs = 1e5; });
-await page.tap('#btnStart');
+await newGame(page);
 // No enemy waves in this test: it checks building, and an unarmed Builder caught by a wave dies.
 await page.evaluate(() => { const G = window.__game; G.pause(); G.ai.step = () => {}; });
 const cdp = await ctx.newCDPSession(page);
