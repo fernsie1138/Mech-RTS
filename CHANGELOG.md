@@ -1,5 +1,13 @@
 # Changelog
 
+## v48 — DPS, Unit Stats on the title screen, Heavy and Assault weapons swapped
+- **Stats list:** a **DPS** row (damage per second: damage / fire every; Infantry counts all 5 soldiers). It updates as you change the numbers.
+- **Unit Stats** on the title screen opens the same stats list.
+- **Heavy and Assault Mechs swap weapon numbers:**
+  - Heavy Mech: damage 75 every 2.6 s, range 32, minimum range 10, sight 34, and strength 450 (was 360). It backs off from anything closer than 10.
+  - Assault Mech: damage 28 every 0.9 s, range 23, no minimum range, sight 36.
+  - Everything else stays the same: the Heavy still fires its cannons and the Assault Mech its missile salvos.
+
 ## v47 — Engineers, groups and rank
 - **The Builder is now the Engineer.**
 - **Groups:** five slots down the right side of the screen.

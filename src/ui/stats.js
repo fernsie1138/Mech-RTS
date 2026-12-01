@@ -71,6 +71,13 @@ const RANK_ROWS = [
   ['accuracy', 'Per rank: extra accuracy'], ['deploy', 'Per rank: faster deploy (s)'],
 ];
 
+// Damage per second: damage per shot (Infantry: per soldier, so x the squad; Assault Mech: per salvo) / seconds between.
+export function dps(t) {
+  if (!t || t.unarmed || !t.rof) return '–';
+  const v = (t.infantry ? t.dmg * t.squad : t.dmg) / t.rof;
+  return v >= 10 ? Math.round(v).toString() : v.toFixed(1);
+}
+
 export class StatsEditor {
   // units: Units (to update mechs already on the map)   onChange(): after a change (the HUD refreshes costs)
   constructor({ units, onChange = () => {} }) {
@@ -136,7 +143,9 @@ export class StatsEditor {
       const f = this.fields.find(f => f.k === k && f.key === key);
       return f ? `<td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td>` : '<td class="na">–</td>';
     };
-    const unitRows = ROWS.map(([label, key, hint]) => `<tr><th title="${hint}">${label}</th>${COLS.map(k => cell(k, key)).join('')}</tr>`).join('');
+    const unitRows = ROWS.map(([label, key, hint]) => `<tr><th title="${hint}">${label}</th>${COLS.map(k => cell(k, key)).join('')}</tr>` +
+      // Damage per second, worked out from Damage and Fire every (not edited itself).
+      (key === 'rof' ? `<tr class="dps"><th title="damage per second: damage / fire every (Infantry: all 5 soldiers)">DPS</th>${COLS.map(k => (ARMED(k) ? `<td class="calc" data-dps="${k}"></td>` : '<td class="na">–</td>')).join('')}</tr>` : '')).join('');
     const jobRows = [['Cost (⚡)', 'cost'], ['Build time (s)', 'work']].map(([label, key]) =>
       `<tr><th>${label}</th>${['wall', 'trench'].map(k => cell(k, key)).join('')}</tr>`).join('');
     const rankRows = this.fields.filter(f => f.k === 'rank').map(f => `<tr><th>${f.label}</th><td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td></tr>`).join('');
@@ -157,6 +166,7 @@ export class StatsEditor {
       const v = parseFloat(e.target.value);
       if (!this.set(id, v)) e.target.value = this.byId(id).get();
       e.target.classList.toggle('mod', this.byId(id).get() !== this.defaults[id]);
+      this._dps();
     });
     // Keep game gestures (and the canvas) from reacting to touches in the dialog.
     for (const t of ['pointerdown', 'pointerup', 'touchstart', 'wheel']) el.addEventListener(t, e => e.stopPropagation());
@@ -170,7 +180,13 @@ export class StatsEditor {
     });
   }
 
+  // The DPS row: damage per second for each armed unit.
+  _dps() {
+    for (const td of this.el.querySelectorAll('[data-dps]')) td.textContent = dps(TYPES[td.dataset.dps]);
+  }
+
   _fill() {
+    this._dps();
     for (const inp of this.el.querySelectorAll('input[data-id]')) {
       const id = inp.dataset.id, v = this.byId(id).get();
       inp.value = Math.round(v * 1000) / 1000;

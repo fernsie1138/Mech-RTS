@@ -26,7 +26,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
   const vis = id => page.isVisible(id);
   const labels = await page.evaluate(() => [...document.querySelectorAll('#titleMenu .btn')].map(b => b.textContent.trim()));
-  check(await vis('#startScreen') && labels.join('|') === 'New Game|Continue Game|Load Game|Map Editor|Instructions', `the title screen shows: ${labels.join(', ')}`);
+  check(await vis('#startScreen') && labels.join('|') === 'New Game|Continue Game|Load Game|Map Editor|Instructions|Unit Stats', `the title screen shows: ${labels.join(', ')}`);
   await page.screenshot({ path: join(out, 'title.png') });
   check(await page.evaluate(() => document.body.classList.contains('compact')), 'the iPad gets the compact layout by default');
   await page.tap('#btnInstructions');
