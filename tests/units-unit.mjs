@@ -76,7 +76,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 // ---------- Titans fire over hills, but only at what their side can see ----------
 {
   const w = world((x, z) => Math.max(0, 10 - Math.abs(z - 10) * 0.9));   // ridge at z = 10
-  const U = w.units, titan = U.spawn('titan', 0, 0, 30), target = U.spawn('assault', 1, 0, 0);
+  const U = w.units, titan = U.spawn('titan', 0, 0, 22), target = U.spawn('assault', 1, 0, 0);   // (within its range of 23)
   target.hp = target.maxHp = 1e6;            // keep it alive for counting
   U.stop([titan]);
   w.run(8);
@@ -122,7 +122,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 // ---------- orders ----------
 {
   const w = world(), U = w.units;
-  const a = U.spawn('assault', 0, -15, 40), m = U.spawn('assault', 0, 15, 40);
+  const a = U.spawn('medium', 0, -15, 40), m = U.spawn('medium', 0, 15, 40);
   const foe = U.spawn('titan', 1, 0, 0); foe.hp = foe.maxHp = 1e6; foe.t = { ...foe.t, range: 0.1 };
   U.order([a], 'amove', -15, -60); U.order([m], 'move', 15, -60);
   w.run(12);
@@ -166,7 +166,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   w.run(6);
   check(mine.every(u => u.target) && U.stats.shots > shots0 + 4, 'and they shoot enemies that come into range');
   // Fresh mechs (no orders yet) still guard: they go after a nearby enemy.
-  const g = world(), gu = g.units.spawn('assault', 0, 0, 30), gf = g.units.spawn('scout', 1, 0, 0);
+  const g = world(), gu = g.units.spawn('medium', 0, 0, 30), gf = g.units.spawn('scout', 1, 0, 0);
   gf.t = { ...gf.t, detect: 100 };
   gf.t = { ...gf.t, range: 0.1 }; g.units.order([gf], 'move', 0, 4);
   g.run(6);
@@ -220,7 +220,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 // ---------- the Assault Mech fires a stream of small missiles ----------
 {
   const w = world(), U = w.units;
-  const a = U.spawn('titan', 0, 0, 20), e = U.spawn('assault', 1, 0, -6);
+  const a = U.spawn('titan', 0, 0, 20), e = U.spawn('assault', 1, 0, 0);
   e.t = { ...e.t, range: 0.1 }; e.hp = e.maxHp = 1e6;
   U.stop([e]); U.stop([a]);
   const T = a.t, seen = [];
@@ -230,22 +230,22 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
     for (const p of U.projectiles.list) if (!seen.includes(p)) { p.launchT = t; seen.push(p); }
   }
   const spread = seen.length ? seen[seen.length - 1].launchT - seen[0].launchT : 0;
-  check(T.dmg === 75 && T.splash === 4 && T.proj === 'missile', `Assault Mech: damage ${T.dmg} a salvo, splash ${T.splash}, missiles`);
+  check(T.dmg === 28 && T.splash === 4 && T.proj === 'missile', `Assault Mech: damage ${T.dmg} a salvo, splash ${T.splash}, missiles`);
   check(seen.length === T.salvo && seen.every(p => p.kind === 'missile'), `a salvo is a stream of ${seen.length} missiles`);
   check(Math.abs(spread - (T.salvo - 1) * T.salvoGap) < 0.05, `launched one after another over ${spread.toFixed(2)} s`);
   check(Math.abs(seen.reduce((s, p) => s + p.dmg, 0) - T.dmg) < 1e-6 && seen.every(p => p.splash === T.splash), `together they carry its ${T.dmg} damage, each with a splash of ${T.splash}`);
   check(new Set(seen.map(p => `${p.from.x.toFixed(2)},${p.from.y.toFixed(2)}`)).size >= 3, 'from its barrels in turn');
   const hp0 = e.hp;
   w.run(4);
-  check(e.hp < hp0 && U.projectiles.list.length === 0, `they land on the target (${(hp0 - e.hp).toFixed(0)} damage)`);
+  check(e.hp < hp0 && seen.every(p => !U.projectiles.list.includes(p)), `they land on the target (${(hp0 - e.hp).toFixed(0)} damage)`);
   check(finite(w), 'no NaN');
 }
 
-// ---------- the Assault Mech's minimum range ----------
+// ---------- the Heavy Mech's minimum range (it had the Assault Mech's weapon numbers from v48) ----------
 {
-  const w = world(), U = w.units, T = UNIT_TYPES.titan;
-  check(T.minRange === 10 && T.splash === 4, `Assault Mech: minimum range ${T.minRange}, splash ${T.splash}`);
-  const a = U.spawn('titan', 0, 0, 20), near = U.spawn('scout', 1, 0, 14);         // 6 away (5 to its edge)
+  const w = world(), U = w.units, T = UNIT_TYPES.assault;
+  check(T.minRange === 10, `Heavy Mech: minimum range ${T.minRange}`);
+  const a = U.spawn('assault', 0, 0, 20), near = U.spawn('scout', 1, 0, 14);         // 6 away (5 to its edge)
   near.t = { ...near.t, range: 0.1 }; near.hp = near.maxHp = 1e6;
   U.stop([a, near]);
   w.run(6);
@@ -257,12 +257,12 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const d = Math.hypot(near.x - a.x, near.z - a.z) - near.radius;
   check(U.stats.shots > 0 && d >= T.minRange, `ordered to attack it, it backs off to ${d.toFixed(1)} away, then fires (${U.stats.shots} shots)`);
   // Something just beyond the minimum range is fair game.
-  const w2 = world(), U2 = w2.units, a2 = U2.spawn('titan', 0, 0, 20), far = U2.spawn('scout', 1, 0, 6);
+  const w2 = world(), U2 = w2.units, a2 = U2.spawn('assault', 0, 0, 20), far = U2.spawn('scout', 1, 0, 6);
   far.t = { ...far.t, range: 0.1 }; far.hp = far.maxHp = 1e6; U2.stop([a2, far]);
   w2.run(4);
   check(U2.stats.shots > 0, `an enemy ${(Math.hypot(far.x - a2.x, far.z - a2.z) - far.radius).toFixed(1)} away (beyond the minimum range): it fires`);
   // Other mechs have none.
-  check(['scout', 'medium', 'assault'].every(k => UNIT_TYPES[k].minRange === 0), 'other mechs have no minimum range');
+  check(['scout', 'medium', 'titan'].every(k => UNIT_TYPES[k].minRange === 0), 'other mechs have no minimum range');
 }
 
 // ---------- Artillery: Travel and Deployed ----------

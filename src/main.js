@@ -621,6 +621,8 @@ document.getElementById('fileMapStart').addEventListener('change', async e => {
 const titleMenu = document.getElementById('titleMenu'), instructions = document.getElementById('instructions');
 function showInstructions(on) { titleMenu.style.display = on ? 'none' : ''; instructions.style.display = on ? '' : 'none'; }
 document.getElementById('btnInstructions').addEventListener('pointerup', () => showInstructions(true));
+// Unit Stats (the Dev stats list) from the title screen too.
+document.getElementById('btnTitleStats').addEventListener('pointerup', () => stats.open());
 document.getElementById('btnInstrBack').addEventListener('pointerup', () => showInstructions(false));
 let patchT = Infinity;
 function updateFogView(dt) {
