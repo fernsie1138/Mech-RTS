@@ -15,6 +15,7 @@ export const MOVE = {
   waypointDist: 0.8,
   checkEvery: 0.5,              // seconds between path-validity / progress checks
   stuckTime: 2.0,               // no progress for this long: re-plan
+  giveUpTime: 15,               // hasn't moved a unit in this long, however often it re-planned: give up the goal
   maxReplans: 8,                // ... this many times in a row, then give up
   avoidRange: 3,                // steer round units within this distance (beyond touching) ahead
   pathsPerStep: 4,              // A* searches per step (spreads the cost over frames)
@@ -54,7 +55,7 @@ export class Movers {
       const gx = x + Math.cos(a) * ring * spacing, gz = z + Math.sin(a) * ring * spacing;
       const g = this.grid.nearestPassable(m.cls, gx, gz, 30) || { x: gx, z: gz };
       m.goal = { x: g.x, z: g.z };
-      m.replans = 0;
+      m.replans = 0; m.gaveUp = null;
       this._request(m);
     });
   }
@@ -97,6 +98,12 @@ export class Movers {
     }
     for (const m of this.list) {
       m.speedNow = 0;
+      // However often it re-plans (each new path restarts the progress checks), a mover that hasn't got anywhere
+      // for a long while gives the goal up rather than stay stuck (e.g. a step it can't take on a broken bridge).
+      if (m.state === 'moving' || m.state === 'waiting') {
+        if (!m.anchor || Math.hypot(m.x - m.anchor.x, m.z - m.anchor.z) > 1) m.anchor = { x: m.x, z: m.z, t: 0 };
+        else if ((m.anchor.t += dt) > MOVE.giveUpTime) { this.stats.giveUps++; m.doneGoal = m.goal; m.gaveUp = m.goal; m.anchor = null; this.stop(m); continue; }
+      } else m.anchor = null;
       const here = G.costAt(m.cls, m.x, m.z);
       if (here === Infinity && m.state !== 'escaping') this._escape(m);
       if (m.state === 'escaping') {
@@ -123,7 +130,7 @@ export class Movers {
         else if ((m.stuckT += MOVE.checkEvery) >= MOVE.stuckTime) {
           // Nearly there but not getting closer (another mech is standing on the spot): call it arrived.
           if (m.wp === pts.length - 1 && d < MOVE.crowdArrive) { this._arrive(m); continue; }
-          if (++m.replans > MOVE.maxReplans) { this.stats.giveUps++; m.doneGoal = m.goal; this.stop(m); continue; }
+          if (++m.replans > MOVE.maxReplans) { this.stats.giveUps++; m.doneGoal = m.goal; m.gaveUp = m.goal; this.stop(m); continue; }
           this.stats.replans++; this._request(m); continue;
         }
       }

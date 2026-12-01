@@ -1,5 +1,17 @@
 # Changelog
 
+## v45 — Enemy defences, retreats and ambushes
+- **Base defences:** once its Mech Lab is up, the enemy puts a turret on each yellow pad of its HQ, then 2–3 turrets in front of the HQ, then digs two trench sections across the approach.
+- **Trench guards:** up to three units (Infantry first) man the trenches, crouched in Defend stance.
+- **Defend stance:** enemy units resting on a capture point it holds crouch in Defend.
+- **Retreat and repair:** a badly hurt enemy unit goes back to its HQ, where a Builder repairs it (Infantry resupply), then rejoins the fight.
+  - Below 35% health, or below 50% for costly units (⚡220 and up).
+- **Ambushes:** some new enemy Infantry (and a few Light and Medium Mechs) hide near a capture point and Hold Fire.
+  - Infantry hide in an empty building, otherwise rubble.
+  - They open fire when your units come within 14. An "Ambush!" banner shows if you can see them.
+- **Tidier enemy base:** its Mech Lab and Barracks go further from the HQ, clear of the turret pads, and units waiting for a wave gather a little way out. Before, a pad turret or a parked mech could wall in its Builder.
+- **Stuck units:** a unit that can't make progress for 15 s gives up its move, instead of re-planning for ever. Seen at a broken bridge in an AI-vs-AI test.
+
 ## v44 — Fixes and HQ turret pads
 - **Black squares in the grass:**
   - Fixed: at some points the grass shader skipped every photo tile, then divided by zero. Those spots showed as black squares on the iPad.

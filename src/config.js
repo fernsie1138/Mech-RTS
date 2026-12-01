@@ -195,6 +195,17 @@ export const AI = {
   maxWave: 14,
   defendRadius: 42,          // enemies this close to its HQ make it defend
   lateGame: 180,             // seconds: after this it builds more Assaults and Titans
+  // Base defences (once its Mech Lab and Barracks are up): a turret on each HQ pad, 2-3 turrets in front of the HQ
+  // (`turretDist` from it), and `trenches` 10-unit trench sections across the approach (`trenchDist` out), manned by
+  // up to `guards` units in Defend stance.
+  turretsAround: [2, 3], turretDist: 26, trenches: 2, trenchDist: 36, guards: 3, saveFor: 120,
+  // Retreat: below this share of their health units go back to the HQ to be repaired (Infantry: resupplied); costly
+  // units (cost >= `costly`) already below `retreatCostly`. Back to the fight at `healed`.
+  retreat: 0.35, retreatCostly: 0.5, costly: 220, healed: 0.9,
+  // Ambushes: a new Infantry squad hides on Hold Fire in a building (or rubble) near a capture point with this
+  // chance (and now and then a Light or Medium Mech, crouched in forest or rubble: `mechAmbush`), at most
+  // `maxAmbush` at a time. They open fire when an enemy comes within `ambushTrigger`.
+  ambushChance: 0.45, mechAmbush: 0.12, maxAmbush: 3, ambushTrigger: 14,
 };
 
 // Artillery smoke shells (combat/smoke.js): fired by hand (the Smoke button), once every `cooldown` seconds per gun.
