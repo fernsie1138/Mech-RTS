@@ -546,7 +546,7 @@ const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
 });
 const minimap = new Minimap(document.getElementById('minimap'), { world, rts, units, size: MAP_SIZE, getMatch: () => match, selected, fog: { vision, on: () => fog.on } });
 // The title screen (or straight into the match when New Game picked this map: ?start).
-if (!sandbox && !resumeSave) { if (params.has('start')) hud.startNow(); else hud.showStart(); }
+if (!sandbox && !resumeSave) { if (params.has('start') || fromEditor) hud.startNow(); else hud.showStart(); }   // (Test from the editor: straight into the match)
 // Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
 // (The editor first asks which map to open: ?pick.)
 document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = 'editor.html?pick'; });

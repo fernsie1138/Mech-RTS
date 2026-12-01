@@ -10,7 +10,7 @@
   - Main Menu keeps the game in the browser for Continue Game, then goes to the title screen.
   - Load Game and How combat works moved to the title screen (How combat works is under Instructions).
 - **Editor:** a **Main Menu** button saves the map to the game, then goes to the title screen. Open now lists maps saved in the browser too.
-- The in-match **Editor** button only shows when testing a map from the editor (and in the sandbox).
+- The in-match **Editor** button only shows when testing a map from the editor (and in the sandbox). **Test** in the editor now goes straight into the match.
 - **FPS overlay:** now sits at the top in the middle, just below the top bars, drawn over the rest of the UI, so nothing covers it. Taps go through it.
 
 ## v45 — Enemy defences, retreats and ambushes
