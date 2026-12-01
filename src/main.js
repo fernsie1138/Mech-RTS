@@ -300,7 +300,10 @@ function simStep(dt) {
       else if (e.type === 'end') { game.endAt = state.time + 3; hud.banner(e.winner === 0 ? 'Enemy HQ destroyed!' : 'Your HQ has fallen', e.winner === 0 ? '#7cb8ff' : '#ff8a70', 3); }
     }
     match.events.length = 0;
-    for (const e of ai.events) if (e.target === 'hq') hud.banner('Enemy attack heading for your HQ!', '#ff8a70');
+    for (const e of ai.events) {
+      if (e.target === 'hq') hud.banner('Enemy attack heading for your HQ!', '#ff8a70');
+      else if (e.type === 'ambush' && seesEnemy(e.unit)) hud.banner('Ambush!', '#ff8a70', 2);
+    }
     ai.events.length = 0;
     if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; hud.end(match.over.winner === 0, match); }
   }

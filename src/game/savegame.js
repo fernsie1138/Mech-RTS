@@ -64,6 +64,7 @@ export async function captureSave(G) {
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, garrison: u.garrison ?? null, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
       selected: G.selected.has(u),
+      ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
     jobs: [...jobIds.keys()].map(j => {
@@ -77,7 +78,8 @@ export async function captureSave(G) {
       teams: match.teams.map(T => ({ credits: r2(T.credits), built: T.built, lost: T.lost })),     // (queues: with their buildings)
       points: match.points.map(p => ({ control: r3(p.control), owner: p.owner })),
     },
-    ai: ai && { timer: r3(ai.timer), wave: ai.wave, waveSize: ai.waveSize },
+    ai: ai && { timer: r3(ai.timer), wave: ai.wave, waveSize: ai.waveSize, turretsWanted: ai.turretsWanted,
+      trenchSpots: (ai.trenchSpots || []).map(t => ({ x: r2(t.x), z: r2(t.z), ax: r2(t.ax), az: r2(t.az), bx: r2(t.bx), bz: r2(t.bz), done: !!t.job?.done })) },
     explored: await Promise.all(vision.explored.map(a => encodeBytes(a))),
     camera: { x: r2(rts.target.x), y: r2(rts.target.y), z: r2(rts.target.z), distance: r2(rts.distance), yaw: r3(rts.yaw), pitch: r3(rts.pitch) },
   };
@@ -155,7 +157,11 @@ export async function applySave(G, save) {
       for (const q of t.queue || []) m.teams[k].credits = Math.min(ECONOMY.maxCredits, m.teams[k].credits + (UNIT_TYPES[q]?.cost || 0));
     });
     save.match.points.forEach((p, k) => { if (m.points[k]) Object.assign(m.points[k], p); });
-    if (save.ai && G.ai) Object.assign(G.ai, save.ai);
+    if (save.ai && G.ai) {
+      Object.assign(G.ai, save.ai);
+      // Trench sections: a finished one is a done job; an unfinished one is found again among the jobs below (or rebuilt).
+      G.ai.trenchSpots = (save.ai.trenchSpots || []).filter(t => t.done).map(t => ({ ...t, job: { done: true } }));
+    }
   }
   save.structures.forEach((s, k) => {
     if (!s.alive && s.type !== 'hq') return;          // a destroyed turret is only its wreck now (saved with the wrecks)
@@ -172,6 +178,7 @@ export async function applySave(G, save) {
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;
     if (s.deploy !== undefined && u.t.deploy) { u.deploy = s.deploy; u.deployWant = !!s.deployWant; }
     u.holdFire = !!s.holdFire;
+    if (s.ai) { u.aiRole = s.ai.role; u.guardSlot = s.ai.slot; u.ambushSpot = s.ai.spot; u.ambushSprung = s.ai.sprung; u.lieLow = s.ai.lie; }
     u.smokeCool = s.smokeCool || 0;
     if (u.t.infantry) u.soldiers = soldierCount(u);              // (no soldiers falling just for being loaded)
     if (s.guard) u.guard = { ...s.guard };

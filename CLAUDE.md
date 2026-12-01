@@ -226,7 +226,7 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - Paths use A* (or flow fields for large groups). Paths are recomputed when the cells they cross change.
 - Unit size matters: Scouts can squeeze through gaps that Titans can't, and Titans can push through light forest.
 - Slope limits per class are soft (a slow scramble). Cliffs (§5.5) and anything steeper than 1.9 block everyone. Crater walls never exceed 1.6, so craters can never trap a unit.
-- Units must never get stuck in new craters or rubble. This needs automated tests (§11).
+- Units must never get stuck in new craters or rubble. This needs automated tests (§11). A mover that hasn't moved 1 unit in `MOVE.giveUpTime` (15 s) gives up (`m.gaveUp`), so orders built on it (`doneWith` in units.js) don't loop forever.
 
 ---
 
@@ -257,7 +257,12 @@ The single-file prototype v1 (`prototype/index.html`) contains a working version
 - **Economy:** base income plus capture points that add income; power is capped at `ECONOMY.maxCredits` (2000). The HQ produces units from a queue.
 - **Battle Value (BV)** instead of a unit cap (`bv` per type in config.js; a turret on one of the HQ's two yellow pads, `HQ_TYPE.turretPads`, is free of BV: `h.free`): Turret 1, Light 1, Medium 2, Infantry 2, Builder 3, Heavy 4, Assault 6, Artillery 6. A side's mechs (alive and queued) and turrets may total `ECONOMY.bvStart` (30) + `bvPerPoint` (5) per capture point held.
 - **Orders:** move (default: a tap on the ground; mechs always obey it, shoot on the way, then hold their ground without chasing), attack-move (the A-Move toggle: stop to fight anything met), and attack a specific target (a tap on the enemy's body). Touch: tap to select, double-tap to select all of a type, one-finger drag to box-select, two-finger pan, pinch zoom, minimap tap to jump.
-- **Enemy AI:** keeps a Builder, which puts up its Mech Lab and Barracks (and repairs its HQ); builds a unit mix, sends growing waves at capture points and the HQ, and defends its base.
+- **Enemy AI** (`ai/enemy.js`, numbers in `AI` in config.js): keeps a Builder, which puts up its Mech Lab and Barracks (19+ from the HQ, clear of the turret pads, so nothing gets walled in) and repairs its HQ; builds a unit mix, sends growing waves at capture points and the HQ, and defends its base. Units waiting for a wave gather a little way out from the HQ. Each unit can have a role (`u.aiRole`, saved):
+  - **Defences:** once its Mech Lab is up, a turret on each HQ pad, then 2–3 (`turretsAround`) in front of the HQ (Battle Value kept back for them), then `trenches` (2) trench sections across the approach.
+  - `guard`: up to `guards` (3) units (Infantry first) man the trenches in Defend stance.
+  - `retreat`: below `retreat` (35%) health, or `retreatCostly` (50%) for units costing `costly`+, a unit goes home; a Builder repairs it (Infantry resupply), and at `healed` it rejoins.
+  - Pool units resting on a capture point it holds crouch in Defend.
+  - `ambush`: some new Infantry (`ambushChance`) and Light/Medium Mechs (`mechAmbush`), up to `maxAmbush`, hide near a capture point (Infantry in an empty building, else rubble or forest) on Hold Fire, and open up when a foe comes within `ambushTrigger` (14). The player sees an "Ambush!" banner if they can see the ambusher.
 - Weapons damage terrain as well as units, so every weapon type needs a terrain-damage profile.
 - Terrain should affect combat: line of sight is blocked by mountains and buildings, and high ground helps. Titans fire indirectly over obstacles.
 - **Fog of war** (on in a match): a side sees an enemy only while one of its units has a clear line of sight to it within its sight range. Ground never seen is black, ground seen before is dimmed, and hidden enemies aren't drawn, tappable or on the minimap. The enemy AI does not use the fog yet (it knows where everything is).
