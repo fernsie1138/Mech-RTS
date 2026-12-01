@@ -19,6 +19,7 @@ export class DebugOverlay {
     this.visible = on;
     this.el.style.display = on ? 'block' : 'none';
     this.button.classList.toggle('on', on);
+    if (on) { this._draw(); this._place(); }
   }
 
   // Call once per rendered frame, after renderer.render().
@@ -31,7 +32,7 @@ export class DebugOverlay {
       this.frameMs = (this.accum / this.frames) * 1000;
       this.worst = this._worstWindow * 1000;
       this.frames = 0; this.accum = 0; this._worstWindow = 0;
-      if (this.visible) this._draw();
+      if (this.visible) { this._draw(); this._place(); }
     }
   }
 
@@ -47,6 +48,22 @@ export class DebugOverlay {
       textures: r.memory.textures,
       pixelRatio: this.renderer.getPixelRatio(),
     };
+  }
+
+  // Just below whatever bars sit at the top of the screen where it is (they differ by page, size and orientation).
+  _place() {
+    const me = this.el.getBoundingClientRect();
+    let top = 6;
+    for (const el of document.querySelectorAll('body > *')) {
+      if (el === this.el || /^(CANVAS|SCRIPT|STYLE)$/.test(el.tagName) || el.classList.contains('screen') || el.classList.contains('dialog') ||
+          ['banner', 'ver', 'loading', 'fatal', 'boxsel', 'hint', 'status', 'buildhint'].includes(el.id)) continue;
+      const st = getComputedStyle(el);
+      if (st.position !== 'fixed' || st.display === 'none' || st.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.top > innerHeight * 0.3 || r.height > innerHeight * 0.3 || r.right <= me.left || r.left >= me.right) continue;
+      top = Math.max(top, r.bottom + 6);
+    }
+    this.el.style.top = `${Math.round(top)}px`;
   }
 
   _draw() {

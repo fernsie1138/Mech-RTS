@@ -61,10 +61,9 @@ const tr = await page.evaluate(() => {
 });
 check(tr.done && tr.level === 2 && tr.green, 'a mech in a trench: a green C (good cover)');
 
-// The reference page: Pause -> How combat works.
+// The reference page (Instructions -> How combat works; opened directly here, in a match).
 await page.tap('#btnPause');
-check(await page.isVisible('#btnHelp'), 'the Pause menu has "How combat works"');
-await page.tap('#btnHelp');
+await page.evaluate(() => window.__game.help.open());
 await page.waitForTimeout(200);
 const hp = await page.evaluate(() => { const el = document.getElementById('helpScreen'), t = el.innerText, s = el.querySelector('.scroll'); return { shown: getComputedStyle(el).display === 'flex', t, scrolls: s.scrollHeight > s.clientHeight }; });
 check(hp.shown && /How combat works/.test(hp.t) && /Defend/.test(hp.t) && /Trenches/.test(hp.t) && /Detection/.test(hp.t) && /Sight/.test(hp.t), 'it opens a reference page on defending, cover, trenches, sight and detection');
@@ -72,10 +71,10 @@ check(/Light Mech\s+50\s+45%/.test(hp.t) && /hit chance = accuracy/.test(hp.t) &
 check(hp.scrolls, 'it scrolls');
 await page.screenshot({ path: join(out, 'help-page.png') });
 await page.tap('#helpClose');
-check(!(await page.isVisible('#helpScreen')) && await page.isVisible('#pauseScreen'), 'Close goes back to the Pause menu');
+check(!(await page.isVisible('#helpScreen')), 'Close shuts it');
 // Changed stats show up on the page.
 await page.evaluate(() => { window.__game.config.UNIT_TYPES.scout.detect = 30; });
-await page.tap('#btnHelp');
+await page.evaluate(() => window.__game.help.open());
 const t2 = await page.evaluate(() => document.getElementById('helpScreen').innerText);
 check(/Light Mech\s+50\s+30%/.test(t2), 'it shows changed stats (Light Mech detection set to 30%)');
 await page.evaluate(() => { window.__game.config.UNIT_TYPES.scout.detect = 45; });

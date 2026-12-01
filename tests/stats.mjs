@@ -1,7 +1,7 @@
 // Dev stats editor test: open it from Dev, change stats through the inputs, and check they apply at once (to new
 // and existing units), show on the build buttons, are remembered after a reload, and reset. No errors.
 // Run: node tests/stats.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -15,7 +15,7 @@ const w = watchPage(page, server.url);
 const g = fn => page.evaluate(fn);
 const start = async () => {
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
-  await page.tap('#btnStart');
+  await newGame(page);
   await g(() => { const G = window.__game; G.pause(); G.ai.step = () => {}; });
 };
 // Type a value into the stats dialog's input for an id (e.g. 'scout.cost').

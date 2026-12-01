@@ -1,5 +1,18 @@
 # Changelog
 
+## v46 — Menus
+- **Title screen** (black, for now): New Game, Continue Game, Load Game, Map Editor, Instructions.
+  - **New Game** always shows the map list: maps saved in this browser, then the built-in ones, plus **Load Map** for a downloaded map file.
+  - **Continue Game** carries on with the game you left with Main Menu (greyed out when there is none).
+  - **Load Game** opens a saved game file.
+  - **Map Editor** first asks which map to open: one saved in the browser, a built-in one, or a map file (or keep editing the last one).
+- **Pause menu:** Resume, Save (downloads the game), Main Menu.
+  - Main Menu keeps the game in the browser for Continue Game, then goes to the title screen.
+  - Load Game and How combat works moved to the title screen (How combat works is under Instructions).
+- **Editor:** a **Main Menu** button saves the map to the game, then goes to the title screen. Open now lists maps saved in the browser too.
+- The in-match **Editor** button only shows when testing a map from the editor (and in the sandbox). **Test** in the editor now goes straight into the match.
+- **FPS overlay:** now sits at the top in the middle, just below the top bars, drawn over the rest of the UI, so nothing covers it. Taps go through it.
+
 ## v45 — Enemy defences, retreats and ambushes
 - **Base defences:** once its Mech Lab is up, the enemy puts a turret on each yellow pad of its HQ, then 2–3 turrets in front of the HQ, then digs two trench sections across the approach.
 - **Trench guards:** up to three units (Infantry first) man the trenches, crouched in Defend stance.

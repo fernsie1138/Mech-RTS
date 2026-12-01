@@ -1,7 +1,7 @@
 // Mobile Mode test: phone-sized screens (landscape and portrait). The compact UI turns itself on, every control
 // is on screen and nothing overlaps; the toggle works and is remembered; tapping beside a small mech selects it.
 // Run: node tests/mobile.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -47,7 +47,7 @@ for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['port
   check(st, `${name}: the Start button fits on screen`);
   const mb = await page.evaluate(() => { const r = document.getElementById('btnMobile').getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { r: [r.left, r.top, r.right, r.bottom], ok: r.left >= 0 && r.top >= 0 && r.right < innerWidth / 2 && r.bottom < 60, top: hit?.id === 'btnMobile' }; });
   check(mb.ok && mb.top, `${name}: the Mobile button is in the top-left corner and can be tapped, even on the start screen (${mb.r.map(Math.round).join(', ')})`);
-  await page.tap('#btnStart');
+  await newGame(page);
   await page.evaluate(() => { const G = window.__game; G.pause(); G.ai.step = () => {}; G.match.teams[0].credits = 1000; });
   // Select a Builder so its panel shows too.
   await page.tap('.card[data-type="builder"]');

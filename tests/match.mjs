@@ -1,7 +1,7 @@
 // Milestone 8 browser test: a whole match through the UI. Start screen, HUD, building mechs, capture points,
 // minimap, the Dev tools, attacking the enemy HQ, victory and defeat screens, Play again; no errors.
 // Run: node tests/match.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -30,7 +30,7 @@ await page.waitForTimeout(800);
 check(await g(() => window.__game.state.time) === t0, 'nothing moves until Start is pressed');
 const s0 = await g(() => ({ mine: window.__game.units.list.filter(u => u.team === 0).length, foes: window.__game.units.list.filter(u => u.team === 1).length, hqs: window.__game.units.structures.length }));
 check(s0.mine === 4 && s0.foes === 4 && s0.hqs === 2, `each side starts with an HQ and a squad and a Builder (${s0.mine} vs ${s0.foes}, ${s0.hqs} HQs)`);
-await page.tap('#btnStart');
+await newGame(page);
 await page.waitForTimeout(600);
 check(!(await visible('#startScreen')) && (await g(() => window.__game.state.time)) > t0, 'Start closes the screen and the match runs');
 await g(() => { window.__game.pause(); window.__game.setFog(false); });   // fog of war has its own test (fog.mjs)

@@ -14,7 +14,7 @@ import {
   snapshot, restore, reloadFresh, clearFreshReload, TEST_KEY, AUTOSAVE_KEY,
 } from '../src/maps/loader.js';
 import { DebugOverlay } from '../src/ui/debug.js';
-import { saveToLibrary, loadFromLibrary } from '../src/maps/library.js';
+import { saveToLibrary, loadFromLibrary, listLibrary } from '../src/maps/library.js';
 import { deserializeMap } from '../src/maps/format.js';
 import { initMobileMode } from '../src/ui/mobile.js';
 import { applyBrush } from './tools/terrain.js';
@@ -698,26 +698,34 @@ $('btnNewRandom').addEventListener('pointerup', () => {
   }, 30);
 });
 
-// Open
-$('btnOpen').addEventListener('pointerup', async () => {
+// Open: a map saved in this browser ("Save to game"), a built-in one, or a map file from the device.
+// Coming from the title screen (?pick) it opens by itself, so a map is chosen first.
+async function showOpen(first = false) {
   const list = $('mapList');
   list.textContent = 'Loading list…';
+  $('openTitle').textContent = first ? 'Which map?' : 'Open a map';
+  $('openClose').textContent = first ? `Keep editing "${map.name}"` : 'Cancel';
   openDialog('dlgOpen');
   try {
-    const maps = await listMaps();
+    const saved = await listLibrary().catch(() => []), builtIn = await listMaps().catch(() => []);
     list.textContent = '';
-    for (const m of maps) {
+    const add = (name, sub, load) => {
       const b = document.createElement('div');
       b.className = 'btn';
-      b.textContent = m.name;
+      b.innerHTML = name.replace(/</g, '&lt;') + (sub ? `<span class="sub">${sub}</span>` : '');
       b.addEventListener('pointerup', async () => {
         closeDialogs();
-        try { replaceMap(await loadMapUrl(`maps/${m.id}.json`), `Opened ${m.name}`); } catch (e) { alert(e.message); }
+        try { replaceMap(await load(), `Opened ${name}`); } catch (e) { alert(e.message); }
       });
       list.appendChild(b);
-    }
+    };
+    for (const m of saved) add(m.name, 'saved', async () => deserializeMap(await loadFromLibrary(m.id)));
+    for (const m of builtIn) add(m.name, 'built-in', () => loadMapUrl(`maps/${m.id}.json`));
+    if (!list.children.length) list.textContent = 'No maps saved yet.';
   } catch (e) { list.textContent = `Could not list maps: ${e.message}`; }
-});
+}
+$('btnOpen').addEventListener('pointerup', () => showOpen());
+if (params.has('pick')) { showOpen(true); window.history.replaceState(null, '', location.pathname); }
 $('fileMap').addEventListener('change', async e => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -772,6 +780,17 @@ $('btnDoImport').addEventListener('pointerup', () => {
     `enemy HQ ${rep.markers.enemyHQ ? 'found' : 'missing'}.` + rep.warnings.map(w => `<br><span class="warn">⚠ ${w}</span>`).join('');
   state.lastImportReport = rep;
   if (!rep.warnings.length) closeDialogs();
+});
+
+// Main Menu: save the map to the game (this browser's map library), then back to the title screen.
+$('btnMainMenu').addEventListener('pointerup', async () => {
+  status('Saving…');
+  clearTimeout(saveTimer);
+  try {
+    await saveMapStorage(AUTOSAVE_KEY, map);
+    await saveToLibrary(await serializeMap(map), map.name);
+  } catch (e) { alert(`Could not save the map: ${e.message}`); return; }
+  location.href = 'index.html';
 });
 
 // Test: hand the map to the game through localStorage and open it.

@@ -109,7 +109,14 @@ tools/                scripts that generate files (e.g. the sample map)
 tests/                headless test scripts (see §11)
 ```
 
-The game opens on a title screen (New Game, Load Game, Map Editor, Instructions) and then a match; `index.html?sandbox` is the combat sandbox (no AI, test tools showing), which most browser tests use. The Pause button (top right) opens Resume / Save game / Load game. A saved game is one JSON file (`game/savegame.js`); add any new piece of game state to it.
+The game opens on a black title screen (main menu):
+- **New Game**: a map list (maps saved in this browser, then the built-in ones) plus **Load Map** (a map file from the device).
+- **Continue Game**: the game left with Main Menu, kept in the browser (IndexedDB key `continue`, `?continue`); greyed out when there is none, cleared when a match ends.
+- **Load Game**: a saved game file (`?resume`).
+- **Map Editor**: opens `editor.html?pick`, which first asks for a map (saved in the browser, built-in, or a map file).
+- **Instructions** (with How combat works).
+
+`index.html?sandbox` is the combat sandbox (no AI, test tools showing), which most browser tests use. The Pause button (top right) opens Resume / Save (download the game) / Main Menu (keep the game for Continue Game, then the title screen). The editor's Main Menu button saves the map to the game (library) and goes to the title screen. A saved game is one JSON file (`game/savegame.js`); add any new piece of game state to it. Tests start a match with `newGame(page)` (tests/harness.mjs). The FPS overlay (`ui/debug.js`) sits top middle, below whatever bars are there, above the rest of the UI.
 
 Keep files focused. **All damage**, to units or to the world, goes through `combat/damage.js`, so terrain destruction stays consistent.
 
@@ -209,7 +216,8 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - **Select tool** (internal id `arrow`): select a building, bridge, wall, tree, HQ or capture point; drag to move it, Delete to remove it.
 - **Undo/redo.**
 - **Test button:** jumps straight into a match on the current map.
-- **Save/load:** Save to game (this browser's map library, `maps/library.js`; listed under New Game) or download a map file (to be committed to `maps/`); can import the two images from §7.1.
+- **Save/load:** Save to game (this browser's map library, `maps/library.js`; listed under New Game) or download a map file (to be committed to `maps/`); can import the two images from §7.1. Open lists the saved and built-in maps and takes a map file.
+- **Main Menu:** saves the map to the game, then the title screen.
 
 ### 7.3 Map file
 - One JSON file per map. The height grid, the per-sample layers (ground type, feature bits) and the tree list are embedded in it as gzipped, base64 blobs, so a map is a single file to save and move around on the iPad (~220 KB). It holds terrain, surface, water, trees, buildings, roads and gameplay markers.

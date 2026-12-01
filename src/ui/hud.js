@@ -48,8 +48,9 @@ export class Hud {
   show(on) {
     for (const e of [this.el.res, this.el.build]) e.style.display = on ? '' : 'none';
   }
-  showStart() { this.el.start.style.display = 'flex'; }
-  startNow() { this.el.start.style.display = 'none'; this.onStart(); }
+  // (body.title hides the match HUD behind the title screen.)
+  showStart() { this.el.start.style.display = 'flex'; document.body.classList.add('title'); }
+  startNow() { this.el.start.style.display = 'none'; document.body.classList.remove('title'); this.onStart(); }
 
   banner(text, color = '#fff', secs = 3) {
     const b = this.el.banner;
