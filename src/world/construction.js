@@ -319,12 +319,17 @@ export class Construction {
       units.stop([u]);
       return;
     }
-    const d = Math.hypot(t.x - u.x, t.z - u.z) - t.radius - u.radius;
+    // How far from it: a structure (the HQ, a Mech Lab...) is several circles (its blockers); go to the nearest.
+    const circles = t.isStructure ? structureBlockers(t.t, t.x, t.z, t.yaw) : [{ x: t.x, z: t.z, r: t.radius }];
+    let c = circles[0], d = Infinity;
+    for (const k of circles) { const dk = Math.hypot(k.x - u.x, k.z - u.z) - k.r - u.radius; if (dk < d) { d = dk; c = k; } }
     if (d > 1.6) {
       if ((u.workT -= dt) <= 0 || u.mover.state === 'idle') {
         u.workT = 1;
-        const a = Math.atan2(u.x - t.x, u.z - t.z), r = t.radius + u.radius + 0.8;
-        units.movers.order([u.mover], t.x + Math.sin(a) * r, t.z + Math.cos(a) * r);
+        // (The last spot couldn't be reached: try another side.)
+        const turn = u.mover.state === 'idle' && u.mover.lastReached === false ? (Math.random() - 0.5) * 2.4 : 0;
+        const a = Math.atan2(u.x - c.x, u.z - c.z) + turn, r = c.r + u.radius + 0.8;
+        units.movers.order([u.mover], c.x + Math.sin(a) * r, c.z + Math.cos(a) * r);
       }
       return;
     }

@@ -44,14 +44,14 @@ check(rankFor(4) === 0 && rankFor(5) === 1 && rankFor(11) === 1 && rankFor(12) =
 
 // ---------- ranks and what they add ----------
 {
-  const T = UNIT_TYPES.titan, u = U.spawn('titan', 0, -40, -40), hp0 = u.maxHp;
+  const T = UNIT_TYPES.assault, u = U.spawn('assault', 0, -40, -40), hp0 = u.maxHp;   // (the Heavy Mech: it has a minimum range)
   for (let k = 0; k < 4; k++) U.addKill(u);
   check(u.rank === 0 && !U.events.some(e => e.type === 'rankup'), '4 kills: no rank yet');
   U.addKill(u);
   check(u.rank === 1 && U.events.some(e => e.type === 'rankup' && e.unit === u && e.rank === 1), '5 kills: rank 1 (a "rankup" event)');
   const t = u.t;
   check(t.dmg === Math.ceil(T.dmg * 1.1) && t.range === Math.ceil(T.range * 1.05) && t.minRange === T.minRange - 1 && t.sight === T.sight + 3 && Math.abs(t.accuracy - (T.accuracy + 0.1)) < 1e-9,
-    `rank 1 Assault Mech: damage ${T.dmg} -> ${t.dmg}, range ${T.range} -> ${t.range}, min range ${T.minRange} -> ${t.minRange}, sight ${T.sight} -> ${t.sight}, accuracy ${T.accuracy} -> ${t.accuracy}`);
+    `rank 1 Heavy Mech: damage ${T.dmg} -> ${t.dmg}, range ${T.range} -> ${t.range}, min range ${T.minRange} -> ${t.minRange}, sight ${T.sight} -> ${t.sight}, accuracy ${T.accuracy} -> ${t.accuracy}`);
   check(u.maxHp === hp0 + 10 && t.hp === T.hp + 10, `strength ${hp0} -> ${u.maxHp}`);
   U.setKills(u, 12);
   check(u.rank === 2 && u.t.dmg === Math.ceil(T.dmg * 1.2) && u.maxHp === hp0 + 20, `12 kills: rank 2 (damage ${u.t.dmg}, strength ${u.maxHp})`);
@@ -67,6 +67,6 @@ check(rankFor(4) === 0 && rankFor(5) === 1 && rankFor(11) === 1 && rankFor(12) =
   T.dmg = keep; RANK.dmg = keepR;
   const sc = U.spawn('scout', 0, -20, -40); U.setKills(sc, 5);
   check(sc.t.accuracy <= 1 && sc.t.minRange === 0, 'accuracy never above 1, minimum range never below 0');
-  check(U.spawn('titan', 0, 0, -60).t === T, 'an unranked unit uses its type as before');
+  check(U.spawn('assault', 0, 0, -60).t === T, 'an unranked unit uses its type as before');
 }
 done();
