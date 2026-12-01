@@ -20,6 +20,7 @@ import { Match } from './game/match.js';
 import { EnemyAI } from './ai/enemy.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
+import { Groups } from './ui/groups.js';
 import { MAP_SIZE, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
 import { Construction } from './world/construction.js';
 import { initMobileMode } from './ui/mobile.js';
@@ -128,11 +129,11 @@ const movers = new Movers(nav);
 world.nav = nav;
 const units = new Units(world, movers, damage, 7);
 // Dev: unit stats editor. Saved changes are applied now, before anything is built or spawned.
-let costsReady = false;           // the HUD and Builder panel exist (set further down)
+let costsReady = false;           // the HUD and Engineer panel exist (set further down)
 const stats = new StatsEditor({ units, onChange: () => refreshCosts() });
 const mechView = new MechView(scene, heightAt);
 mechView.loadModels().catch(e => console.warn('A unit model did not load:', e.message));
-// Builders' construction: walls, turrets, trenches. Paid from the match's credits (free in the sandbox).
+// Engineers' construction: walls, turrets, trenches. Paid from the match's credits (free in the sandbox).
 const construction = new Construction(world, {
   pay: (team, cost, kind, plan) => {
     if (!match) return true;
@@ -149,6 +150,7 @@ const construction = new Construction(world, {
 mechView.construction = construction;
 world.units = units;
 const selected = new Set();
+let groups = null;            // unit groups (ui/groups.js; set up with the HUD below)
 const SQUAD = ['scout', 'assault', 'titan'], START_SQUAD = [...SQUAD, 'builder'];
 function spawnSquad(team, x, z, types = SQUAD) {
   return types.map((type, k) => units.spawn(type, team, x + (k - 1) * 7, z));
@@ -180,6 +182,7 @@ function setFog(on) {
 }
 function clearUnits() {
   for (const u of units.list) movers.remove(u.mover);
+  if (groups) { groups.slots = groups.slots.map(() => []); groups.update(); }
   units.list.length = 0; units.structures.length = 0; units.wrecks.length = 0; units.projectiles.list.length = 0; units.events.length = 0;
   world.blockers = [];
   world.smoke.clear();
@@ -201,7 +204,7 @@ function startUnits() {
     newMatch();
     nav.flush();                                // the HQs block movement before anything spawns
     for (const T of match.teams) {
-      // A squad and a Builder (to put up a Mech Lab and Barracks: only Builders come from the HQ).
+      // A squad and a Engineer (to put up a Mech Lab and Barracks: only Engineers come from the HQ).
       const sq = spawnSquad(T.team, T.rally.x, T.rally.z, START_SQUAD);
       if (T.team === 0) sq.forEach(u => selected.add(u));
     }
@@ -288,11 +291,12 @@ function simStep(dt) {
       effects.sparksAt(e.x, e.y, e.z, e.kind === 'rifle' ? 1 : e.kind === 'mg' ? 3 : 8);
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
-    else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); }
+    else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); if (selected.size === 1) updateSelInfo(); groups?.update(); }   // (its kill count; group sizes)
     else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
+    else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); updateSelInfo(); }
     else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
   }
   units.events.length = 0;
@@ -310,7 +314,7 @@ function simStep(dt) {
     ai.events.length = 0;
     if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; hud.end(match.over.winner === 0, match); clearStash('continue').catch(() => {}); }   // (nothing left to continue)
   }
-  // While your Builders are mending something, a cyan marker pulses on it.
+  // While your Engineers are mending something, a cyan marker pulses on it.
   if ((game.repairPulse = (game.repairPulse || 0) - dt) <= 0) {
     game.repairPulse = 1.5;
     const mending = new Set(units.list.filter(u => u.alive && u.team === 0 && u.order === 'repair' && u.repairTarget?.alive).map(u => u.repairTarget));
@@ -357,8 +361,14 @@ function resetTerrain() {
 const commander = new Commander({ units, mechView, view, rts, effects, damage, selected, state, boxEl: document.getElementById('boxsel'), construction });
 commander.canSee = u => seesEnemy(u) || (u.isStructure && u.known);
 document.getElementById('btnFog').classList.toggle('on', fog.on);
-commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); updateSelInfo(); };
-// Builder panel: shown while Builders are selected.
+commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); updateSelInfo(); groups.update(); };
+// Groups: slots down the right side (ui/groups.js).
+groups = new Groups(document.getElementById('groups'), {
+  selected, select: list => commander.setSelection(list),
+  focus: list => { const x = list.reduce((a, u) => a + u.x, 0) / list.length, z = list.reduce((a, u) => a + u.z, 0) / list.length; rts.target.set(x, heightAt(x, z), z); rts.update(0); },
+  note: text => hud.banner(text, '#9ec9ff', 1.4),
+});
+// Engineer panel: shown while Engineers are selected.
 const buildPanel = document.getElementById('buildpanel'), buildHint = document.getElementById('buildhint');
 const buildBtns = buildPanel.querySelectorAll('[data-build]');
 function refreshCosts() {
@@ -521,9 +531,14 @@ document.getElementById('btnDev').addEventListener('pointerup', () => {
 document.getElementById('btnBarrage').addEventListener('pointerup', () => barrage(rts.target.x, rts.target.z, { seed: (state.steps % 9973) + 1 }));
 document.getElementById('btnReset').addEventListener('pointerup', resetTerrain);
 const selInfo = document.getElementById('selinfo');
+// Rank names (one, two, three chevrons).
+const RANK_NAMES = ['', 'Private First Class', 'Corporal', 'Sergeant'];
 function updateSelInfo() {
   const n = {}; for (const u of selected) n[u.t.name] = (n[u.t.name] || 0) + 1;
-  const txt = Object.entries(n).map(([k, v]) => `${v} ${k}${v > 1 ? 's' : ''}`).join(', ');
+  let txt = Object.entries(n).map(([k, v]) => `${v} ${k}${v > 1 ? 's' : ''}`).join(', ');
+  // One unit: its rank and kills.
+  const one = selected.size === 1 ? [...selected][0] : null;
+  if (one && !one.isStructure && !one.t.unarmed) txt += `\n${one.rank ? RANK_NAMES[one.rank] + ', ' : ''}${one.kills || 0} kill${one.kills === 1 ? '' : 's'}`;
   selInfo.textContent = txt; selInfo.style.display = txt ? 'block' : 'none';
 }
 updateSelInfo();
@@ -646,7 +661,7 @@ document.getElementById('btnPause').addEventListener('pointerup', () => setUserP
 document.getElementById('btnResume').addEventListener('pointerup', () => setUserPause(false));
 const saveParts = {
   version: VERSION, mapId: mapParam, sandbox, map, pristine, view, units, world, construction, decals, vision, fogView, rts, state, nav, selected, fog,
-  get match() { return match; }, get ai() { return ai; }, newMatch, clearUnits, setFog,
+  get match() { return match; }, get ai() { return ai; }, newMatch, clearUnits, setFog, groups,
 };
 async function saveGame() {
   pauseMsg.textContent = 'Saving…';
@@ -692,6 +707,7 @@ let paused = false;          // tests can pause the real-time loop and drive sim
 let accum = 0;
 let lastT = performance.now();
 let lastSel = -1;
+let groupsPlaceT = 0;
 
 function frame(now) {
   const dt = Math.min((now - lastT) / 1000, 0.25);
@@ -718,6 +734,7 @@ function frame(now) {
   updateResupplyBtn();
   updateTargetBtns();
   updateHoldFireBtn();
+  if ((groupsPlaceT -= dt) <= 0) { groupsPlaceT = 0.25; groups.place(); }      // (the Engineer's panel comes and goes)
   view.render();
   debug.frame(dt);
   requestAnimationFrame(frame);
@@ -741,7 +758,7 @@ window.__game = {
   hf, surface, terrain: view.terrain, effects, damage,
   get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; },
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
-  nav, movers, units, mechView, commander, selected, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
+  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },

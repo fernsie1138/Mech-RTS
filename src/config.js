@@ -86,7 +86,7 @@ export const UNIT_TYPES = {
   // soldier: a soldier falls at every 20% of the bar); dmg is per soldier still standing. Can't be repaired: they
   // get soldiers back by resupplying at their HQ (INFANTRY). They can go into buildings (INFANTRY.capacity).
   infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 30, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, range: 22, minRange: 0, sight: 36, dmg: 2, rof: 0.1, proj: 'rifle', projSpeed: 100, splash: 0, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true },
-  builder: { name: 'Builder', short: 'Builder', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, range: 0, sight: 30,  dmg: 0,   rof: 1,    proj: null,     projSpeed: 0,  splash: 0,   scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25 },   // repair: hp per second it mends
+  builder: { name: 'Engineer', short: 'Engineer', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, range: 0, sight: 30,  dmg: 0,   rof: 1,    proj: null,     projSpeed: 0,  splash: 0,   scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25 },   // repair: hp per second it mends
 };
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
@@ -103,6 +103,20 @@ export const INFANTRY = {
   windowHeight: 1.6,         // soldiers inside fire (and are seen) from windows this high above the floor
 };
 export const COMBAT_KEYS = ['scout', 'medium', 'assault', 'titan'];
+
+// Rank: a unit that did more than `share` of the damage to an enemy unit that dies gets the kill. At kills[0], [1]
+// and [2] kills it gains a rank (one, two, three chevrons). Each rank adds (Dev -> Stats can change these):
+export const RANK = {
+  share: 0.5,
+  kills: [5, 12, 20],
+  dmg: 0.10,                 // +10% damage per shot, so +10% damage per second (rounded up)
+  range: 0.05,               // +5% range (rounded up)
+  minRange: 1,               // 1 less minimum range (not below 0)
+  sight: 3,                  // +3 sight
+  hp: 10,                    // +10 strength
+  accuracy: 0.1,             // +0.1 accuracy (at most 1)
+  deploy: 0.5,               // deploys / packs up 0.5 s faster (never quicker than 0.5 s)
+};
 
 export const COMBAT = {
   retarget: 0.35,            // seconds between target searches
@@ -138,8 +152,8 @@ export const ECONOMY = {
   bvPerPoint: 5,             // + per capture point held
   maxCredits: 2000,          // power can't be stored beyond this (income stops at the cap)
 };
-// The HQ (David's model, assets/hq.gltf): produces Builders, defends itself with its gun, and losing it loses the
-// match. Mechs come from a Mech Lab and Infantry from Barracks, which Builders put up near the HQ (BUILD).
+// The HQ (David's model, assets/hq.gltf): produces Engineers, defends itself with its gun, and losing it loses the
+// match. Mechs come from a Mech Lab and Infantry from Barracks, which Engineers put up near the HQ (BUILD).
 // radius / height: the main building (what is shot at and repaired); the pad in front of it is open ground.
 // blockers: more obstacles round a structure besides the main building, [x, z, r] in its own frame (+z = its front,
 // which faces the middle of the map): tanks, crates.
@@ -148,7 +162,7 @@ export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, range: 26, m
   pad: { z: 7.4, half: 12.4, turn: Math.PI / 4, blend: 4 },
   // The two yellow octagons on the pad (in the HQ's frame): a turret built on one costs power but no Battle Value.
   turretPads: [[-13.3, 7.5], [13.55, 7.45]], padTop: 1.5, padSnap: 3 };   // the pad: a square (turned 45°) in front; the ground under it is levelled for a match
-// Production buildings, put up by Builders within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
+// Production buildings, put up by Engineers within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
 // assets/barracks.gltf). Unarmed. A side needs a Mech Lab to build mechs (and Artillery) and Barracks to train
 // Infantry; with more than one, each has its own queue.
 export const MECHLAB_TYPE = { name: 'Mech Lab', cls: 2, detect: 100, hp: 3000, range: 0, minRange: 0, sight: 24, dmg: 0, rof: 1, proj: null, projSpeed: 0, splash: 0,
@@ -157,11 +171,11 @@ export const BARRACKS_TYPE = { name: 'Barracks', cls: 2, detect: 100, hp: 2000, 
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.8, height: 5, unarmed: true, blockers: [[-5.3, 0.35, 1.4], [-4.2, 4.2, 1.9]] };
 // Which building makes each unit type.
 export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab' };
-// Auto turret, built by Builders: twin machine guns on a pivot. Shoots enemies in range by itself.
+// Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', cls: 1, detect: 100, bv: 1, hp: 700, range: 35, minRange: 0, sight: 30, dmg: 9, rof: 0.16, proj: 'mg', projSpeed: 90, splash: 0,
   scale: 1, turn: 3, accuracy: 0.5, radius: 1.7, height: 3.4 };
 
-// What Builders make. cost: credits, paid when ordered. work: builder-seconds to finish one (two Builders take half).
+// What Engineers make. cost: credits, paid when ordered. work: builder-seconds to finish one (two Engineers take half).
 //   wall: a 10-unit stone wall (cover; blocks movement and line of sight; can be shot down).
 //   turret: an auto turret (TURRET_TYPE).
 //   trench: a 10-unit length of trench, ~1.4 deep, with a spoil bank on the side facing the enemy. Mechs in it
@@ -175,12 +189,12 @@ export const BUILD = {
   mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
   barracks: { name: 'Barracks', cost: 200, work: 15 },
   nearHQ: 100,               // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
-  reach: 3,                  // a Builder works from this close to the site
-  demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Builder-seconds)
+  reach: 3,                  // a Engineer works from this close to the site
+  demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Engineer-seconds)
   refund: 0.5,               // ... and gives back this much of its cost
 };
 export const BUILD_KEYS = ['wall', 'turret', 'trench', 'mechlab', 'barracks'];
-// Things Builders put up as a structure (a point site, not a line).
+// Things Engineers put up as a structure (a point site, not a line).
 export const SITE_KINDS = ['turret', 'mechlab', 'barracks'];
 
 export const CAPTURE = {

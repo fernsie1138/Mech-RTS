@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE, RANK } from '../config.js';
 
 const pct = v => `${Math.round(v * 100)}%`;
 const num = v => (Math.round(v * 100) / 100).toString();
@@ -20,6 +20,8 @@ export function helpHTML() {
   <p class="icons"><span class="ic g">D</span> Defend &nbsp; <span class="ic g">C</span><span class="ic y">C</span> in cover &nbsp; <span class="ic g">H</span><span class="ic y">H</span> high ground</p>
   <p>Shown above a unit's health bar. <b>Green</b> is good, <b>yellow</b> moderate. C is green in a trench or deep forest (cover ${num(C.goodCover)} or more), yellow on rubble, by a wall or in thin forest. H is yellow ${C.someHigh}+ units higher than the enemy it's fighting, green ${C.goodHigh}+.</p>
 
+  <h3>Rank</h3>
+  <p>A unit that does more than ${Math.round(RANK.share * 100)}% of the damage to an enemy unit that is destroyed gets the kill. At <b>${RANK.kills[0]}</b>, <b>${RANK.kills[1]}</b> and <b>${RANK.kills[2]}</b> kills it gains a rank (one, two, three gold chevrons left of its health bar: Private First Class, Corporal, Sergeant). Each rank adds: damage +${Math.round(RANK.dmg * 100)}% and range +${Math.round(RANK.range * 100)}% (both rounded up), minimum range &minus;${RANK.minRange}, sight +${RANK.sight}, strength +${RANK.hp}, accuracy +${RANK.accuracy}, and Artillery deploy ${RANK.deploy} s faster. Select one unit to see its rank and kills.</p>
   <h3>Being hit by direct fire</h3>
   <p>Infantry, Light, Medium and Heavy Mechs, turrets and the HQ fire direct shots that hit or miss:</p>
   <p class="formula">hit chance = accuracy &times; (1 &minus; cover) + high ground, then &times; ${num(C.defendHit)} if the target is in Defend</p>
@@ -38,13 +40,13 @@ export function helpHTML() {
   <p>Selected mechs crouch and hold their ground, still firing but not chasing. Hit &times; ${num(C.defendHit)}, splash &times; ${num(C.defendSplash)}; stacks with a trench. Any move or attack order stands them up.</p>
 
   <h3>Making units</h3>
-  <p>Your HQ only makes <b>Builders</b>. A Builder can put up a <b>Mech Lab</b> (⚡${BUILD.mechlab.cost}; it makes mechs and Artillery) and <b>Barracks</b> (⚡${BUILD.barracks.cost}; they train Infantry), each within ${BUILD.nearHQ} of your HQ (a yellow ring shows how far). A turret on one of the two yellow pads by your HQ costs power but no Battle Value. Until you have one, those buttons are locked. Each building makes its units one at a time; with two Mech Labs you make two mechs at once. If one is destroyed, what was waiting in its queue is refunded.</p>
+  <p>Your HQ only makes <b>Engineers</b>. A Engineer can put up a <b>Mech Lab</b> (⚡${BUILD.mechlab.cost}; it makes mechs and Artillery) and <b>Barracks</b> (⚡${BUILD.barracks.cost}; they train Infantry), each within ${BUILD.nearHQ} of your HQ (a yellow ring shows how far). A turret on one of the two yellow pads by your HQ costs power but no Battle Value. Until you have one, those buttons are locked. Each building makes its units one at a time; with two Mech Labs you make two mechs at once. If one is destroyed, what was waiting in its queue is refunded.</p>
 
   <h3>Walls</h3>
   <p>A wall is five segments. Each shows its damage: below two thirds of its strength it is battered, below a third it is knocked down to half height, low enough to see and shoot over (but still in the way).</p>
 
   <h3>Trenches</h3>
-  <p>Dug by Builders, 10 units a section (⚡${BUILD.trench.cost}), about ${num(BUILD.trench.depth)} deep with a bank on the enemy's side. In a trench: cover ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}, and it stands lower behind the bank. Every mech can cross them.</p>
+  <p>Dug by Engineers, 10 units a section (⚡${BUILD.trench.cost}), about ${num(BUILD.trench.depth)} deep with a bank on the enemy's side. In a trench: cover ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}, and it stands lower behind the bank. Every mech can cross them.</p>
 
   <h3>Sight and line of sight</h3>
   <p>A unit sees enemies within its sight range, if nothing is in the way. Lines of sight run from its "eyes" (${pct(C.eyeHeight)} of its height): hills, walls and buildings block them, trees don't. Taller mechs see over more.</p>
@@ -66,7 +68,7 @@ export function helpHTML() {
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 
   <h3>Spotting for each other</h3>
-  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Assault Mech, Artillery) only needs the target spotted. The Artillery's range (${UNIT_TYPES.artillery.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Builders are unarmed but spot too.</p>`;
+  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Assault Mech, Artillery) only needs the target spotted. The Artillery's range (${UNIT_TYPES.artillery.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Engineers are unarmed but spot too.</p>`;
 }
 
 export class HelpPage {

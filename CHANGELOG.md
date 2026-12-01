@@ -1,5 +1,19 @@
 # Changelog
 
+## v47 — Engineers, groups and rank
+- **The Builder is now the Engineer.**
+- **Groups:** five slots down the right side of the screen.
+  - Select units, then tap an empty slot to make a group.
+  - Tap a group to select it; tap it again to move the camera to it.
+  - Hold a slot to put the selected units in it instead (or, with nothing selected, to empty it).
+  - The slots show how many units are left, move clear of the Engineer's panel and the minimap, and are kept in saved games.
+- **Rank:** a unit that does more than half the damage to an enemy unit that dies gets the kill.
+  - At 5 kills it gains one gold chevron (Private First Class), at 12 two (Corporal), at 20 three (Sergeant). The chevrons show left of the health bar, with a "promoted" banner.
+  - Each rank adds +10% damage and +5% range (both rounded up), 1 less minimum range, +3 sight, +10 strength, +0.1 accuracy, and 0.5 s faster deploy.
+  - Select a single unit to see its rank and kills.
+  - All these numbers are in Dev -> Stats -> Rank. Kills and ranks are kept in saved games.
+- Instructions and How combat works describe groups and rank.
+
 ## v46 — Menus
 - **Title screen** (black, for now): New Game, Continue Game, Load Game, Map Editor, Instructions.
   - **New Game** always shows the map list: maps saved in this browser, then the built-in ones, plus **Load Map** for a downloaded map file.

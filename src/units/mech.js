@@ -40,7 +40,7 @@ const PARTS = {
     ['torso', 'team', 2.4, 1.4, 1.9, 0, 0.7, 0], ['torso', 'glass', 1.2, 0.4, 0.1, 0, 0.95, 0.96], ['torso', 'dark', 2.6, 0.3, 1.6, 0, 1.5, -0.1],
     ['torso', 'team', 0.8, 1.0, 1.4, 1.6, 0.6, 0.1], ['torso', 'dark', 0.5, 0.5, 2.8, 1.6, 0.55, 1.7], ['torso', 'dark', 0.7, 0.7, 0.4, 1.6, 0.55, 0.6],
     ['torso', 'team', 1.1, 0.9, 1.4, -1.5, 1.7, -0.1], ['torso', 'dark', 0.9, 0.7, 0.1, -1.5, 1.7, 0.62]],
-  // Builder: a squat cab with a work arm and shovel on the right, a toolbox and beacon on the back.
+  // Engineer: a squat cab with a work arm and shovel on the right, a toolbox and beacon on the back.
   builder: [...legs(),
     ['torso', 'team', 1.5, 0.95, 1.4, 0, 0.45, 0], ['torso', 'glass', 0.9, 0.3, 0.1, -0.15, 0.6, 0.71],
     ['torso', 'hazard', 1.55, 0.18, 1.45, 0, 1.0, 0], ['torso', 'dark', 0.9, 0.55, 0.6, 0, 0.6, -0.9],
@@ -55,6 +55,7 @@ const PARTS = {
 };
 const scaleOf = type => (UNIT_TYPES[type] || STRUCTURE_TYPES[type]).scale;
 const MAX_PARTS = 4000, MAX_UNITS = 200, MAX_TRACERS = 300;
+const ICONS = ['D', 'C', 'H', 'R1', 'R2', 'R3'];      // status icons, then rank chevrons
 
 export class MechView {
   // heightAt: ground height (for construction sites). construction / preview are set by the game.
@@ -94,12 +95,20 @@ export class MechView {
     for (const m of [this.rings, this.barBg, this.barFg, this.tracers]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
     // Status icons over the health bar: D (Defend), C (in cover), H (high ground). Each a white letter on a dark
     // tile, tinted per unit: green (good) or yellow (moderate).
+    // Rank: R1-R3, one to three chevrons (like army stripes) in gold, left of the health bar.
     this.icons = {};
-    for (const L of ['D', 'C', 'H']) {
+    for (const L of ICONS) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const k = cv.getContext('2d');
       k.fillStyle = 'rgba(0,0,0,0.82)'; k.beginPath(); if (k.roundRect) k.roundRect(4, 4, 56, 56, 12); else k.rect(4, 4, 56, 56); k.fill();   // (roundRect: Safari 16+)
-      k.fillStyle = '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L, 32, 35);
+      if (L[0] === 'R') {
+        const n = +L[1];
+        k.strokeStyle = '#fff'; k.lineWidth = 7; k.lineJoin = 'miter'; k.lineCap = 'butt';
+        for (let c = 0; c < n; c++) {                       // chevrons pointing up, stacked from the top down
+          const y = 32 - (n - 1) * 6.5 + c * 13;
+          k.beginPath(); k.moveTo(14, y + 8); k.lineTo(32, y - 6); k.lineTo(50, y + 8); k.stroke();
+        }
+      } else { k.fillStyle = '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L, 32, 35); }
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.InstancedMesh(bar.clone(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }), MAX_UNITS);
       m.material.userData.fogPatched = true;
@@ -108,7 +117,7 @@ export class MechView {
       this.group.add(m);
       this.icons[L] = m;
     }
-    this._ic = { D: 0, C: 0, H: 0 };
+    this._ic = Object.fromEntries(ICONS.map(L => [L, 0]));
     this._m = new THREE.Matrix4(); this._g = {}; this._t = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
     this._e = new THREE.Euler(); this._c = new THREE.Color(); this._y = new THREE.Vector3(0, 1, 0); this._x = new THREE.Vector3(1, 0, 0);
     for (const k of ['root', 'body', 'hip0', 'hip1', 'knee0', 'knee1', 'torso']) this._g[k] = new THREE.Matrix4();
@@ -201,7 +210,7 @@ export class MechView {
 
     // Selection rings and health bars (on every unit shown), facing the camera.
     let r = 0, b = 0;
-    const ic = this._ic; ic.D = ic.C = ic.H = 0;
+    const ic = this._ic; for (const L of ICONS) ic[L] = 0;
     const camQ = camera.quaternion;
     for (const u of units.structures ? [...units.list, ...units.structures] : units.list) {
       if (!u.alive || !this.shown(u)) continue;
@@ -241,10 +250,19 @@ export class MechView {
           this.icons[L].setColorAt(ic[L], this._c.setHex(lv >= 2 ? 0x3dff5a : 0xffe62e));
           ic[L]++;
         });
+        // Rank chevrons: left of the bar.
+        const RK = u.rank ? 'R' + Math.min(3, u.rank) : null;
+        if (RK && ic[RK] < MAX_UNITS) {
+          this._p.set(-(wdt / 2 + 0.08 * k + sz * 0.55), 0, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
+          this._m.compose(this._p, camQ, this._s.set(sz, sz, 1));
+          this.icons[RK].setMatrixAt(ic[RK], this._m);
+          this.icons[RK].setColorAt(ic[RK], this._c.setHex(0xffc83d));
+          ic[RK]++;
+        }
       }
     }
     this.rings.count = r; this.barBg.count = this.barFg.count = b;
-    for (const L of ['D', 'C', 'H']) { const m = this.icons[L]; m.count = ic[L]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const L of ICONS) { const m = this.icons[L]; m.count = ic[L]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     for (const m of [this.rings, this.barBg, this.barFg]) m.instanceMatrix.needsUpdate = true;
     if (this.barFg.instanceColor) this.barFg.instanceColor.needsUpdate = true;
 
@@ -267,7 +285,7 @@ export class MechView {
   }
 
   // Construction sites (yellow): a wall rising as it is built, a pad for a turret not yet started, a marked line
-  // for trench still to dig. Plus the placement preview while a Builder order is being drawn (green / red).
+  // for trench still to dig. Plus the placement preview while a Engineer order is being drawn (green / red).
   _sites(n, construction, preview) {
     const box = (x, y, z, rot, w, h, d, color) => {
       if (n >= MAX_PARTS) return;

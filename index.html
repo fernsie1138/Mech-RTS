@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="Mech RTS">
 <meta name="theme-color" content="#0b1015">
 <!-- Must match VERSION in src/version.js. If they differ, the HUD warns that Safari served stale code. -->
-<meta name="build" content="v46">
+<meta name="build" content="v47">
 <title>Mech RTS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 <style>
   #topright { position:fixed; top:calc(env(safe-area-inset-top) + 10px); right:calc(env(safe-area-inset-right) + 12px);
               display:flex; gap:8px; z-index:35; }
@@ -26,7 +26,7 @@
   #fire .lbl { font-size:13px; color:#b9c7d2; padding:0 4px 0 6px; }
   #fire .sep, #fire .lbl { display:flex; align-items:center; }
   #fire .sep { width:1px; align-self:stretch; background:rgba(160,200,230,.25); margin:0 2px; }
-  #selinfo { position:fixed; left:calc(env(safe-area-inset-left) + 12px); bottom:calc(env(safe-area-inset-bottom) + 84px);
+  #selinfo { white-space:pre-line; position:fixed; left:calc(env(safe-area-inset-left) + 12px); bottom:calc(env(safe-area-inset-bottom) + 84px);
              padding:6px 10px; font-size:14px; display:none; pointer-events:none; max-width:200px; line-height:1.35; }
   #boxsel { position:fixed; border:1.5px solid #7cff9a; background:rgba(124,255,154,.12); pointer-events:none; display:none; z-index:6; }
   /* Match HUD */
@@ -63,6 +63,7 @@
   #btnSmoke.wait { color:#9aa7b2; }
   #startScreen { background:#000; }        /* the title screen: black for now */
   .btn.dis { opacity:.4; }
+  body.title #groups,
   body.title #res, body.title #topright, body.title #build, body.title #fire, body.title #minimap, body.title #selinfo, body.title #debug { display:none !important; }
   #startScreen .menu { display:flex; flex-direction:column; align-items:center; gap:10px; margin:18px 0 6px; }
   #startScreen .menu .btn { margin:0; width:240px; height:52px; font-size:18px; }
@@ -135,7 +136,7 @@
   body.compact.devopen #selinfo { display:none !important; }
   body.compact #buildpanel { left:auto; right:calc(env(safe-area-inset-right) + 6px); top:calc(env(safe-area-inset-top) + 44px); bottom:auto;
                             transform:none; flex-direction:row; flex-wrap:wrap; width:156px; align-items:stretch; gap:4px; padding:4px; border-radius:8px; }
-  body.compact #buildpanel .lbl { display:none; }      /* (room for five buttons: the Builder is selected, so the title isn't needed) */
+  body.compact #buildpanel .lbl { display:none; }      /* (room for five buttons: the Engineer is selected, so the title isn't needed) */
   body.compact #buildpanel .btn { flex:0 0 auto; box-sizing:border-box; width:calc(50% - 2px); min-width:0; padding:0 2px; flex-direction:column; height:30px; line-height:1.0; }
   body.compact #buildpanel .btn .c { margin-left:0; }
   body.compact #buildpanel .lbl { font-size:11px; } body.compact #buildpanel .btn .c { font-size:10px; margin-left:4px; }
@@ -162,6 +163,16 @@
                                      bottom:calc(env(safe-area-inset-bottom) + 182px); text-align:left; }
     body.compact #banner { font-size:13px; white-space:normal; width:70vw; text-align:center; top:calc(env(safe-area-inset-top) + 100px); }
   }
+  /* Group slots: down the right side, in the middle (ui/groups.js). */
+  #groups { position:fixed; right:calc(env(safe-area-inset-right) + 12px); top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:6px; padding:6px; z-index:4; }
+  #groups .grp { width:44px; height:40px; min-width:0; padding:0; margin:0; position:relative; font-size:18px; }
+  #groups .grp .n { position:absolute; right:3px; bottom:1px; font-size:11px; color:#9ec9ff; font-weight:600; }
+  #groups .grp.empty { opacity:.55; }
+  body.compact #groups { right:calc(env(safe-area-inset-right) + 6px); gap:4px; padding:4px; border-radius:8px; }
+  body.compact #groups .grp { width:38px; height:34px; font-size:15px; }
+  body.mobile #groups { right:calc(env(safe-area-inset-right) + 4px); gap:3px; padding:3px; border-radius:6px; }
+  body.mobile #groups .grp { width:30px; height:26px; font-size:12px; }
+  body.mobile #groups .grp .n { font-size:9px; right:2px; bottom:0; }
   #mapname { position:fixed; top:calc(env(safe-area-inset-top) + 10px); left:50%; transform:translateX(-50%);
              padding:6px 14px; font-size:14px; font-weight:600; pointer-events:none; }
 
@@ -198,65 +209,66 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.js?v=46",
-    "./editor/editor.js": "./editor/editor.js?v=46",
-    "./editor/history.js": "./editor/history.js?v=46",
-    "./editor/tools/features.js": "./editor/tools/features.js?v=46",
-    "./editor/tools/markers.js": "./editor/tools/markers.js?v=46",
-    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=46",
-    "./src/ai/enemy.js": "./src/ai/enemy.js?v=46",
-    "./src/combat/damage.js": "./src/combat/damage.js?v=46",
-    "./src/combat/effects.js": "./src/combat/effects.js?v=46",
-    "./src/combat/los.js": "./src/combat/los.js?v=46",
-    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=46",
-    "./src/combat/smoke.js": "./src/combat/smoke.js?v=46",
-    "./src/config.js": "./src/config.js?v=46",
-    "./src/game/match.js": "./src/game/match.js?v=46",
-    "./src/game/savegame.js": "./src/game/savegame.js?v=46",
-    "./src/game/vision.js": "./src/game/vision.js?v=46",
-    "./src/main.js": "./src/main.js?v=46",
-    "./src/maps/format.js": "./src/maps/format.js?v=46",
-    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=46",
-    "./src/maps/library.js": "./src/maps/library.js?v=46",
-    "./src/maps/loader.js": "./src/maps/loader.js?v=46",
-    "./src/maps/random.js": "./src/maps/random.js?v=46",
-    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=46",
-    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=46",
-    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=46",
-    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=46",
-    "./src/terrain/surface.js": "./src/terrain/surface.js?v=46",
-    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=46",
-    "./src/terrain/water.js": "./src/terrain/water.js?v=46",
-    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=46",
-    "./src/ui/camera.js": "./src/ui/camera.js?v=46",
-    "./src/ui/command.js": "./src/ui/command.js?v=46",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=46",
-    "./src/ui/help.js": "./src/ui/help.js?v=46",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=46",
-    "./src/ui/minimap.js": "./src/ui/minimap.js?v=46",
-    "./src/ui/mobile.js": "./src/ui/mobile.js?v=46",
-    "./src/ui/stats.js": "./src/ui/stats.js?v=46",
-    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=46",
-    "./src/units/infantry.js": "./src/units/infantry.js?v=46",
-    "./src/units/infantryview.js": "./src/units/infantryview.js?v=46",
-    "./src/units/mech.js": "./src/units/mech.js?v=46",
-    "./src/units/mediummech.js": "./src/units/mediummech.js?v=46",
-    "./src/units/modelview.js": "./src/units/modelview.js?v=46",
-    "./src/units/movers.js": "./src/units/movers.js?v=46",
-    "./src/units/units.js": "./src/units/units.js?v=46",
-    "./src/version.js": "./src/version.js?v=46",
-    "./src/view.js": "./src/view.js?v=46",
-    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=46",
-    "./src/world/buildings.js": "./src/world/buildings.js?v=46",
-    "./src/world/buildingview.js": "./src/world/buildingview.js?v=46",
-    "./src/world/construction.js": "./src/world/construction.js?v=46",
-    "./src/world/decals.js": "./src/world/decals.js?v=46",
-    "./src/world/fogview.js": "./src/world/fogview.js?v=46",
-    "./src/world/forest.js": "./src/world/forest.js?v=46",
-    "./src/world/hqview.js": "./src/world/hqview.js?v=46",
-    "./src/world/markers.js": "./src/world/markers.js?v=46",
-    "./src/world/shapes.js": "./src/world/shapes.js?v=46",
-    "./src/world/trees.js": "./src/world/trees.js?v=46"
+    "three": "./lib/three.module.js?v=47",
+    "./editor/editor.js": "./editor/editor.js?v=47",
+    "./editor/history.js": "./editor/history.js?v=47",
+    "./editor/tools/features.js": "./editor/tools/features.js?v=47",
+    "./editor/tools/markers.js": "./editor/tools/markers.js?v=47",
+    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=47",
+    "./src/ai/enemy.js": "./src/ai/enemy.js?v=47",
+    "./src/combat/damage.js": "./src/combat/damage.js?v=47",
+    "./src/combat/effects.js": "./src/combat/effects.js?v=47",
+    "./src/combat/los.js": "./src/combat/los.js?v=47",
+    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=47",
+    "./src/combat/smoke.js": "./src/combat/smoke.js?v=47",
+    "./src/config.js": "./src/config.js?v=47",
+    "./src/game/match.js": "./src/game/match.js?v=47",
+    "./src/game/savegame.js": "./src/game/savegame.js?v=47",
+    "./src/game/vision.js": "./src/game/vision.js?v=47",
+    "./src/main.js": "./src/main.js?v=47",
+    "./src/maps/format.js": "./src/maps/format.js?v=47",
+    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=47",
+    "./src/maps/library.js": "./src/maps/library.js?v=47",
+    "./src/maps/loader.js": "./src/maps/loader.js?v=47",
+    "./src/maps/random.js": "./src/maps/random.js?v=47",
+    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=47",
+    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=47",
+    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=47",
+    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=47",
+    "./src/terrain/surface.js": "./src/terrain/surface.js?v=47",
+    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=47",
+    "./src/terrain/water.js": "./src/terrain/water.js?v=47",
+    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=47",
+    "./src/ui/camera.js": "./src/ui/camera.js?v=47",
+    "./src/ui/command.js": "./src/ui/command.js?v=47",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=47",
+    "./src/ui/groups.js": "./src/ui/groups.js?v=47",
+    "./src/ui/help.js": "./src/ui/help.js?v=47",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=47",
+    "./src/ui/minimap.js": "./src/ui/minimap.js?v=47",
+    "./src/ui/mobile.js": "./src/ui/mobile.js?v=47",
+    "./src/ui/stats.js": "./src/ui/stats.js?v=47",
+    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=47",
+    "./src/units/infantry.js": "./src/units/infantry.js?v=47",
+    "./src/units/infantryview.js": "./src/units/infantryview.js?v=47",
+    "./src/units/mech.js": "./src/units/mech.js?v=47",
+    "./src/units/mediummech.js": "./src/units/mediummech.js?v=47",
+    "./src/units/modelview.js": "./src/units/modelview.js?v=47",
+    "./src/units/movers.js": "./src/units/movers.js?v=47",
+    "./src/units/units.js": "./src/units/units.js?v=47",
+    "./src/version.js": "./src/version.js?v=47",
+    "./src/view.js": "./src/view.js?v=47",
+    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=47",
+    "./src/world/buildings.js": "./src/world/buildings.js?v=47",
+    "./src/world/buildingview.js": "./src/world/buildingview.js?v=47",
+    "./src/world/construction.js": "./src/world/construction.js?v=47",
+    "./src/world/decals.js": "./src/world/decals.js?v=47",
+    "./src/world/fogview.js": "./src/world/fogview.js?v=47",
+    "./src/world/forest.js": "./src/world/forest.js?v=47",
+    "./src/world/hqview.js": "./src/world/hqview.js?v=47",
+    "./src/world/markers.js": "./src/world/markers.js?v=47",
+    "./src/world/shapes.js": "./src/world/shapes.js?v=47",
+    "./src/world/trees.js": "./src/world/trees.js?v=47"
   }
 }
 </script>
@@ -296,7 +308,7 @@
   <div class="btn dev" id="btnStats" title="Change unit stats">Stats</div>
 </div>
 <div id="buildpanel" class="panel scroll">
-  <span class="lbl">Builder</span>
+  <span class="lbl">Engineer</span>
   <div class="btn" data-build="wall">Wall<span class="c"></span></div>
   <div class="btn" data-build="turret">Turret<span class="c"></span></div>
   <div class="btn" data-build="trench">Trench<span class="c"></span></div>
@@ -317,6 +329,7 @@
   <div id="res" class="panel"><span id="credits"></span><span id="income"></span><span id="points"></span><span id="army"></span><span id="clock"></span></div>
 </div>
 <div id="build" class="scroll"></div>
+<div id="groups" class="panel" title="Groups: select units, then tap a slot. Tap a group to select it (again: go to it). Hold a slot to change it."></div>
 <div id="banner"></div>
 <canvas id="minimap" width="360" height="360"></canvas>
 <div id="startScreen" class="screen"><div class="box panel scroll">
@@ -340,17 +353,19 @@
   <div id="instructions" style="display:none">
     <p><b>Destroy the enemy HQ</b> (red, north). Hold the yellow capture points for more income.</p>
     <div class="help scroll">
-    <b>Build</b><span>tap a unit on the left (mechs, Artillery, Builder, Infantry). Hold to cancel one.</span>
+    <b>Build</b><span>tap a unit on the left (mechs, Artillery, Engineer, Infantry). Hold to cancel one.</span>
     <b>Select</b><span>tap a mech; double-tap for all of that type; drag one finger to box-select.</span>
     <b>Orders</b><span>tap the ground to go there (they shoot on the way, then hold); <b>A-Move</b> makes them stop to fight; tap an enemy or its HQ to attack.</span>
-    <b>Builders</b><span>select one, pick Wall, Turret or Trench, then tap the ground (or drag a line); turn walls and trenches with ⟲ ⟳, then Build.</span>
-    <b>Repair</b><span>select Builders, tap Repair, then the damaged mech, turret or HQ. <b>Demolish</b> takes down your own turret or wall (half its cost back).</span>
+    <b>Engineers</b><span>select one, pick Wall, Turret or Trench, then tap the ground (or drag a line); turn walls and trenches with ⟲ ⟳, then Build.</span>
+    <b>Repair</b><span>select Engineers, tap Repair, then the damaged mech, turret or HQ. <b>Demolish</b> takes down your own turret or wall (half its cost back).</span>
     <b>Infantry</b><span>a squad of 5: tap a building to go in (safe until it falls); <b>Resupply</b> at the HQ for lost soldiers.</span>
     <b>Artillery</b><span>tap <b>Deploy</b> to fire (it can't move), <b>Travel</b> to move (it can't fire). Others must spot for it.</span>
     <b>Hold Fire</b><span>selected units stop shooting (stay hidden); tap again, or order an attack, to fire again.</span>
     <b>Defend</b><span>selected mechs crouch where they are: harder to hit, even more so in a trench.</span>
     <b>Target Ground</b><span>select units, tap <b>Target Ground</b>, then a spot: they fire at it until given another order.</span>
     <b>Smoke</b><span>select Artillery, tap <b>Smoke</b>, then a spot: a smoke shell makes a cloud that blocks sight for 20–40 s (once a minute).</span>
+    <b>Groups</b><span>select units, then tap an empty slot on the right to make a group. Tap a group to select it, tap again to go to it; hold a slot to put the selected units in it instead.</span>
+    <b>Rank</b><span>units that make kills earn chevrons: rank 1 at 5 kills, 2 at 12, 3 at 20; each rank makes them better (see How combat works).</span>
     <b>Camera</b><span>two fingers pan, pinch to zoom, twist to turn; tap the map (bottom right) to jump.</span>
   </div>
     <p class="tip2">On a phone, <b>Mobile</b> (top left) makes the controls smaller still.</p>
@@ -374,10 +389,10 @@
 <div id="selinfo" class="panel"></div>
 <div id="boxsel"></div>
 </div>
-<div id="ver">v46</div>
+<div id="ver">v47</div>
 <div id="loading">Loading map…</div>
 <div id="fatal"></div>
-<script src="src/ui/page.js?v=46"></script>
-<script type="module" src="src/main.js?v=46"></script>
+<script src="src/ui/page.js?v=47"></script>
+<script type="module" src="src/main.js?v=47"></script>
 </body>
 </html>

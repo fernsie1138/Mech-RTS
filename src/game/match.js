@@ -2,7 +2,7 @@
 // Pure: no three.js. Team 0 is the player, team 1 the enemy.
 //
 // Income = baseIncome + pointIncome x capture points held, every second. Units are made by buildings (PRODUCER):
-// the HQ makes Builders, a Mech Lab mechs and Artillery, Barracks Infantry. Builders put up Mech Labs and Barracks
+// the HQ makes Engineers, a Mech Lab mechs and Artillery, Barracks Infantry. Engineers put up Mech Labs and Barracks
 // near their HQ. Each of these buildings has its own queue (h.queue, h.prog) and makes its units one at a time
 // (paid when queued), sending them to a rally point in front of it; a new order goes to the one with the shortest
 // queue. If one is destroyed, what was waiting in its queue is refunded. A capture point has a control
@@ -52,7 +52,7 @@ export class Match {
       const self = this;
       return {
         team, hq, credits: ECONOMY.startCredits, built: 0, lost: 0,
-        // Where the HQ's units come out and gather (the Builders it makes).
+        // Where the HQ's units come out and gather (the Engineers it makes).
         get spawn() { return self.exitOf(hq).spawn; }, get rally() { return self.exitOf(hq).rally; },
         // Everything waiting in this side's queues (read only).
         get queue() { return self.queued(team); },

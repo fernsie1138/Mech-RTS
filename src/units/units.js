@@ -19,8 +19,26 @@
 // (resupply). Ordered onto a building it goes in (u.garrison = the building's index): its mover is put away, it
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, INFANTRY, SMOKE } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, INFANTRY, SMOKE, RANK } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
+
+// A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
+// in RANK for each rank. Rank 0: the type itself.
+export function rankedType(base, r) {
+  if (!r) return base;
+  const def = (key, fn) => (base[key] !== undefined ? { [key]: { get: fn, enumerable: true } } : {});
+  return Object.create(base, {
+    ...def('dmg', () => Math.ceil(base.dmg * (1 + RANK.dmg * r))),
+    ...def('range', () => Math.ceil(base.range * (1 + RANK.range * r))),
+    ...def('minRange', () => Math.max(0, base.minRange - RANK.minRange * r)),
+    ...def('sight', () => base.sight + RANK.sight * r),
+    ...def('hp', () => base.hp + RANK.hp * r),
+    ...def('accuracy', () => Math.min(1, base.accuracy + RANK.accuracy * r)),
+    ...(base.deploy ? def('deploy', () => Math.max(0.5, base.deploy - RANK.deploy * r)) : {}),
+  });
+}
+// The rank (0-3) for a number of kills.
+export const rankFor = kills => RANK.kills.filter(k => kills >= k).length;
 
 export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE, mechlab: MECHLAB_TYPE, barracks: BARRACKS_TYPE };
 // A structure's obstacles in the world: its main building (radius) and any others round it (t.blockers, in its own
@@ -87,7 +105,7 @@ export class Units {
       x: p.x, z: p.z, y: mover.y, yaw, torsoYaw: 0, radius: NAV_CLASSES[t.cls].radius, height: MECH_HEIGHT * t.scale,
       order: 'idle', goal: null, guard: { x: p.x, z: p.z }, attackTarget: null, target: null, near: null,
       cool: this.rng() * t.rof, retargetT: this.rng() * COMBAT.retarget, chaseT: 0, gun: 0,
-      seenBy: [0, 0], hitT: 0, phase: this.rng() * 6, amp: 0,
+      seenBy: [0, 0], hitT: 0, phase: this.rng() * 6, amp: 0, kills: 0, rank: 0,
     };
     mover.unit = u;
     mover.speedMult = t.speed || 1;
@@ -605,11 +623,36 @@ export class Units {
       this.damage.hitUnit(unit, p.dmg, p.shooter);
       this.events.push({ type: 'hit', kind: p.kind, x, y, z, unit, team: p.team });
       // Cannon rounds also burst (splash) on the mech they hit.
-      if (p.splash > 0) this.damage.explode(x, z, p.kind, y, { dmg: p.dmg * 0.4, splash: p.splash, team: p.team, exclude: unit });
+      if (p.splash > 0) this.damage.explode(x, z, p.kind, y, { dmg: p.dmg * 0.4, splash: p.splash, team: p.team, exclude: unit, by: p.shooter });
       return;
     }
     // Missed or blocked: it hits the ground (or a wall) there.
-    this.damage.explode(x, z, p.kind, y, p.splash > 0 ? { dmg: p.dmg, splash: p.splash, team: p.team } : null);
+    this.damage.explode(x, z, p.kind, y, p.splash > 0 ? { dmg: p.dmg, splash: p.splash, team: p.team, by: p.shooter } : null);
+  }
+
+  // A kill for unit u: at RANK.kills it gains a rank (stats from rankedType; the extra strength is added at once).
+  addKill(u) {
+    if (!u || u.isStructure || !u.t) return;
+    this.setKills(u, (u.kills || 0) + 1);
+  }
+  setKills(u, kills, events = true) {
+    u.kills = kills;
+    const r = rankFor(kills);
+    if (r === (u.rank || 0)) return;
+    const before = u.t.hp;
+    u.rank = r;
+    u.t = rankedType(UNIT_TYPES[u.type], r);
+    u.maxHp += u.t.hp - before; u.hp = Math.max(1, u.hp + u.t.hp - before);
+    if (events) this.events.push({ type: 'rankup', unit: u, rank: r, x: u.x, y: u.y + u.height, z: u.z });
+  }
+  // Who gets the kill for u (just destroyed): the enemy unit that did more than RANK.share of the damage to it.
+  creditKill(u) {
+    if (u.isStructure || !u.dmgBy || !u.dmgTotal) return null;
+    let best = null, most = 0;
+    for (const [by, d] of u.dmgBy) if (d > most) { most = d; best = by; }
+    if (!best || most <= RANK.share * u.dmgTotal || best.team === u.team) return null;
+    this.addKill(best);
+    return best;
   }
 
   // Called by Damage when a unit's hp reaches 0.
