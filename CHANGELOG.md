@@ -7,6 +7,7 @@
   - Heavy Mech: damage 75 every 2.6 s, range 32, minimum range 10, sight 34, and strength 450 (was 360). It backs off from anything closer than 10.
   - Assault Mech: damage 28 every 0.9 s, range 23, no minimum range, sight 36.
   - Everything else stays the same: the Heavy still fires its cannons and the Assault Mech its missile salvos.
+- **Fix:** an Engineer sent to repair a mech on the other side of a wall stood still. It now walks round to it. Repairing the HQ or a building, it goes to the nearest side of it.
 
 ## v47 — Engineers, groups and rank
 - **The Builder is now the Engineer.**
