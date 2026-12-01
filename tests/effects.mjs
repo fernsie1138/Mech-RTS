@@ -31,7 +31,7 @@ const e1 = await page.evaluate(() => {
   g.step(8);
   const c17 = E.counts();
   let ha = 0, hn = 0; for (let i = 0; i < E.haze.used; i++) if (E.haze.age[i] < E.haze.life[i]) { ha += E.haze.alpha.array[i]; hn++; }
-  g.step(45);
+  g.step(55);                // (haze lives up to EFFECTS.hazeLife[1] = 60 s, some of it emitted a moment after the blast)
   return { c0, c3, c6, c17, c62: E.counts(), light0, light3, drift: d3 - d0, alpha: an ? alpha / an : 0, hazeAlpha: hn ? ha / hn : 0 };
 });
 check(e1.c0.fire > 10 && e1.c0.smoke > 20 && e1.c0.debris > 10 && e1.c0.sparks > 10 && e1.c0.rings === 1, `a shell makes a fireball (${e1.c0.fire}), smoke (${e1.c0.smoke}), debris (${e1.c0.debris}), sparks (${e1.c0.sparks}) and a shockwave ring`);
@@ -40,7 +40,7 @@ check(e1.c3.smoke > 10 && e1.c6.smoke > 3, `the smoke lasts a while (${e1.c3.smo
 check(e1.alpha < 0.2, `but is see-through (average opacity ${e1.alpha.toFixed(2)})`);
 check(e1.drift > 4, `the smoke drifts downwind (${e1.drift.toFixed(1)} units in 3 s)`);
 check(e1.c17.haze > 0 && Object.entries(e1.c17).every(([k, v]) => k === 'haze' || v === 0), `after ~17 s only a faint battle haze is left (${e1.c17.haze} haze puffs)`);
-check(e1.hazeAlpha < 0.1 && e1.c62.haze === 0, `the haze is very faint (opacity ${e1.hazeAlpha.toFixed(3)}) and gone within a minute`);
+check(e1.hazeAlpha < 0.1 && e1.c62.haze === 0, `the haze is very faint (opacity ${e1.hazeAlpha.toFixed(3)}) and gone after a little over a minute`);
 
 // ---- the shockwave is flat and fast; rounds leave smoke trails ----
 const sw = await page.evaluate(() => {

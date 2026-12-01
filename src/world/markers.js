@@ -84,6 +84,15 @@ export class MarkerView {
     (markers.capturePoints || []).forEach((p, i) => this._add(this.cap(), p, 'capture', i));
   }
 
+  // Move a marker (the editor's Select tool dragging it): 'playerHQ' / 'enemyHQ', or 'capture' with its index.
+  move(kind, index, x, z) {
+    const it = this.items.find(i => i.kind === kind && (kind !== 'capture' || i.index === index));
+    if (!it) return;
+    it.p = { x, z };
+    it.obj.position.x = x; it.obj.position.z = z;
+    if (kind !== 'capture') it.obj.rotation.y = Math.hypot(x, z) > 1 ? Math.atan2(-x, -z) : (kind === 'playerHQ' ? Math.PI : 0);
+  }
+
   _add(obj, p, kind, index) {
     obj.position.set(p.x, 0, p.z);
     // An HQ faces the middle of the map (as units.addStructure has it).

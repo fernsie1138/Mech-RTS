@@ -1,5 +1,20 @@
 # Changelog
 
+## v43 — Scrolling menus, Select tool, painted Mech Lab and Barracks
+- **Menus scroll with a finger** when they don't fit the screen: the editor's tool list, the title / pause / end screens, the build buttons, the Builder panel, the map list and the instructions. A drag that starts on a button scrolls too. (Before, the page's touch blocking stopped them from scrolling on phones.)
+- **Select tool** (was "Arrow") in the editor now also picks up the **HQs and capture points**:
+  - tap one to select it; drag to move it;
+  - Delete removes it;
+  - every change is one Undo step.
+- **Mech Lab and Barracks** are painted like the HQ:
+  - armour plates and rivets on a concrete plinth;
+  - a row of slit windows, some lit;
+  - a blast door with hazard stripes and a lamp on the front;
+  - a team-coloured band with chevrons, and grime;
+  - tanks with hoops and team bands, crates with team stripes.
+  - The Mech Lab has "MECH LAB" stencilled on its roof; the Barracks roof has a ring-and-star emblem.
+  - Wrecks are burnt dark; hits flash.
+
 ## v42 — Photo grass, bare trunks after shelling
 - **Grass** is drawn from your ten grass photos (`assets/grass.jpg`, cut from your sheet by `tools/make-grass.mjs`).
   - Each 10-unit patch of ground gets a random photo. Patches blend softly into each other at their edges, so there are no seams or repeating grid.
