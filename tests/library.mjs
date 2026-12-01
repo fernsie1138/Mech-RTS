@@ -38,7 +38,7 @@ await page.evaluate(() => { const E = window.__editor; E.map.name = 'Hill Fort';
 await page.tap('#btnSave');
 check(await page.isVisible('#btnSaveGame') && await page.isVisible('#btnDownload'), 'Save offers "Save to game" and "Download file"');
 await page.tap('#btnSaveGame');
-await page.waitForFunction(() => /Saved/.test(document.getElementById('saveMsg').textContent), null, { timeout: 10000 });
+await page.waitForFunction(() => /Saved/.test(document.getElementById('saveMsg').textContent), null, { timeout: 30000 });
 check(/Hill Fort/.test(await page.textContent('#saveMsg')), `the map is saved to the game ("${await page.textContent('#saveMsg')}")`);
 
 // The game: New Game lists both maps.

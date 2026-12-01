@@ -128,7 +128,7 @@ check(rt.worst <= 0.0026 && rt.name === 'Test Map' && rt.caps === 5, `saved file
 // ---- Open dialog lists the built-in maps ----
 await page.tap('#btnOpen');
 await page.waitForFunction(() => document.querySelectorAll('#mapList .btn').length > 0);
-check(await page.textContent('#mapList') === 'Sample: River Crossing', 'Open lists the built-in sample map');
+check(/^Sample: River Crossing\s*built-in$/.test(await page.textContent('#mapList')), 'Open lists the built-in sample map');
 await page.tap('#dlgOpen [data-close]');
 
 // ---- Make a distinctive edit, then Test: the game must show exactly this map ----
