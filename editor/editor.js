@@ -106,7 +106,8 @@ const HINTS = {
   ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']
     .map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
-  arrow: 'Tap a building, bridge, wall or tree to select it, then drag it to move it or Delete it',
+  arrow: 'Tap a building, bridge, wall, tree, HQ or capture point to select it, then drag it to move it or Delete it',
+  markerSel: 'Selected: drag it to move it · Delete removes it',
   treeSel: 'Tree selected: drag it to move it · Delete removes it',
 };
 
@@ -117,6 +118,7 @@ function selectTool(t) {
   document.getElementById('brush').style.visibility = BRUSH_TOOLS.has(t) && !NO_SIZE.has(t) ? 'visible' : 'hidden';
   if (!BUILD_TOOLS.has(t) && t !== 'arrow') select(-1);
   selectTree(-1);
+  if (selMarker) selectMarker(null);
   updatePanel();
   if (!BRUSH_TOOLS.has(t)) cursor.visible = false;
 }
@@ -159,6 +161,7 @@ function applyEntry(e, which) {
     map.surface.changed(r.i0 - 9, r.j0 - 9, r.i1 + 9, r.j1 + 9);
     view.rebuildWater();
   } else if (e.kind === 'markers') {
+    selectMarker(null);
     map.markers = e[which];
     view.markers.set(map.markers);
   } else if (e.kind === 'map') {
@@ -260,10 +263,11 @@ function stamp(s, x, z, dt) {
 rts.onStrokeMove = (cx, cy) => {
   if (state.drag) { dragBuilding(cx, cy); return; }
   if (state.treeDrag) { dragTree(cx, cy); return; }
+  if (state.markerDrag) { dragMarker(cx, cy); return; }
   if (!state.stroke) return;
   state.stroke.cx = cx; state.stroke.cy = cy;
 };
-rts.onStrokeEnd = () => { if (state.drag) endDrag(); else if (state.treeDrag) endTreeDrag(); else endStroke(); };
+rts.onStrokeEnd = () => { if (state.drag) endDrag(); else if (state.treeDrag) endTreeDrag(); else if (state.markerDrag) endMarkerDrag(); else endStroke(); };
 
 function unionRect(a, b) {
   if (!b) return a;
@@ -336,6 +340,7 @@ rts.onTap = (cx, cy) => {
 
 // ---------- buildings ----------
 let selected = -1;
+let selMarker = null;            // a selected HQ or capture point: { kind, index } (Select tool)
 const outline = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd23a, depthTest: false }));
 outline.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(15), 3));
 outline.renderOrder = 21; outline.frustumCulled = false; outline.visible = false;
@@ -350,7 +355,7 @@ function select(i) {
   $('bdel').classList.toggle('dis', !d);
   $('bname').textContent = d ? `${NAMES[d.type]}: ${deg(d.rot || 0)}°` : `New: ${deg(state.rot || 0)}°`;
   $('bangle').value = deg(d ? d.rot || 0 : state.rot || 0);
-  if (d) { $('hint').textContent = HINTS.select; if (selTree >= 0) selectTree(-1); }
+  if (d) { $('hint').textContent = HINTS.select; if (selTree >= 0) selectTree(-1); if (selMarker) selectMarker(null); }
   else if (BUILD_TOOLS.has(state.tool) || state.tool === 'arrow') $('hint').textContent = HINTS[state.tool];
   updatePanel();
   if (!d) return;
@@ -454,6 +459,7 @@ function selectTree(i) {
   treeRing.visible = !!t;
   if (t) {
     if (selected >= 0) select(-1);
+    if (selMarker) selectMarker(null);
     const r = 1.2 + t.s * 0.9, pos = treeRing.geometry.attributes.position.array;
     for (let n = 0; n < CURSOR_PTS; n++) {
       const a = n / CURSOR_PTS * Math.PI * 2, px = t.x + Math.cos(a) * r, pz = t.z + Math.sin(a) * r;
@@ -463,13 +469,81 @@ function selectTree(i) {
     $('hint').textContent = HINTS.treeSel;
     $('bname').textContent = 'Tree';
     $('bdel').classList.remove('dis');
-  } else if (state.tool === 'arrow' && selected < 0) $('hint').textContent = HINTS.arrow;
+  } else if (state.tool === 'arrow' && selected < 0 && !selMarker) $('hint').textContent = HINTS.arrow;
   updatePanel();
+}
+
+// ---------- HQs and capture points (Select tool) ----------
+// selMarker: { kind: 'playerHQ' | 'enemyHQ' | 'capture', index } or null (declared with the other selections).
+const MARKER_NAMES = { playerHQ: 'Player HQ', enemyHQ: 'Enemy HQ' };
+const markerPos = m => m.kind === 'capture' ? map.markers.capturePoints[m.index] : map.markers[m.kind];
+function ringAt(x, z, r) {
+  const pos = treeRing.geometry.attributes.position.array;
+  for (let n = 0; n < CURSOR_PTS; n++) {
+    const a = n / CURSOR_PTS * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    pos[n * 3] = px; pos[n * 3 + 1] = map.hf.heightAt(px, pz) + 0.4; pos[n * 3 + 2] = pz;
+  }
+  treeRing.geometry.attributes.position.needsUpdate = true;
+  treeRing.visible = true;
+}
+function selectMarker(m) {
+  selMarker = m && markerPos(m) ? m : null;
+  if (selMarker) {
+    if (selected >= 0) select(-1);
+    if (selTree >= 0) { selTree = -1; }
+    const p = markerPos(selMarker);
+    ringAt(p.x, p.z, selMarker.kind === 'capture' ? 8.6 : 7);
+    $('hint').textContent = HINTS.markerSel;
+    $('bname').textContent = selMarker.kind === 'capture' ? `Capture point ${selMarker.index + 1}` : MARKER_NAMES[selMarker.kind];
+    $('bdel').classList.remove('dis');
+  } else {
+    if (selTree < 0) treeRing.visible = false;
+    if (state.tool === 'arrow' && selected < 0 && selTree < 0) $('hint').textContent = HINTS.arrow;
+  }
+  updatePanel();
+}
+// The HQ or capture point under a ground point, or null.
+function pickMarker(p) {
+  if (!p) return null;
+  const M = map.markers;
+  for (const kind of ['playerHQ', 'enemyHQ']) if (M[kind] && Math.hypot(M[kind].x - p.x, M[kind].z - p.z) < 6.5) return { kind };
+  let best = null, bd = 5;
+  M.capturePoints.forEach((c, index) => { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = { kind: 'capture', index }; } });
+  return best;
+}
+function setMarkerPos(m, x, z) {
+  const M = map.markers, next = { playerHQ: M.playerHQ, enemyHQ: M.enemyHQ, capturePoints: [...M.capturePoints] };
+  if (m.kind === 'capture') next.capturePoints[m.index] = { x, z }; else next[m.kind] = { x, z };
+  map.markers = next;
+  view.markers.move(m.kind, m.index, x, z);
+}
+function dragMarker(cx, cy) {
+  const g = state.markerDrag, p = groundAt(cx, cy);
+  if (!p) return;
+  setMarkerPos(g.m, p.x + g.dx, p.z + g.dz);
+  selectMarker(g.m);
+}
+function endMarkerDrag() {
+  const g = state.markerDrag;
+  state.markerDrag = null;
+  const now = markerPos(g.m);
+  if (!now || Math.hypot(now.x - g.x0, now.z - g.z0) < 0.01) return;
+  history.push({ kind: 'markers', before: g.before, after: map.markers });
+  markDirty();
+}
+function deleteMarker(m) {
+  const before = map.markers, M = map.markers, next = { playerHQ: M.playerHQ, enemyHQ: M.enemyHQ, capturePoints: [...M.capturePoints] };
+  if (m.kind === 'capture') next.capturePoints.splice(m.index, 1); else next[m.kind] = null;
+  map.markers = next;
+  view.markers.set(map.markers);
+  history.push({ kind: 'markers', before, after: map.markers });
+  selectMarker(null);
+  markDirty();
 }
 // The building panel: always with a building tool; with the Arrow, only while something is selected (a tree gets
 // just its name and Delete).
 function updatePanel() {
-  const t = state.tool, tree = t === 'arrow' && selTree >= 0, show = BUILD_TOOLS.has(t) || (t === 'arrow' && (selected >= 0 || tree));
+  const t = state.tool, tree = t === 'arrow' && (selTree >= 0 || !!selMarker), show = BUILD_TOOLS.has(t) || (t === 'arrow' && (selected >= 0 || tree));
   $('bpanel').style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('bpanel-on', show);
   for (const id of ['brotL', 'brotR']) $(id).style.display = tree ? 'none' : '';
@@ -493,13 +567,22 @@ function pickObject(cx, cy, p) {
   return best >= 0 ? { tree: best } : null;
 }
 function arrowTap(cx, cy, p) {
+  const mk = pickMarker(p);
+  if (mk) { selectMarker(mk); return; }
   const o = pickObject(cx, cy, p);
   if (o?.building !== undefined) select(o.building);
   else if (o?.tree !== undefined) selectTree(o.tree);
-  else { select(-1); selectTree(-1); }
+  else { select(-1); selectTree(-1); selectMarker(null); }
 }
 // A one-finger press on an object: select it and drag it.
 function arrowPress(cx, cy, p) {
+  const mk = pickMarker(p);
+  if (mk) {
+    selectMarker(mk);
+    const q = markerPos(mk);
+    state.markerDrag = { m: mk, dx: q.x - p.x, dz: q.z - p.z, x0: q.x, z0: q.z, before: map.markers };
+    return;
+  }
   const o = pickObject(cx, cy, p);
   if (o?.building !== undefined) {
     select(o.building);
@@ -565,6 +648,7 @@ $('bangle').addEventListener('change', () => {
 $('brotL').addEventListener('pointerup', () => rotateSelected(1));
 $('brotR').addEventListener('pointerup', () => rotateSelected(-1));
 $('bdel').addEventListener('pointerup', () => {
+  if (selMarker) { deleteMarker(selMarker); return; }
   if (selTree >= 0) { deleteTree(selTree); return; }
   if (selected < 0) return;
   const i = selected;
@@ -721,7 +805,7 @@ window.__editor = {
   mobile,
   version: VERSION, config, THREE, view, history, state,
   get map() { return map; },
-  selectTool, undo, redo, replaceMap, autosave, buildingTap, rotateSelected, get selected() { return selected; }, select,
+  selectTool, undo, redo, replaceMap, autosave, buildingTap, rotateSelected, get selected() { return selected; }, select, selectMarker, get selMarker() { return selMarker; },
   get selectedTree() { return selTree; }, selectTree, arrowTap, arrowPress, deleteTree,
   paintStep, endStroke,
   ready: true,

@@ -16,6 +16,7 @@
 // The models have no textures: team colours, panel seams and grime are painted in the shader (paintedMaterial).
 import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
+import { buildingMaterial } from '../world/buildingpaint.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -80,11 +81,20 @@ export const MODELS = {
       valve: [1, 'root', 0xe8b02a], main: [2, 'root', 'team'], tank0: [3, 'root', 0x9aa3ab], tank1: [4, 'root', 0x9aa3ab],
       pad0: [5, 'root', 0x59616a], pad1: [6, 'root', 0x59616a],
     },
+    // Painted as a military building (world/buildingpaint.js): which paint each part gets, and the layout.
+    paint: {
+      parts: { valve: 'valve', main: 'main', tank0: 'tank', tank1: 'tank', pad0: 'crate', pad1: 'crate' },
+      label: 'MECH LAB', plinth: 0.6, windows: [3.0, 3.8], band: [4.6, 5.1], roof: 5.4, door: [-0.25, 1.25, 2.6], name: [-0.25, 0.4, 5.5, 1.6], tankBand: 1.5,
+    },
   },
   barracks: {
     url: 'assets/barracks.gltf', scale: 5.8, origin: [0.1, -0.55, -0.06], yaw: 0,
     parts: {
       main: [1, 'root', 'team'], tank: [2, 'root', 0x9aa3ab], crate0: [3, 'root', 0x6f6a58], crate1: [4, 'root', 0x6f6a58],
+    },
+    paint: {
+      parts: { main: 'main', tank: 'tank', crate0: 'crate', crate1: 'crate' },
+      label: '*', plinth: 0.35, windows: [1.2, 1.85], band: [1.95, 2.3], roof: 2.6, door: [-0.3, 1.0, 1.75], name: [-0.3, 0.2, 3.8, 3.8], tankBand: 2.0,   // (an emblem on the roof: label '*')
     },
   },
 };
@@ -159,7 +169,10 @@ export class ModelView {
       this.joints[key] = new THREE.Vector3(j.x / n, b.max.y - (b.max.y - b.min.y) * 0.06, j.z / n);
       let flat = geo.toNonIndexed();
       flat.computeVertexNormals();
-      const mesh = new THREE.InstancedMesh(flat, this.material, this.max);
+      // A painted building: its own material per part, and per instance its team / wreck / flash (aState).
+      const mat = S.paint ? buildingMaterial(S.paint.parts[key] || 'plain', S.paint) : this.material;
+      if (S.paint) flat.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      const mesh = new THREE.InstancedMesh(flat, mat, this.max);
       mesh.count = 0;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -204,6 +217,7 @@ export class ModelView {
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
       mesh.setColorAt(i, this._c);
+      if (S.paint) mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
     }
   }
 
@@ -213,6 +227,7 @@ export class ModelView {
       mesh.count = this.n;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (mesh.geometry.attributes.aState) mesh.geometry.attributes.aState.needsUpdate = true;
     }
   }
 

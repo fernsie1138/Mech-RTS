@@ -1,7 +1,15 @@
 // Classic (non-module) script loaded first by every page.
 // Block page zoom / scroll / callouts during play (Safari ignores user-scalable=no in some cases).
-// Form controls (sliders, inputs) and elements marked .scroll keep their normal touch behaviour.
-const keepsTouch = t => t && t.closest && t.closest('input, select, textarea, .scroll');
+// Form controls (sliders, inputs), elements marked .scroll and anything that can actually scroll (a menu or list
+// taller than the screen) keep their normal touch behaviour, so they can be scrolled with a finger.
+const scrollsAt = t => {
+  for (let e = t; e && e !== document.body; e = e.parentElement) {
+    const s = getComputedStyle(e);
+    if ((/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1) || (/(auto|scroll)/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1)) return true;
+  }
+  return false;
+};
+const keepsTouch = t => t && t.closest && (t.closest('input, select, textarea, .scroll') || scrollsAt(t));
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 }

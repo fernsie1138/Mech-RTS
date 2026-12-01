@@ -31,7 +31,7 @@ Built with **three.js**, played in **Safari on iPad** (touch first), with mouse 
 - **No build step.** Plain ES modules loaded by the browser. three.js is loaded through an `importmap`. Prefer a **vendored copy** of three.js in `lib/` so the game doesn't depend on a CDN.
 - ES modules don't load from `file://` in Safari, so testing always happens through Pages (or a local server in headless tests).
 - Safari on iPad blocks the Fullscreen API in normal tabs. Support **Add to Home Screen** (web app manifest plus `apple-mobile-web-app-capable`) for full-screen play.
-- Prevent page zoom, scrolling and long-press callouts during play (`touch-action: none`, block `gesturestart`).
+- Prevent page zoom, scrolling and long-press callouts during play (`touch-action: none`, block `gesturestart`). Menus and lists that may not fit a phone get the `.scroll` class (style.css): `page.js` lets touches through on them (and on anything that really scrolls), so they scroll with a finger.
 - **Performance is the main constraint.** Design every system to fit the budget in §10.
 
 ---
@@ -59,6 +59,7 @@ src/
     trees.js          instanced tree rendering
     markers.js        HQ (David's model, assets/hq.gltf) and capture-point markers
     hqview.js         the HQ's paint (shader: armour, windows, door, markings, pad) and extra parts (pipes, roof units)
+    buildingpaint.js  the same paint for the Mech Lab and Barracks (instanced; layout in MODELS[..].paint)
     buildings.js      modular destructible buildings, bridges and rubble (no three.js)
     buildingview.js   instanced building rendering (blast marks, holes and framework in its shader)
     shapes.js         unit shapes for building pieces and the HQ (sloped panel, roof slab, buttress, ...)
@@ -205,7 +206,7 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - **Forests:** density spray brush, single-tree placement and an eraser.
 - **Buildings:** place from a palette, rotate and scale.
 - **Gameplay layer:** HQ positions, capture points, start positions.
-- **Arrow tool:** select a building, bridge, wall or tree; drag to move it, Delete to remove it.
+- **Select tool** (internal id `arrow`): select a building, bridge, wall, tree, HQ or capture point; drag to move it, Delete to remove it.
 - **Undo/redo.**
 - **Test button:** jumps straight into a match on the current map.
 - **Save/load:** Save to game (this browser's map library, `maps/library.js`; listed under New Game) or download a map file (to be committed to `maps/`); can import the two images from §7.1.
