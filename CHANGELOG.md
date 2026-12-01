@@ -1,5 +1,13 @@
 # Changelog
 
+## v49 — Heavy Mech missiles, Assault Mech cannon
+- **Heavy Mech:** now fires a barrage of 6 missiles from its forearm guns on an arcing path, launched at 30° up.
+  - It fires over cover at anything another of your units can see, and at what it sees itself.
+  - The missiles land where the target was, so fast units can dodge them. Each missile has the splash (4) the Assault Mech's missiles had.
+- **Assault Mech:** now fires single cannon rounds on a flat path (direct fire, splash 1.5), so it needs its own line of sight.
+- Damage, fire rate, range, minimum range and sight stay as in v48.
+- Enemy trench guards are never units with arcing fire (Heavy Mechs, Artillery).
+
 ## v48 — DPS, Unit Stats on the title screen, Heavy and Assault weapons swapped
 - **Stats list:** a **DPS** row (damage per second: damage / fire every; Infantry counts all 5 soldiers). It updates as you change the numbers.
 - **Unit Stats** on the title screen opens the same stats list.

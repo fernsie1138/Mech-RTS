@@ -16,7 +16,7 @@ const ROWS = [
   ['Build time (s)', 'build', 'seconds to build (a turret: Engineer-seconds)'],
   ['Speed', 'speed', 'world units per second on open ground'],
   ['Strength (hp)', 'hp', 'hit points'],
-  ['Damage', 'dmg', 'damage per hit (Assault Mech: per salvo of missiles; Assault, Heavy and Medium Mechs also splash)'],
+  ['Damage', 'dmg', 'damage per hit (Heavy Mech: per salvo of missiles; Heavy, Assault and Medium Mechs also splash)'],
   ['Fire every (s)', 'rof', 'seconds between shots'],
   ['Range', 'range', 'how far it shoots'],
   ['Min range', 'minRange', "can't fire at anything closer than this"],
@@ -71,7 +71,7 @@ const RANK_ROWS = [
   ['accuracy', 'Per rank: extra accuracy'], ['deploy', 'Per rank: faster deploy (s)'],
 ];
 
-// Damage per second: damage per shot (Infantry: per soldier, so x the squad; Assault Mech: per salvo) / seconds between.
+// Damage per second: damage per shot (Infantry: per soldier, so x the squad; Heavy Mech: per salvo) / seconds between.
 export function dps(t) {
   if (!t || t.unarmed || !t.rof) return '–';
   const v = (t.infantry ? t.dmg * t.squad : t.dmg) / t.rof;

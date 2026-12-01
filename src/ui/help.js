@@ -34,7 +34,7 @@ export function helpHTML() {
   <p class="eg">A Heavy Mech firing at a mech in a trench: ${pct(heavy.accuracy * (1 - C.trenchCover))}. In Defend too: ${pct(heavy.accuracy * (1 - C.trenchCover) * C.defendHit)}.</p>
 
   <h3>Splash</h3>
-  <p>Assault Mech missiles, Artillery shells and cannon rounds also hurt everything near where they burst. Splash is &times; ${num(C.defendSplash)} in Defend, &times; ${num(C.trenchSplash)} in a trench (&times; ${num(C.defendSplash * C.trenchSplash)} both). Cover doesn't stop arcing fire (Assault Mech, Artillery): it lands where the target was, a little scattered, so moving dodges it.</p>
+  <p>Heavy Mech missiles, Artillery shells and cannon rounds also hurt everything near where they burst. Splash is &times; ${num(C.defendSplash)} in Defend, &times; ${num(C.trenchSplash)} in a trench (&times; ${num(C.defendSplash * C.trenchSplash)} both). Cover doesn't stop arcing fire (Heavy Mech, Artillery): it lands where the target was, a little scattered, so moving dodges it.</p>
 
   <h3>Defend</h3>
   <p>Selected mechs crouch and hold their ground, still firing but not chasing. Hit &times; ${num(C.defendHit)}, splash &times; ${num(C.defendSplash)}; stacks with a trench. Any move or attack order stands them up.</p>
@@ -68,7 +68,7 @@ export function helpHTML() {
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 
   <h3>Spotting for each other</h3>
-  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Assault Mech, Artillery) only needs the target spotted. The Artillery's range (${UNIT_TYPES.artillery.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Engineers are unarmed but spot too.</p>`;
+  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Heavy Mech, Artillery) only needs the target spotted. The Artillery's range (${UNIT_TYPES.artillery.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Engineers are unarmed but spot too.</p>`;
 }
 
 export class HelpPage {

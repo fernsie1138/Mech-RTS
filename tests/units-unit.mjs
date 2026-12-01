@@ -73,10 +73,10 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(pHigh > pOpen, `easier to hit from high ground (${(pHigh * 100).toFixed(0)}% vs ${(pOpen * 100).toFixed(0)}%)`);
 }
 
-// ---------- Titans fire over hills, but only at what their side can see ----------
+// ---------- arcing fire (the Heavy Mech's missiles) goes over hills, but only at what its side can see ----------
 {
   const w = world((x, z) => Math.max(0, 10 - Math.abs(z - 10) * 0.9));   // ridge at z = 10
-  const U = w.units, titan = U.spawn('titan', 0, 0, 22), target = U.spawn('assault', 1, 0, 0);   // (within its range of 23)
+  const U = w.units, titan = U.spawn('assault', 0, 0, 22), target = U.spawn('medium', 1, 0, 0);   // (a Heavy Mech: missiles over the ridge)
   target.hp = target.maxHp = 1e6;            // keep it alive for counting
   U.stop([titan]);
   w.run(8);
@@ -93,7 +93,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 // ---------- fast movers dodge shells ----------
 {
   const dmg = moving => {
-    const w = world(), U = w.units, titan = U.spawn('titan', 0, 0, 22), scout = U.spawn('scout', 1, -14, 0);
+    const w = world(), U = w.units, titan = U.spawn('assault', 0, 0, 22), scout = U.spawn('scout', 1, -14, 0);
     scout.t = { ...scout.t, detect: 100 };          // (seen at full sight: this is about dodging)
     scout.hp = scout.maxHp = 1e6; scout.t = { ...scout.t, range: 0.1 };
     // (The Titan has no orders, so it guards: it may step forward to keep sight of the Scout in its craters.)
@@ -220,7 +220,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 // ---------- the Assault Mech fires a stream of small missiles ----------
 {
   const w = world(), U = w.units;
-  const a = U.spawn('titan', 0, 0, 20), e = U.spawn('assault', 1, 0, 0);
+  const a = U.spawn('assault', 0, 0, 20), e = U.spawn('medium', 1, 0, 0);
   e.t = { ...e.t, range: 0.1 }; e.hp = e.maxHp = 1e6;
   U.stop([e]); U.stop([a]);
   const T = a.t, seen = [];
@@ -230,11 +230,15 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
     for (const p of U.projectiles.list) if (!seen.includes(p)) { p.launchT = t; seen.push(p); }
   }
   const spread = seen.length ? seen[seen.length - 1].launchT - seen[0].launchT : 0;
-  check(T.dmg === 28 && T.splash === 4 && T.proj === 'missile', `Assault Mech: damage ${T.dmg} a salvo, splash ${T.splash}, missiles`);
+  check(T.dmg === 75 && T.splash === 4 && T.proj === 'missile' && T.indirect, `Heavy Mech: damage ${T.dmg} a salvo, splash ${T.splash}, missiles (arcing)`);
+  const D = Math.hypot(seen[0].to.x - seen[0].from.x, seen[0].to.z - seen[0].from.z), angle = Math.atan(Math.PI * seen[0].arc / D) * 180 / Math.PI;
+  check(Math.abs(angle - 30) < 0.5, `missiles leave the launcher at ${angle.toFixed(1)}° up`);
   check(seen.length === T.salvo && seen.every(p => p.kind === 'missile'), `a salvo is a stream of ${seen.length} missiles`);
   check(Math.abs(spread - (T.salvo - 1) * T.salvoGap) < 0.05, `launched one after another over ${spread.toFixed(2)} s`);
   check(Math.abs(seen.reduce((s, p) => s + p.dmg, 0) - T.dmg) < 1e-6 && seen.every(p => p.splash === T.splash), `together they carry its ${T.dmg} damage, each with a splash of ${T.splash}`);
-  check(new Set(seen.map(p => `${p.from.x.toFixed(2)},${p.from.y.toFixed(2)}`)).size >= 3, 'from its barrels in turn');
+  check(new Set(seen.map(p => `${p.from.x.toFixed(2)},${p.from.y.toFixed(2)}`)).size >= 2, 'from both forearm guns in turn');
+  const as = U.spawn('titan', 0, 30, 20);
+  check(as.t.proj === 'cannon' && !as.t.indirect && !as.t.salvo, 'the Assault Mech fires single cannon rounds, flat (direct fire)');
   const hp0 = e.hp;
   w.run(4);
   check(e.hp < hp0 && seen.every(p => !U.projectiles.list.includes(p)), `they land on the target (${(hp0 - e.hp).toFixed(0)} damage)`);

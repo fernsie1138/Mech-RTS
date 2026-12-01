@@ -76,8 +76,8 @@ export const UNIT_TYPES = {
   scout:   { name: 'Light Mech', short: 'Light', cls: 0, detect: 45, bv: 1, cost: 100, build: 4,  hp: 140, range: 18, minRange: 0, sight: 50,  dmg: 9,   rof: 0.22, proj: 'mg',     projSpeed: 90, splash: 0,   scale: 0.8,  turn: 6, accuracy: 0.5 },
   // Medium Mech (David's model, units/mediummech.js): between the Light and Heavy. Autocannon, digitigrade legs.
   medium:  { name: 'Medium Mech', short: 'Medium', cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 250, range: 21, minRange: 0, sight: 40, dmg: 15, rof: 0.45, proj: 'autocannon', projSpeed: 75, splash: 0.6, scale: 1, turn: 5, accuracy: 0.5, speed: 1.25 },
-  assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 450, range: 32, minRange: 10, sight: 34,  dmg: 75,  rof: 2.6,  proj: 'cannon', projSpeed: 60, splash: 1.5, scale: 1.84, turn: 4, accuracy: 0.5 },
-  titan:   { name: 'Assault Mech', short: 'Assault', cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, range: 23, sight: 36,  dmg: 28,  rof: 0.9,  proj: 'missile', projSpeed: 38, splash: 4, minRange: 0,  scale: 1.6,  turn: 2, accuracy: 0.5, indirect: true, salvo: 6, salvoGap: 0.12 },   // dmg: per salvo of `salvo` missiles
+  assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 450, range: 32, minRange: 10, sight: 34,  dmg: 75,  rof: 2.6,  proj: 'missile', projSpeed: 38, splash: 4, scale: 1.84, turn: 4, accuracy: 0.5, indirect: true, salvo: 6, salvoGap: 0.12 },   // dmg: per salvo of `salvo` missiles (from its forearm guns)
+  titan:   { name: 'Assault Mech', short: 'Assault', cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, range: 23, sight: 36,  dmg: 28,  rof: 0.9,  proj: 'cannon', projSpeed: 60, splash: 1.5, minRange: 0,  scale: 1.6,  turn: 2, accuracy: 0.5 },   // single cannon rounds, flat (from its arm cannons in turn)
   // Unarmed: builds walls and turrets and digs trenches (see BUILD). Spots for Titans like any mech.
   // Artillery (David's model, assets/artillery.gltf): a tracked gun with two states. Travel: it drives but can't fire.
   // Deployed (anchors down, barrel raised; `deploy` seconds to change): it fires long-range shells but can't move.
@@ -119,6 +119,7 @@ export const RANK = {
 };
 
 export const COMBAT = {
+  missileAngle: 30,          // missiles (the Heavy Mech's) leave the launcher at this many degrees up: the arc over cover
   retarget: 0.35,            // seconds between target searches
   eyeHeight: 0.8,            // line-of-sight eye height, as a fraction of the mech's height
   forestCover: 0.45,         // hit chance x (1 - cover) inside full forest

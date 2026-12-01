@@ -329,7 +329,7 @@ export class Units {
   // ---------- helpers ----------
   eye(u) { return u.y + u.height * COMBAT.eyeHeight; }
   centre(u) { return u.y + u.height * 0.55; }
-  // In range: no further than its range, and no closer than its minimum range (the Assault Mech's missiles).
+  // In range: no further than its range, and no closer than its minimum range (the Heavy Mech's missiles).
   inRange(u, e, range = u.t.range) { const d = Math.hypot(e.x - u.x, e.z - u.z) - e.radius; return d <= range && d >= (u.t.minRange || 0); }
   tooClose(u, e) { return Math.hypot(e.x - u.x, e.z - u.z) - e.radius < (u.t.minRange || 0); }
   // Line of sight between two units. A squad inside a building looks (and is seen) through its windows: from a
@@ -556,7 +556,7 @@ export class Units {
     return Math.max(0.03, Math.min(0.98, e.defend ? p * COMBAT.defendHit : p));
   }
 
-  // Fire at e. A unit with a salvo (the Assault Mech's missiles) starts a stream of `salvo` missiles, salvoGap
+  // Fire at e. A unit with a salvo (the Heavy Mech's missiles) starts a stream of `salvo` missiles, salvoGap
   // seconds apart, from its barrels in turn; together they do its damage.
   _fire(u, e) {
     if (u.t.salvo > 1) { u.salvo = { left: u.t.salvo, t: 0, target: e, x: e.x, z: e.z }; this._salvoStep(u, 0); return; }
