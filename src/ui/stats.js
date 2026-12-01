@@ -1,7 +1,7 @@
 // Dev tools: change the stats of every unit while playing (for testing and balancing).
 // Changes apply at once, to units already on the map too, and are remembered on this device until "Reset to
 // defaults". "Copy" puts the changed values on the clipboard as text (to paste into a message).
-import { UNIT_TYPES, UNIT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK } from '../config.js';
 import { MOVE } from '../units/movers.js';
 
 const KEY = 'mechrts.stats';
@@ -9,11 +9,11 @@ const TYPES = { ...Object.fromEntries(UNIT_KEYS.map(k => [k, UNIT_TYPES[k]])), t
 const COLS = [...UNIT_KEYS, 'turret', 'hq'];
 
 // Rows of the unit table: [label, key, hint]. 'speed' is units per second; 'cost' / 'build' of a turret are the
-// Builder's turret job (BUILD.turret.cost / work).
+// Engineer's turret job (BUILD.turret.cost / work).
 const ROWS = [
   ['Cost (⚡)', 'cost', 'credits to build one'],
   ['Battle Value', 'bv', 'counts against the side\'s Battle Value limit (bigger units more)'],
-  ['Build time (s)', 'build', 'seconds to build (a turret: Builder-seconds)'],
+  ['Build time (s)', 'build', 'seconds to build (a turret: Engineer-seconds)'],
   ['Speed', 'speed', 'world units per second on open ground'],
   ['Strength (hp)', 'hp', 'hit points'],
   ['Damage', 'dmg', 'damage per hit (Assault Mech: per salvo of missiles; Assault, Heavy and Medium Mechs also splash)'],
@@ -27,7 +27,7 @@ const ROWS = [
   ['Shot speed', 'projSpeed', 'projectile speed'],
   ['Turn speed', 'turn', 'radians per second'],
   ['Deploy time (s)', 'deploy', 'Artillery: seconds to deploy, or to pack up for travel'],
-  ['Repair (hp/s)', 'repair', 'how fast a Builder mends a damaged unit'],
+  ['Repair (hp/s)', 'repair', 'how fast a Engineer mends a damaged unit'],
 ];
 const MOVING = new Set(UNIT_KEYS);
 const ARMED = k => !TYPES[k].unarmed;
@@ -58,8 +58,18 @@ function fields() {
   for (const [key, label] of [['startCredits', 'Starting credits'], ['baseIncome', 'Income per second'], ['pointIncome', '+ per capture point'], ['bvStart', 'Battle Value at the start'], ['bvPerPoint', '+ BV per capture point'], ['maxCredits', 'Most power that can be stored'], ['queueMax', 'Build queue length']]) {
     f.push({ id: `economy.${key}`, k: 'economy', key, label, get: () => ECONOMY[key], set: v => { ECONOMY[key] = v; } });
   }
+  // Rank: kills needed for each rank, and what each rank adds.
+  RANK_ROWS.forEach(([key, label, i]) => f.push({ id: i === undefined ? `rank.${key}` : `rank.${key}${i}`, k: 'rank', key, label,
+    get: () => (i === undefined ? RANK[key] : RANK[key][i]), set: v => { if (i === undefined) RANK[key] = v; else RANK[key][i] = v; } }));
   return f;
 }
+const RANK_ROWS = [
+  ['kills', 'Kills for rank 1 (one chevron)', 0], ['kills', 'Kills for rank 2', 1], ['kills', 'Kills for rank 3', 2],
+  ['share', 'Share of the damage for a kill (0 to 1)'],
+  ['dmg', 'Per rank: extra damage (0.1 = +10%, rounded up)'], ['range', 'Per rank: extra range (0.05 = +5%, rounded up)'],
+  ['minRange', 'Per rank: less minimum range'], ['sight', 'Per rank: extra sight'], ['hp', 'Per rank: extra strength'],
+  ['accuracy', 'Per rank: extra accuracy'], ['deploy', 'Per rank: faster deploy (s)'],
+];
 
 export class StatsEditor {
   // units: Units (to update mechs already on the map)   onChange(): after a change (the HUD refreshes costs)
@@ -78,15 +88,14 @@ export class StatsEditor {
   set(id, v, save = true) {
     const f = this.byId(id);
     if (!f || !Number.isFinite(v)) return false;
-    if (f.key === 'hp' && TYPES[f.k]) {
-      // Units already out there keep the same fraction of their strength.
-      for (const lst of [this.units.list, this.units.structures]) for (const u of lst) {
-        if (u.type !== f.k || !u.alive) continue;
-        const frac = u.hp / u.maxHp;
-        u.maxHp = v; u.hp = Math.max(1, frac * v);
-      }
-    }
+    // Strength: units already out there keep the same fraction of theirs (ranked units keep their extra strength).
+    const hpChange = (f.key === 'hp' && TYPES[f.k]) || f.id === 'rank.hp';
+    const fracs = hpChange ? [...this.units.list, ...this.units.structures].filter(u => u.alive).map(u => [u, u.hp / u.maxHp, u.t.hp]) : [];
     f.set(v);
+    for (const [u, frac, before] of fracs) {
+      if (u.t.hp === before) continue;
+      u.maxHp = u.t.hp; u.hp = Math.max(1, frac * u.maxHp);
+    }
     if (f.key === 'speed') for (const u of this.units.list) if (u.type === f.k && u.mover) u.mover.speedMult = TYPES[f.k].speed || 1;
     if (save) this.save();
     this.onChange();
@@ -130,12 +139,14 @@ export class StatsEditor {
     const unitRows = ROWS.map(([label, key, hint]) => `<tr><th title="${hint}">${label}</th>${COLS.map(k => cell(k, key)).join('')}</tr>`).join('');
     const jobRows = [['Cost (⚡)', 'cost'], ['Build time (s)', 'work']].map(([label, key]) =>
       `<tr><th>${label}</th>${['wall', 'trench'].map(k => cell(k, key)).join('')}</tr>`).join('');
+    const rankRows = this.fields.filter(f => f.k === 'rank').map(f => `<tr><th>${f.label}</th><td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td></tr>`).join('');
     const ecoRows = this.fields.filter(f => f.k === 'economy').map(f => `<tr><th>${f.label}</th><td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td></tr>`).join('');
     el.innerHTML = `<div class="box panel stats">
       <h2>Unit stats</h2>
       <p class="sub">Changes apply straight away, also to units already on the map, and are remembered on this device.</p>
       <div class="scroll"><table class="grid"><tr><th></th>${COLS.map(k => `<th>${name(k)}</th>`).join('')}</tr>${unitRows}</table>
-      <h3>Builder jobs</h3><table class="grid"><tr><th></th><th>Wall</th><th>Trench (10 units)</th></tr>${jobRows}</table>
+      <h3>Engineer jobs</h3><table class="grid"><tr><th></th><th>Wall</th><th>Trench (10 units)</th></tr>${jobRows}</table>
+      <h3>Rank</h3><table class="grid">${rankRows}</table>
       <h3>Economy</h3><table class="grid">${ecoRows}</table></div>
       <div class="actions"><div class="btn" id="statsReset">Reset to defaults</div><div class="btn" id="statsCopy">Copy</div><div class="btn go" id="statsDone">Done</div></div>
     </div>`;

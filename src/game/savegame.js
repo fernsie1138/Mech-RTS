@@ -3,7 +3,7 @@
 // A save holds the map as it was at the start (so Reset and the crater depth limit still work), the ground as it
 // is now (heights, ground types, wear and scorch, features such as flooded craters and trenches), the trees, the
 // buildings piece by piece (strength, blast marks, holes) and the rubble round them, every crater and rubble
-// picture on the ground (replayed in order), the mechs, turrets, HQs and wrecks, Builders' unfinished jobs, the
+// picture on the ground (replayed in order), the mechs, turrets, HQs and wrecks, Engineers' unfinished jobs, the
 // economy, capture points and the enemy AI, what each side has explored, and the camera.
 // Not saved: smoke and fires burning at the time, shells in flight, and each mech's exact path (mechs that were
 // moving or attacking are given the same order again).
@@ -63,7 +63,7 @@ export async function captureSave(G) {
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, garrison: u.garrison ?? null, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
-      selected: G.selected.has(u),
+      selected: G.selected.has(u), kills: u.kills || 0,
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
@@ -81,6 +81,7 @@ export async function captureSave(G) {
     ai: ai && { timer: r3(ai.timer), wave: ai.wave, waveSize: ai.waveSize, turretsWanted: ai.turretsWanted,
       trenchSpots: (ai.trenchSpots || []).map(t => ({ x: r2(t.x), z: r2(t.z), ax: r2(t.ax), az: r2(t.az), bx: r2(t.bx), bz: r2(t.bz), done: !!t.job?.done })) },
     explored: await Promise.all(vision.explored.map(a => encodeBytes(a))),
+    groups: G.groups ? G.groups.ids(idOf) : null,
     camera: { x: r2(rts.target.x), y: r2(rts.target.y), z: r2(rts.target.z), distance: r2(rts.distance), yaw: r3(rts.yaw), pitch: r3(rts.pitch) },
   };
 }
@@ -175,6 +176,7 @@ export async function applySave(G, save) {
   });
   for (const s of save.units) {
     const u = units.spawn(s.type, s.team, s.x, s.z, s.yaw);
+    if (s.kills) units.setKills(u, s.kills, false);               // (rank and its stats)
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;
     if (s.deploy !== undefined && u.t.deploy) { u.deploy = s.deploy; u.deployWant = !!s.deployWant; }
     u.holdFire = !!s.holdFire;
@@ -185,8 +187,9 @@ export async function applySave(G, save) {
     byId.set(s.id, u);
     if (s.selected) G.selected.add(u);
   }
+  G.groups?.restore(save.groups, byId);
   units.wrecks.push(...save.wrecks.map(w => ({ ...w })));
-  // Builders' unfinished jobs.
+  // Engineers' unfinished jobs.
   const jobs = save.jobs.map(j => ({ ...j, id: newJobId(), structure: j.structure ? byId.get(j.structure) || null : null }));
   construction.jobs.push(...jobs);
   // A turret that was being taken down (built < 1 but no job building it) is whole again.

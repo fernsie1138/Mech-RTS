@@ -5,7 +5,7 @@ import { TERRAIN_DAMAGE, COMBAT, DECALS } from '../config.js';
 import { BUILDING_DAMAGE, addRubble } from '../world/buildings.js';
 import { FEATURE } from '../terrain/surface.js';
 
-// Is (x, z) in a trench dug by a Builder?
+// Is (x, z) in a trench dug by a Engineer?
 function inTrench(world, x, z) {
   const { hf, surface } = world;
   return (surface.features[hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)))] & FEATURE.TRENCH) !== 0;
@@ -84,7 +84,7 @@ export class Damage {
           let k = 1 - 0.6 * Math.max(0, d) / unitHit.splash;
           if (u.defend) k *= COMBAT.defendSplash;
           if (inTrench(this.world, u.x, u.z)) k *= COMBAT.trenchSplash;
-          this.hitUnit(u, unitHit.dmg * k);
+          this.hitUnit(u, unitHit.dmg * k, unitHit.by);
           unitsHit++;
         }
       }
@@ -111,8 +111,14 @@ export class Damage {
 
   // Damage a unit. At 0 hp it is destroyed: a big explosion and a scorched patch where it fell.
   // Infantry inside a building can't be hurt (the building takes the hits).
-  hitUnit(u, amount) {
+  // by: the unit that did it (if any): who did how much is kept, for the kill (Units.creditKill; rank).
+  hitUnit(u, amount, by = null) {
     if (!u.alive || u.garrison != null) return false;
+    if (!u.isStructure && amount > 0) {
+      const d = Math.min(amount, Math.max(0, u.hp));
+      u.dmgTotal = (u.dmgTotal || 0) + d;
+      if (by && !by.isStructure && by.team !== u.team) { u.dmgBy ??= new Map(); u.dmgBy.set(by, (u.dmgBy.get(by) || 0) + d); }
+    }
     u.hp -= amount;
     u.hitT = 0.15;
     // Hits knock bits off turrets and HQs: rubble heaps gather round their base.
@@ -122,6 +128,7 @@ export class Damage {
     }
     if (u.hp > 0) return false;
     const { surface, effects, units } = this.world;
+    units?.creditKill?.(u);              // (first, so the kill counts by the time the death is reported)
     units?.kill(u);
     if (u.isHQ) {
       // The HQ goes up in a chain of blasts and burns for a long time.

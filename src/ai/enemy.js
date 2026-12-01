@@ -1,6 +1,6 @@
 // Enemy AI (CLAUDE.md §9), ported from the prototype. Pure: no three.js.
-//   Base: keeps a Builder (or two once it is rich), which puts up a Mech Lab, then Barracks, beside the HQ (again if
-//   they are destroyed) and mends the HQ when it is hurt. Only Builders come from the HQ, so without a Mech Lab it
+//   Base: keeps a Engineer (or two once it is rich), which puts up a Mech Lab, then Barracks, beside the HQ (again if
+//   they are destroyed) and mends the HQ when it is hurt. Only Engineers come from the HQ, so without a Mech Lab it
 //   can't make mechs. Then defences: a turret on each of the HQ's yellow pads (no Battle Value), 2-3 turrets in front
 //   of the HQ, and trench sections across the approach, manned by a few units in Defend stance (guards).
 //   Builds a mix of mechs and Infantry (more Assaults and Titans later in the match).
@@ -8,7 +8,7 @@
 //   back to be repaired / resupplied) or 'ambush' (hidden on Hold Fire until an enemy comes close).
 //   Defends: if player units come near its HQ, the pool's idle units and those near the base go for them (guards
 //   hold their trenches and shoot).
-//   Retreats: badly hurt units (AI.retreat of their health, costly ones sooner) go back to the HQ; Builders mend the
+//   Retreats: badly hurt units (AI.retreat of their health, costly ones sooner) go back to the HQ; Engineers mend the
 //   most costly first; Infantry resupply. Healed, they rejoin the pool.
 //   Holds: units of the pool resting on a capture point it owns crouch in Defend stance.
 //   Ambushes: some Infantry hide in buildings (or rubble) near capture points on Hold Fire, and now and then a Light
@@ -20,7 +20,7 @@ import { STRUCTURE_TYPES } from '../units/units.js';
 import { SURFACE, FEATURE } from '../terrain/surface.js';
 
 export class EnemyAI {
-  // construction: the Builders' Construction (without it, it can't put up buildings).
+  // construction: the Engineers' Construction (without it, it can't put up buildings).
   constructor(match, team = 1, { construction = null } = {}) {
     this.match = match;
     this.construction = construction;
@@ -68,7 +68,7 @@ export class EnemyAI {
       else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, m.canMake(this.team, 'scout') ? 'scout' : 'infantry');
     }
 
-    // The attack pool: Builders stay at home, and guards, retreating units and ambushers have their own jobs.
+    // The attack pool: Engineers stay at home, and guards, retreating units and ambushers have their own jobs.
     const mine = all.filter(u => !u.aiRole);
     const d2 = (a, b) => this.d2(a, b);
 
@@ -88,7 +88,7 @@ export class EnemyAI {
       if (m.points.some(p => p.owner === this.team && d2(u, p) < 12)) this.units.defend([u], true);
     }
 
-    // Units waiting for the next wave don't stand about in front of the HQ, where they'd be in the Builders' way:
+    // Units waiting for the next wave don't stand about in front of the HQ, where they'd be in the Engineers' way:
     // they gather a little way out.
     for (const u of mine) {
       if (u.order !== 'idle' || d2(u, me) > HQ_TYPE.radius + 12) continue;
@@ -125,7 +125,7 @@ export class EnemyAI {
         // Healed (or, for Infantry, back to full strength): back to the pool.
         if (frac >= AI.healed) { u.aiRole = null; U.stop([u]); continue; }
         u.retreatT = (u.retreatT || 0) + AI.think;
-        // Nobody to mend it (no Builder) for a long while: back to the fight anyway.
+        // Nobody to mend it (no Engineer) for a long while: back to the fight anyway.
         if (!u.t.infantry && u.retreatT > 45 && !this.units.list.some(b => b.alive && b.team === this.team && b.jobs)) { u.aiRole = null; continue; }
         if (u.order === 'idle' && this.d2(u, home) > 12) {
           if (u.t.infantry) U.resupply([u]); else U.order([u], 'move', home.x + (U.rng() - 0.5) * 8, home.z + (U.rng() - 0.5) * 8);
@@ -143,7 +143,7 @@ export class EnemyAI {
     }
   }
 
-  // ---------- the base: Builders, buildings, defences, repairs ----------
+  // ---------- the base: Engineers, buildings, defences, repairs ----------
   _base() {
     const m = this.match, T = m.teams[this.team], C = this.construction, me = T.hq;
     if (!C) return;
@@ -165,7 +165,7 @@ export class EnemyAI {
       const r = C.order(who.slice(0, 1), [site]);
       if (r.jobs.length) return;
     }
-    // A building left half-built (its Builder was busy or killed): back to work on it.
+    // A building left half-built (its Engineer was busy or killed): back to work on it.
     const left = C.jobs.find(j => !j.done && j.team === this.team && !builders.some(u => u.jobs?.includes(j)));
     if (left && free.length) { C.assign(free, [left]); return; }
     // Mend the HQ when it is hurt, then units that came back to be repaired (the most costly first).
@@ -182,7 +182,7 @@ export class EnemyAI {
     this._defences(free[0]);
   }
 
-  // Defences, one thing at a time with a free Builder: HQ pad turrets, turrets in front of the HQ, trenches.
+  // Defences, one thing at a time with a free Engineer: HQ pad turrets, turrets in front of the HQ, trenches.
   _defences(builder) {
     const m = this.match, T = m.teams[this.team], C = this.construction, me = T.hq;
     if (!this.units.structures.some(h => h.alive && h.team === this.team && h.type === 'mechlab' && h.built >= 1)) return;
@@ -343,7 +343,7 @@ export class EnemyAI {
     for (const d of [19, 22, 25, 16]) for (const a of [1.6, -1.6, 2.3, -2.3, 1.1, -1.1, Math.PI, 0.7, -0.7]) {
       const x = me.x + Math.sin(me.yaw + a) * d, z = me.z + Math.cos(me.yaw + a) * d;
       const p = C.plan(kind, x, z, null, null, 0, this.team)[0];
-      // (Well clear of the yellow turret pads, so the turrets on them can't wall a Builder in.)
+      // (Well clear of the yellow turret pads, so the turrets on them can't wall a Engineer in.)
       if (p?.ok && this._pads().every(q => Math.hypot(q.x - p.x, q.z - p.z) > STRUCTURE_TYPES[kind].radius + 7)) return p;
     }
     return null;

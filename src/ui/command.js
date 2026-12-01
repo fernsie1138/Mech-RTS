@@ -4,10 +4,10 @@
 //   Tap an enemy: the selected mechs attack it. Tap the ground: they go there, by attack-move (default) or move.
 //   Two fingers pan / pinch / rotate the camera (right or middle drag with a mouse).
 // In a fire test mode (MG / Cannon / Shell) a tap fires at the ground or building instead.
-// Builder orders (placing = 'wall' | 'turret' | 'trench'): a turret is placed with a tap. A wall or trench is
+// Engineer orders (placing = 'wall' | 'turret' | 'trench'): a turret is placed with a tap. A wall or trench is
 // planned first (`pending`, shown as a green / red preview): tap for one (across the screen) or drag a line for a
 // row; tap again to move it; turn it with rotatePending(); then confirmPending() orders it (cancelPending drops it).
-// Tapping an unfinished site with Builders selected puts them back to work on it.
+// Tapping an unfinished site with Engineers selected puts them back to work on it.
 import { CAMERA, BUILD, SITE_KINDS } from '../config.js';
 
 
@@ -18,7 +18,7 @@ export class Commander {
     this.tapSlop = 14;           // screen pixels: a tap this close to a mech counts as tapping it (more in Mobile Mode)
     this.placing = null;
     this.line = null;
-    this.onPlaced = null;        // fn(result, kind) after a Builder order (result from construction.order)
+    this.onPlaced = null;        // fn(result, kind) after a Engineer order (result from construction.order)
     this.pending = null;         // a planned wall / trench: { kind, cx, cz, len, rot }
     this.onPending = null;       // fn(pending or null) when it changes (the page shows Turn / Build / Cancel)
     this.team = 0;
@@ -93,7 +93,7 @@ export class Commander {
   tap(cx, cy) {
     if (this.state.weapon !== 'move') return this.fireTap(cx, cy);
     if (this.placing === 'repair' && this.construction) {
-      // Repair: tap one of your mechs, turrets or the HQ; the selected Builders go and mend it.
+      // Repair: tap one of your mechs, turrets or the HQ; the selected Engineers go and mend it.
       const t = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team, true) || this.nearestOnScreen(cx, cy, this.team);
       const kind = this.placing;
       this.setPlacing(null);
@@ -113,7 +113,7 @@ export class Commander {
       return;
     }
     if (this.placing === 'demolish' && this.construction) {
-      // Demolish: tap one of your turrets or walls; the selected Builders take it down.
+      // Demolish: tap one of your turrets or walls; the selected Engineers take it down.
       const t = this.demolishTargetAt(cx, cy), kind = this.placing;
       this.setPlacing(null);
       const ok = !!t && this.construction.demolish(this.builders(), t);
@@ -170,7 +170,7 @@ export class Commander {
     if (enemy) { this.units.attack(sel.filter(u => !u.t.unarmed), enemy); this.effects.orderMarker(enemy.x, enemy.y + enemy.height, enemy.z, 'attack'); return; }
     const g = this.view.pickGround(cx, cy);
     if (!g) return;
-    // An unfinished site: selected Builders go back to work on it; the rest of the selection moves there.
+    // An unfinished site: selected Engineers go back to work on it; the rest of the selection moves there.
     const site = this.construction?.siteAt(g.x, g.z, this.team);
     const builders = site ? this.builders() : [];
     if (builders.length) this.construction.assign(builders, [site]);
@@ -179,7 +179,7 @@ export class Commander {
     this.effects.orderMarker(g.x, g.y, g.z, this.moveKind === 'amove' ? 'amove' : 'move');
   }
 
-  // Your turret or Builder-made wall under the screen point, as a demolish target, or null.
+  // Your turret or Engineer-made wall under the screen point, as a demolish target, or null.
   demolishTargetAt(cx, cy) {
     const ray = this.rts.screenRay(cx, cy), C = this.construction;
     const s = this.mechView.pick(ray, { list: [], structures: this.units.structures }, this.team, true);

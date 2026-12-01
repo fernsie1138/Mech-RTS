@@ -1,28 +1,28 @@
-// Construction by Builders: walls, auto turrets, trenches, Mech Labs and Barracks (see BUILD in config.js).
+// Construction by Engineers: walls, auto turrets, trenches, Mech Labs and Barracks (see BUILD in config.js).
 // Pure: no three.js.
 //
 // A job is one wall (10 units), one turret, or one 10-unit length of trench; a line drawn with a finger is split
-// into several jobs. Jobs are paid for when ordered. Each Builder works through its own list of jobs in order:
-// it walks to the site and works on it; several Builders on the same job share the work. New orders queue up
+// into several jobs. Jobs are paid for when ordered. Each Engineer works through its own list of jobs in order:
+// it walks to the site and works on it; several Engineers on the same job share the work. New orders queue up
 // behind the current ones. A job stays on the map
-// as a site until it is finished, so if its Builders are sent elsewhere (or destroyed), tapping the site with
-// Builders selected sets them back to work on it.
+// as a site until it is finished, so if its Engineers are sent elsewhere (or destroyed), tapping the site with
+// Engineers selected sets them back to work on it.
 //   wall:   appears as a building (world.buildings) when finished; it blocks movement and line of sight.
 //   turret: a structure (units.structures) that rises out of the ground as it is built and starts shooting
 //           when finished. It can be shot at while being built.
-//   trench: dug progressively as the Builder works along it. The spoil is heaped on the side facing the enemy.
+//   trench: dug progressively as the Engineer works along it. The spoil is heaped on the side facing the enemy.
 //   mechlab, barracks: production buildings (structures, like a turret: they rise as they are built and start
 //           making units once finished). Their middle must be within BUILD.nearHQ of their side's HQ, and they
 //           can't stand where the HQ's units come out.
 // Kinds are a table (BUILD), so new things to build (e.g. factories) slot in the same way.
 //
-// Repair: a Builder ordered to repair a friendly mech, turret or HQ walks over and mends it (UNIT_TYPES.builder.repair
-// hp per second; several Builders add up) until it is whole. Builders only repair when ordered to (the player
+// Repair: a Engineer ordered to repair a friendly mech, turret or HQ walks over and mends it (UNIT_TYPES.builder.repair
+// hp per second; several Engineers add up) until it is whole. Engineers only repair when ordered to (the player
 // picks what to mend). Repairs are free.
 // Infantry can't be repaired (they get lost soldiers back by resupplying at the HQ).
 //
-// Demolish: a Builder ordered to take down one of its side's turrets or walls (ones Builders made) walks over and
-// takes it apart (BUILD.demolish x its build time; several Builders share the work). It is gone without rubble or
+// Demolish: a Engineer ordered to take down one of its side's turrets or walls (ones Engineers made) walks over and
+// takes it apart (BUILD.demolish x its build time; several Engineers share the work). It is gone without rubble or
 // a wreck, and BUILD.refund of its cost comes back. An unfinished turret can be taken down too.
 import { BUILD, MAP_SIZE, SITE_KINDS, HQ_TYPE } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
@@ -148,7 +148,7 @@ export class Construction {
     return null;
   }
 
-  // Order Builders to build a planned line. Pays for as many pieces as can be afforded.
+  // Order Engineers to build a planned line. Pays for as many pieces as can be afforded.
   // Returns { jobs, refused: 'poor' | 'bv' | 'site' | null }. pay(team, cost, kind) returns true, false (too poor)
   // or a reason ('bv': over the Battle Value limit).
   order(builders, plan) {
@@ -169,7 +169,7 @@ export class Construction {
     return { jobs, refused };
   }
 
-  // Put Builders to work on these jobs. append: after the work they are already doing (new orders queue up);
+  // Put Engineers to work on these jobs. append: after the work they are already doing (new orders queue up);
   // otherwise these first (a tapped site), then the rest of their list.
   assign(builders, jobs, append = false) {
     for (const u of builders) {
@@ -209,7 +209,7 @@ export class Construction {
       if (!j) { units.stop([u]); continue; }
       const spot = this._spot(j, u);
       const d = Math.hypot(spot.x - u.x, spot.z - u.z);
-      // (By a big building: close enough once beside it, wherever its tanks and crates put the Builder.)
+      // (By a big building: close enough once beside it, wherever its tanks and crates put the Engineer.)
       const near = SITE_KINDS.includes(j.kind) && j.kind !== 'turret' && Math.hypot(j.x - u.x, j.z - u.z) - u.radius < STRUCTURE_TYPES[j.kind].radius + 3.2;
       if (d > BUILD.reach && !near) {
         // Walk there (re-plan now and then in case it was pushed away).
@@ -227,7 +227,7 @@ export class Construction {
     }
   }
 
-  // Order Builders to repair a friendly unit or structure.
+  // Order Engineers to repair a friendly unit or structure.
   repair(builders, target) {
     if (!this.canRepair(target)) return false;
     for (const u of builders) {
@@ -240,7 +240,7 @@ export class Construction {
   canRepair(target) { return !!target && !target.t?.infantry; }
 
   // ---------- demolish ----------
-  // What can be taken down: a turret of this team (finished or not), or a wall its Builders made (a building with
+  // What can be taken down: a turret of this team (finished or not), or a wall its Engineers made (a building with
   // def.team). target: a structure, or { building } (an entry of world.buildings.list).
   canDemolish(target, team) {
     if (!target) return false;
@@ -250,7 +250,7 @@ export class Construction {
   demolish(builders, target) {
     const team = builders.find(u => u.alive && u.jobs)?.team;
     if (team === undefined || !this.canDemolish(target, team)) return false;
-    // One shared record per thing being taken down (several Builders add up).
+    // One shared record per thing being taken down (several Engineers add up).
     const key = target.building || target;
     key.demolishing ||= { progress: 0 };
     for (const u of builders) {
@@ -336,7 +336,7 @@ export class Construction {
     if (Math.random() < dt * 10) this.events.push({ type: 'work', kind: 'repair', x: t.x + (Math.random() - 0.5) * t.radius, y: t.y + t.height * (0.3 + Math.random() * 0.5), z: t.z + (Math.random() - 0.5) * t.radius });
   }
 
-  // Where a Builder stands to work: beside the wall (on its side of it), by the turret, or along the trench
+  // Where a Engineer stands to work: beside the wall (on its side of it), by the turret, or along the trench
   // at the point being dug (on the side away from the spoil bank).
   _spot(j, u) {
     if (SITE_KINDS.includes(j.kind)) {

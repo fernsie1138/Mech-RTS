@@ -23,7 +23,7 @@ export const CLIFF = { slope: 0.85, keep: 0.6, clearWater: 8, clearRoad: 3 };
 
 // Feature bits (from the map's feature layer). Trees, water and buildings are drawn from these in later
 // milestones; until then they tint the ground so imported maps show their layout.
-export const FEATURE = { WATER: 1, FOREST: 2, TREES: 4, BUILDING: 8, TRENCH: 16 };   // TRENCH: dug by Builders in a match (cover)
+export const FEATURE = { WATER: 1, FOREST: 2, TREES: 4, BUILDING: 8, TRENCH: 16 };   // TRENCH: dug by Engineers in a match (cover)
 
 // Linear RGB-ish colours (0..1). Tuned by eye; stylised low-poly palette.
 const COL = {
