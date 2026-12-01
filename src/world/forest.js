@@ -4,6 +4,10 @@
 //   state: STANDING -> FALLEN (knocked flat, lying along `dir`) -> STUMP (stump / ash)
 //   burn:  seconds of burning left (0 = not burning). A full fire can spread to neighbours and ends as a STUMP;
 //          a short fire (short = true, trees caught in a blast) burns a few seconds and leaves the tree charred.
+//   snag:  a STUMP that is a bare, charred trunk still standing (its leaves and branches blown off). About a third of
+//          trees (FOREST.snagChance; always the same ones) end like this when a blast would flatten or shatter them,
+//          so shelled forest leaves dead trunks behind. Like any stump it is no obstacle and gives no cover; a close
+//          hit later breaks it down to a stump.
 import { FEATURE } from '../terrain/surface.js';
 
 export const TREE = { STANDING: 0, FALLEN: 1, STUMP: 2 };
@@ -17,6 +21,7 @@ export const FOREST = {
   spreadRadius: 3.2,          // fire reaches trees this close
   spreadChance: 0.06,         // per neighbour per second (one tree alight burns ~10% of a forest, sometimes half)
   cell: 8,                    // spatial grid cell size
+  snagChance: 1 / 3,          // share of trees left as a bare trunk by a blast (instead of knocked flat or shattered)
 };
 
 function hash(i, j, seed) {
@@ -30,6 +35,9 @@ export function makeRng(seed = 1) {
   let s = (seed >>> 0) || 1;
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }
+
+// Is this one of the trees a blast leaves as a bare trunk? (Fixed per tree, from where it stands.)
+export function isSnag(t) { return hash(Math.round(t.x * 10), Math.round(t.z * 10), 77) < FOREST.snagChance; }
 
 export function newTree(x, z, s = 1, t = 0) {
   return { x, z, s, t, state: TREE.STANDING, dir: 0, burn: 0, charred: false };
@@ -135,8 +143,14 @@ export class Forest {
     let hit = 0;
     for (const i of this.near(x, z, Math.max(fallR * 1.4, 0.01))) {
       const t = this.trees[i], d = Math.hypot(t.x - x, t.z - z);
-      if (t.state === TREE.STUMP) continue;
-      if (d < stumpR) { t.state = TREE.STUMP; t.burn = 0; this.burning.delete(i); hit++; }
+      if (t.state === TREE.STUMP) {
+        // A bare trunk breaks down to a stump only when hit close.
+        if (t.snag && d < stumpR * 0.6) { t.snag = false; hit++; this.changed.add(i); }
+        continue;
+      }
+      const snag = t.state === TREE.STANDING && isSnag(t);
+      if ((d < stumpR || d < fallR) && snag) { t.state = TREE.STUMP; t.snag = true; t.charred = true; t.burn = 0; this.burning.delete(i); hit++; }
+      else if (d < stumpR) { t.state = TREE.STUMP; t.burn = 0; this.burning.delete(i); hit++; }
       else if (d < fallR && t.state === TREE.STANDING) { t.state = TREE.FALLEN; t.dir = Math.atan2(t.z - z, t.x - x); hit++; }
       if (t.state !== TREE.STUMP && this.rng() < ignite) this.ignite(i);
       else if (t.state !== TREE.STUMP && t.burn <= 0 && fallR > 0) this.scorch(i);    // caught in the blast: burns briefly

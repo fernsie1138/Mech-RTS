@@ -46,7 +46,7 @@ export async function captureSave(G) {
     mapId: G.mapId, mapName: map.name, sandbox: G.sandbox, fog: G.fog.on, time: r3(state.time),
     pristine: pristineMap,
     ground: { height, base, features, damage, scorch, char, cliff },
-    trees: view.forest.trees.map(t => [r2(t.x), r2(t.z), r2(t.s), t.t, t.state, r3(t.dir || 0), r2(t.burn || 0), t.charred ? 1 : 0, t.short ? 1 : 0]),
+    trees: view.forest.trees.map(t => [r2(t.x), r2(t.z), r2(t.s), t.t, t.state, r3(t.dir || 0), r2(t.burn || 0), t.charred ? 1 : 0, t.short ? 1 : 0, t.snag ? 1 : 0]),
     buildings: {
       defs: B.list.map(b => ({ ...b.def, y: r3(b.y) })),
       // Pieces that aren't as built: [index, hp, alive, marks, broken hole]
@@ -118,7 +118,7 @@ export async function applySave(G, save) {
   view.terrain.rebuildAll();
   view.rebuildWater();
   // Trees as they were (standing, fallen, burning, gone).
-  view.forest.setTrees(save.trees.map(([x, z, s, t, st, dir, burn, charred, short]) => ({ x, z, s, t, state: st, dir, burn, charred: !!charred, short: !!short })));
+  view.forest.setTrees(save.trees.map(([x, z, s, t, st, dir, burn, charred, short, snag]) => ({ x, z, s, t, state: st, dir, burn, charred: !!charred, short: !!short, snag: !!snag })));
   view.trees.setForest(view.forest);
   // Buildings, piece by piece, and the rubble round them.
   const B = new Buildings(save.buildings.defs, hf);

@@ -50,7 +50,7 @@ src/
   version.js          version label (bump every change)
   terrain/
     heightfield.js    height grid data, sampling, deformation
-    chunks.js         chunked terrain meshes, rebuild of dirty chunks
+    chunks.js         chunked terrain meshes, rebuild of dirty chunks; grass photo tiles in the shader (assets/grass.jpg, tools/make-grass.mjs)
     surface.js        surface paint layers (grass/dirt/scorch/road)
     water.js          rivers, water level, flooding
     watermesh.js      chunked water surface
@@ -133,6 +133,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - A cumulative **damage map** is stored, so the landscape visibly degrades over the battle and never fully heals.
 - Embers from blasts (`Damage._embers`) land round them and leave grey ash (`surface.char`).
 - Road edges blend into the land (`Surface.roadWeight`): a ragged fade with a dusty verge.
+- **Grass** is drawn from David's photo tiles (`assets/grass.jpg`, 10 tiles): a random tile per `GRASS.cell` (10) unit cell, four half-cell-offset grids blended so tiles fade into each other. `Surface.colorAt` gives each vertex how much plain grass shows (`out[3]`, the `aGrass` attribute); roads, biomes, wear, scorch, cliffs etc. reduce it. Decals draw over it.
 - **Biomes** painted over the grass in the editor: desert, rocky, industrial (`SURFACE.DESERT/ROCKY/INDUSTRIAL`, edges blended by `Surface.biomeWeights`). For now they only change the look.
 
 ### 5.5 Cliffs
@@ -151,7 +152,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 
 ### 6.1 Trees and forests
 - Drawn with **InstancedMesh** to allow thousands of trees.
-- Damage states: standing → knocked flat → burning → stump/ash.
+- Damage states: standing → knocked flat → burning → stump/ash. About a third of trees (`FOREST.snagChance`, fixed per tree: `isSnag`) are left by blasts as a **snag**: a bare charred trunk still standing (a STUMP with `snag`, no obstacle or cover; a close hit breaks it down).
 - Large mechs (Titans) flatten trees by walking through them.
 - Forests give **cover** (concealment and/or reduced accuracy against units inside).
 

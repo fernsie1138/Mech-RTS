@@ -1,5 +1,15 @@
 # Changelog
 
+## v42 — Photo grass, bare trunks after shelling
+- **Grass** is drawn from your ten grass photos (`assets/grass.jpg`, cut from your sheet by `tools/make-grass.mjs`).
+  - Each 10-unit patch of ground gets a random photo. Patches blend softly into each other at their edges, so there are no seams or repeating grid.
+  - The photos show only on plain grass. Roads, biomes, forest floor, cliffs, worn, cratered, scorched and ashy ground keep their own look, and crater pictures lie on top.
+  - The ground beyond the map edge has the same grass.
+- **Bare trunks:** when shelling would flatten or shatter a tree, about a third of trees are left standing as a bare, charred trunk with broken branch stubs. It's always the same trees.
+  - Like a stump, a bare trunk doesn't block movement or give cover.
+  - A close hit later breaks it down to a stump.
+  - Saved with the game.
+
 ## v41 — The HQ painted as a military command post
 - The HQ model is painted to look like a sci-fi military base (`world/hqview.js`):
   - **Main building:** olive armour plates with seams and rivets; a ribbed blast door with a hazard-striped frame and a lamp above, in the front recess; a row of slit windows on the upper storey, some lit; a team-coloured band with white chevrons below the roof; grime and streaks; "HQ" stencilled on the roof, with roof units.

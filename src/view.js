@@ -1,7 +1,7 @@
 // Shared 3D view used by the game and the editor: renderer, scene, lights, camera, terrain and markers.
 import * as THREE from 'three';
 import { TERRAIN, RENDER, CAMERA } from './config.js';
-import { TerrainMesh } from './terrain/chunks.js';
+import { TerrainMesh, patchGrass, allowGrass } from './terrain/chunks.js';
 import { RTSCamera } from './ui/camera.js';
 import { MarkerView } from './world/markers.js';
 import { Water } from './terrain/water.js';
@@ -14,6 +14,7 @@ import { BuildingView } from './world/buildingview.js';
 export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebuildsPerFrame, liveCliffs = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, RENDER.maxPixelRatio));
+  allowGrass(renderer);                    // (grass photos: off on a software renderer)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -55,6 +56,7 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
   // Ground beyond the map edge: a frame around the map, so it never shows through the terrain.
   function makeOutside(size) {
     const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: 0x5f7f38 });
+    patchGrass(mat, true);                    // the same grass photo tiles as the map's own grass
     const far = 1500, half = size / 2;
     for (const [x, z, w, d] of [[0, -(half + far) / 2, 2 * far, far - half], [0, (half + far) / 2, 2 * far, far - half],
                                 [-(half + far) / 2, 0, far - half, 2 * half], [(half + far) / 2, 0, far - half, 2 * half]]) {
