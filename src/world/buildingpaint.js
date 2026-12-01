@@ -98,7 +98,7 @@ const PAINT = {
       // Roofs: plates, and the building's name stencilled on the main roof.
       col *= 0.92 - 0.3 * bpGrid(vP.xz, vec2(1.8, 1.8), 0.025);
       vec2 m = vec2(0.5 - (vP.x - uN.x) / uN.z, 0.5 - (vP.z - uN.y) / uN.w);
-      if (n.y > 0.6 && y > uL.y && m.x > 0.0 && m.x < 1.0 && m.y > 0.0 && m.y < 1.0) col = mix(col, mix(vec3(0.92), team, 0.25), texture2D(uLabel, m).a * 0.9);
+      if (uHasLabel > 0.5 && n.y > 0.6 && y > uL.y && m.x > 0.0 && m.x < 1.0 && m.y > 0.0 && m.y < 1.0) col = mix(col, mix(vec3(0.92), team, 0.25), texture2D(uLabel, m).a * 0.9);
     }
   `,
   tank: `
@@ -140,7 +140,7 @@ export function buildingMaterial(kind, L) {
     uB: { value: new THREE.Vector4(L.band[0], L.band[1], 0, L.tankBand ?? 1.4) }, // team band; tank band height (w)
     uD: { value: new THREE.Vector3(...L.door) },                              // door: middle x, half width, top
     uN: { value: new THREE.Vector4(...L.name) },                              // name: middle x, z, width, depth
-    uLabel: { value: labelTexture(L.label) },
+    uLabel: { value: L.label ? labelTexture(L.label) : null }, uHasLabel: { value: L.label ? 1 : 0 },    // (no name: label null)
   };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
@@ -149,7 +149,7 @@ export function buildingMaterial(kind, L) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vState = aState;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uTeam0; uniform vec3 uTeam1; uniform vec2 uL; uniform vec2 uW; uniform vec4 uB; uniform vec3 uD; uniform vec4 uN; uniform sampler2D uLabel;
+        uniform vec3 uTeam0; uniform vec3 uTeam1; uniform vec2 uL; uniform vec2 uW; uniform vec4 uB; uniform vec3 uD; uniform vec4 uN; uniform sampler2D uLabel; uniform float uHasLabel;
         varying vec3 vP; varying vec3 vN; varying vec3 vState;
         ${LIB}`)
       .replace('#include <color_fragment>', `#include <color_fragment>

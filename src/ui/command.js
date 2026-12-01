@@ -98,6 +98,7 @@ export class Commander {
       const kind = this.placing;
       this.setPlacing(null);
       const ok = !!t && this.construction.repair(this.builders(), t);
+      if (ok) this.effects.orderMarker(t.x, t.y + (t.height || 2) * 0.5, t.z, 'repair');
       this.onPlaced?.({ jobs: [], refused: ok ? null : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
       return;
     }

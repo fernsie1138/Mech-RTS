@@ -131,10 +131,10 @@ const mechView = new MechView(scene, heightAt);
 mechView.loadModels().catch(e => console.warn('A unit model did not load:', e.message));
 // Builders' construction: walls, turrets, trenches. Paid from the match's credits (free in the sandbox).
 const construction = new Construction(world, {
-  pay: (team, cost, kind) => {
+  pay: (team, cost, kind, plan) => {
     if (!match) return true;
     const T = match.teams[team];
-    if (kind === 'turret' && match.bvLeft(team) < TURRET_TYPE.bv) return 'bv';
+    if (kind === 'turret' && !plan?.pad && match.bvLeft(team) < TURRET_TYPE.bv) return 'bv';     // (on an HQ pad: no BV)
     if (T.credits < cost) return false;
     T.credits -= cost;
     return true;
@@ -187,7 +187,7 @@ function clearUnits() {
 function newMatch() {
   match = new Match(units, map.markers, { size: MAP_SIZE });
   // Turrets ordered but not started yet count against the Battle Value limit too.
-  match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
+  match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
   ai = new EnemyAI(match, 1, { construction });
   return match;
 }
@@ -273,7 +273,7 @@ function simStep(dt) {
   for (const c of world.smoke.list) if (world.smoke.blocking(c) && Math.random() < dt * 8) effects.smokeScreen(c.x, c.y, c.z, world.smoke.radius(c));
   if (fog.on) vision.update(dt);
   for (const e of construction.events) {
-    if (e.type === 'work') { if (e.kind === 'trench') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + 0.8, e.z, 2); }
+    if (e.type === 'work') { if (e.kind === 'trench') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + (e.kind === 'repair' ? 0 : 0.8), e.z, e.kind === 'repair' ? 6 : 2); }
     else if (e.type === 'built' && e.job.team === 0) hud.banner(`${BUILD[e.job.kind].name} finished`, '#e8b02a', 1.5);
     else if (e.type === 'demolished' && e.team === 0) hud.banner(`${BUILD[e.kind].name} taken down: ⚡${Math.round(BUILD[e.kind].cost * BUILD.refund)} back`, '#e8b02a', 1.8);
   }
@@ -303,6 +303,12 @@ function simStep(dt) {
     for (const e of ai.events) if (e.target === 'hq') hud.banner('Enemy attack heading for your HQ!', '#ff8a70');
     ai.events.length = 0;
     if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; hud.end(match.over.winner === 0, match); }
+  }
+  // While your Builders are mending something, a cyan marker pulses on it.
+  if ((game.repairPulse = (game.repairPulse || 0) - dt) <= 0) {
+    game.repairPulse = 1.5;
+    const mending = new Set(units.list.filter(u => u.alive && u.team === 0 && u.order === 'repair' && u.repairTarget?.alive).map(u => u.repairTarget));
+    for (const t of mending) effects.orderMarker(t.x, t.y + (t.height || 2) * 0.5, t.z, 'repair');
   }
   effects.update(dt);
 }
@@ -362,7 +368,7 @@ function setPlacing(kind) {
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
   buildHint.style.display = kind ? 'block' : 'none';
-  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes'
+  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad by your HQ it costs no BV)'
     : kind === 'mechlab' || kind === 'barracks' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }

@@ -133,11 +133,6 @@ const PAINT = {
       col *= 0.9 + 0.2 * hqNoise(vP.xz * 0.35) - 0.35 * hqGrid(vP.xz, vec2(3.0, 3.0), 0.02);
       col *= 1.0 - 0.35 * smoothstep(0.7, 0.95, hqNoise(vP.xz * 0.5 + 7.0));
       // The landing circle in the low part, and a yellow line out to it.
-      vec2 m = (vP.xz - vec2(2.6, 14.2)) / 13.5 + 0.5;
-      if (vP.y < 0.7 && m.x > 0.0 && m.x < 1.0 && m.y > 0.0 && m.y < 1.0) {
-        float a = texture2D(uMarks, vec2(0.5 + m.x * 0.5, m.y)).a;
-        col = mix(col, vec3(0.9, 0.86, 0.75), a * 0.85);
-      }
       if (vP.y < 0.7 && abs(vP.x - 2.6) < 0.18 && vP.z < 7.5 && vP.z > 3.6) col = mix(col, vec3(0.85, 0.66, 0.12), step(0.4, fract(vP.z * 0.8)));
       // The raised apron round the building: a hazard border where it drops to the low part.
       if (vP.y > 1.2 && vP.z > 6.6) col = hqHazard(vec2(vP.x, vP.z));

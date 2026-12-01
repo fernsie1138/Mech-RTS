@@ -1,5 +1,16 @@
 # Changelog
 
+## v44 — Fixes and HQ turret pads
+- **Black squares in the grass:**
+  - Fixed: at some points the grass shader skipped every photo tile, then divided by zero. Those spots showed as black squares on the iPad.
+  - The two spare cells of the grass atlas now hold copies of real tiles instead of black.
+- Removed the big landing "H" from the HQ's pad, the star from the Barracks roof and "MECH LAB" from the Mech Lab's roof.
+- **Repair indicator:** ordering a Builder to repair puts a cyan marker on the target, and a cyan marker pulses on it while Builders are mending it.
+- **More sparks while repairing:** twice as many bursts, three times as many sparks each.
+- **Turrets on the HQ's yellow pads:** the two yellow octagons on the HQ's pad take a turret each.
+  - Tap near one with the Turret tool and it snaps onto it.
+  - It costs power, but no Battle Value.
+
 ## v43 — Scrolling menus, Select tool, painted Mech Lab and Barracks
 - **Menus scroll with a finger** when they don't fit the screen: the editor's tool list, the title / pause / end screens, the build buttons, the Builder panel, the map list and the instructions. A drag that starts on a button scrolls too. (Before, the page's touch blocking stopped them from scrolling on phones.)
 - **Select tool** (was "Arrow") in the editor now also picks up the **HQs and capture points**:
