@@ -49,9 +49,9 @@ check(await g(() => window.__game.groups.slots[1].length === 2 && document.query
 
 // Rank chevrons and the selection info.
 const r = await g(() => { const G = window.__game, u = G.groups.slots[0][0]; G.units.setKills(u, 12); G.commander.setSelection([u]); G.step(0.1); G.render();
-  return { rank: u.rank, r2: G.mechView.icons.R2.count, r1: G.mechView.icons.R1.count, info: document.getElementById('selinfo').textContent }; });
+  return { rank: u.rank, r2: G.mechView.icons.R2.count, r1: G.mechView.icons.R1.count, info: document.getElementById('selinfo') }; });
 check(r.rank === 2 && r.r2 === 1 && r.r1 === 0, 'a rank 2 unit shows two chevrons over its health bar');
-check(/Corporal, 12 kills/.test(r.info), `selecting it shows its rank and kills ("${r.info.replace(/\n/g, ' / ')}")`);
+check(r.info === null, 'and there is no selection panel (removed in v55: the chevrons show the rank)');
 await page.screenshot({ path: join(out, 'groups.png') });
 
 // Saved and loaded: groups, kills and rank.

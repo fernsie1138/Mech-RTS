@@ -294,13 +294,13 @@ function simStep(dt) {
       effects.sparksAt(e.x, e.y, e.z, e.kind === 'rifle' ? 1 : e.kind === 'mg' ? 3 : 8);
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
-    else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); if (selected.size === 1) updateSelInfo(); groups?.update(); }   // (its kill count; group sizes)
+    else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); groups?.update(); }   // (its kill count; group sizes)
     else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else effects.burn(e.x, e.y + 0.2, e.z, 0.6, 2.5); }
     else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
-    else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); updateSelInfo(); }
+    else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); }
     else if (e.type === 'ambushSprung' && e.unit.team === 0) hud.banner('Ambush sprung: your Infantry open fire', '#ffd25a', 1.6);
     else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
   }
@@ -366,7 +366,7 @@ function resetTerrain() {
 const commander = new Commander({ units, mechView, view, rts, effects, damage, selected, state, boxEl: document.getElementById('boxsel'), construction });
 commander.canSee = u => seesEnemy(u) || (u.isStructure && u.known);
 document.getElementById('btnFog').classList.toggle('on', fog.on);
-commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); updateSelInfo(); groups.update(); };
+commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); groups.update(); };
 // Groups: slots down the right side (ui/groups.js).
 groups = new Groups(document.getElementById('groups'), {
   selected, select: list => commander.setSelection(list),
@@ -548,20 +548,10 @@ document.getElementById('btnDev').addEventListener('pointerup', () => {
 });
 document.getElementById('btnBarrage').addEventListener('pointerup', () => barrage(rts.target.x, rts.target.z, { seed: (state.steps % 9973) + 1 }));
 document.getElementById('btnReset').addEventListener('pointerup', resetTerrain);
-const selInfo = document.getElementById('selinfo');
 // Muzzle flash size per projectile kind.
 const MUZZLE_FLASH = { rifle: 0.55, mg: 0.4, autocannon: 0.6, cannon: 0.8, missile: 0.5, laser: 0.35, rail: 0.9, flame: 0.6, atm: 0.6, mortar: 0.5 };
 // Rank names (one, two, three chevrons).
 const RANK_NAMES = ['', 'Private First Class', 'Corporal', 'Sergeant'];
-function updateSelInfo() {
-  const n = {}; for (const u of selected) n[u.t.name] = (n[u.t.name] || 0) + 1;
-  let txt = Object.entries(n).map(([k, v]) => `${v} ${k}${v > 1 ? 's' : ''}`).join(', ');
-  // One unit: its rank and kills.
-  const one = selected.size === 1 ? [...selected][0] : null;
-  if (one && !one.isStructure && !one.t.unarmed) txt += `\n${one.rank ? RANK_NAMES[one.rank] + ', ' : ''}${one.kills || 0} kill${one.kills === 1 ? '' : 's'}`;
-  selInfo.textContent = txt; selInfo.style.display = txt ? 'block' : 'none';
-}
-updateSelInfo();
 // Your unit variants (the Mech Lab and Barracks menus: ui/workshop.js), kept on this device for every game.
 const VARIANTS_KEY = 'mechrts.variants';
 const storeVariants = () => { try { localStorage.setItem(VARIANTS_KEY, JSON.stringify(saveVariants(0))); } catch { /* not kept */ } };
@@ -737,7 +727,6 @@ for (const [id, msg] of [['fileLoadStart', document.getElementById('startMsg')]]
 let paused = false;          // tests can pause the real-time loop and drive simStep() via __game.step()
 let accum = 0;
 let lastT = performance.now();
-let lastSel = -1;
 let groupsPlaceT = 0;
 
 function frame(now) {
@@ -758,7 +747,6 @@ function frame(now) {
   decals.flush();
   mechView.update(units, selected, camera);
   updateMatchView(dt);
-  if (selected.size !== lastSel) { lastSel = selected.size; updateSelInfo(); }
   updateBuildPanel();
   updateDefendBtn();
   updateDeployBtn();
