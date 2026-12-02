@@ -1,6 +1,6 @@
 // Milestone 4 browser test: water, flooding, trees in the game; river / road / forest / tree / erase in the editor.
 // Run: node tests/world.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, tapTool } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -88,7 +88,7 @@ const state = () => page.evaluate(() => { const e = window.__editor; return { h:
 const sameArr = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 // River
-await page.tap('[data-tool="river"]');
+await tapTool(page, 'river');
 const s0 = await state();
 await drag(line(450, 250, 900, 600));
 const river = await page.evaluate(() => { const e = window.__editor, p = e.view.pickGround(675, 425); return { depth: e.view.water.depthAt(p.x, p.z), tris: e.view.waterMesh.triangleCount() }; });
@@ -101,24 +101,24 @@ await page.tap('#btnRedo');
 check((await state()).wet === s1.wet, 'Redo puts it back');
 
 // Road across the river
-await page.tap('[data-tool="road"]');
+await tapTool(page, 'road');
 await drag(line(400, 600, 950, 300));
 const road = await page.evaluate(() => { const e = window.__editor, p = e.view.pickGround(500, 545); const k = e.map.hf.index(Math.round(e.map.hf.gx(p.x)), Math.round(e.map.hf.gz(p.z))); return e.map.surface.base[k]; });
 check(road === 3, 'Road tool paints road under the finger');
 
 // Forest spray, single tree, erase
-await page.tap('[data-tool="forest"]');
+await tapTool(page, 'forest');
 const t0 = (await state()).trees;
 await drag([...line(300, 300, 360, 300, 6), ...line(360, 300, 300, 330, 6)]);
 const t1 = (await state()).trees;
 check(t1 > t0 + 5, `Forest tool sprays trees (${t0} -> ${t1})`);
-await page.tap('[data-tool="tree"]');
+await tapTool(page, 'tree');
 await page.waitForTimeout(400);
 await touch('touchStart', [[1000, 250]]); await touch('touchEnd', []);
 const t2 = (await state()).trees;
 check(t2 === t1 + 1, `Tree tool: a tap plants one tree (${t1} -> ${t2})`);
 await page.screenshot({ path: join(out, 'world-editor.png') });
-await page.tap('[data-tool="erase"]');
+await tapTool(page, 'erase');
 await drag(line(290, 310, 370, 310, 6));
 const t3 = (await state()).trees;
 check(t3 < t2, `Erase removes trees (${t2} -> ${t3})`);

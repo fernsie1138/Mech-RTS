@@ -78,7 +78,7 @@ const HEIGHT_TOOLS = new Set(['raise', 'lower', 'flatten', 'smooth']);
 const BIOME_TOOLS = { desert: SURFACE.DESERT, rocky: SURFACE.ROCKY, industrial: SURFACE.INDUSTRIAL, grass: SURFACE.GRASS };
 const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase', ...Object.keys(BIOME_TOOLS)]);
 const BRUSH_TOOLS = new Set([...HEIGHT_TOOLS, ...FEATURE_TOOLS]);
-const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'factory', 'bunker', 'wall', 'bridge',
+const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker', 'wall', 'bridge',
   'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']);
 const NO_SIZE = new Set(['tree', ...BUILD_TOOLS]);
 const HINTS = {
@@ -103,7 +103,7 @@ const HINTS = {
   bunker: 'Tap to place a bunker · tap a building to select it',
   wall: 'Tap to place a wall section · tap a building to select it',
   bridge: 'Tap on a river to bridge it (fits itself) · tap a building to select it',
-  ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']
+  ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']
     .map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
   arrow: 'Tap a building, bridge, wall, tree, HQ or capture point to select it, then drag it to move it or Delete it',
@@ -121,8 +121,31 @@ function selectTool(t) {
   if (selMarker) selectMarker(null);
   updatePanel();
   if (!BRUSH_TOOLS.has(t)) cursor.visible = false;
+  // The category holding the tool is lit; picking a tool closes its submenu.
+  const cat = toolCat(t);
+  document.querySelectorAll('#tools .cat').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
+  openCat(null);
 }
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('pointerup', () => selectTool(b.dataset.tool)));
+
+// Tool menu categories: a category button opens its submenu (#sub) next to the menu, level with the button.
+function toolCat(t) { return document.querySelector(`#sub [data-tool="${t}"]`)?.closest('.grp').dataset.cat ?? null; }
+function openCat(cat) {
+  const sub = $('sub');
+  document.querySelectorAll('#tools .cat').forEach(b => b.classList.toggle('open', b.dataset.cat === cat));
+  sub.querySelectorAll('.grp').forEach(g => g.classList.toggle('open', g.dataset.cat === cat));
+  sub.classList.toggle('open', !!cat);
+  if (!cat) return;
+  const menu = $('tools').getBoundingClientRect(), btn = document.querySelector(`#tools .cat[data-cat="${cat}"]`).getBoundingClientRect();
+  sub.style.left = `${Math.round(menu.right + 6)}px`;
+  sub.style.top = '0px';
+  const h = sub.offsetHeight, top = Math.max(menu.top, Math.min(btn.top - 6, innerHeight - 8 - h));
+  sub.style.top = `${Math.round(Math.max(4, top))}px`;
+}
+document.querySelectorAll('#tools .cat').forEach(b => b.addEventListener('pointerup', () =>
+  openCat(b.classList.contains('open') ? null : b.dataset.cat)));
+addEventListener('resize', () => { const o = document.querySelector('#tools .cat.open'); if (o) openCat(o.dataset.cat); });
+renderer.domElement.addEventListener('pointerdown', () => openCat(null));      // (touching the map closes a submenu)
 
 for (const [id, key, fmt] of [['size', 'size', v => v], ['strength', 'strength', v => Math.round(v * 100) + '%']]) {
   const input = $(id), out = $(id + 'Val');
@@ -824,7 +847,7 @@ window.__editor = {
   mobile,
   version: VERSION, config, THREE, view, history, state,
   get map() { return map; },
-  selectTool, undo, redo, replaceMap, autosave, buildingTap, rotateSelected, get selected() { return selected; }, select, selectMarker, get selMarker() { return selMarker; },
+  selectTool, openCat, toolCat, undo, redo, replaceMap, autosave, buildingTap, rotateSelected, get selected() { return selected; }, select, selectMarker, get selMarker() { return selMarker; },
   get selectedTree() { return selTree; }, selectTree, arrowTap, arrowPress, deleteTree,
   paintStep, endStroke,
   ready: true,

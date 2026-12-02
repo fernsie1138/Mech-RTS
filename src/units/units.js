@@ -250,20 +250,47 @@ export class Units {
     return true;
   }
   // A point on building b's outline in the direction of (tx, tz) from its middle, `pad` outside it, at window height.
-  port(b, tx, tz, pad = 0.6) {
+  // floor: which storey of a multi-storey house (its windows are that much higher).
+  port(b, tx, tz, pad = 0.6, floor = 0) {
     const c = Math.cos(b.def.rot || 0), s = Math.sin(b.def.rot || 0), dx = tx - b.def.x, dz = tz - b.def.z;
     let lx = dx * c - dz * s, lz = dx * s + dz * c;
     const l = Math.hypot(lx, lz) || 1;
     lx /= l; lz /= l;
     const k = Math.min(Math.abs(lx) > 1e-6 ? b.footprint.hw / Math.abs(lx) : Infinity, Math.abs(lz) > 1e-6 ? b.footprint.hd / Math.abs(lz) : Infinity) + pad;
     lx *= k; lz *= k;
-    return { x: b.def.x + lx * c + lz * s, z: b.def.z - lx * s + lz * c, y: b.y + INFANTRY.windowHeight };
+    return { x: b.def.x + lx * c + lz * s, z: b.def.z - lx * s + lz * c, y: this.windowY(b, floor) };
   }
   _inside(u) { return u.garrison != null ? this.world.buildings?.list[u.garrison] : null; }
+  // Window height on storey `floor` of building b (one storey: the ground floor's).
+  windowY(b, floor = 0) { const s = b.storeys?.[Math.min(floor, b.storeys.length - 1)]; return b.y + (s ? s.y0 - 0.3 : 0) + INFANTRY.windowHeight; }
+  // How far a unit sees: its sight, +INFANTRY.storeySight for each storey up a house it is in.
+  sightOf(u) { return (u.t.sight || COMBAT.sightRange) * (u.garrison != null ? 1 + INFANTRY.storeySight * (u.floor || 0) : 1); }
+  // How many storeys of a house still stand (up to the first with no walls left; works on a loaded game too).
+  storeysOf(b) {
+    if (!b?.storeys) return 1;
+    const P = this.world.buildings.pieces;
+    for (let k = 0; k < b.storeys.length; k++) {
+      let any = false;
+      for (let i = b.first; i < b.first + b.count && !any; i++) if (P[i].storey === k && P[i].structural && P[i].alive) any = true;
+      if (!any) return k;
+    }
+    return b.storeys.length;
+  }
+  // Squads in a multi-storey house go up (+1) or down (-1) a storey (not above one that has collapsed).
+  climb(units, d) {
+    let moved = 0;
+    for (const u of units) {
+      const b = this._inside(u);
+      if (!u.alive || !b?.storeys) continue;
+      const f = Math.max(0, Math.min(this.storeysOf(b) - 1, (u.floor || 0) + d));
+      if (f !== (u.floor || 0)) { u.floor = f; moved++; }
+    }
+    return moved;
+  }
   _garrison(u, bi) {
     const b = this.world.buildings.list[bi];
     this.movers.remove(u.mover);
-    u.mover = null; u.garrison = bi; u.enterB = null;
+    u.mover = null; u.garrison = bi; u.enterB = null; u.floor = 0;
     u.order = 'idle'; u.goal = null; u.hold = true; u.defend = false; u.amp = 0;
     u.x = b.def.x; u.z = b.def.z; u.y = b.y + 0.3;
     u.guard = { x: u.x, z: u.z };
@@ -272,7 +299,7 @@ export class Units {
   // Out of the building, on the side facing (tx, tz).
   _exit(u, tx = u.x, tz = u.z + 1) {
     const b = this._inside(u);
-    u.garrison = null;
+    u.garrison = null; u.floor = 0;
     const p0 = b ? this.port(b, tx, tz, 1.8) : { x: u.x, z: u.z };
     const p = this.world.nav.nearestPassable(u.t.cls, p0.x, p0.z, 20) || p0;
     const m = u.mover = this.movers.add(p.x, p.z, u.t.cls);
@@ -313,12 +340,14 @@ export class Units {
   // A squad inside a building: it stays put, looks out and fires from the windows. Returns false if it came out.
   _garrisonStep(u, dt) {
     const b = this._inside(u);
+    // A multi-storey house collapsing at or below its storey: the squad goes down with it.
+    if (b && b.collapsedAt !== null && (u.floor || 0) >= b.collapsedAt) { u.garrison = null; this.events.push({ type: 'crushed', unit: u, x: u.x, y: u.y, z: u.z }); this.kill(u); return true; }
     if (!b || b.state === 'rubble') {
       this._exit(u, u.x, u.z + 1);
       this.events.push({ type: 'exposed', unit: u });
       return false;
     }
-    u.x = b.def.x; u.z = b.def.z; u.y = b.y + 0.3;
+    u.x = b.def.x; u.z = b.def.z; u.y = b.y + (b.storeys?.[u.floor || 0]?.y0 ?? 0.3);      // (on its storey's floor)
     if (u.attackTarget && !u.attackTarget.alive) { u.attackTarget = null; u.order = 'idle'; }
     if ((u.retargetT -= dt) <= 0) { u.retargetT = COMBAT.retarget; this._findTargets(u); u.coverLevel = 2; u.highLevel = 0; }
     if (u.target && !this.canShootQuick(u, u.target)) u.target = null;
@@ -355,8 +384,8 @@ export class Units {
   // Line of sight between two units. A squad inside a building looks (and is seen) through its windows: from a
   // point just outside its wall on that side.
   canSeeDirect(u, e) {
-    const a = u.garrison != null ? this.port(this._inside(u), e.x, e.z) : { x: u.x, y: this.eye(u), z: u.z };
-    const b = e.garrison != null ? this.port(this._inside(e), u.x, u.z) : { x: e.x, y: this.centre(e), z: e.z };
+    const a = u.garrison != null ? this.port(this._inside(u), e.x, e.z, 0.6, u.floor || 0) : { x: u.x, y: this.eye(u), z: u.z };
+    const b = e.garrison != null ? this.port(this._inside(e), u.x, u.z, 0.6, e.floor || 0) : { x: e.x, y: this.centre(e), z: e.z };
     return lineOfSight(this.world, a.x, a.y, a.z, b.x, b.y, b.z).clear;
   }
   // Can u shoot e now? Direct fire needs its own line of sight; indirect needs anyone on its side to see e.
@@ -387,7 +416,7 @@ export class Units {
     for (let li = 0; li < 2; li++) for (const e of li ? this.structures : this.list) {
       if (!e.alive || e.team === u.team) continue;
       const d = Math.hypot(e.x - u.x, e.z - u.z) - e.radius;
-      const sight = u.t.sight || COMBAT.sightRange;
+      const sight = this.sightOf(u);
       if (d > Math.max(far, sight)) continue;
       // Spotted only within sight x the target's detection factor (stealthy units must be closer to be seen).
       // (Infantry in Ambush: only within COMBAT.ambushSpot, whatever their detection.)
@@ -548,7 +577,7 @@ export class Units {
 
   muzzle(u, target = null) {
     if (u.t.infantry) {
-      if (u.garrison != null) return this.port(this._inside(u), target ? target.x : u.x, target ? target.z : u.z + 1);
+      if (u.garrison != null) return this.port(this._inside(u), target ? target.x : u.x, target ? target.z : u.z + 1, 0.6, u.floor || 0);
       // From the rifle of each soldier still standing, in turn.
       const k = u.gun = (u.gun + 1) % Math.max(1, u.soldiers), p = soldierPos(u, k, this.time), mz = rifleMuzzle(u.height);
       const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);

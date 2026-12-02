@@ -304,6 +304,7 @@ function simStep(dt) {
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
     else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); }
+    else if (e.type === 'crushed' && e.unit.team === 0) hud.banner('The storeys came down: your Infantry inside were killed', '#ff8a70', 2.2);
     else if (e.type === 'ambushSprung' && e.unit.team === 0) hud.banner('Ambush sprung: your Infantry open fire', '#ffd25a', 1.6);
     else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
   }
@@ -522,8 +523,23 @@ function updateTargetBtns() {
   }
   if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length)) setPlacing(null);
 }
+// Up / Down: squads inside a multi-storey house move between its storeys.
+const btnUp = document.getElementById('btnUp'), btnDown = document.getElementById('btnDown');
+const selectedUpstairs = () => selectedInfantry().filter(u => u.garrison != null && view.buildings.list[u.garrison]?.storeys);
+for (const [btn, d] of [[btnUp, 1], [btnDown, -1]]) btn.addEventListener('pointerup', () => {
+  const inf = selectedUpstairs();
+  if (!inf.length) return;
+  units.climb(inf, d);
+  const f = inf[0].floor || 0, n = units.storeysOf(view.buildings.list[inf[0].garrison]);
+  hud.banner(f === 0 ? 'On the ground floor' : `Up on storey ${f + 1} of ${n}: +${Math.round(f * config.INFANTRY.storeySight * 100)}% sight`, '#7cff9a', 1.4);
+});
 function updateResupplyBtn() {
-  const inf = selectedInfantry();
+  const inf = selectedInfantry(), up = selectedUpstairs();
+  btnUp.style.display = btnDown.style.display = up.length ? '' : 'none';
+  if (up.length) {
+    const f = up[0].floor || 0, n = units.storeysOf(view.buildings.list[up[0].garrison]);
+    btnUp.classList.toggle('dis', f >= n - 1); btnDown.classList.toggle('dis', f <= 0);
+  }
   btnResupply.style.display = btnAmbush.style.display = inf.length ? '' : 'none';
   btnAmbush.classList.toggle('on', inf.length > 0 && inf.every(u => u.ambush));
 }

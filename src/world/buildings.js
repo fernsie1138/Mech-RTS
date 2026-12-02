@@ -143,6 +143,46 @@ function strut(out, t, off, h, depth, width, hp) {
 
 const pick = (rng, a) => a[Math.floor(rng() * a.length)];
 
+// The House, n storeys high: the same chamfered, battered (inward-leaning) walls, carried on up, so the building is
+// widest at its base (the base grows a little with height to leave room for the lean). Each storey: two rows of
+// panels (the upper with a window band), a floor slab resting on the walls below. Every piece is tagged with its
+// `storey` (0 = ground): when a storey has no walls left, everything above it collapses (Buildings._settle).
+// Returns `storeys`: [{ y0, h }] for each (Infantry inside stand on one of them: units.js).
+function storeyHouse(rng, n) {
+  const w = 8 + 0.7 * (n - 1), d = 6 + 0.7 * (n - 1), ch = 1.2, out = [];
+  const color = pick(rng, C.panel), accent = pick(rng, C.accent);
+  out.push(piece({ kind: 'frustum', role: 'floor', flat: true, x: 0, y: 0.15, z: 0, sx: w - 0.6, sy: 0.3, sz: d - 0.6, color: C.floor, hp: 200 }));
+  const rows = [{ kind: 'batter', h: 1.7, t: 0.8, color, hp: 60 }, { kind: 'batter', h: 1.5, t: 0.6, color: [color, color, C.trim], hp: 60 }];
+  for (let k = 1; k < n; k++) rows.push({ kind: 'batter', h: 1.6, t: 0.4, color, hp: 55 }, { kind: 'batter', h: 1.4, t: 0.3, color: [C.trim, color, C.glass], hp: 50 });
+  const ring = wallRing(out, { w, d, ch, colW: 2, y0: 0.3, rows });
+  // Storeys: two rows each.
+  const storeys = [];
+  let y = 0.3;
+  for (let k = 0; k < n; k++) { const h = rows[2 * k].h + rows[2 * k + 1].h; storeys.push({ y0: y, h }); y += h; }
+  const storeyOf = py => { let k = 0; while (k < n - 1 && py >= storeys[k + 1].y0) k++; return k; };
+  // A floor slab on top of each storey's walls (the next storey stands on it).
+  let lean = 0;
+  for (let k = 1; k < n; k++) {
+    lean += rows[2 * k - 2].t / 2 + rows[2 * k - 1].t / 2;
+    out.push(piece({ kind: 'frustum', role: 'floor', flat: true, x: 0, y: storeys[k].y0 - 0.1, z: 0, sx: w - 2 * lean - 0.2, sy: 0.2, sz: d - 2 * lean - 0.2,
+      color: C.floor, hp: 120, supports: ring.tiles[2 * k - 1].flat(), need: 0.3 }));
+  }
+  // Door and light on the ground storey, buttresses against it.
+  const front = ring.tiles[0][0], door = front[Math.floor(front.length / 2)];
+  out[door].color = C.door;
+  out.push(piece({ role: 'light', detail: true, x: out[door].x, y: 2.15, z: -d / 2 + 0.42, sx: 0.9, sy: 0.14, sz: 0.2, color: accent, hp: 20, supports: [door] }));
+  for (const t of [front[0], front[front.length - 1], ring.tiles[0][4][0], ring.tiles[0][4].at(-1)]) strut(out, t, 0, 1.5, 1.0, 0.45, 40);
+  // The roof, as the House's.
+  const roofY = ring.y, rw = w - 2 * ring.lean, rd = d - 2 * ring.lean;
+  const roof = out.push(piece({ kind: 'frustum', role: 'roof', flat: true, x: 0, y: roofY + 0.3, z: 0, sx: rw + 0.2, sy: 0.6, sz: rd + 0.2,
+    color: pick(rng, C.roof), hp: 90, supports: ring.top, need: 0.5 })) - 1;
+  const cap = out.push(piece({ kind: 'frustum', role: 'roof', flat: true, x: -0.4, y: roofY + 0.9, z: 0.2, sx: rw * 0.5, sy: 0.6, sz: rd * 0.55, color: C.trim, hp: 70, supports: [roof] })) - 1;
+  out.push(piece({ role: 'antenna', detail: true, x: rw * 0.3, y: roofY + 1.6, z: -rd * 0.15, sx: 0.12, sy: 2.6, sz: 0.12, color: C.steel, hp: 15, supports: [roof] }));
+  out.push(piece({ kind: 'cyl', role: 'vent', detail: true, x: -0.4, y: roofY + 1.35, z: 0.2, sx: 0.8, sy: 0.3, sz: 0.8, color: accent, hp: 25, supports: [cap] }));
+  for (const p of out) p.storey = storeyOf(p.y);
+  return { pieces: out, footprint: { hw: w / 2, hd: d / 2 }, storeys };
+}
+
 const BLUEPRINTS = {
   // A small sci-fi habitat: chamfered, battered walls, a sloped roof slab with a raised cap, buttresses, antenna.
   house(rng) {
@@ -294,6 +334,9 @@ Object.assign(BLUEPRINTS, {
     return { pieces: out, footprint: { hw: 2.5, hd: 2.5 } };
   },
 
+  // ---------- multi-storey houses: the House, 2 to 5 storeys high ----------
+  storey2: (rng) => storeyHouse(rng, 2), storey3: (rng) => storeyHouse(rng, 3), storey4: (rng) => storeyHouse(rng, 4), storey5: (rng) => storeyHouse(rng, 5),
+
   // ---------- infrastructure ----------
   // Gas tanks: two spheres on legs and a pipe. A tank blows up when destroyed (damage.js: explosive pieces).
   gastank(rng) {
@@ -381,7 +424,7 @@ Object.assign(BLUEPRINTS, {
 });
 // What the editor calls each type.
 export const BUILDING_NAMES = {
-  house: 'House', house2: 'Two-storey house', house3: 'Long house', house4: 'Dome house', house5: 'House + garage', house6: 'Tower house',
+  house: 'House', storey2: 'House, 2 storeys', storey3: 'House, 3 storeys', storey4: 'House, 4 storeys', storey5: 'House, 5 storeys', house2: 'Two-storey house', house3: 'Long house', house4: 'Dome house', house5: 'House + garage', house6: 'Tower house',
   factory: 'Factory', bunker: 'Bunker', wall: 'Wall', bridge: 'Bridge',
   gastank: 'Gas tanks', crane: 'Crane', crates: 'Storage crates', fence: 'Wire fence', biodome: 'Bio-dome', landingpad: 'Landing pad', farm: 'Farmland',
 };
@@ -433,7 +476,7 @@ export class Buildings {
     const bp = blueprint(def);
     const y = def.y ?? footprintHeight(this.hf, def);
     const c = Math.cos(def.rot || 0), s = Math.sin(def.rot || 0);
-    const b = { def: { ...def }, y, first: this.pieces.length, count: bp.pieces.length, footprint: bp.footprint, state: 'intact' };
+    const b = { def: { ...def }, y, first: this.pieces.length, count: bp.pieces.length, footprint: bp.footprint, state: 'intact', storeys: bp.storeys || null, collapsedAt: null };
     for (const p of bp.pieces) {
       this.pieces.push({
         ...p, b: this.list.length, alive: true, maxHp: p.hp,
@@ -568,6 +611,18 @@ export class Buildings {
         if (!p.alive || !p.supports.length) continue;
         const ok = p.supports.filter(k => this.pieces[k].alive).length / p.supports.length;
         if (ok < p.need || ok === 0) { this._destroy(i, p.px, p.py + 2, p.pz); changed = true; }
+      }
+    }
+    // A multi-storey house: a storey with no walls left brings down every storey above it (b.collapsedAt: the lowest
+    // storey gone; Infantry on it or above are killed, units.js).
+    if (b.storeys) {
+      for (let k = 0; k < b.storeys.length; k++) {
+        const walls = [];
+        for (let i = b.first; i < b.first + b.count; i++) { const p = this.pieces[i]; if (p.storey === k && p.structural) walls.push(p); }
+        if (!walls.length || walls.some(p => p.alive)) continue;
+        if (b.collapsedAt === null || k < b.collapsedAt) b.collapsedAt = k;
+        for (let i = b.first; i < b.first + b.count; i++) { const p = this.pieces[i]; if (p.alive && p.storey >= k) this._destroy(i, p.px, p.py + 2, p.pz); }
+        break;
       }
     }
     const ps = this.piecesOf(b), structural = ps.filter(p => p.structural);

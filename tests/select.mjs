@@ -2,7 +2,7 @@
 // point; a drag moves it (one undo step); Delete removes a capture point and Undo brings it back; buildings still
 // work as before. On a phone the editor's tool list and the game's menus scroll with a finger. No errors.
 // Run: node tests/select.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, tapTool } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -30,7 +30,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
     const s = (px, pz) => { const p = new E.THREE.Vector3(px, v.heightAt(px, pz), pz).project(v.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
     return { at: s(x, z), to: s(x + off, z) };
   }, [x, z, off]);
-  await page.tap('[data-tool="arrow"]');
+  await tapTool(page, 'arrow');
   // The player HQ: tap, drag 15 units, undo.
   const hq0 = await page.evaluate(() => ({ ...window.__editor.map.markers.playerHQ }));
   let s = await look(hq0.x, hq0.z, 15);
@@ -83,8 +83,11 @@ const scrollBy = async (page, cdp, sel) => {
   const cdp = await ctx.newCDPSession(page);
   await page.goto(server.url + 'editor.html?map=sample');
   await page.waitForFunction(() => window.__editor?.ready, null, { timeout: 40000 });
-  const t = await scrollBy(page, cdp, '#tools');
-  check(t.room > 50 && t.after > t.before + 30, `phone: the editor's tool list scrolls with a finger (${t.before} -> ${t.after} of ${t.room})`);
+  // (v57: the tool menu is short now; the longest submenu, Buildings, scrolls if it doesn't fit, else it fits on screen.)
+  await page.tap('#tools .cat[data-cat="buildings"]');
+  const t = await scrollBy(page, cdp, '#sub');
+  const fit = await page.evaluate(() => { const r = document.getElementById('sub').getBoundingClientRect(), m = document.getElementById('tools').getBoundingClientRect(); return r.bottom <= innerHeight && m.bottom <= innerHeight; });
+  check(t.room > 20 ? t.after > t.before + 10 : fit, `phone: the editor's tool menu and the Buildings submenu fit, or scroll with a finger (${t.before} -> ${t.after} of ${t.room})`);
   await page.screenshot({ path: join(out, 'select-phone-tools.png') });
   // The game: the instructions on the title screen scroll too.
   await page.goto(server.url);

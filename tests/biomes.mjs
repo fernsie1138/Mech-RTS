@@ -3,7 +3,7 @@
 // markers, and Undo goes back; raising ground with the brush makes grey cliffs live; a drag with Desert / Rocky /
 // Industrial paints that ground; in the game the cliffs are impassable. Screenshots. No errors.
 // Run: node tests/biomes.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, tapTool } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -63,7 +63,7 @@ const spot = await page.evaluate(() => {
   const c = m.markers.capturePoints[0];
   return { x: c.x, z: c.z, cliffs: m.surface.cliff.reduce((a, b) => a + b, 0) };
 });
-await page.tap('[data-tool="raise"]');
+await tapTool(page, 'raise');
 await page.evaluate(() => { const s = document.getElementById('size'); s.value = 4; s.dispatchEvent(new Event('input')); const t = document.getElementById('strength'); t.value = 1; t.dispatchEvent(new Event('input')); });
 const spire = await strokeAt(spot.x, spot.z, 0.01, 60);
 await touch('touchStart', [spire[6]]);
@@ -78,7 +78,7 @@ await page.screenshot({ path: join(out, 'cliff-brush.png') });
 await page.evaluate(() => { const s = document.getElementById('size'); s.value = 8; s.dispatchEvent(new Event('input')); });
 const painted = {};
 for (const [tool, dz] of [['desert', -26], ['rocky', 0], ['industrial', 26]]) {
-  await page.tap(`[data-tool="${tool}"]`);
+  await tapTool(page, `${tool}`);
   const pts = await strokeAt(spot.x + 30, spot.z + dz, 24, 110);
   await drag(pts);
   painted[tool] = await page.evaluate(([x, z]) => { const m = window.__editor.map; return m.surface.base[m.hf.index(Math.round(m.hf.gx(x)), Math.round(m.hf.gz(z)))]; }, [spot.x + 30, spot.z + dz]);

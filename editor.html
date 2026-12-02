@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b1015">
 <!-- Must match VERSION in src/version.js. -->
-<meta name="build" content="v56">
+<meta name="build" content="v57">
 <title>Mech RTS Editor</title>
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=57">
 <style>
   .bar { position:fixed; display:flex; gap:8px; padding:8px; align-items:center; }
   #top { top:calc(env(safe-area-inset-top) + 8px); left:calc(env(safe-area-inset-left) + 8px); right:calc(env(safe-area-inset-right) + 8px);
@@ -20,11 +20,20 @@
   #top .grp { display:flex; gap:8px; padding:8px; align-items:center; }
   #mapname { font-size:15px; font-weight:700; padding:0 10px; max-width:260px; overflow:hidden; text-overflow:ellipsis;
              white-space:nowrap; cursor:pointer; text-decoration:underline dotted rgba(255,255,255,.4); }
+  /* The tool menu: Select, then one button per category; a category opens its submenu (#sub) beside the menu. */
   #tools { top:calc(env(safe-area-inset-top) + 76px); left:calc(env(safe-area-inset-left) + 8px);
-           display:grid; grid-template-columns:repeat(2, 92px); gap:7px;
+           display:grid; grid-template-columns:172px; gap:7px;
            max-height:calc(100% - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; }
-  #tools .btn { width:auto; padding:0 6px; }
-  #tools .hdr { grid-column:1 / -1; font-size:11px; color:#7f97a8; text-transform:uppercase; letter-spacing:1px; margin:3px 0 -3px 4px; }
+  #tools .btn, #sub .btn { width:auto; padding:0 6px; }
+  #tools .cat { justify-content:space-between; }
+  #tools .cat .arr { opacity:.6; margin-left:6px; }
+  #tools .cat.open { border-color:#6fc3ff; background:rgba(60,120,170,.55); }
+  #sub { display:none; z-index:5; top:calc(env(safe-area-inset-top) + 76px); left:200px; overflow-y:auto;
+         max-height:calc(100% - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #sub.open { display:block; }
+  #sub .grp { display:none; grid-template-columns:repeat(2, 104px); gap:7px; }
+  #sub .grp.open { display:grid; }
+  .hdr { grid-column:1 / -1; font-size:11px; color:#7f97a8; text-transform:uppercase; letter-spacing:1px; margin:3px 0 -3px 4px; }
   #brush { bottom:calc(env(safe-area-inset-bottom) + 10px); left:50%; transform:translateX(-50%); gap:18px; padding:8px 16px; }
   #brush label { display:flex; align-items:center; gap:10px; font-size:14px; color:#b9c7d2; }
   #brush input[type=range] { width:180px; height:36px; }
@@ -60,10 +69,12 @@
   body.compact #mapname { font-size:12px; max-width:120px; padding:0 4px; }
   body.compact .long { display:none; }
   body.mobile .mlong { display:none; }      /* (Main Menu: just "Menu" on a phone) */
-  body.compact #tools { top:calc(env(safe-area-inset-top) + 48px); left:calc(env(safe-area-inset-left) + 4px); grid-template-columns:repeat(2, 64px); gap:4px; padding:4px;
+  body.compact #tools { top:calc(env(safe-area-inset-top) + 48px); left:calc(env(safe-area-inset-left) + 4px); grid-template-columns:124px; gap:4px; padding:4px;
                        max-height:calc(100% - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; border-radius:8px; }
-  body.compact #tools .btn { padding:0 4px; font-size:11px; }
-  body.compact #tools .hdr { font-size:9px; margin:2px 0 -2px 2px; }
+  body.compact #tools .btn, body.compact #sub .btn { padding:0 4px; font-size:11px; }
+  body.compact .hdr { font-size:9px; margin:2px 0 -2px 2px; }
+  body.compact #sub { padding:4px; border-radius:8px; max-height:calc(100% - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+  body.compact #sub .grp { grid-template-columns:repeat(2, 74px); gap:4px; }
   body.compact #brush { bottom:calc(env(safe-area-inset-bottom) + 4px); gap:10px; padding:4px 10px; left:calc(50% + 40px); border-radius:8px; }
   body.compact #brush label { font-size:12px; gap:6px; }
   body.compact #brush input[type=range] { width:110px; height:28px; }
@@ -94,9 +105,11 @@
   body.mobile #top { top:calc(env(safe-area-inset-top) + 3px); }
   body.mobile #top .grp { gap:3px; padding:3px; border-radius:6px; }
   body.mobile #mapname { font-size:10px; }
-  body.mobile #tools { top:calc(env(safe-area-inset-top) + 44px); grid-template-columns:repeat(2, 54px); gap:3px; padding:3px; }
-  body.mobile #tools .btn { font-size:9.5px; padding:0 3px; }
-  body.mobile #tools .hdr { font-size:8px; }
+  body.mobile #tools { top:calc(env(safe-area-inset-top) + 44px); grid-template-columns:110px; gap:3px; padding:3px; }
+  body.mobile #tools .btn, body.mobile #sub .btn { font-size:9.5px; padding:0 3px; }
+  body.mobile .hdr { font-size:8px; }
+  body.mobile #sub { padding:3px; }
+  body.mobile #sub .grp { grid-template-columns:repeat(2, 60px); gap:3px; }
   body.mobile #brush { bottom:calc(env(safe-area-inset-bottom) + 3px); gap:8px; padding:3px 8px; left:calc(50% + 34px); }
   body.mobile #brush label { font-size:10.5px; gap:4px; }
   body.mobile #brush input[type=range] { width:90px; height:24px; }
@@ -114,69 +127,69 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.js?v=56",
-    "./editor/editor.js": "./editor/editor.js?v=56",
-    "./editor/history.js": "./editor/history.js?v=56",
-    "./editor/tools/features.js": "./editor/tools/features.js?v=56",
-    "./editor/tools/markers.js": "./editor/tools/markers.js?v=56",
-    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=56",
-    "./src/ai/enemy.js": "./src/ai/enemy.js?v=56",
-    "./src/combat/damage.js": "./src/combat/damage.js?v=56",
-    "./src/combat/effects.js": "./src/combat/effects.js?v=56",
-    "./src/combat/los.js": "./src/combat/los.js?v=56",
-    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=56",
-    "./src/combat/smoke.js": "./src/combat/smoke.js?v=56",
-    "./src/config.js": "./src/config.js?v=56",
-    "./src/game/match.js": "./src/game/match.js?v=56",
-    "./src/game/savegame.js": "./src/game/savegame.js?v=56",
-    "./src/game/vision.js": "./src/game/vision.js?v=56",
-    "./src/main.js": "./src/main.js?v=56",
-    "./src/maps/format.js": "./src/maps/format.js?v=56",
-    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=56",
-    "./src/maps/library.js": "./src/maps/library.js?v=56",
-    "./src/maps/loader.js": "./src/maps/loader.js?v=56",
-    "./src/maps/random.js": "./src/maps/random.js?v=56",
-    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=56",
-    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=56",
-    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=56",
-    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=56",
-    "./src/terrain/surface.js": "./src/terrain/surface.js?v=56",
-    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=56",
-    "./src/terrain/water.js": "./src/terrain/water.js?v=56",
-    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=56",
-    "./src/ui/camera.js": "./src/ui/camera.js?v=56",
-    "./src/ui/command.js": "./src/ui/command.js?v=56",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=56",
-    "./src/ui/groups.js": "./src/ui/groups.js?v=56",
-    "./src/ui/help.js": "./src/ui/help.js?v=56",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=56",
-    "./src/ui/minimap.js": "./src/ui/minimap.js?v=56",
-    "./src/ui/mobile.js": "./src/ui/mobile.js?v=56",
-    "./src/ui/stats.js": "./src/ui/stats.js?v=56",
-    "./src/ui/workshop.js": "./src/ui/workshop.js?v=56",
-    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=56",
-    "./src/units/infantry.js": "./src/units/infantry.js?v=56",
-    "./src/units/infantryview.js": "./src/units/infantryview.js?v=56",
-    "./src/units/mech.js": "./src/units/mech.js?v=56",
-    "./src/units/mediummech.js": "./src/units/mediummech.js?v=56",
-    "./src/units/modelview.js": "./src/units/modelview.js?v=56",
-    "./src/units/movers.js": "./src/units/movers.js?v=56",
-    "./src/units/units.js": "./src/units/units.js?v=56",
-    "./src/units/variants.js": "./src/units/variants.js?v=56",
-    "./src/units/weapons.js": "./src/units/weapons.js?v=56",
-    "./src/version.js": "./src/version.js?v=56",
-    "./src/view.js": "./src/view.js?v=56",
-    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=56",
-    "./src/world/buildings.js": "./src/world/buildings.js?v=56",
-    "./src/world/buildingview.js": "./src/world/buildingview.js?v=56",
-    "./src/world/construction.js": "./src/world/construction.js?v=56",
-    "./src/world/decals.js": "./src/world/decals.js?v=56",
-    "./src/world/fogview.js": "./src/world/fogview.js?v=56",
-    "./src/world/forest.js": "./src/world/forest.js?v=56",
-    "./src/world/hqview.js": "./src/world/hqview.js?v=56",
-    "./src/world/markers.js": "./src/world/markers.js?v=56",
-    "./src/world/shapes.js": "./src/world/shapes.js?v=56",
-    "./src/world/trees.js": "./src/world/trees.js?v=56"
+    "three": "./lib/three.module.js?v=57",
+    "./editor/editor.js": "./editor/editor.js?v=57",
+    "./editor/history.js": "./editor/history.js?v=57",
+    "./editor/tools/features.js": "./editor/tools/features.js?v=57",
+    "./editor/tools/markers.js": "./editor/tools/markers.js?v=57",
+    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=57",
+    "./src/ai/enemy.js": "./src/ai/enemy.js?v=57",
+    "./src/combat/damage.js": "./src/combat/damage.js?v=57",
+    "./src/combat/effects.js": "./src/combat/effects.js?v=57",
+    "./src/combat/los.js": "./src/combat/los.js?v=57",
+    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=57",
+    "./src/combat/smoke.js": "./src/combat/smoke.js?v=57",
+    "./src/config.js": "./src/config.js?v=57",
+    "./src/game/match.js": "./src/game/match.js?v=57",
+    "./src/game/savegame.js": "./src/game/savegame.js?v=57",
+    "./src/game/vision.js": "./src/game/vision.js?v=57",
+    "./src/main.js": "./src/main.js?v=57",
+    "./src/maps/format.js": "./src/maps/format.js?v=57",
+    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=57",
+    "./src/maps/library.js": "./src/maps/library.js?v=57",
+    "./src/maps/loader.js": "./src/maps/loader.js?v=57",
+    "./src/maps/random.js": "./src/maps/random.js?v=57",
+    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=57",
+    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=57",
+    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=57",
+    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=57",
+    "./src/terrain/surface.js": "./src/terrain/surface.js?v=57",
+    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=57",
+    "./src/terrain/water.js": "./src/terrain/water.js?v=57",
+    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=57",
+    "./src/ui/camera.js": "./src/ui/camera.js?v=57",
+    "./src/ui/command.js": "./src/ui/command.js?v=57",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=57",
+    "./src/ui/groups.js": "./src/ui/groups.js?v=57",
+    "./src/ui/help.js": "./src/ui/help.js?v=57",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=57",
+    "./src/ui/minimap.js": "./src/ui/minimap.js?v=57",
+    "./src/ui/mobile.js": "./src/ui/mobile.js?v=57",
+    "./src/ui/stats.js": "./src/ui/stats.js?v=57",
+    "./src/ui/workshop.js": "./src/ui/workshop.js?v=57",
+    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=57",
+    "./src/units/infantry.js": "./src/units/infantry.js?v=57",
+    "./src/units/infantryview.js": "./src/units/infantryview.js?v=57",
+    "./src/units/mech.js": "./src/units/mech.js?v=57",
+    "./src/units/mediummech.js": "./src/units/mediummech.js?v=57",
+    "./src/units/modelview.js": "./src/units/modelview.js?v=57",
+    "./src/units/movers.js": "./src/units/movers.js?v=57",
+    "./src/units/units.js": "./src/units/units.js?v=57",
+    "./src/units/variants.js": "./src/units/variants.js?v=57",
+    "./src/units/weapons.js": "./src/units/weapons.js?v=57",
+    "./src/version.js": "./src/version.js?v=57",
+    "./src/view.js": "./src/view.js?v=57",
+    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=57",
+    "./src/world/buildings.js": "./src/world/buildings.js?v=57",
+    "./src/world/buildingview.js": "./src/world/buildingview.js?v=57",
+    "./src/world/construction.js": "./src/world/construction.js?v=57",
+    "./src/world/decals.js": "./src/world/decals.js?v=57",
+    "./src/world/fogview.js": "./src/world/fogview.js?v=57",
+    "./src/world/forest.js": "./src/world/forest.js?v=57",
+    "./src/world/hqview.js": "./src/world/hqview.js?v=57",
+    "./src/world/markers.js": "./src/world/markers.js?v=57",
+    "./src/world/shapes.js": "./src/world/shapes.js?v=57",
+    "./src/world/trees.js": "./src/world/trees.js?v=57"
   }
 }
 </script>
@@ -204,47 +217,71 @@
 </div>
 
 <div id="tools" class="bar panel scroll">
-  <div class="hdr">Select</div>
   <div class="btn" data-tool="arrow" title="Select a building, bridge, wall, tree, HQ or capture point to move or delete it">➤ Select</div>
-  <div class="hdr">Terrain</div>
-  <div class="btn" data-tool="raise">Raise</div>
-  <div class="btn" data-tool="lower">Lower</div>
-  <div class="btn" data-tool="flatten">Flatten</div>
-  <div class="btn" data-tool="smooth">Smooth</div>
-  <div class="hdr">Water, roads, trees</div>
-  <div class="btn" data-tool="river">River</div>
-  <div class="btn" data-tool="road">Road</div>
-  <div class="btn" data-tool="forest">Forest</div>
-  <div class="btn" data-tool="tree">Tree</div>
-  <div class="btn" data-tool="erase">Erase</div>
-  <div class="hdr">Biomes</div>
-  <div class="btn" data-tool="desert" title="Paint desert sand over the grass">Desert</div>
-  <div class="btn" data-tool="rocky" title="Paint rocky ground over the grass">Rocky</div>
-  <div class="btn" data-tool="industrial" title="Paint industrial concrete over the grass">Industrial</div>
-  <div class="btn" data-tool="grass" title="Paint grass back over a biome">Grass</div>
-  <div class="hdr">Buildings</div>
-  <div class="btn" data-tool="house">House</div>
-  <div class="btn" data-tool="factory">Factory</div>
-  <div class="btn" data-tool="bunker">Bunker</div>
-  <div class="btn" data-tool="wall">Wall</div>
-  <div class="btn" data-tool="bridge">Bridge</div>
-  <div class="btn" data-tool="house2" title="Two-storey house">House 2</div>
-  <div class="btn" data-tool="house3" title="Long house">House 3</div>
-  <div class="btn" data-tool="house4" title="Dome house">House 4</div>
-  <div class="btn" data-tool="house5" title="House with a garage">House 5</div>
-  <div class="btn" data-tool="house6" title="Tower house">House 6</div>
-  <div class="hdr">Infrastructure</div>
-  <div class="btn" data-tool="gastank" title="Gas tanks (they explode)">Gas tanks</div>
-  <div class="btn" data-tool="crane">Crane</div>
-  <div class="btn" data-tool="crates" title="Storage crates">Crates</div>
-  <div class="btn" data-tool="fence" title="Wire fence">Fence</div>
-  <div class="btn" data-tool="biodome" title="Bio-dome">Bio-dome</div>
-  <div class="btn" data-tool="landingpad" title="Landing pad">Landing pad</div>
-  <div class="btn" data-tool="farm" title="Farmland">Farmland</div>
-  <div class="hdr">Gameplay</div>
-  <div class="btn" data-tool="playerHQ">Player HQ</div>
-  <div class="btn" data-tool="enemyHQ">Enemy HQ</div>
-  <div class="btn" data-tool="capture">Capture pt</div>
+  <div class="btn cat" data-cat="terrain">Terrain<span class="arr">▸</span></div>
+  <div class="btn cat" data-cat="water">Water, Roads, Trees<span class="arr">▸</span></div>
+  <div class="btn cat" data-cat="biomes">Biomes<span class="arr">▸</span></div>
+  <div class="btn cat" data-cat="buildings">Buildings<span class="arr">▸</span></div>
+  <div class="btn cat" data-cat="infra">Infrastructure<span class="arr">▸</span></div>
+  <div class="btn cat" data-cat="gameplay">Gameplay<span class="arr">▸</span></div>
+</div>
+
+<div id="sub" class="bar panel scroll">
+  <div class="grp" data-cat="terrain">
+    <div class="hdr">Terrain</div>
+    <div class="btn" data-tool="raise">Raise</div>
+    <div class="btn" data-tool="lower">Lower</div>
+    <div class="btn" data-tool="flatten">Flatten</div>
+    <div class="btn" data-tool="smooth">Smooth</div>
+  </div>
+  <div class="grp" data-cat="water">
+    <div class="hdr">Water, roads, trees</div>
+    <div class="btn" data-tool="river">River</div>
+    <div class="btn" data-tool="road">Road</div>
+    <div class="btn" data-tool="forest">Forest</div>
+    <div class="btn" data-tool="tree">Tree</div>
+    <div class="btn" data-tool="erase">Erase</div>
+  </div>
+  <div class="grp" data-cat="biomes">
+    <div class="hdr">Biomes</div>
+    <div class="btn" data-tool="desert" title="Paint desert sand over the grass">Desert</div>
+    <div class="btn" data-tool="rocky" title="Paint rocky ground over the grass">Rocky</div>
+    <div class="btn" data-tool="industrial" title="Paint industrial concrete over the grass">Industrial</div>
+    <div class="btn" data-tool="grass" title="Paint grass back over a biome">Grass</div>
+  </div>
+  <div class="grp" data-cat="buildings">
+    <div class="hdr">Buildings</div>
+    <div class="btn" data-tool="house">House</div>
+    <div class="btn" data-tool="factory">Factory</div>
+    <div class="btn" data-tool="bunker">Bunker</div>
+    <div class="btn" data-tool="wall">Wall</div>
+    <div class="btn" data-tool="bridge">Bridge</div>
+    <div class="btn" data-tool="house2" title="Two-storey house">House 2</div>
+    <div class="btn" data-tool="house3" title="Long house">House 3</div>
+    <div class="btn" data-tool="house4" title="Dome house">House 4</div>
+    <div class="btn" data-tool="house5" title="House with a garage">House 5</div>
+    <div class="btn" data-tool="house6" title="Tower house">House 6</div>
+    <div class="btn" data-tool="storey2" title="House, 2 storeys">2 Storeys</div>
+    <div class="btn" data-tool="storey3" title="House, 3 storeys">3 Storeys</div>
+    <div class="btn" data-tool="storey4" title="House, 4 storeys">4 Storeys</div>
+    <div class="btn" data-tool="storey5" title="House, 5 storeys">5 Storeys</div>
+  </div>
+  <div class="grp" data-cat="infra">
+    <div class="hdr">Infrastructure</div>
+    <div class="btn" data-tool="gastank" title="Gas tanks (they explode)">Gas tanks</div>
+    <div class="btn" data-tool="crane">Crane</div>
+    <div class="btn" data-tool="crates" title="Storage crates">Crates</div>
+    <div class="btn" data-tool="fence" title="Wire fence">Fence</div>
+    <div class="btn" data-tool="biodome" title="Bio-dome">Bio-dome</div>
+    <div class="btn" data-tool="landingpad" title="Landing pad">Landing pad</div>
+    <div class="btn" data-tool="farm" title="Farmland">Farmland</div>
+  </div>
+  <div class="grp" data-cat="gameplay">
+    <div class="hdr">Gameplay</div>
+    <div class="btn" data-tool="playerHQ">Player HQ</div>
+    <div class="btn" data-tool="enemyHQ">Enemy HQ</div>
+    <div class="btn" data-tool="capture">Capture pt</div>
+  </div>
 </div>
 
 <div id="brush" class="bar panel">
@@ -261,7 +298,7 @@
 </div>
 <div id="hint"></div>
 <div id="status"></div>
-<div id="ver">v56</div>
+<div id="ver">v57</div>
 
 <div class="dialog" id="dlgOpen"><div class="box panel scroll">
   <h2 id="openTitle">Open a map</h2>
@@ -305,7 +342,7 @@
 
 <div id="loading">Loading editor…</div>
 <div id="fatal"></div>
-<script src="src/ui/page.js?v=56"></script>
-<script type="module" src="editor/editor.js?v=56"></script>
+<script src="src/ui/page.js?v=57"></script>
+<script type="module" src="editor/editor.js?v=57"></script>
 </body>
 </html>

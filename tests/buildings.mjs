@@ -1,7 +1,7 @@
 // Milestone 5 browser test: buildings and bridges in the game (tap-to-fire on a building, collapse, rubble,
 // reset) and in the editor (place, select, rotate, delete, bridge, fill lots, undo, test).
 // Run: node tests/buildings.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, tapTool } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -82,7 +82,7 @@ await ready('__editor'); await relax();
 const st = () => page.evaluate(() => ({ n: window.__editor.map.buildings.length, sel: window.__editor.selected, list: window.__editor.map.buildings.map(b => b.type) }));
 const e0 = await st();
 await page.evaluate(() => { const e = window.__editor, v = e.view; v.rts.target.set(40, 0, -30); v.rts.distance = 60; v.rts.yaw = 0; v.rts.update(0); });
-await page.tap('[data-tool="house"]');
+await tapTool(page, 'house');
 check(await page.evaluate(() => getComputedStyle(document.getElementById('bpanel')).display) === 'flex', 'building tools show the rotate / delete / fill panel');
 await tap(600, 420);
 const e1 = await st();
@@ -113,13 +113,13 @@ Object.assign(river, await page.evaluate(({ x, z }) => {
   const e = window.__editor, v = new e.THREE.Vector3(x, e.view.water.levelAt(x, z), z).project(e.view.camera);
   return { sx: (v.x + 1) / 2 * innerWidth, sy: (1 - v.y) / 2 * innerHeight };
 }, river));
-await page.tap('[data-tool="bridge"]');
+await tapTool(page, 'bridge');
 await tap(river.sx, river.sy);
 const bridge = await page.evaluate(() => { const e = window.__editor, d = e.map.buildings.at(-1); return { type: d.type, len: d.len, deck: e.view.buildings.deckAt(d.x, d.z) }; });
 check(bridge.type === 'bridge' && bridge.deck !== null && bridge.len > 8, `Bridge tool: a tap on the river places a bridge that fits it (length ${bridge.len})`);
 
 // Fill lots: the sample's lots are full already, so New map + paint is overkill; check it reports nothing to fill.
-await page.tap('[data-tool="house"]');
+await tapTool(page, 'house');
 const nBefore = (await st()).n;
 await page.tap('#bfill');
 check((await st()).n === nBefore && /No empty building areas/.test(await page.textContent('#status')), 'Fill lots reports when every lot is already built on');
