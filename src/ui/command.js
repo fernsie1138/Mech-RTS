@@ -156,6 +156,13 @@ export class Commander {
       const held = this.units.occupants(bi).filter(u => u.team === this.team);
       if (held.length && !inf.length) { this.setSelection(held); this.lastTap = { t: now, unit: null }; return; }
     }
+    // Your finished Mech Lab or Barracks: its menu (design variants: ui/workshop.js).
+    const lab = !own && !enemy && this.onWorkshop ? this.mechView.pick(ray, { list: [], structures: this.units.structures.filter(h => (h.type === 'mechlab' || h.type === 'barracks') && h.built >= 1) }, this.team, true) : null;
+    if (lab) {
+      this.onWorkshop(lab);
+      this.lastTap = { t: now, unit: null };
+      return;
+    }
     if (own) {
       if (this.lastTap.unit && this.lastTap.unit.type === own.type && now - this.lastTap.t < CAMERA.doubleTapMs) {
         // Double tap: every mech of this type on screen.

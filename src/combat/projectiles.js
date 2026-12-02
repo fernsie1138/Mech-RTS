@@ -9,34 +9,52 @@ import { COMBAT } from '../config.js';
 
 // A missile's arc height: the path is a sine bump over the ground distance D, so it leaves at atan(pi * arc / D);
 // arc = D tan(angle) / pi starts it at COMBAT.missileAngle degrees up.
-const missileArc = o => Math.hypot(o.to.x - o.from.x, o.to.z - o.from.z) * Math.tan(COMBAT.missileAngle * Math.PI / 180) / Math.PI;
+const arcFor = (o, deg) => Math.hypot(o.to.x - o.from.x, o.to.z - o.from.z) * Math.tan(deg * Math.PI / 180) / Math.PI;
+const ARCING = new Set(['shell', 'missile', 'smoke', 'mortar']);
+export const BEAM_TIME = 0.5;           // a Pulse Laser beam shows this long
 
 export class Projectiles {
   constructor(world, onImpact) {
     this.world = world;
     this.onImpact = onImpact;
     this.list = [];
+    this.beams = [];                    // Pulse Laser beams being shown: { from, to, t }
   }
 
   // o: { kind, team, dmg, splash, from: {x,y,z}, to: {x,y,z}, speed, target (unit or null), willHit, shooter }
   fire(o) {
     const d = Math.hypot(o.to.x - o.from.x, o.to.y - o.from.y, o.to.z - o.from.z);
-    const p = { ...o, x: o.from.x, y: o.from.y, z: o.from.z, t: 0, dur: Math.max(0.05, d / o.speed), arc: o.kind === 'shell' || o.kind === 'smoke' ? d * 0.3 : o.kind === 'missile' ? missileArc(o) : 0, alive: true };
+    const arc = o.kind === 'shell' || o.kind === 'smoke' ? d * 0.3 : o.kind === 'missile' ? arcFor(o, COMBAT.missileAngle) : o.kind === 'mortar' ? arcFor(o, COMBAT.mortarAngle) : 0;
+    const p = { ...o, x: o.from.x, y: o.from.y, z: o.from.z, t: 0, dur: Math.max(0.05, d / (o.speed || 1)), arc, alive: true };
+    // A Pulse Laser hits at once (hitscan); its beam is only something to see for BEAM_TIME.
+    if (o.hitscan) {
+      p.x = o.to.x; p.y = o.to.y; p.z = o.to.z;
+      this.beams.push({ from: { ...o.from }, to: { ...o.to }, t: BEAM_TIME });
+      const unit = o.willHit && o.target?.alive ? o.target : null;
+      this._impact(p, o.to.x, unit ? o.to.y : Math.max(o.to.y, this.world.hf.heightAt(o.to.x, o.to.z)), o.to.z, unit);
+      return p;
+    }
     this.list.push(p);
     return p;
   }
 
   step(dt) {
     const { hf, buildings } = this.world;
+    for (const b of this.beams) b.t -= dt;
+    if (this.beams.length) this.beams = this.beams.filter(b => b.t > 0);
     for (const p of this.list) {
-      if (p.kind === 'shell' || p.kind === 'missile' || p.kind === 'smoke') {
+      if (ARCING.has(p.kind)) {
         p.t += dt;
         const k = Math.min(1, p.t / p.dur);
         p.px = p.x; p.py = p.y; p.pz = p.z;
         p.x = p.from.x + (p.to.x - p.from.x) * k;
         p.z = p.from.z + (p.to.z - p.from.z) * k;
         p.y = p.from.y + (p.to.y - p.from.y) * k + Math.sin(Math.PI * k) * p.arc;
-        if (k >= 1) this._impact(p, p.to.x, hf.heightAt(p.to.x, p.to.z), p.to.z, null);
+        if (k >= 1) {
+          // Aimed fire that arcs (a mortar bomb) and was going to hit: it lands on the target if it is still there.
+          const e = p.willHit && p.target?.alive && Math.hypot(p.target.x - p.to.x, p.target.z - p.to.z) < p.target.radius + 1.5 ? p.target : null;
+          this._impact(p, p.to.x, e ? p.to.y : hf.heightAt(p.to.x, p.to.z), p.to.z, e);
+        }
         continue;
       }
       // Direct fire: home onto the target if this shot hits.

@@ -15,6 +15,7 @@ import { Buildings } from '../world/buildings.js';
 import { newJobId } from '../world/construction.js';
 import { soldierCount } from '../units/infantry.js';
 import { arm } from '../units/weapons.js';
+import { saveVariants, loadVariants } from '../units/variants.js';
 import { ECONOMY, UNIT_TYPES } from '../config.js';
 
 export const SAVE_KIND = 'mech-rts-save';
@@ -57,10 +58,11 @@ export async function captureSave(G) {
     },
     decals: decals.log,
     smoke: (G.world?.smoke?.list || []).map(c => ({ x: r2(c.x), z: r2(c.z), t: r2(c.t), life: r2(c.life) })),
+    variants: [saveVariants(0), saveVariants(1)],             // each side's own unit variants (units/variants.js)
     structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known, ...(h.free ? { free: 1, lift: h.lift } : {}),
       ...(h.queue ? { queue: [...h.queue], prog: r3(h.prog) } : {}) })),
     units: units.list.filter(u => u.alive).map(u => ({
-      id: idOf(u), type: u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
+      id: idOf(u), type: u.vkey || u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, garrison: u.garrison ?? null, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
@@ -151,6 +153,8 @@ export async function applySave(G, save) {
     G.world.keepGround = true;                  // (the saved ground is already as it was: don't level the HQ pads again)
     const m = mt = G.newMatch();
     G.world.keepGround = false;
+    // Each side's variants (after the new match: its AI designs fresh ones), before the units and queues of them.
+    if (save.variants) { loadVariants(0, save.variants[0]); loadVariants(1, save.variants[1]); }
     save.structures.filter(s => s.type === 'hq').forEach((s, k) => { const hq = m.teams[k]?.hq; if (hq) byId.set('s' + save.structures.indexOf(s), hq); });
     m.time = save.match.time; m.over = save.match.over;
     save.match.teams.forEach((t, k) => {
@@ -165,6 +169,8 @@ export async function applySave(G, save) {
       G.ai.trenchSpots = (save.ai.trenchSpots || []).filter(t => t.done).map(t => ({ ...t, job: { done: true } }));
     }
   }
+  if (!save.match && save.variants) loadVariants(0, save.variants[0]);
+  G.onVariants?.();                               // (the HUD's build buttons for them)
   save.structures.forEach((s, k) => {
     if (!s.alive && s.type !== 'hq') return;          // a destroyed turret is only its wreck now (saved with the wrecks)
     let h = byId.get('s' + k);

@@ -7,7 +7,7 @@ import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponClass, 
 
 const KEY = 'mechrts.stats', LOADOUT_KEY = 'mechrts.loadouts';
 const WCOLS = Object.keys(WEAPONS);                    // (the HQ's own gun too, so it can be tuned)
-const LOADOUT_UNITS = [...UNIT_KEYS.filter(k => !UNIT_TYPES[k].unarmed), 'turret'];
+const LOADOUT_UNITS = UNIT_KEYS.filter(k => !UNIT_TYPES[k].unarmed);     // (the turret's loadout is fixed)
 const TYPES = { ...Object.fromEntries(UNIT_KEYS.map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
 const COLS = [...UNIT_KEYS, 'turret', 'hq'];
 
@@ -19,7 +19,7 @@ const ROWS = [
   ['Build time (s)', 'build', 'seconds to build (a turret: Engineer-seconds)'],
   ['Speed', 'speed', 'world units per second on open ground'],
   ['Strength (hp)', 'hp', 'hit points'],
-  ['Weapon rating', 'weaponRating', 'how much weapon it can carry: the sizes of its weapons add up to no more than this (Infantry: per soldier)'],
+  ['Weapon rating', 'weaponRating', 'how much weapon it can carry: the sizes of its weapons add up to no more than this (Infantry: the squad\'s soldiers)'],
   ['Sight', 'sight', 'how far it sees (with a clear line of sight)'],
   ['Detection (%)', 'detect', 'how easily enemies spot it: 100 = normally; 50 = only within half their sight range'],
   ['Accuracy', 'accuracy', 'chance to hit in the open, 0 to 1'],
@@ -205,7 +205,7 @@ export class StatsEditor {
       <p class="sub">Changes apply straight away, also to units already on the map, and are remembered on this device.</p>
       <div class="scroll"><table class="grid"><tr><th></th>${COLS.map(k => `<th>${name(k)}</th>`).join('')}</tr>${unitRows}</table>
       <h3>Weapons</h3><table class="grid weapons"><tr><th></th>${WCOLS.map(k => `<th>${wname(k)}</th>`).join('')}</tr>${weaponRows}</table>
-      <h3>Loadouts</h3><p class="sub">The weapons each unit is built with. Their sizes add up to no more than its weapon rating (Infantry: per soldier); vehicle and infantry weapons don't mix. Units already on the map are re-armed.</p>
+      <h3>Loadouts</h3><p class="sub">The weapons each unit is built with. Their sizes add up to no more than its weapon rating (Infantry: the squad; a weapon of size n needs n soldiers); vehicle and infantry weapons don't mix. The turret's are fixed. Units already on the map are re-armed.</p>
       <table class="grid loadouts" id="statsLoadouts"></table>
       <h3>Engineer jobs</h3><table class="grid"><tr><th></th><th>Wall</th><th>Trench (10 units)</th></tr>${jobRows}</table>
       <h3>Rank</h3><table class="grid">${rankRows}</table>
@@ -263,10 +263,10 @@ export class StatsEditor {
     tb.innerHTML = LOADOUT_UNITS.map(k => {
       const t = TYPES[k], ids = t.loadout, used = loadoutSize(ids), ok = checkLoadout(t, ids).ok;
       const chips = ids.map((id, i) => `<span class="chip">${WEAPONS[id].name}<b data-rm="${k}:${i}" title="Take it off">✕</b></span>`).join('') || '<span class="none">no weapons</span>';
-      const fit = Object.keys(WEAPONS).filter(id => !WEAPONS[id].internal && WEAPONS[id].class === weaponClass(t) && used + WEAPONS[id].size <= t.weaponRating);
+      const fit = Object.keys(WEAPONS).filter(id => !WEAPONS[id].internal && !WEAPONS[id].turretOnly && WEAPONS[id].class === weaponClass(t) && used + WEAPONS[id].size <= t.weaponRating);
       const add = `<select data-add="${k}"><option value="">+ Add…</option>${fit.map(id => `<option value="${id}">${WEAPONS[id].name} (${WEAPONS[id].size})</option>`).join('')}</select>`;
       const stock = ids.join() === this.stock[k].join() ? '' : `<span class="btn small" data-stock="${k}">Stock</span>`;
-      return `<tr><th>${name(k)}</th><td class="used${ok ? '' : ' over'}" title="weapon sizes used / weapon rating">${used} / ${t.weaponRating}${t.infantry ? ' each' : ''}</td><td class="chips">${chips}</td><td>${add}</td><td>${stock}${msgFor === k && msg ? `<span class="why">${msg}</span>` : ''}</td></tr>`;
+      return `<tr><th>${name(k)}</th><td class="used${ok ? '' : ' over'}" title="weapon sizes used / weapon rating">${used} / ${t.weaponRating}${t.infantry ? ' soldiers' : ''}</td><td class="chips">${chips}</td><td>${add}</td><td>${stock}${msgFor === k && msg ? `<span class="why">${msg}</span>` : ''}</td></tr>`;
     }).join('');
   }
 

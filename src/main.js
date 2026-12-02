@@ -21,6 +21,8 @@ import { EnemyAI } from './ai/enemy.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { Groups } from './ui/groups.js';
+import { Workshop } from './ui/workshop.js';
+import { loadVariants, saveVariants, variantsOf } from './units/variants.js';
 import { MAP_SIZE, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
 import { Construction } from './world/construction.js';
 import { initMobileMode } from './ui/mobile.js';
@@ -269,6 +271,7 @@ function simStep(dt) {
   units.step(dt);
   // Smoke trails behind every round in flight.
   for (const p of units.projectiles.list) {
+    if (p.kind === 'flame') { if (Math.random() < dt * 40) effects.flame(p.x, p.y, p.z); continue; }   // a stream of fire
     const tr = SHOT_TRAIL[p.kind];
     if (!tr) continue;
     if ((p.trailT = (p.trailT ?? Math.random() * tr.every) - dt) <= 0) { p.trailT += tr.every; effects.shotTrail(p.x, p.y, p.z, p.kind); }
@@ -286,12 +289,13 @@ function simStep(dt) {
   construction.events.length = 0;
   if (match) { match.step(dt); ai.step(dt); }
   for (const e of units.events) {
-    if (e.type === 'fire') effects.muzzle(e.x, e.y, e.z, e.kind === 'rifle' ? 0.55 : e.kind === 'mg' ? 0.4 : e.kind === 'autocannon' ? 0.6 : e.kind === 'cannon' ? 0.8 : e.kind === 'missile' ? 0.5 : 1.3);
+    if (e.type === 'fire') effects.muzzle(e.x, e.y, e.z, MUZZLE_FLASH[e.kind] ?? 1.3);
     else if (e.type === 'hit') {
       effects.sparksAt(e.x, e.y, e.z, e.kind === 'rifle' ? 1 : e.kind === 'mg' ? 3 : 8);
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
     else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); if (selected.size === 1) updateSelInfo(); groups?.update(); }   // (its kill count; group sizes)
+    else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else effects.burn(e.x, e.y + 0.2, e.z, 0.6, 2.5); }
     else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
@@ -531,6 +535,8 @@ document.getElementById('btnDev').addEventListener('pointerup', () => {
 document.getElementById('btnBarrage').addEventListener('pointerup', () => barrage(rts.target.x, rts.target.z, { seed: (state.steps % 9973) + 1 }));
 document.getElementById('btnReset').addEventListener('pointerup', resetTerrain);
 const selInfo = document.getElementById('selinfo');
+// Muzzle flash size per projectile kind.
+const MUZZLE_FLASH = { rifle: 0.55, mg: 0.4, autocannon: 0.6, cannon: 0.8, missile: 0.5, laser: 0.35, rail: 0.9, flame: 0.6, atm: 0.6, mortar: 0.5 };
 // Rank names (one, two, three chevrons).
 const RANK_NAMES = ['', 'Private First Class', 'Corporal', 'Sergeant'];
 function updateSelInfo() {
@@ -542,6 +548,10 @@ function updateSelInfo() {
   selInfo.textContent = txt; selInfo.style.display = txt ? 'block' : 'none';
 }
 updateSelInfo();
+// Your unit variants (the Mech Lab and Barracks menus: ui/workshop.js), kept on this device for every game.
+const VARIANTS_KEY = 'mechrts.variants';
+const storeVariants = () => { try { localStorage.setItem(VARIANTS_KEY, JSON.stringify(saveVariants(0))); } catch { /* not kept */ } };
+try { loadVariants(0, JSON.parse(localStorage.getItem(VARIANTS_KEY) || '[]')); } catch { /* none */ }
 // Match HUD and minimap.
 const hud = new Hud({
   getMatch: () => match,
@@ -552,6 +562,10 @@ const hud = new Hud({
 });
 costsReady = true;
 refreshCosts();
+// Build buttons for your variants; the Mech Lab / Barracks menu (tap one of yours).
+for (const k of variantsOf(0)) hud.addCard(k);
+const workshop = new Workshop({ team: 0, onAdd: k => { hud.addCard(k); storeVariants(); } });
+commander.onWorkshop = h => workshop.open(h.type);
 // Mobile Mode: compact UI for phones; the camera starts a little closer so mechs are big enough to tap.
 let mobileFirst = true;
 const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
@@ -664,6 +678,7 @@ document.getElementById('btnResume').addEventListener('pointerup', () => setUser
 const saveParts = {
   version: VERSION, mapId: mapParam, sandbox, map, pristine, view, units, world, construction, decals, vision, fogView, rts, state, nav, selected, fog,
   get match() { return match; }, get ai() { return ai; }, newMatch, clearUnits, setFog, groups,
+  onVariants: () => { hud.clearVariantCards(); for (const k of variantsOf(0)) hud.addCard(k); },
 };
 async function saveGame() {
   pauseMsg.textContent = 'Saving…';
@@ -760,7 +775,7 @@ window.__game = {
   hf, surface, terrain: view.terrain, effects, damage,
   get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; },
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
-  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
+  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },
