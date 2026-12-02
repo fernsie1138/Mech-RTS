@@ -1,6 +1,6 @@
 // Infantry squads, plus the v34 fixes (Artillery minimum range 15, power capped at 2000, Builders demolishing
 // their own turrets and walls). Checks:
-//   a squad is 5 soldiers drawn as one unit; each soldier fires (damage per shot = 2 x soldiers standing);
+//   a squad is 5 soldiers drawn as one unit; each soldier carries a weapon (stock: an Assault Rifle each);
 //   a soldier falls at each 20% of health (a body is left); Builders can't repair them; next to the HQ they get
 //   soldiers back (Resupply sends them there);
 //   tapped onto a house they go in: hidden from damage (shots and splash hit the building), still firing out of the
@@ -38,20 +38,20 @@ const a = await page.evaluate(() => {
   const fire = U.projectiles.fire.bind(U.projectiles);
   U.projectiles.fire = o => { if (o.shooter === s) shots.push(o.dmg); return fire(o); };
   G.step(2);
-  const full = Math.max(...shots);
+  const full = Math.max(...shots), fullN = shots.length;
   shots.length = 0;
   s.hp = 299; G.step(0.05);
   const after = s.soldiers, bodies = U.wrecks.filter(w => w.type === 'soldier').length;
   G.step(2);
-  const fewer = Math.max(...shots);
+  const fewer = Math.max(...shots), fewerN = shots.length;
   U.projectiles.fire = fire;
   G.render();
-  return { drawn, full, fewer, after, bodies, drawn2: G.mechView.infantry.n, hp: foe.maxHp - foe.hp, shotsAt: shots.length };
+  return { drawn, full, fewer, fullN, fewerN, after, bodies, drawn2: G.mechView.infantry.n, hp: foe.maxHp - foe.hp, shotsAt: shots.length };
 });
 check(a.drawn === 5, `a new squad is drawn as 5 soldiers (${a.drawn})`);
-check(a.full === 10, `at full strength each shot does 2 x 5 = 10 (${a.full})`);
+check(a.full === 2 && a.fullN > 50, `at full strength each soldier's rifle fires: 2 damage a shot, ${a.fullN} shots in 2 s`);
 check(a.after === 3 && a.bodies === 2, `at 299 of 500 health 3 soldiers are left (${a.after}), the 2 fallen lie on the ground (${a.bodies} bodies)`);
-check(a.fewer === 6, `with 3 soldiers a shot does 6 (${a.fewer})`);
+check(a.fewer === 2 && a.fewerN < a.fullN * 0.75 && a.fewerN > a.fullN * 0.45, `with 3 soldiers only 3 rifles fire (${a.fewerN} shots vs ${a.fullN})`);
 check(a.drawn2 === 3 + 2, `3 soldiers and 2 bodies drawn (${a.drawn2})`);
 
 // ---- Builders can't repair them; resupply at the HQ ----
@@ -198,7 +198,7 @@ check(fx.notMap === false, "walls that came with the map can't be demolished");
 const v35 = await page.evaluate(() => {
   const G = window.__game, U = G.units, S = G.surface, hf = G.hf, C = G.config.COMBAT;
   for (const u of [...U.list]) G.movers.remove(u.mover); U.list.length = 0;
-  const s = U.spawn('infantry', 0, -20, 60), m = U.spawn('scout', 0, -14, 60), foe = U.spawn('scout', 1, -20, 80);
+  const s = U.spawn('infantry', 0, -20, 60), m = U.spawn('scout', 0, -14, 60), foe = U.spawn('scout', 1, -20, 72);    // (within the rifles' range of 15)
   U.stop([s, m, foe]);
   const det = U.detectOf(s), range = s.weapons[0].w.range;
   const open = U.hitChance(foe, s);
@@ -214,7 +214,7 @@ const v35 = await page.evaluate(() => {
   G.effects.muzzle = mz;
   return { det, range, open, rough, mechRough, level: s.coverLevel, mlevel: m.coverLevel, rifle: Math.max(0, ...sizes), trench: C.trenchCover };
 });
-check(Math.abs(v35.det - 0.3) < 1e-9 && v35.range === 22, `Infantry detection 30% (${(v35.det * 100).toFixed(0)}%), range 22 (${v35.range})`);
+check(Math.abs(v35.det - 0.3) < 1e-9 && v35.range === 15, `Infantry detection 30% (${(v35.det * 100).toFixed(0)}%), rifle range 15 since v52 (${v35.range})`);
 check(Math.abs(v35.rough - v35.open * (1 - v35.trench)) < 0.02 && v35.level === 2, `on cratered ground Infantry take full cover: hit chance ${(v35.open * 100).toFixed(0)}% -> ${(v35.rough * 100).toFixed(0)}%, a green C`);
 check(v35.mechRough > v35.rough && v35.mlevel === 0, `(a mech on the same ground gets nothing: ${(v35.mechRough * 100).toFixed(0)}%)`);
 check(v35.rifle >= 0.5, `rifle muzzle flashes are bigger (size ${v35.rifle}, was 0.22; a Light Mech's MG is 0.4)`);

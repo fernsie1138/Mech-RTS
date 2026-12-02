@@ -1,5 +1,30 @@
 # Changelog
 
+## v52 — Variants, new weapons, squads carry weapons
+- **Weapon changes:**
+  - 20mm Autocannon damage 4.
+  - 120mm Cannon damage 17.
+  - Assault Rifle range 15.
+  - The 30mm Autocannon is for turrets only, and the turret's loadout can no longer be edited.
+- **New vehicle weapons:**
+  - **Pulse Laser:** size 3, 12 / 1 s, range 30, min 3. Hits instantly; a flickering green beam shows for 0.5 s.
+  - **Rail Gun:** size 6, 50 / 2 s, range 45, min 5. A blue streak, with a shockwave where it hits.
+- **New infantry weapons:**
+  - **Light Machine Gun:** size 2, 2 / 0.1 s, range 22.
+  - **Heavy Machine Gun:** size 3, 3 / 0.12 s, range 25.
+  - **Flamethrower:** size 3, 150 / 3 s, range 10, splash 2. A stream of fire.
+  - **AT Missile:** size 3, 100 / 6 s, range 35, splash 3. A missile with a smoke trail.
+  - **Mortar:** size 4, 75 / 5 s, range 50, min 15, splash 4. A small bomb arcing up at 60° with a smoke trail.
+- **Infantry squads carry the weapons:** a weapon's size is how many soldiers it takes, and the rest go unarmed.
+  - Soldiers fall smallest weapons first, the unarmed before them.
+  - A weapon with fewer soldiers left than its size can't fire.
+  - Stock: 5 Assault Rifles.
+- **Variants:** tap your finished **Mech Lab** (the four mechs) or **Barracks** (the squad) to design one.
+  - Choose its weapons; a mech can also trade one unit of armour (75 strength) for 1 weapon rating, or the other way.
+  - **Add Variant** makes "Light Mech A", "B" and so on, each with its own build button. Its letter shows next to the unit's health bar.
+  - Your variants are remembered on the device and kept in saved games.
+- **The enemy designs and builds its own variants.**
+
 ## v51 — New Artillery model
 - The Artillery uses David's new model (`assets/artillery.gltf`, v02).
   - **Travel:** four track pads under the chassis, barrel level.

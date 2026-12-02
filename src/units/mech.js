@@ -3,6 +3,7 @@
 // the unit's state: walk cycle (hips and knees), body bob, independent torso yaw, hit flash. Wrecks are drawn
 // the same way, dark, tilted and sinking. Also: selection rings, health bars and projectile tracers.
 import * as THREE from 'three';
+import { BEAM_TIME } from '../combat/projectiles.js';
 import { TORSO_Y, STRUCTURE_TYPES } from './units.js';
 import { MediumMechView } from './mediummech.js';
 import { ModelView, MODELS } from './modelview.js';
@@ -56,6 +57,12 @@ const PARTS = {
 const scaleOf = type => (UNIT_TYPES[type] || STRUCTURE_TYPES[type]).scale;
 const MAX_PARTS = 4000, MAX_UNITS = 200, MAX_TRACERS = 300;
 const ICONS = ['D', 'C', 'H', 'R1', 'R2', 'R3'];      // status icons, then rank chevrons
+// Tracer look per projectile kind: [width, least length, colour, length fixed (not stretched with speed)].
+const TRACER = {
+  rifle: [0.055, 1.1, 0xfff4c8], mg: [0.1, 1.6, 0xfff08a], autocannon: [0.17, 1.6, 0xffd060], cannon: [0.25, 1.1, 0xffa040],
+  missile: [0.22, 0.9, 0xffe0a0, true], shell: [0.55, 0.8, 0xff7a2a, true],
+  rail: [0.2, 3.2, 0x6fc4ff], atm: [0.24, 0.9, 0xffe0a0, true], mortar: [0.28, 0.45, 0x3a3a36, true], flame: [0.7, 1.4, 0xff7a20, true],
+};
 
 export class MechView {
   // heightAt: ground height (for construction sites). construction / preview are set by the game.
@@ -97,26 +104,9 @@ export class MechView {
     // tile, tinted per unit: green (good) or yellow (moderate).
     // Rank: R1-R3, one to three chevrons (like army stripes) in gold, left of the health bar.
     this.icons = {};
-    for (const L of ICONS) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-      const k = cv.getContext('2d');
-      k.fillStyle = 'rgba(0,0,0,0.82)'; k.beginPath(); if (k.roundRect) k.roundRect(4, 4, 56, 56, 12); else k.rect(4, 4, 56, 56); k.fill();   // (roundRect: Safari 16+)
-      if (L[0] === 'R') {
-        const n = +L[1];
-        k.strokeStyle = '#fff'; k.lineWidth = 7; k.lineJoin = 'miter'; k.lineCap = 'butt';
-        for (let c = 0; c < n; c++) {                       // chevrons pointing up, stacked from the top down
-          const y = 32 - (n - 1) * 6.5 + c * 13;
-          k.beginPath(); k.moveTo(14, y + 8); k.lineTo(32, y - 6); k.lineTo(50, y + 8); k.stroke();
-        }
-      } else { k.fillStyle = '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L, 32, 35); }
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const m = new THREE.InstancedMesh(bar.clone(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }), MAX_UNITS);
-      m.material.userData.fogPatched = true;
-      m.renderOrder = 102; m.frustumCulled = false; m.count = 0;
-      m.setColorAt(0, new THREE.Color());
-      this.group.add(m);
-      this.icons[L] = m;
-    }
+    this._bar = bar;
+    this.iconKeys = [...ICONS];
+    for (const L of ICONS) this._makeIcon(L);
     this._ic = Object.fromEntries(ICONS.map(L => [L, 0]));
     this._m = new THREE.Matrix4(); this._g = {}; this._t = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
     this._e = new THREE.Euler(); this._c = new THREE.Color(); this._y = new THREE.Vector3(0, 1, 0); this._x = new THREE.Vector3(1, 0, 0);
@@ -124,6 +114,29 @@ export class MechView {
   }
 
   // Pose one mech (or wreck) and write its parts from instance index n. Returns the next free index.
+  // An icon tile: D / C / H (status), R1-R3 (rank chevrons), or V + a letter (a variant: made when first needed).
+  _makeIcon(L) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const k = cv.getContext('2d');
+    k.fillStyle = 'rgba(0,0,0,0.82)'; k.beginPath(); if (k.roundRect) k.roundRect(4, 4, 56, 56, 12); else k.rect(4, 4, 56, 56); k.fill();   // (roundRect: Safari 16+)
+    if (L[0] === 'R') {
+      const n = +L[1];
+      k.strokeStyle = '#fff'; k.lineWidth = 7; k.lineJoin = 'miter'; k.lineCap = 'butt';
+      for (let c = 0; c < n; c++) {                       // chevrons pointing up, stacked from the top down
+        const y = 32 - (n - 1) * 6.5 + c * 13;
+        k.beginPath(); k.moveTo(14, y + 8); k.lineTo(32, y - 6); k.lineTo(50, y + 8); k.stroke();
+      }
+    } else { k.fillStyle = L[0] === 'V' ? '#ffd25a' : '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L[0] === 'V' ? L.slice(1) : L, 32, 35); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.InstancedMesh(this._bar.clone(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }), MAX_UNITS);
+    m.material.userData.fogPatched = true;
+    m.renderOrder = 102; m.frustumCulled = false; m.count = 0;
+    m.setColorAt(0, new THREE.Color());
+    this.group.add(m);
+    this.icons[L] = m;
+    return m;
+  }
+
   _pose(n, type, team, s) {
     const g = this._g, sc = scaleOf(type);
     // Root: position, legs yaw (+ wreck tilt), scale.
@@ -210,7 +223,7 @@ export class MechView {
 
     // Selection rings and health bars (on every unit shown), facing the camera.
     let r = 0, b = 0;
-    const ic = this._ic; for (const L of ICONS) ic[L] = 0;
+    const ic = this._ic; for (const L of this.iconKeys) ic[L] = 0;
     const camQ = camera.quaternion;
     for (const u of units.structures ? [...units.list, ...units.structures] : units.list) {
       if (!u.alive || !this.shown(u)) continue;
@@ -259,24 +272,47 @@ export class MechView {
           this.icons[RK].setColorAt(ic[RK], this._c.setHex(0xffc83d));
           ic[RK]++;
         }
+        // Variant letter: right of the bar.
+        if (u.variant) {
+          const VK = 'V' + u.variant;
+          if (!this.icons[VK]) { this._makeIcon(VK); this.iconKeys.push(VK); ic[VK] = 0; }
+          if (ic[VK] < MAX_UNITS) {
+            this._p.set(wdt / 2 + 0.08 * k + sz * 0.55, 0, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
+            this._m.compose(this._p, camQ, this._s.set(sz, sz, 1));
+            this.icons[VK].setMatrixAt(ic[VK], this._m);
+            this.icons[VK].setColorAt(ic[VK], this._c.setHex(0xffffff));
+            ic[VK]++;
+          }
+        }
       }
     }
     this.rings.count = r; this.barBg.count = this.barFg.count = b;
-    for (const L of ICONS) { const m = this.icons[L]; m.count = ic[L]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const L of this.iconKeys) { const m = this.icons[L]; m.count = ic[L]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     for (const m of [this.rings, this.barBg, this.barFg]) m.instanceMatrix.needsUpdate = true;
     if (this.barFg.instanceColor) this.barFg.instanceColor.needsUpdate = true;
 
-    // Tracers: a streak from where the projectile was to where it is.
+    // Tracers: a streak from where the projectile was to where it is (TRACER: width, least length, colour).
     let t = 0;
     for (const p of units.projectiles.list) {
       if (t >= MAX_TRACERS || p.px === undefined || !this.inView(p.x, p.z)) continue;
       const dx = p.x - p.px, dy = p.y - p.py, dz = p.z - p.pz, len = Math.hypot(dx, dy, dz) || 0.01;
-      const w = p.kind === 'rifle' ? 0.055 : p.kind === 'mg' ? 0.1 : p.kind === 'autocannon' ? 0.17 : p.kind === 'cannon' ? 0.25 : p.kind === 'missile' ? 0.22 : 0.55;
-      const l = p.kind === 'shell' ? 0.8 : p.kind === 'missile' ? 0.9 : Math.max(len, p.kind === 'rifle' ? 1.1 : p.kind === 'mg' || p.kind === 'autocannon' ? 1.6 : 1.1);
+      const [w, l0, col, fixed] = TRACER[p.kind] || TRACER.shell;
+      const l = fixed ? l0 : Math.max(len, l0);
       this._q.setFromUnitVectors(this._p.set(0, 0, 1), this._s.set(dx / len, dy / len, dz / len));
       this._m.compose(this._p.set(p.x - dx / 2, p.y - dy / 2, p.z - dz / 2), this._q, this._s.set(w, w, l));
       this.tracers.setMatrixAt(t, this._m);
-      this.tracers.setColorAt(t, this._c.setHex(p.kind === 'rifle' ? 0xfff4c8 : p.kind === 'mg' ? 0xfff08a : p.kind === 'autocannon' ? 0xffd060 : p.kind === 'cannon' ? 0xffa040 : p.kind === 'missile' ? 0xffe0a0 : 0xff7a2a));
+      this.tracers.setColorAt(t, this._c.setHex(col));
+      t++;
+    }
+    // Pulse Laser beams: a bright green beam from the gun to where it struck, flickering, for BEAM_TIME.
+    for (const bm of units.projectiles.beams || []) {
+      if (t >= MAX_TRACERS) break;
+      const dx = bm.to.x - bm.from.x, dy = bm.to.y - bm.from.y, dz = bm.to.z - bm.from.z, len = Math.hypot(dx, dy, dz) || 0.01;
+      const f = 0.55 + Math.random() * 0.6, w = 0.16 * f * (0.6 + bm.t / BEAM_TIME * 0.6);
+      this._q.setFromUnitVectors(this._p.set(0, 0, 1), this._s.set(dx / len, dy / len, dz / len));
+      this._m.compose(this._p.set(bm.from.x + dx / 2, bm.from.y + dy / 2, bm.from.z + dz / 2), this._q, this._s.set(w, w, len));
+      this.tracers.setMatrixAt(t, this._m);
+      this.tracers.setColorAt(t, this._c.setRGB(0.25 * f, 1.4 * f, 0.35 * f));
       t++;
     }
     this.tracers.count = t;

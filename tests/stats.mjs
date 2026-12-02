@@ -89,7 +89,7 @@ await page.tap('#btnStats');
 await page.tap('#statsReset');
 check(await g(() => window.__game.config.UNIT_TYPES.scout.loadout.join() === 'ac20,ac20'), 'Reset to defaults puts the stock loadouts back');
 const back = await g(() => { const C = window.__game.config; return [C.UNIT_TYPES.scout.cost, C.UNIT_TYPES.assault.hp, C.WEAPONS.c120.dmg, C.UNIT_TYPES.scout.sight, C.BUILD.turret.cost, C.ECONOMY.baseIncome, document.querySelectorAll('#statsDialog input.mod').length]; });
-check(back.join() === '100,450,14,50,180,6,0', `Reset to defaults puts everything back (${back.join(', ')})`);
+check(back.join() === '100,450,17,50,180,6,0', `Reset to defaults puts everything back (${back.join(', ')})`);
 
 // On a phone (Mobile Mode) the dialog fits.
 const pctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });

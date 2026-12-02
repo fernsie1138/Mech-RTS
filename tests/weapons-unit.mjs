@@ -12,7 +12,9 @@ import { Movers } from '../src/units/movers.js';
 import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
 import { TERRAIN, MAP_SIZE, UNIT_TYPES, TURRET_TYPE, WEAPONS } from '../src/config.js';
-import { checkLoadout, setLoadout, loadoutSize, loadoutStats } from '../src/units/weapons.js';
+import { checkLoadout, setLoadout, loadoutSize, loadoutStats, arm, usable } from '../src/units/weapons.js';
+import { BEAM_TIME } from '../src/combat/projectiles.js';
+import { addVariant, variantsOf, clearVariants, checkVariant, saveVariants, loadVariants } from '../src/units/variants.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -29,17 +31,22 @@ function world() {
 
 // ---------- the numbers ----------
 const spec = {
-  ac20: [2, 5, 0.22, 18, 0, 0, 90, false, 'mg'], c40: [3, 8, 0.45, 21, 0, 0.6, 75, false, 'autocannon'],
-  mlrs75: [8, 75, 2.6, 32, 10, 4, 38, true, 'missile'], c120: [5, 14, 0.9, 23, 0, 2, 60, false, 'cannon'],
-  how155: [12, 200, 3, 50, 15, 5, 45, true, 'shell'], ac30: [3, 5, 0.16, 35, 0, 0, 90, false, 'mg'], rifle: [1, 2, 0.1, 22, 0, 0, 100, false, 'rifle'],
+  ac20: [2, 4, 0.22, 18, 0, 0, 90, false, 'mg'], c40: [3, 8, 0.45, 21, 0, 0.6, 75, false, 'autocannon'],
+  mlrs75: [8, 75, 2.6, 32, 10, 4, 38, true, 'missile'], c120: [5, 17, 0.9, 23, 0, 2, 60, false, 'cannon'],
+  how155: [12, 200, 3, 50, 15, 5, 45, true, 'shell'], ac30: [3, 5, 0.16, 35, 0, 0, 90, false, 'mg'], rifle: [1, 2, 0.1, 15, 0, 0, 100, false, 'rifle'],
+  laser: [3, 12, 1, 30, 3, 0, 0, false, 'laser'], rail: [6, 50, 2, 45, 5, 0, 100, false, 'rail'],
+  lmg: [2, 2, 0.1, 22, 0, 0, 100, false, 'mg'], hmg: [3, 3, 0.12, 25, 0, 0, 100, false, 'mg'], flamer: [3, 150, 3, 10, 0, 2, 10, false, 'flame'],
+  atm: [3, 100, 6, 35, 0, 3, 30, false, 'atm'], mortar: [4, 75, 5, 50, 15, 4, 25, false, 'mortar'],
 };
 const bad = Object.entries(spec).filter(([id, v]) => { const w = WEAPONS[id]; return !w || JSON.stringify([w.size, w.dmg, w.rof, w.range, w.minRange, w.splash, w.projSpeed, w.indirect, w.proj]) !== JSON.stringify(v); });
-check(!bad.length, `the seven weapons have their numbers (size, damage, fire every, range, min range, splash, shot speed, arcing, look)${bad.length ? ': wrong ' + bad.map(b => b[0]) : ''}`);
-check(WEAPONS.rifle.class === 'infantry' && Object.keys(spec).filter(k => k !== 'rifle').every(k => WEAPONS[k].class === 'vehicle'), 'the Assault Rifle is an infantry weapon, the rest vehicle weapons');
+check(!bad.length, `all ${Object.keys(spec).length} weapons have their numbers (size, damage, fire every, range, min range, splash, shot speed, arcing, look)${bad.length ? ': wrong ' + bad.map(b => b[0]) : ''}`);
+const INF = ['rifle', 'lmg', 'hmg', 'flamer', 'atm', 'mortar'];
+check(Object.keys(spec).every(k => WEAPONS[k].class === (INF.includes(k) ? 'infantry' : 'vehicle')), 'infantry weapons: Assault Rifle, LMG, HMG, Flamethrower, AT Missile, Mortar; the rest vehicle weapons');
+check(WEAPONS.laser.hitscan && WEAPONS.ac30.turretOnly, 'the Pulse Laser hits at once; the 30mm Autocannon is for turrets only');
 check(WEAPONS.mlrs75.salvo === 6, 'the MLRS rack fires 6 rockets a shot');
-const stock = { scout: [4, 'ac20,ac20'], medium: [6, 'c40,c40'], assault: [8, 'mlrs75'], titan: [10, 'c120,c120'], artillery: [12, 'how155'], infantry: [1, 'rifle'] };
+const stock = { scout: [4, 'ac20,ac20'], medium: [6, 'c40,c40'], assault: [8, 'mlrs75'], titan: [10, 'c120,c120'], artillery: [12, 'how155'], infantry: [5, 'rifle,rifle,rifle,rifle,rifle'] };
 const wrong = Object.entries(stock).filter(([k, [r, l]]) => UNIT_TYPES[k].weaponRating !== r || UNIT_TYPES[k].loadout.join() !== l || !checkLoadout(UNIT_TYPES[k], UNIT_TYPES[k].loadout).ok);
-check(!wrong.length && TURRET_TYPE.weaponRating === 6 && TURRET_TYPE.loadout.join() === 'ac30,ac30', `weapon ratings and stock loadouts: Light 4 (2x20mm), Medium 6 (2x40mm), Heavy 8 (MLRS), Assault 10 (2x120mm), Artillery 12 (155mm), Turret 6 (2x30mm), Infantry 1 each (rifle)${wrong.length ? ': wrong ' + wrong.map(x => x[0]) : ''}`);
+check(!wrong.length && TURRET_TYPE.weaponRating === 6 && TURRET_TYPE.loadout.join() === 'ac30,ac30', `weapon ratings and stock loadouts: Light 4 (2x20mm), Medium 6 (2x40mm), Heavy 8 (MLRS), Assault 10 (2x120mm), Artillery 12 (155mm), Turret 6 (2x30mm), Infantry 5 soldiers (5 rifles)${wrong.length ? ': wrong ' + wrong.map(x => x[0]) : ''}`);
 check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[k] === { hp: 950, sight: 36, accuracy: 0.5, turn: 2, detect: 100 }[k]) && UNIT_TYPES.artillery.deploy === 3,
   'armour, sight, accuracy, turn, detection and deploy stay as they were');
 
@@ -51,6 +58,7 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   check(!over.ok && /too big: 10 of 8/.test(over.why), `more than the rating doesn't ("${over.why}")`);
   check(!checkLoadout(T, ['rifle']).ok && !checkLoadout(UNIT_TYPES.infantry, ['ac20']).ok, "vehicle and infantry weapons don't mix");
   check(!checkLoadout(UNIT_TYPES.builder, ['ac20']).ok, 'the Engineer carries no weapons');
+  check(!checkLoadout(UNIT_TYPES.medium, ['ac30']).ok && checkLoadout(TURRET_TYPE, ['ac30', 'ac30']).ok, 'the 30mm Autocannon only goes on turrets');
   const keep = [...UNIT_TYPES.titan.loadout];
   check(!setLoadout(UNIT_TYPES.titan, ['how155']).ok && UNIT_TYPES.titan.loadout.join() === keep.join(), 'a loadout that does not fit is refused (the old one stays)');
 }
@@ -91,14 +99,47 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   check(U2.stats.shots === 0, 'with its stock MLRS (minimum range 10) it holds fire at 8');
 }
 
-// ---------- Infantry: one rifle per soldier ----------
+// ---------- Infantry: the squad carries the weapons; soldiers fall smallest weapons first ----------
 {
-  const w = world(), U = w.units, sq = U.spawn('infantry', 0, 0, 0), e = U.spawn('assault', 1, 0, -15);
+  const w = world(), U = w.units, sq = U.spawn('infantry', 0, 0, 0), e = U.spawn('assault', 1, 0, -12);
   e.weapons = []; e.hp = e.maxHp = 1e6; U.stop([sq, e]);
   w.run(2);
   const p = U.projectiles.list.find(p => p.kind === 'rifle');
-  check(sq.weapons.length === 1 && p && p.dmg === WEAPONS.rifle.dmg * sq.soldiers, `a squad's rifle shots carry ${WEAPONS.rifle.dmg} x ${sq.soldiers} soldiers`);
-  check(Math.abs(loadoutStats(UNIT_TYPES.infantry).dps - 100) < 1e-9, 'Infantry DPS: 5 soldiers x 2 / 0.1 = 100');
+  check(sq.weapons.length === 5 && p && p.dmg === WEAPONS.rifle.dmg, `a stock squad: 5 soldiers, 5 rifles, ${WEAPONS.rifle.dmg} damage a shot each`);
+  check(Math.abs(loadoutStats(UNIT_TYPES.infantry).dps - 100) < 1e-9, 'stock Infantry DPS: 5 x 2 / 0.1 = 100');
+  // A mortar (size 4) and a rifle: with 4 soldiers left (the rifleman fell first) the mortar still fires; with 3, nothing.
+  const m = U.spawn('infantry', 0, 30, 30); arm(m, ['mortar', 'rifle']);
+  m.soldiers = 5; check(usable(m).map(wi => wi.id).join() === 'mortar,rifle', 'mortar (4) + rifle (1): all 5 soldiers armed');
+  m.soldiers = 4; check(usable(m).map(wi => wi.id).join() === 'mortar', 'one falls (the rifleman, smallest first): the mortar still fires');
+  m.soldiers = 3; check(usable(m).length === 0, 'two fall: 3 left, less than the mortar needs (4): no weapon can fire');
+  const a = U.spawn('infantry', 0, 40, 30); arm(a, ['atm', 'lmg']);
+  a.soldiers = 4; check(usable(a).map(wi => wi.id).join() === 'atm', 'AT Missile (3) + LMG (2), 4 left: the LMG crew fell first, the AT Missile fires');
+  const u2 = U.spawn('infantry', 0, 50, 30); arm(u2, ['mortar']);
+  u2.soldiers = 4; check(usable(u2).length === 1, 'a mortar and one unarmed soldier: the unarmed one falls first');
+}
+
+// ---------- new weapons: the laser hits at once (a beam to see), mortar bombs arc at 60 degrees ----------
+{
+  const w = world(), U = w.units, a = U.spawn('medium', 0, 0, 0), e = U.spawn('medium', 1, 0, -20);
+  arm(a, ['laser']); e.weapons = []; e.hp = e.maxHp = 1e6; U.stop([a, e]);
+  const evs = [];
+  for (let t = 0; t < 3 && !U.projectiles.beams.length; t += 1 / 60) { w.nav.update(); w.movers.step(1 / 60); U.step(1 / 60); evs.push(...U.events); U.events.length = 0; }
+  check(U.projectiles.beams.length === 1 && !U.projectiles.list.some(p => p.kind === 'laser'), 'the Pulse Laser: no projectile in flight, a beam drawn');
+  const beam = U.projectiles.beams[0];
+  check(Math.abs(beam.t - BEAM_TIME) < 0.05 && BEAM_TIME === 0.5, `the beam shows for ${BEAM_TIME} s`);
+  w.run(0.6);
+  check(!U.projectiles.beams.length, 'and is gone after it');
+  const m = U.spawn('infantry', 0, 40, 40), t2 = U.spawn('assault', 1, 40, 10);
+  arm(m, ['mortar']); t2.weapons = []; t2.hp = t2.maxHp = 1e6; U.stop([m, t2]);
+  let bomb = null;
+  for (let t = 0; t < 8 && !bomb; t += 1 / 60) { w.nav.update(); w.movers.step(1 / 60); U.step(1 / 60); bomb = U.projectiles.list.find(p => p.kind === 'mortar'); }
+  const D = bomb ? Math.hypot(bomb.to.x - bomb.from.x, bomb.to.z - bomb.from.z) : 1, ang = bomb ? Math.atan(Math.PI * bomb.arc / D) * 180 / Math.PI : 0;
+  check(bomb && Math.abs(ang - 60) < 0.5, `a mortar bomb goes up at ${ang.toFixed(1)} degrees`);
+  const r = U.spawn('titan', 0, -40, 40), t3 = U.spawn('assault', 1, -40, 10);
+  arm(r, ['rail']); t3.weapons = []; t3.hp = t3.maxHp = 1e6; U.stop([r, t3]);
+  let hit = false;
+  for (let t = 0; t < 6 && !hit; t += 1 / 60) { w.nav.update(); w.movers.step(1 / 60); U.step(1 / 60); hit = U.events.some(e => e.type === 'impact' && e.kind === 'rail'); U.events.length = 0; }
+  check(hit, 'a Rail Gun round strikes (its shockwave is drawn there)');
 }
 
 // ---------- the turret's two autocannons ----------
@@ -107,5 +148,28 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   e.weapons = []; e.hp = e.maxHp = 1e6; U.stop([e]); w.nav.flush();
   w.run(3);
   check(t.weapons.length === 2 && t.weapons.every(wi => wi.id === 'ac30') && U.stats.shots > 20, `a turret fires its two 30mm Autocannons at range 30 (${U.stats.shots} shots)`);
+}
+// ---------- variants ----------
+{
+  clearVariants(0);
+  const bad = checkVariant('assault', { loadout: ['mlrs75', 'ac20'], armour: 0 });
+  check(!bad.ok, `a Heavy Mech can't carry MLRS + 20mm (10 of 8): "${bad.why}"`);
+  const k = addVariant(0, 'assault', { loadout: ['mlrs75'], armour: -1 });
+  const T = UNIT_TYPES[k];
+  check(k === 'assault:A:0' && T.name === 'Heavy Mech A' && T.hp === 450 - 75 && T.weaponRating === 9, `armour traded for weapon rating: Heavy Mech A has ${T.hp} strength, rating ${T.weaponRating}`);
+  const k2 = addVariant(0, 'assault', { loadout: ['c120'], armour: 1 });
+  check(k2 === 'assault:B:0' && UNIT_TYPES[k2].hp === 525 && UNIT_TYPES[k2].weaponRating === 7, 'and back: Heavy Mech B has 525 strength, rating 7; lettered A, B...');
+  check(addVariant(0, 'assault', { loadout: [], armour: 2 }).error && addVariant(0, 'artillery', { loadout: ['how155'] }).error, 'only one unit of armour either way; only mechs and Infantry have variants');
+  const ki = addVariant(0, 'infantry', { loadout: ['atm', 'lmg'] });
+  check(ki === 'infantry:A:0' && !addVariant(0, 'infantry', { loadout: ['mortar', 'atm'] }).key && addVariant(0, 'infantry', { loadout: ['mortar', 'atm'] }).error, 'a squad of 5: AT Missile + LMG fits; Mortar + AT Missile (7) does not');
+  const w = world(), U = w.units, u = U.spawn(k, 0, 0, 0);
+  check(u.type === 'assault' && u.vkey === k && u.variant === 'A' && u.maxHp === 375 && u.weapons.map(wi => wi.id).join() === 'mlrs75', 'a Heavy Mech A built: the Heavy model, its letter A, its strength and weapons');
+  const saved = JSON.parse(JSON.stringify(saveVariants(0)));
+  clearVariants(0);
+  check(!UNIT_TYPES[k] && !variantsOf(0).length, 'variants can be cleared');
+  loadVariants(0, saved);
+  check(variantsOf(0).join() === 'assault:A:0,assault:B:0,infantry:A:0' && UNIT_TYPES[k].hp === 375, 'and loaded back (saved games, kept on the device)');
+  check(!variantsOf(1).length, "each side's variants are its own");
+  clearVariants(0);
 }
 done();

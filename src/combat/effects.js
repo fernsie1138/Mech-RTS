@@ -179,6 +179,9 @@ export const SHOT_TRAIL = {
   cannon:     { every: 0.025, size: 0.3,  life: 0.75, alpha: 0.4 },
   shell:      { every: 0.03,  size: 0.5,  life: 1.3,  alpha: 0.42 },
   missile:    { every: 0.018, size: 0.28, life: 1.1,  alpha: 0.5 },     // a thick little rocket trail
+  atm:        { every: 0.018, size: 0.3,  life: 1.2,  alpha: 0.5 },     // AT Missile
+  mortar:     { every: 0.03,  size: 0.22, life: 0.9,  alpha: 0.4 },     // mortar bomb
+  rail:       { every: 0.02,  size: 0.12, life: 0.35, alpha: 0.25 },    // a faint wake behind the rail slug
 };
 
 const DIRT = [[0.36, 0.28, 0.2], [0.42, 0.34, 0.24], [0.3, 0.25, 0.2], [0.45, 0.43, 0.4]];
@@ -338,6 +341,17 @@ export class Effects {
     const s = SHOT_TRAIL[kind] || SHOT_TRAIL.cannon;
     this.trails.emit({ x: x + rand(-0.05, 0.05), y, z: z + rand(-0.05, 0.05), vx: rand(-0.15, 0.15), vy: rand(0.1, 0.4), vz: rand(-0.15, 0.15),
       life: rand(s.life * 0.8, s.life * 1.2), s0: s.size * 0.5, s1: s.size * 1.6, c0: [0.42, 0.41, 0.39], c1: [0.62, 0.61, 0.59], a0: s.alpha, a1: 0, drag: 1.2, wind: 1.5, spin: rand(-1, 1) });
+  }
+
+  // Flamethrower: a stream of fire puffs behind the burst of flame as it flies.
+  flame(x, y, z) {
+    for (let k = 0; k < 2; k++) this.fire.emit({ x: x + rand(-0.2, 0.2), y: y + rand(-0.1, 0.2), z: z + rand(-0.2, 0.2), vx: rand(-0.6, 0.6), vy: rand(0.4, 1.6), vz: rand(-0.6, 0.6),
+      life: rand(0.25, 0.5), s0: rand(0.35, 0.6), s1: rand(0.8, 1.3), c0: [1, 0.85, 0.35], c1: [0.9, 0.25, 0.05], a0: 0.9, a1: 0, drag: 1.5, buoy: 3, spin: rand(-3, 3) });
+  }
+  // Rail Gun: a blue-white shockwave ring racing out from where the slug strikes.
+  shockwave(x, y, z, size = 1) {
+    this.rings.emit({ x, y: y + 0.15, z, rot: 0, life: 0.3, s0: 0.4 * size, s1: 7 * size, c0: [0.75, 0.9, 1], c1: [0.35, 0.6, 1], a0: 0.95, a1: 0 });
+    this.rings.emit({ x, y: y + 0.25, z, rot: 0, life: 0.18, s0: 0.3 * size, s1: 3.5 * size, c0: [1, 1, 1], c1: [0.5, 0.75, 1], a0: 1, a1: 0 });
   }
 
   // Sparks where a round strikes armour.

@@ -15,7 +15,9 @@
 //   or Medium Mech crouches in forest or rubble; they open fire when an enemy is on top of them.
 //   Attacks in waves: once enough of the pool is waiting, they attack-move to the nearest capture point it doesn't
 //   hold (sometimes the second nearest), and every third wave goes for the player's HQ. Waves grow by one each time.
-import { AI, BUILD, HQ_TYPE, UNIT_TYPES } from '../config.js';
+import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT } from '../config.js';
+import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
+import { weaponClass, loadoutSize } from '../units/weapons.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
 import { anyIndirect } from '../units/weapons.js';
 import { SURFACE, FEATURE } from '../terrain/surface.js';
@@ -36,6 +38,27 @@ export class EnemyAI {
     this.turretsWanted = a + Math.floor(this.units.rng() * (b - a + 1));
     this.trenchSpots = [];               // trench sections ordered: { x, z, ax, az, bx, bz, job }
     this.seen = new Set();               // units already considered for an ambush
+    clearVariants(team);
+    this.makeVariants();
+  }
+
+  // Its own variants (units/variants.js), as the player designs them in the Mech Lab and Barracks: for some units a
+  // random loadout that fits (a mech sometimes trading armour for weapon rating or back).
+  makeVariants() {
+    const rng = this.units.rng;
+    for (const base of [...VARIANT.mechs, ...VARIANT.infantry]) {
+      if (rng() > AI.variantChance) continue;
+      const armour = VARIANT.mechs.includes(base) ? Math.floor(rng() * 3) - 1 : 0;
+      const T = variantType(base, '?', this.team, { loadout: [], armour }), rating = T.weaponRating;
+      const pool = Object.keys(WEAPONS).filter(id => !WEAPONS[id].internal && !WEAPONS[id].turretOnly && WEAPONS[id].class === weaponClass(T));
+      const loadout = [];
+      for (let tries = 0; tries < 30; tries++) {
+        const left = rating - loadoutSize(loadout), fit = pool.filter(id => WEAPONS[id].size <= left);
+        if (!fit.length) break;
+        loadout.push(fit[Math.floor(rng() * fit.length)]);
+      }
+      if (loadout.length) addVariant(this.team, base, { loadout, armour });
+    }
   }
 
   get world() { return this.units.world; }
@@ -61,6 +84,8 @@ export class EnemyAI {
       let pick = late ? (r < 0.15 ? 'scout' : r < 0.27 ? 'infantry' : r < 0.42 ? 'medium' : r < 0.65 ? 'assault' : r < 0.87 ? 'titan' : 'artillery')
         : (r < 0.3 ? 'scout' : r < 0.45 ? 'infantry' : r < 0.65 ? 'medium' : r < 0.88 ? 'assault' : 'titan');
       if (!m.canMake(this.team, pick)) pick = m.canMake(this.team, 'scout') ? 'scout' : 'infantry';
+      const vs = variantsOf(this.team, pick);                       // sometimes one of its own variants of it
+      if (vs.length && rng() < AI.useVariant) pick = vs[Math.floor(rng() * vs.length)];
       // (Keeping back the Battle Value its base turrets still need.)
       const keep = this._turretsOwed();
       const res = keep && m.bvLeft(this.team) - (UNIT_TYPES[pick].bv || 0) < keep ? 'bv' : m.enqueue(this.team, pick);

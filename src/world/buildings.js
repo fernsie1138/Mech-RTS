@@ -27,6 +27,8 @@ export const BUILDING_DAMAGE = {
   cannon: { power: 80, radius: 3.5 },
   shell: { power: 170, radius: 6 },
   missile: { power: 40, radius: 3 },
+  laser: { power: 14, radius: 1 }, rail: { power: 60, radius: 1.5 }, flame: { power: 8, radius: 2 },
+  atm: { power: 60, radius: 3 }, mortar: { power: 70, radius: 4 },
 };
 
 // Sci-fi palette: pale armour panels, darker trim, roof plates, orange / teal accents.

@@ -1,7 +1,8 @@
 // Weapons and loadouts (no three.js). The weapons themselves are in config.js (WEAPONS).
 // Each unit type has a weaponRating and a loadout (weapon ids); the sizes of the weapons in it may add up to no
-// more than the rating. Infantry carry the loadout per soldier (rating per soldier) and fire it once per soldier
-// standing. Vehicle weapons (mechs, Artillery, turrets) and infantry weapons can't be mixed.
+// more than the rating. Infantry: the loadout is the squad's, a weapon's size is how many soldiers carry it (rating =
+// the squad); soldiers fall smallest weapons first, and a weapon with fewer soldiers left than its size can't fire.
+// Vehicle weapons (mechs, Artillery, turrets) and infantry weapons can't be mixed; turretOnly ones are for turrets.
 //   checkLoadout(t, ids)  is this loadout allowed for unit type t? { ok, used, rating, why }
 //   setLoadout(t, ids)    make it t's loadout (if allowed): units built from now on carry it
 //   arm(u, ids, rng)      give a unit its weapons: u.weapons = [{ id, w (with its rank), cool, salvo }]
@@ -29,6 +30,7 @@ export function checkLoadout(t, ids) {
     const w = WEAPONS[id];
     if (!w) return { ok: false, used, rating, why: `no weapon called "${id}"` };
     if (!w.internal && w.class !== weaponClass(t)) return { ok: false, used, rating, why: `${w.name} is ${w.class === 'infantry' ? 'an infantry' : 'a vehicle'} weapon` };
+    if (w.turretOnly && !t.isTurret) return { ok: false, used, rating, why: `${w.name} is for turrets only` };
   }
   if (t.unarmed && ids.length) return { ok: false, used, rating, why: `${t.name} can't carry weapons` };
   if (used > rating && !ids.every(id => WEAPONS[id].internal)) return { ok: false, used, rating, why: `too big: ${used} of ${rating}` };
@@ -51,20 +53,32 @@ export function arm(u, ids = u.t.loadout || [], rng = Math.random) {
 // After a rank change: the same weapons, at the new rank.
 export function rerank(u) { for (const wi of u.weapons || []) wi.w = rankedWeapon(WEAPONS[wi.id], u.rank || 0); }
 
-// Summaries of what a unit (its weapons) can do: the furthest any weapon reaches, the closest any can fire, and
-// whether any fires over cover.
-export const reach = u => (u.weapons || []).reduce((a, wi) => Math.max(a, wi.w.range), 0);
-export const minReach = u => (u.weapons?.length ? Math.min(...u.weapons.map(wi => wi.w.minRange || 0)) : 0);
-export const anyIndirect = u => (u.weapons || []).some(wi => wi.w.indirect);
+// An Infantry squad's weapons that still have enough soldiers: the biggest weapons are kept manned, so with n
+// soldiers left the weapons (largest first) whose sizes add up to no more than n. Others: all their weapons.
+export function usable(u) {
+  if (!u.t?.infantry || !u.weapons) return u.weapons || [];
+  const n = u.soldiers ?? u.t.squad;
+  if (u._crewN === n && u._crewW === u.weapons) return u._crew;
+  let left = n;
+  const out = [];
+  for (const wi of [...u.weapons].sort((a, b) => (b.w.size || 1) - (a.w.size || 1))) { const s = wi.w.size || 1; if (s <= left) { out.push(wi); left -= s; } else left = 0; }
+  u._crewN = n; u._crewW = u.weapons; u._crew = out;
+  return out;
+}
+// Summaries of what a unit (its weapons it can use) can do: the furthest any weapon reaches, the closest any can
+// fire, and whether any fires over cover.
+export const reach = u => usable(u).reduce((a, wi) => Math.max(a, wi.w.range), 0);
+export const minReach = u => { const ws = usable(u); return ws.length ? Math.min(...ws.map(wi => wi.w.minRange || 0)) : 0; };
+export const anyIndirect = u => usable(u).some(wi => wi.w.indirect);
 
-// The same for a unit type's (stock or current) loadout, and its damage per second (Infantry: the whole squad).
+// The same for a unit type's (stock or current) loadout, and its damage per second.
 export function loadoutStats(t, ids = t.loadout || []) {
   const ws = ids.map(id => WEAPONS[id]).filter(Boolean);
   return {
     range: ws.reduce((a, w) => Math.max(a, w.range), 0),
     minRange: ws.length ? Math.min(...ws.map(w => w.minRange || 0)) : 0,
     indirect: ws.some(w => w.indirect),
-    dps: ws.reduce((a, w) => a + w.dmg / w.rof, 0) * (t.infantry ? t.squad || 1 : 1),
+    dps: ws.reduce((a, w) => a + w.dmg / w.rof, 0),
   };
 }
 export const weaponDps = w => w.dmg / w.rof;

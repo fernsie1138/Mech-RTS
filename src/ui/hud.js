@@ -13,12 +13,27 @@ export class Hud {
     this.el = { res: $('res'), credits: $('credits'), income: $('income'), points: $('points'), army: $('army'), clock: $('clock'),
       build: $('build'), banner: $('banner'), start: $('startScreen'), end: $('endScreen'), endTitle: $('endTitle'), endText: $('endText') };
     this.cards = {};
-    for (const k of UNIT_KEYS) {
+    this.keys = [];                    // the build buttons' unit types, in order (variants after their unit)
+    for (const k of UNIT_KEYS) this.addCard(k);
+    // New Game: the game may first ask which map (onNewGame); startNow() starts the match on the map loaded.
+    this.onStart = onStart;
+    $('btnStart').addEventListener('pointerup', () => { if (this.onNewGame) this.onNewGame(); else this.startNow(); });
+    $('btnAgain').addEventListener('pointerup', () => { this.el.end.style.display = 'none'; onAgain(); });
+    this.bannerT = 0;
+    this.t = 1;
+  }
+
+  // A build button for unit type k (a variant: right after the last button of its unit).
+  addCard(k) {
+    if (this.cards[k]) return;
+    {
       const t = UNIT_TYPES[k], c = document.createElement('div');
-      c.className = 'card btn';
+      c.className = 'card btn' + (t.variant ? ' variant' : '');
       c.dataset.type = k;
       c.innerHTML = `<div class="nm">${t.short || t.name}</div><div class="cost">⚡${t.cost}</div><div class="bv">BV ${t.bv}</div><div class="q"></div><div class="pb"></div>`;
-      this.el.build.appendChild(c);
+      const base = k.split(':')[0], after = [...this.keys].reverse().find(q => q.split(':')[0] === base);
+      if (after) { this.cards[after].after(c); this.keys.splice(this.keys.indexOf(after) + 1, 0, k); }
+      else { this.el.build.appendChild(c); this.keys.push(k); }
       this.cards[k] = c;
       // Tap: build one. Press and hold: take one off the queue (refund).
       // The timer gives feedback while the finger is still down; the release time decides if the timer was late.
@@ -32,17 +47,16 @@ export class Hud {
       c.addEventListener('pointercancel', () => { clearTimeout(hold); hold = null; });
       c.addEventListener('contextmenu', e => e.preventDefault());
     }
-    // New Game: the game may first ask which map (onNewGame); startNow() starts the match on the map loaded.
-    this.onStart = onStart;
-    $('btnStart').addEventListener('pointerup', () => { if (this.onNewGame) this.onNewGame(); else this.startNow(); });
-    $('btnAgain').addEventListener('pointerup', () => { this.el.end.style.display = 'none'; onAgain(); });
-    this.bannerT = 0;
-    this.t = 1;
+  }
+  // Take away the variant buttons (a loaded game brings its own).
+  clearVariantCards() {
+    for (const k of this.keys.filter(k => k.includes(':'))) { this.cards[k].remove(); delete this.cards[k]; }
+    this.keys = this.keys.filter(k => !k.includes(':'));
   }
 
   // Prices on the build buttons (after the stats are changed in Dev).
   refreshCosts() {
-    for (const k of UNIT_KEYS) { this.cards[k].querySelector('.cost').textContent = `⚡${UNIT_TYPES[k].cost}`; this.cards[k].querySelector('.bv').textContent = `BV ${UNIT_TYPES[k].bv}`; }
+    for (const k of this.keys) { this.cards[k].querySelector('.cost').textContent = `⚡${UNIT_TYPES[k].cost}`; this.cards[k].querySelector('.bv').textContent = `BV ${UNIT_TYPES[k].bv}`; }
   }
 
   show(on) {
@@ -83,7 +97,7 @@ export class Hud {
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) this.el.banner.style.opacity = 0;
     if (!m) return;
     const T = m.teams[0];
-    for (const k of UNIT_KEYS) {
+    for (const k of this.keys) {
       const c = this.cards[k];
       const pr = m.progress(0, k);
       c.querySelector('.pb').style.width = pr >= 0 ? `${pr * 100}%` : '0';
@@ -101,7 +115,7 @@ export class Hud {
     this.el.army.classList.toggle('full', used >= cap);
     this.el.clock.textContent = fmtTime(m.time);
     const queued = T.queue;
-    for (const k of UNIT_KEYS) {
+    for (const k of this.keys) {
       const c = this.cards[k], n = queued.filter(q => q === k).length;
       // Greyed out until there is a building that makes it (a Mech Lab, Barracks).
       c.classList.toggle('nobuilding', !m.canMake(0, k));

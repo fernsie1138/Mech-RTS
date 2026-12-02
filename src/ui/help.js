@@ -15,13 +15,13 @@ export function helpHTML() {
   const inf = UNIT_TYPES.infantry, rifle = WEAPONS[inf.loadout[0]] || WEAPONS.rifle, art = loadoutStats(UNIT_TYPES.artillery);
   const wrows = WEAPON_KEYS.map(k => WEAPONS[k]).map(w => `<tr><td>${w.name}</td><td>${w.size}</td><td>${w.dmg}${w.salvo ? ` (${w.salvo} missiles)` : ''}</td><td>${w.rof}</td><td>${num(w.dmg / w.rof)}</td><td>${w.range}</td><td>${w.minRange || '–'}</td><td>${w.splash || '–'}</td><td>${w.indirect ? 'yes' : ''}</td></tr>`).join('');
   const lrows = [...UNIT_KEYS.map(k => UNIT_TYPES[k]), TURRET_TYPE].filter(t => !t.unarmed)
-    .map(t => `<tr><td>${t.name}</td><td>${t.weaponRating}${t.infantry ? ' each' : ''}</td><td>${loadoutNames(t.loadout)} (${loadoutSize(t.loadout)})</td><td>${num(loadoutStats(t).dps)}</td></tr>`).join('');
+    .map(t => `<tr><td>${t.name}</td><td>${t.weaponRating}${t.infantry ? ' soldiers' : ''}</td><td>${loadoutNames(t.loadout)} (${loadoutSize(t.loadout)})</td><td>${num(loadoutStats(t).dps)}</td></tr>`).join('');
   return `
   <h2>How combat works</h2>
   <p class="sub">The numbers here are the game's current settings.</p>
 
   <h3>Weapons and loadouts</h3>
-  <p>Every unit has a <b>weapon rating</b> and carries weapons whose sizes add up to no more than it (Infantry: each soldier). Each weapon fires on its own, with its own range: a unit fires the weapons that can reach its target, and not the others. Arcing weapons fire over cover at anything your side has spotted; the rest need their own clear line.</p>
+  <p>Every unit has a <b>weapon rating</b> and carries weapons whose sizes add up to no more than it. An Infantry squad's rating is its soldiers: a weapon of size n needs n of them, the rest go unarmed; soldiers fall smallest weapons first, and a weapon with fewer soldiers left than its size can't fire. Each weapon fires on its own, with its own range: a unit fires the weapons that can reach its target, and not the others. Arcing weapons fire over cover at anything your side has spotted; the rest need their own clear line.</p>
   <table class="grid"><tr><th></th><th>Size</th><th>Damage</th><th>Every (s)</th><th>DPS</th><th>Range</th><th>Min</th><th>Splash</th><th>Arcing</th></tr>${wrows}</table>
   <table class="grid"><tr><th></th><th>Rating</th><th>Loadout (size)</th><th>DPS</th></tr>${lrows}</table>
 
@@ -72,7 +72,7 @@ export function helpHTML() {
   <p class="eg">A Heavy Mech (sight ${heavy.sight}) spots a Light Mech (${light.detect}%) within ${num(heavy.sight * light.detect / 100)}; in a trench within ${num(heavy.sight * lightTrench)}; for ${C.fireReveal} s after it fires within ${num(heavy.sight * light.detect / 100 * 2)}.</p>
 
   <h3>Infantry</h3>
-  <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier fires his ${rifle.name} (${rifle.dmg} damage a shot each), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
+  <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier carries a share of the squad's weapons (stock: an ${rifle.name} each, ${rifle.dmg} damage a shot), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
   <p><b>Cover:</b> in cratered, torn-up ground or on rubble Infantry get full cover (${num(C.trenchCover)}, as in a trench).</p>
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 

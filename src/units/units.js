@@ -50,7 +50,7 @@ import { NAV_CLASSES } from '../nav/navgrid.js';
 import { lineOfSight, coverAt } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
-import { arm, rerank, reach, minReach, anyIndirect } from './weapons.js';
+import { arm, rerank, reach, minReach, anyIndirect, usable } from './weapons.js';
 
 // The mover already finished a path to this goal (arrived, or stopped as close as it could get), and is still
 // near it: one shoved well away since (by mechs walking past) goes back. One that gave the goal up (it couldn't get
@@ -94,12 +94,15 @@ export class Units {
     this.stats = { shots: 0, hits: 0, kills: 0 };
   }
 
+  // type: a unit type key, or a variant's (e.g. 'scout:A:0', units/variants.js): the unit's `type` is then the base
+  // type (its model and muzzles), `vkey` the variant, `t` the variant's stats.
   spawn(type, team, x, z, yaw = team === 0 ? Math.PI : 0) {
-    const t = UNIT_TYPES[type], nav = this.world.nav;
+    const t = UNIT_TYPES[type], nav = this.world.nav, vkey = type.includes(':') ? type : null;
+    type = type.split(':')[0];
     const p = nav.nearestPassable(t.cls, x, z, 30) || { x, z };
     const mover = this.movers.add(p.x, p.z, t.cls);
     const u = {
-      id: nextId++, type, t, team, alive: true, hp: t.hp, maxHp: t.hp, mover,
+      id: nextId++, type, vkey, variant: t.variant || null, t, team, alive: true, hp: t.hp, maxHp: t.hp, mover,
       x: p.x, z: p.z, y: mover.y, yaw, torsoYaw: 0, radius: NAV_CLASSES[t.cls].radius, height: MECH_HEIGHT * t.scale,
       order: 'idle', goal: null, guard: { x: p.x, z: p.z }, attackTarget: null, target: null, near: null,
       retargetT: this.rng() * COMBAT.retarget, chaseT: 0, gun: 0,
@@ -561,7 +564,7 @@ export class Units {
   _fireWeapons(u, target, dt) {
     for (const wi of u.weapons) wi.cool -= dt;
     if (!target) return;
-    for (const wi of u.weapons) {
+    for (const wi of usable(u)) {                   // (Infantry: only the weapons that still have soldiers to carry them)
       if (wi.cool > 0 || wi.salvo || !this.weaponReaches(u, wi.w, target)) continue;
       wi.cool = wi.w.rof * (0.9 + this.rng() * 0.2);
       if (u.smokeShot && target === u.attackTarget && wi.w.indirect) {
@@ -574,11 +577,11 @@ export class Units {
     }
   }
   // Fire one weapon at e. A salvo weapon (the MLRS rack) starts a stream of `salvo` missiles, salvoGap seconds
-  // apart, from the unit's barrels in turn; together they do its damage. Infantry: once per soldier standing.
+  // apart, from the unit's barrels in turn; together they do its damage.
   _fire(u, wi, e) {
     const w = wi.w;
     if (w.salvo > 1) { wi.salvo = { left: w.salvo, t: 0, target: e, x: e.x, z: e.z }; this._salvoStep(u, wi, 0); return; }
-    this._shoot(u, e, u.t.infantry ? w.dmg * u.soldiers : w.dmg, w);
+    this._shoot(u, e, w.dmg, w);
   }
   _salvoStep(u, wi, dt) {
     const s = wi.salvo, w = wi.w;
@@ -623,11 +626,12 @@ export class Units {
         to = { x, y: this.world.hf.heightAt(x, z), z };
       }
     }
-    const p = this.projectiles.fire({ kind: t.proj, team: u.team, dmg, splash: t.splash, from, to, speed: t.projSpeed, target: e.alive === false || e.isGround ? null : e, willHit, shooter: u });
+    const p = this.projectiles.fire({ kind: t.proj, team: u.team, dmg, splash: t.splash, from, to, speed: t.projSpeed, hitscan: !!t.hitscan, target: e.alive === false || e.isGround ? null : e, willHit, shooter: u });
     this.events.push({ type: 'fire', kind: t.proj, x: from.x, y: from.y, z: from.z, unit: u, p });
   }
 
   _impact(p, x, y, z, unit) {
+    if (p.kind === 'rail' || p.kind === 'flame') this.events.push({ type: 'impact', kind: p.kind, x, y, z });
     // A smoke shell: a cloud where it lands, no damage.
     if (p.kind === 'smoke') {
       this.world.smoke?.add(x, z, SMOKE.lifeMin + this.rng() * (SMOKE.lifeMax - SMOKE.lifeMin));
@@ -659,7 +663,7 @@ export class Units {
     if (r === (u.rank || 0)) return;
     const before = u.t.hp;
     u.rank = r;
-    u.t = rankedType(UNIT_TYPES[u.type], r);
+    u.t = rankedType(UNIT_TYPES[u.vkey || u.type], r);
     rerank(u);
     u.maxHp += u.t.hp - before; u.hp = Math.max(1, u.hp + u.t.hp - before);
     if (events) this.events.push({ type: 'rankup', unit: u, rank: r, x: u.x, y: u.y + u.height, z: u.z });

@@ -94,6 +94,7 @@ function world(buildings = []) {
   const w = world([{ type: 'house', x: 6, z: -48, rot: 0 }]), m = w.match, U = w.units;
   w.nav.flush();
   m.teams[1].credits = 2000; w.ai.waveSize = 99;
+  m.points.length = 1;                                         // (only the point by the house: where it hides doesn't depend on the dice)
   const keep = AI.ambushChance; AI.ambushChance = 1;
   const squad = U.spawn('infantry', 1, 10, -70);
   w.run(25, () => squad.garrison != null);
