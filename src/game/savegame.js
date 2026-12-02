@@ -64,7 +64,7 @@ export async function captureSave(G) {
     units: units.list.filter(u => u.alive).map(u => ({
       id: idOf(u), type: u.vkey || u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
-      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
+      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
       selected: G.selected.has(u), kills: u.kills || 0, weapons: u.weapons.map(wi => wi.id),
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow } } : {}),
@@ -214,7 +214,7 @@ export async function applySave(G, save) {
     else if (s.hold || s.defend) units.stop([u]);
     if (s.defend) units.defend([u], true);
     // Infantry inside a building, or on their way in.
-    if (s.garrison != null && view.buildings.list[s.garrison]) units._garrison(u, s.garrison);
+    if (s.garrison != null && view.buildings.list[s.garrison]) { units._garrison(u, s.garrison); u.floor = s.floor || 0; }
     else if (s.order === 'enter' && s.enterB != null) units.enter([u], s.enterB);
   }
   units.events.length = 0;

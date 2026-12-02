@@ -1,7 +1,7 @@
 // Editor Arrow tool (v36): select a building, bridge, wall or tree with a tap, drag it with one finger to move it,
 // Delete removes it; every change is one undo step. No errors.
 // Run: node tests/arrow.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, tapTool } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -32,7 +32,7 @@ const look = (x, z, y = null, off = 0, offZ = 0) => page.evaluate(([x, z, y, off
   return { at: s(x, z, h), to: s(x + off, z + offZ, (y ?? v.heightAt(x + off, z + offZ))) };
 }, [x, z, y, off, offZ]);
 
-await page.tap('[data-tool="arrow"]');
+await tapTool(page, 'arrow');
 check(await page.evaluate(() => window.__editor.state.tool === 'arrow' && !!document.querySelector('[data-tool="arrow"].on')), 'the Arrow tool is in the tool list and can be picked');
 
 // ---- A house: tap selects, drag moves, Delete removes, Undo brings it back ----

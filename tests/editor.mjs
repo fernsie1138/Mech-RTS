@@ -1,6 +1,6 @@
 // Milestone 3 browser test: the editor's paint / undo / markers / import / save / open / test round trip.
 // Run: node tests/editor.mjs
-import { serve, outDir, playwright, checker, watchPage, ROOT } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, ROOT, tapTool } from './harness.mjs';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 
@@ -55,7 +55,7 @@ check(same(await heights(), h1), 'two-finger drag does not paint');
 check(Math.hypot(cam1.x - cam0.x, cam1.z - cam0.z) > 3, `two-finger drag pans the view (moved ${Math.hypot(cam1.x - cam0.x, cam1.z - cam0.z).toFixed(1)})`);
 
 // ---- Markers ----
-await page.tap('[data-tool="capture"]');
+await tapTool(page, 'capture');
 const nCap = await page.evaluate(() => window.__editor.map.markers.capturePoints.length);
 await page.waitForTimeout(400);
 await touch('touchStart', [[900, 600]]); await touch('touchEnd', []);
@@ -63,7 +63,7 @@ check(await page.evaluate(() => window.__editor.map.markers.capturePoints.length
 await page.waitForTimeout(400);
 await touch('touchStart', [[905, 602]]); await touch('touchEnd', []);
 check(await page.evaluate(() => window.__editor.map.markers.capturePoints.length) === nCap, 'tap on it again removes it');
-await page.tap('[data-tool="playerHQ"]');
+await tapTool(page, 'playerHQ');
 await page.waitForTimeout(400);
 const hqAim = await ground(600, 500);
 await touch('touchStart', [[600, 500]]); await touch('touchEnd', []);
@@ -81,7 +81,7 @@ await page.waitForTimeout(200);
 check(await page.textContent('#mapname') === 'Test Map', 'tapping the name renames the map');
 
 // ---- Import images (the sample PNGs) must reproduce maps/sample.json ----
-await page.tap('[data-tool="raise"]');
+await tapTool(page, 'raise');
 await page.tap('#btnImport');
 await page.setInputFiles('#fileHeight', join(ROOT, 'maps/sample-height.png'));
 await page.setInputFiles('#fileFeatures', join(ROOT, 'maps/sample-features.png'));

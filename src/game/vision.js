@@ -124,8 +124,12 @@ export class Vision {
 
   // Cast rays round one viewer, marking visible cells.
   _cast(u, vis) {
-    const R = u.t.sight || VISION.defaultSight, C = this.cell, step = C * 0.75;
-    const eye = u.y + u.height * 0.8;
+    // Infantry in a building look out of its windows (on their storey, seeing further from higher up): the eye is at
+    // the window and its own walls don't block the view (rays start outside them).
+    const b = u.garrison != null ? this.world.buildings?.list[u.garrison] : null;
+    const R = this.units.sightOf ? this.units.sightOf(u) : (u.t.sight || VISION.defaultSight), C = this.cell, step = C * 0.75;
+    const eye = b ? this.units.windowY(b, u.floor || 0) : u.y + u.height * 0.8;
+    const d0 = b ? Math.hypot(b.footprint.hw, b.footprint.hd) + 0.6 : step;
     const rays = Math.max(24, Math.ceil(2 * Math.PI * R / C));
     // Its own surroundings are always seen.
     const near = Math.max(u.radius + 1, C * 1.5);
@@ -134,7 +138,7 @@ export class Vision {
     for (let r = 0; r < rays; r++) {
       const a = r / rays * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
       let horizon = -Infinity;
-      for (let d = step; d <= R; d += step) {
+      for (let d = d0; d <= R; d += step) {
         const x = u.x + dx * d, z = u.z + dz * d;
         if (Math.abs(x) > MAP_SIZE / 2 || Math.abs(z) > MAP_SIZE / 2) break;
         const g = this._occ(x, z);

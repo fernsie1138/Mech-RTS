@@ -1,5 +1,12 @@
 # Changelog
 
+## v57 — Multi-storey houses, editor menus
+- New buildings: the House, 2, 3, 4 and 5 storeys high ("2 Storeys" ... "5 Storeys" in the editor). The walls lean in as on the House, so each one is widest at the base. Damage breaks wall panels one by one, as on other buildings.
+- If every wall of one storey is destroyed, that storey and all the storeys above it collapse. Infantry on those storeys are killed.
+- Infantry in a tall house: **▲ Up** / **▼ Down** buttons move the squad between storeys. They see 7% further for each storey up. Tall houses hold 3 to 6 squads.
+- Infantry inside any building now look out of the windows, so their own building no longer blocks their sight. Other buildings still do.
+- Editor: the tool list is now one button per category (Terrain; Water, Roads, Trees; Biomes; Buildings; Infrastructure; Gameplay). Tapping a category opens its tools beside the menu. Picking a tool, or touching the map, closes it.
+
 ## v56 — Range circles
 - A **Ranges** button (top right, or the R key) draws a circle on the ground for each weapon range round your units: the selected ones, or all of them when none is selected.
 - A unit with weapons of different ranges gets a circle for each, in its own colour (white, blue, green, orange). A minimum range is a red circle.

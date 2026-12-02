@@ -60,3 +60,10 @@ export async function newGame(page) {
   await page.waitForSelector('#mapChoices .btn.go', { state: 'visible', timeout: 40000 });
   await page.tap('#mapChoices .btn.go');
 }
+
+// The editor's tool menu (v57): tools sit in category submenus. Open the tool's category, then tap the tool.
+export async function tapTool(page, tool) {
+  const cat = await page.evaluate(t => window.__editor.toolCat(t), tool);
+  if (cat && !(await page.isVisible(`#sub [data-tool="${tool}"]`))) await page.tap(`#tools .cat[data-cat="${cat}"]`);
+  await page.tap(`[data-tool="${tool}"]`);
+}

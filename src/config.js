@@ -139,9 +139,10 @@ export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'b
 export const INFANTRY = {
   resupplyRange: 8,
   resupplyTime: 4,
-  capacity: { house: 2, house2: 2, house3: 3, house4: 2, house5: 2, house6: 2, bunker: 2, factory: 4, biodome: 3 },
+  capacity: { house: 2, storey2: 3, storey3: 4, storey4: 5, storey5: 6, house2: 2, house3: 3, house4: 2, house5: 2, house6: 2, bunker: 2, factory: 4, biodome: 3 },
   enterDist: 3,              // a squad goes in once this close to the building's wall
   windowHeight: 1.6,         // soldiers inside fire (and are seen) from windows this high above the floor
+  storeySight: 0.07,         // in a multi-storey house: +7% sight for each storey up
 };
 export const COMBAT_KEYS = ['scout', 'medium', 'assault', 'titan'];
 
