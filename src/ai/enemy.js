@@ -86,9 +86,10 @@ export class EnemyAI {
       if (!m.canMake(this.team, pick)) pick = m.canMake(this.team, 'scout') ? 'scout' : 'infantry';
       const vs = variantsOf(this.team, pick);                       // sometimes one of its own variants of it
       if (vs.length && rng() < AI.useVariant) pick = vs[Math.floor(rng() * vs.length)];
-      // (Keeping back the Battle Value its base turrets still need.)
+      // (Keeping back the Battle Value its base turrets still need, and the power for its defences.)
       const keep = this._turretsOwed();
-      const res = keep && m.bvLeft(this.team) - (UNIT_TYPES[pick].bv || 0) < keep ? 'bv' : m.enqueue(this.team, pick);
+      const res = keep && m.bvLeft(this.team) - (UNIT_TYPES[pick].bv || 0) < keep ? 'bv'
+        : T.credits - this._reserve() < UNIT_TYPES[pick].cost ? 'saving' : m.enqueue(this.team, pick);
       // At the Battle Value limit: something smaller, if it fits.
       if (res === 'bv') { for (const k of ['medium', 'infantry', 'scout']) if (k !== pick && m.bvLeft(this.team) - (UNIT_TYPES[k].bv || 0) >= keep && m.enqueue(this.team, k) === true) break; }
       else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, m.canMake(this.team, 'scout') ? 'scout' : 'infantry');
@@ -162,7 +163,7 @@ export class EnemyAI {
       if (frac < (costly ? AI.retreatCostly : AI.retreat)) {
         if (u.aiRole === 'guard') this._freeGuard(u);
         u.aiRole = 'retreat'; u.retreatT = 0;
-        U.holdFire([u], false);
+        this._conceal(u, false);
         if (u.t.deploy) U.deploy([u], false);
         if (u.t.infantry) U.resupply([u]); else U.order([u], 'move', home.x + (U.rng() - 0.5) * 8, home.z + (U.rng() - 0.5) * 8);
       }
@@ -175,7 +176,9 @@ export class EnemyAI {
     if (!C) return;
     const builders = this.units.list.filter(u => u.alive && u.team === this.team && u.jobs);
     const queuedB = T.queue.filter(k => k === 'builder').length;
-    const want = T.credits > 900 && m.time > 120 ? 2 : 1;
+    // Two Engineers once the Mech Lab stands: one can mend units while the other builds the defences.
+    const labUp = this.units.structures.some(h => h.alive && h.team === this.team && h.type === 'mechlab' && h.built >= 1);
+    const want = labUp || (T.credits > 900 && m.time > 120) ? 2 : 1;
     if (builders.length + queuedB < want) m.enqueue(this.team, 'builder');
     if (!builders.length) return;
     // What it has, or has started, of each building.
@@ -190,6 +193,15 @@ export class EnemyAI {
       const who = free.length ? free : builders;
       const r = C.order(who.slice(0, 1), [site]);
       if (r.jobs.length) return;
+    }
+    // Then always a turret on each yellow pad by the HQ (power is kept back for them: _reserve).
+    if (free.length) {
+      for (const q of this._pads()) {
+        const p = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0];
+        if (!p.pad || !p.ok) continue;
+        if (T.credits >= BUILD.turret.cost && C.order(free.slice(0, 1), [p]).jobs.length) free = free.slice(1);
+        break;
+      }
     }
     // A building left half-built (its Engineer was busy or killed): back to work on it.
     const left = C.jobs.find(j => !j.done && j.team === this.team && !builders.some(u => u.jobs?.includes(j)));
@@ -241,6 +253,22 @@ export class EnemyAI {
       }
     }
   }
+  // Power kept back from making units: both HQ pad turrets (once its Mech Lab and Barracks are started); then, once it
+  // has AI.armyFirst units, one turret's worth while it still wants turrets in front of the HQ, or a trench section.
+  _reserve() {
+    const C = this.construction;
+    if (!C) return 0;
+    const started = kind => this.units.structures.some(h => h.alive && h.team === this.team && h.type === kind) || C.jobs.some(j => !j.done && j.team === this.team && j.kind === kind);
+    if (!started('mechlab') || !started('barracks')) return 0;
+    const pads = this._pads().filter(q => { const p = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0]; return p.pad && p.ok; }).length;
+    if (pads) return pads * BUILD.turret.cost;
+    // (The rest of its defences only once it has a small army: its first wave isn't held up by them.)
+    if (this.units.list.filter(u => u.alive && u.team === this.team && !u.t.unarmed).length < AI.armyFirst) return 0;
+    if (this._turretsOwed() && this.match.bvLeft(this.team) >= 1) return BUILD.turret.cost + AI.saveFor;
+    if (this.trenchSpots.length < AI.trenches) return BUILD.trench.cost + AI.saveFor;
+    return 0;
+  }
+
   // How many of the turrets it wants in front of its HQ are neither built nor started.
   _turretsOwed() {
     const me = this.match.teams[this.team].hq, C = this.construction;
@@ -293,19 +321,20 @@ export class EnemyAI {
     const ambushers = all.filter(u => u.aiRole === 'ambush');
     for (const u of ambushers) {
       const near = foes.some(e => this.d2(e, u) < AI.ambushTrigger);
+      if (u.t.infantry && !u.ambush && !u.holdFire && !u.ambushSprung) { u.ambushSprung = true; this.events.push({ type: 'ambush', x: u.x, z: u.z, unit: u }); }   // (shot at: it opened up by itself)
       if (u.holdFire && near) {
         // Sprung: open fire (from the windows, or where it lies).
-        U.holdFire([u], false);
+        this._conceal(u, false);
         u.ambushSprung = true;
         this.events.push({ type: 'ambush', x: u.x, z: u.z, unit: u });
       } else if (u.ambushSprung && !foes.some(e => this.d2(e, u) < 40)) {
         u.quietT = (u.quietT || 0) + AI.think;
-        if (u.quietT > 30) { u.ambushSprung = false; u.quietT = 0; U.holdFire([u], true); }     // quiet again: hide once more
+        if (u.quietT > 30) { u.ambushSprung = false; u.quietT = 0; this._conceal(u, true); }     // quiet again: hide once more
       } else u.quietT = 0;
       // A mech (or squad) lying low: crouched in Defend stance once it is there.
       if (u.lieLow && !u.defend && u.order === 'idle' && u.ambushSpot && this.d2(u, u.ambushSpot) < 4) U.defend([u], true);
       // Lost its hiding place (the building was destroyed or taken): back to the pool.
-      if (u.garrison == null && u.order === 'idle' && u.ambushSpot && this.d2(u, u.ambushSpot) > 6) { u.aiRole = null; u.ambushSpot = null; U.holdFire([u], false); }
+      if (u.garrison == null && u.order === 'idle' && u.ambushSpot && this.d2(u, u.ambushSpot) > 6) { u.aiRole = null; u.ambushSpot = null; this._conceal(u, false); }
     }
     // New units: some go into hiding.
     let count = ambushers.length;
@@ -318,6 +347,9 @@ export class EnemyAI {
       if (this._hide(u)) count++;
     }
   }
+
+  // Hiding (on) or opening up (off): Hold Fire, and Infantry in Ambush (hard to spot: Units.ambush).
+  _conceal(u, on) { if (u.t.infantry) this.units.ambush([u], on); else this.units.holdFire([u], on); }
 
   // Send a unit into hiding near a capture point: Infantry into a building (else rubble), a mech into rubble or forest.
   _hide(u) {
@@ -336,7 +368,7 @@ export class EnemyAI {
       });
       if (best >= 0 && U.enter([u], best)) {
         u.aiRole = 'ambush'; u.ambushSpot = { x: B.list[best].def.x, z: B.list[best].def.z };
-        U.holdFire([u], true);
+        this._conceal(u, true);
         return true;
       }
     }
@@ -354,7 +386,7 @@ export class EnemyAI {
     if (!spot) return false;
     u.aiRole = 'ambush'; u.ambushSpot = spot;
     U.order([u], 'move', spot.x, spot.z);
-    U.holdFire([u], true);
+    this._conceal(u, true);
     u.lieLow = true;                       // (crouches in Defend stance once there: see _settle)
     return true;
   }

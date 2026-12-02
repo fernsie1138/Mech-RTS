@@ -301,6 +301,7 @@ function simStep(dt) {
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
     else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); updateSelInfo(); }
+    else if (e.type === 'ambushSprung' && e.unit.team === 0) hud.banner('Ambush sprung: your Infantry open fire', '#ffd25a', 1.6);
     else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
   }
   units.events.length = 0;
@@ -518,7 +519,20 @@ function updateTargetBtns() {
   }
   if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length)) setPlacing(null);
 }
-function updateResupplyBtn() { btnResupply.style.display = selectedInfantry().length ? '' : 'none'; }
+function updateResupplyBtn() {
+  const inf = selectedInfantry();
+  btnResupply.style.display = btnAmbush.style.display = inf.length ? '' : 'none';
+  btnAmbush.classList.toggle('on', inf.length > 0 && inf.every(u => u.ambush));
+}
+// Ambush (Infantry): hard to spot (only within COMBAT.ambushSpot), holding fire until shot at. Tap again to end it.
+const btnAmbush = document.getElementById('btnAmbush');
+btnAmbush.addEventListener('pointerup', () => {
+  const inf = selectedInfantry();
+  if (!inf.length) return;
+  const on = !inf.every(u => u.ambush);
+  units.ambush(inf, on);
+  hud.banner(on ? `Ambush: hidden until the enemy is within ${config.COMBAT.ambushSpot}, holding fire until shot at` : 'Ambush off', '#7cff9a', 1.8);
+});
 commander.onEnter = (ok, bi, inf) => {
   if (!ok) hud.banner("Infantry can't go in there", '#ffd25a', 1.6);
   else if (!inf.some(u => units.canEnter(u, bi))) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);

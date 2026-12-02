@@ -167,7 +167,7 @@ export class Units {
   attack(units, target) {
     for (const u of units) {
       if (!u.alive || u.team === target.team) continue;
-      u.order = 'attack'; u.attackTarget = target; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false;
+      u.order = 'attack'; u.attackTarget = target; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.ambush = false;
     }
   }
   // A spot on the ground to fire at (Target Ground): looks like a unit that is always spotted and can't be hurt.
@@ -179,7 +179,7 @@ export class Units {
     const g = this.groundTarget(x, z), sent = [];
     for (const u of units) {
       if (!u.alive || u.isStructure || u.t.unarmed) continue;
-      u.order = 'attack'; u.attackTarget = g; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.smokeShot = false;
+      u.order = 'attack'; u.attackTarget = g; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.ambush = false; u.smokeShot = false;
       sent.push(u);
     }
     return sent;
@@ -210,6 +210,14 @@ export class Units {
       if (on) this.stop([u]);
       u.deployWant = on;
     }
+  }
+  // Ambush (Infantry): spotted only within COMBAT.ambushSpot, and holding fire until they come under fire themselves
+  // (springAmbush) or are ordered to attack.
+  ambush(units, on = true) { for (const u of units) if (u.alive && u.t.infantry) { u.ambush = on; u.holdFire = on; } }
+  springAmbush(u) {
+    if (!u.ambush) return;
+    u.ambush = false; u.holdFire = false;
+    this.events.push({ type: 'ambushSprung', unit: u, x: u.x, y: u.y, z: u.z });
   }
   // Hold fire on or off: the units keep their orders but don't shoot (an attack order lifts it).
   holdFire(units, on = true) { for (const u of units) if (u.alive && !u.isStructure && !u.t.unarmed) u.holdFire = on; }
@@ -382,7 +390,8 @@ export class Units {
       const sight = u.t.sight || COMBAT.sightRange;
       if (d > Math.max(far, sight)) continue;
       // Spotted only within sight x the target's detection factor (stealthy units must be closer to be seen).
-      const sees = d <= sight * this.detectOf(e) && this.canSeeDirect(u, e);
+      // (Infantry in Ambush: only within COMBAT.ambushSpot, whatever their detection.)
+      const spot = sight * this.detectOf(e), sees = d <= (e.ambush ? Math.min(spot, COMBAT.ambushSpot) : spot) && this.canSeeDirect(u, e);
       if (sees) e.seenBy[u.team] = this.time + 1.0;       // spotted: its whole side knows where it is for a moment
       // Fire at it if in range and this side has spotted it (by this unit or another one spotting for it).
       // Shells go over obstacles; direct fire still needs a clear line from this unit.
@@ -639,7 +648,7 @@ export class Units {
       return;
     }
     // A squad in a building can't be hit: the shot strikes the building.
-    if (unit && unit.garrison != null) { this.damage.explode(x, z, p.kind, y, null); return; }
+    if (unit && unit.garrison != null) { this.springAmbush(unit); this.damage.explode(x, z, p.kind, y, null); return; }   // (under fire in there: an ambush is sprung)
     if (unit) {
       this.stats.hits++;
       this.damage.hitUnit(unit, p.dmg, p.shooter);

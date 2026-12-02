@@ -172,4 +172,26 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   check(!variantsOf(1).length, "each side's variants are its own");
   clearVariants(0);
 }
+// ---------- Infantry Ambush: hard to spot, holding fire until shot at ----------
+{
+  const w = world(), U = w.units, sq = U.spawn('infantry', 0, 0, 0), lm = U.spawn('scout', 1, 0, -25);
+  lm.weapons = []; U.stop([sq, lm]);
+  sq.firedT = 1e9;                                   // (just fired: twice as easy to spot, 30 from a Light Mech)
+  w.run(1);
+  const open = sq.seenBy[1] > U.time;
+  U.ambush([sq], true);
+  sq.seenBy[1] = 0; w.run(1);
+  check(open && !(sq.seenBy[1] > U.time), 'a squad a Light Mech would spot at 25 is hidden in Ambush (only within 15)');
+  lm.mover.x = 0; lm.mover.z = -12; lm.guard = { x: 0, z: -12 }; w.run(1);
+  check(sq.seenBy[1] > U.time, 'within 15 it is spotted');
+  const shots0 = U.stats.shots;
+  w.run(2);
+  check(sq.holdFire && U.stats.shots === shots0, 'in Ambush it holds fire with an enemy in range');
+  w.damage.hitUnit(sq, 5, lm);
+  check(!sq.ambush && !sq.holdFire && U.events.some(e => e.type === 'ambushSprung'), 'shot at: the ambush is sprung');
+  w.run(2);
+  check(U.stats.shots > shots0, `and it opens fire (${U.stats.shots - shots0} shots)`);
+  U.ambush([sq], true); U.attack([sq], lm);
+  check(!sq.ambush, 'an attack order ends it too');
+}
 done();

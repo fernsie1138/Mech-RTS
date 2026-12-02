@@ -1,5 +1,20 @@
 # Changelog
 
+## v53 — Infantry Ambush, enemy defences
+- **Ambush** (Infantry, new button):
+  - The squad can't be spotted further away than 15, even when it fires.
+  - It holds fire until it comes under fire itself, or you order an attack.
+  - A green boxed "A" shows by its health bar, next to the variant letter if it has one. Tap Ambush again to end it.
+- **The enemy now always builds its defences.**
+  - Before, it spent every credit on units, so no turrets or trenches ever went up.
+  - Now it builds a turret on both HQ pads as soon as its Mech Lab and Barracks are started, holding back the power for them.
+  - Once it has an army of 5, it also builds 2–3 turrets in front and two trench sections, holding back power for those too.
+  - It keeps two Engineers once its Mech Lab stands, so one can repair retreating mechs while the other builds.
+  - Its Infantry ambushers use Ambush.
+- Checked in AI-vs-AI matches:
+  - Retreating enemy mechs walk home and are repaired by its Engineers.
+  - Enemy units gain rank from their kills, like yours.
+
 ## v52 — Variants, new weapons, squads carry weapons
 - **Weapon changes:**
   - 20mm Autocannon damage 4.

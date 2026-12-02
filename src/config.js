@@ -159,6 +159,7 @@ export const RANK = {
 };
 
 export const COMBAT = {
+  ambushSpot: 15,            // Infantry in Ambush can't be spotted further away than this (whatever their detection)
   missileAngle: 30,
   mortarAngle: 60,           // mortar bombs (Infantry) go up at this many degrees          // missiles (the Heavy Mech's) leave the launcher at this many degrees up: the arc over cover
   retarget: 0.35,            // seconds between target searches
@@ -247,6 +248,7 @@ export const CAPTURE = {
 };
 export const AI = {
   think: 1,                  // seconds between decisions
+  armyFirst: 5,              // it holds back power for turrets in front and trenches only once it has this many units
   variantChance: 0.7,        // at the start, for each mech and the squad: chance it designs a variant of it
   useVariant: 0.5,           // choosing a unit to build: chance it builds its variant instead
   firstWave: 4,              // mechs in the first attack wave; each wave adds one, up to maxWave

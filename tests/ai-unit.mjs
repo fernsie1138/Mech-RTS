@@ -111,4 +111,22 @@ function world(buildings = []) {
   w.run(5);
   check(U.stats.shots > shots0, `it fires from the windows (${U.stats.shots - shots0} shots)`);
 }
+// ---------- on an ordinary economy it still builds its defences: always the two HQ pad turrets ----------
+{
+  const w = world(), m = w.match, T = m.teams[1];
+  const t = w.run(6 * 60, () => w.units.structures.filter(h => h.alive && h.team === 1 && h.type === 'turret' && h.free && h.built >= 1).length === 2);
+  const pads = w.units.structures.filter(h => h.alive && h.team === 1 && h.type === 'turret' && h.free && h.built >= 1).length;
+  check(pads === 2, `with no free power it puts a turret on both HQ pads (${pads}, by ${(t / 60).toFixed(1)} min; power ${Math.round(T.credits)})`);
+  w.run(4 * 60);
+  const around = w.units.structures.filter(h => h.alive && h.team === 1 && h.type === 'turret' && !h.free).length;
+  const eng = w.units.list.filter(u => u.alive && u.team === 1 && u.jobs).length;
+  check(around >= AI.turretsAround[0] && eng === 2, `then ${around} turrets in front of the HQ; it keeps 2 Engineers (${eng})`);
+}
+
+// ---------- an enemy unit's kills give it rank ----------
+{
+  const w = world(), U = w.units, h = U.spawn('assault', 1, 0, -60);
+  for (let k = 0; k < 5; k++) { const f = U.spawn('scout', 0, 40 + k * 4, 40); w.damage.hitUnit(f, 1e6, h); }
+  check(h.kills === 5 && h.rank === 1, `an enemy Heavy Mech that makes 5 kills is promoted (rank ${h.rank})`);
+}
 done();
