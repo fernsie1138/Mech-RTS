@@ -10,7 +10,7 @@ import { ModelView, MODELS } from './modelview.js';
 import { ArtilleryView } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
-import { COMBAT, UNIT_TYPES, BUILD } from '../config.js';
+import { COMBAT, UNIT_TYPES, BUILD, WEAPONS } from '../config.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const ROLE = { metal: 0x8a949c, dark: 0x2e3338, glass: 0x9fe8ff, hazard: 0xe8b02a };
@@ -114,7 +114,8 @@ export class MechView {
   }
 
   // Pose one mech (or wreck) and write its parts from instance index n. Returns the next free index.
-  // An icon tile: D / C / H (status), R1-R3 (rank chevrons), or V + a letter (a variant: made when first needed).
+  // An icon tile: D / C / H (status), R1-R3 (rank chevrons), V + a letter (a variant), W + a weapon's icon (a squad's
+  // special weapon) or AMB (Ambush); the last three are made when first needed.
   _makeIcon(L) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const k = cv.getContext('2d');
@@ -126,6 +127,9 @@ export class MechView {
         const y = 32 - (n - 1) * 6.5 + c * 13;
         k.beginPath(); k.moveTo(14, y + 8); k.lineTo(32, y - 6); k.lineTo(50, y + 8); k.stroke();
       }
+    } else if (L[0] === 'W') {               // a squad's special weapon: orange letters (AT smaller, to fit)
+      const t = L.slice(1);
+      k.fillStyle = '#ff9a4a'; k.font = `bold ${t.length > 1 ? 30 : 42}px sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(t, 32, 35);
     } else if (L === 'AMB') { k.strokeStyle = '#7cff9a'; k.lineWidth = 4; k.strokeRect(8, 8, 48, 48); k.fillStyle = '#7cff9a'; k.font = 'bold 40px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('A', 32, 35); }
     else { k.fillStyle = L[0] === 'V' ? '#ffd25a' : '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L[0] === 'V' ? L.slice(1) : L, 32, 35); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
@@ -273,29 +277,21 @@ export class MechView {
           this.icons[RK].setColorAt(ic[RK], this._c.setHex(0xffc83d));
           ic[RK]++;
         }
-        // Ambush (Infantry): a green "A", right of the bar (after the variant letter, if it has one).
-        if (u.ambush) {
-          if (!this.icons.AMB) { this._makeIcon('AMB'); this.iconKeys.push('AMB'); ic.AMB = 0; }
-          if (ic.AMB < MAX_UNITS) {
-            this._p.set(wdt / 2 + 0.08 * k + sz * (u.variant ? 1.67 : 0.55), 0, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
-            this._m.compose(this._p, camQ, this._s.set(sz, sz, 1));
-            this.icons.AMB.setMatrixAt(ic.AMB, this._m);
-            this.icons.AMB.setColorAt(ic.AMB, this._c.setHex(0xffffff));
-            ic.AMB++;
-          }
-        }
-        // Variant letter: right of the bar.
-        if (u.variant) {
-          const VK = 'V' + u.variant;
-          if (!this.icons[VK]) { this._makeIcon(VK); this.iconKeys.push(VK); ic[VK] = 0; }
-          if (ic[VK] < MAX_UNITS) {
-            this._p.set(wdt / 2 + 0.08 * k + sz * 0.55, 0, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
-            this._m.compose(this._p, camQ, this._s.set(sz, sz, 1));
-            this.icons[VK].setMatrixAt(ic[VK], this._m);
-            this.icons[VK].setColorAt(ic[VK], this._c.setHex(0xffffff));
-            ic[VK]++;
-          }
-        }
+        // Right of the bar, in a row: an Infantry squad's special weapons (F flamethrower, M mortar, L / H light / heavy
+        // machine gun, AT missile: WEAPONS[..].icon), or another unit's variant letter; then a green "A" in Ambush.
+        const right = [];
+        if (u.t.infantry) { for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.icon; if (c && !right.includes('W' + c)) right.push('W' + c); } }
+        else if (u.variant) right.push('V' + u.variant);
+        if (u.ambush) right.push('AMB');
+        right.forEach((IK, n) => {
+          if (!this.icons[IK]) { this._makeIcon(IK); this.iconKeys.push(IK); ic[IK] = 0; }
+          if (ic[IK] >= MAX_UNITS) return;
+          this._p.set(wdt / 2 + 0.08 * k + sz * (0.55 + 1.12 * n), 0, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
+          this._m.compose(this._p, camQ, this._s.set(sz, sz, 1));
+          this.icons[IK].setMatrixAt(ic[IK], this._m);
+          this.icons[IK].setColorAt(ic[IK], this._c.setHex(0xffffff));
+          ic[IK]++;
+        });
       }
     }
     this.rings.count = r; this.barBg.count = this.barFg.count = b;

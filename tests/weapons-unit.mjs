@@ -36,7 +36,7 @@ const spec = {
   how155: [12, 200, 3, 50, 15, 5, 45, true, 'shell'], ac30: [3, 5, 0.16, 35, 0, 0, 90, false, 'mg'], rifle: [1, 2, 0.1, 15, 0, 0, 100, false, 'rifle'],
   laser: [3, 12, 1, 30, 3, 0, 0, false, 'laser'], rail: [6, 50, 2, 45, 5, 0, 100, false, 'rail'],
   lmg: [2, 2, 0.1, 22, 0, 0, 100, false, 'mg'], hmg: [3, 3, 0.12, 25, 0, 0, 100, false, 'mg'], flamer: [3, 150, 3, 10, 0, 2, 10, false, 'flame'],
-  atm: [3, 100, 6, 35, 0, 3, 30, false, 'atm'], mortar: [4, 75, 5, 50, 15, 4, 25, false, 'mortar'],
+  atm: [3, 100, 6, 35, 0, 3, 30, false, 'atm'], mortar: [4, 75, 5, 50, 15, 4, 25, true, 'mortar'],
 };
 const bad = Object.entries(spec).filter(([id, v]) => { const w = WEAPONS[id]; return !w || JSON.stringify([w.size, w.dmg, w.rof, w.range, w.minRange, w.splash, w.projSpeed, w.indirect, w.proj]) !== JSON.stringify(v); });
 check(!bad.length, `all ${Object.keys(spec).length} weapons have their numbers (size, damage, fire every, range, min range, splash, shot speed, arcing, look)${bad.length ? ': wrong ' + bad.map(b => b[0]) : ''}`);

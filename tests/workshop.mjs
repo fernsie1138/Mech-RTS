@@ -77,8 +77,9 @@ await g(() => { const G = window.__game, u = G.units.spawn('infantry:A:0', 0, 26
 await page.waitForTimeout(300);
 check(await page.isVisible('#btnAmbush'), 'with Infantry selected there is an Ambush button');
 await page.tap('#btnAmbush');
-const amb = await g(() => { const G = window.__game, u = [...G.selected][0]; G.render(); return { a: u.ambush, hf: u.holdFire, icon: G.mechView.icons.AMB?.count, v: G.mechView.icons.VA?.count, on: document.getElementById('btnAmbush').classList.contains('on') }; });
-check(amb.a && amb.hf && amb.icon === 1 && amb.v >= 1 && amb.on, 'tapped: the squad is in Ambush (holding fire), with an "A" icon by its variant letter');
+const amb = await g(() => { const G = window.__game, u = [...G.selected][0]; G.render(); return { a: u.ambush, hf: u.holdFire, icon: G.mechView.icons.AMB?.count, m: G.mechView.icons.WM?.count, va: G.mechView.icons.VA?.count, on: document.getElementById('btnAmbush').classList.contains('on') }; });
+check(amb.a && amb.hf && amb.icon === 1 && amb.on, 'tapped: the squad is in Ambush (holding fire), with a green "A" icon');
+check(amb.m === 1 && amb.va === 1, 'the Mortar squad shows an "M" (its special weapon) instead of a letter; the Light Mech A still shows its "A"');
 await g(() => { const G = window.__game, u = [...G.selected][0]; G.rts.target.set(u.x, u.y, u.z); G.rts.distance = 22; G.rts.update(0); G.render(); });
 await page.screenshot({ path: join(out, 'ambush.png') });
 
