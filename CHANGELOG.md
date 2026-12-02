@@ -1,5 +1,12 @@
 # Changelog
 
+## v54 — Infantry weapon icons, arcing Mortar
+- **Mortar:** now arcing fire over cover. It fires at anything your side has spotted, like the Heavy Mech's rockets and the Artillery.
+- **Infantry icons:** a squad no longer shows a variant letter by its health bar. It shows an orange icon for each special weapon it carries instead:
+  - **F** Flamethrower, **M** Mortar, **L** Light Machine Gun, **H** Heavy Machine Gun, **AT** AT Missile.
+  - A squad with more than one kind shows more than one icon.
+  - The green Ambush "A" comes after them.
+
 ## v53 — Infantry Ambush, enemy defences
 - **Ambush** (Infantry, new button):
   - The squad can't be spotted further away than 15, even when it fires.

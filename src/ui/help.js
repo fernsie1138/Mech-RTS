@@ -78,7 +78,7 @@ export function helpHTML() {
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 
   <h3>Spotting for each other</h3>
-  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Heavy Mech, Artillery) only needs the target spotted. The Artillery's range (${art.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Engineers are unarmed but spot too.</p>`;
+  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Heavy Mech, Artillery, Mortar) only needs the target spotted. The Artillery's range (${art.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Engineers are unarmed but spot too.</p>`;
 }
 
 export class HelpPage {

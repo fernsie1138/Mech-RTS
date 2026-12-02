@@ -103,7 +103,8 @@ export const UNIT_TYPES = {
 // missile rockets with smoke trails (salvo of them, salvoGap s apart, arcing up COMBAT.missileAngle), shell a large
 // arcing tracer, rifle a rifle round, laser a flickering green beam (hitscan: hits at once), rail a blue streak with a
 // shockwave where it hits, flame a stream of fire, atm a missile with a smoke trail, mortar a small bomb arcing up
-// COMBAT.mortarAngle with a smoke trail. internal: not offered for loadouts (the HQ's own gun). turretOnly: turrets only.
+// COMBAT.mortarAngle with a smoke trail (arcing fire). internal: not offered for loadouts (the HQ's own gun). turretOnly:
+// turrets only. icon: an Infantry squad carrying it shows this by its health bar (instead of a variant letter).
 // Infantry: weaponRating is the squad's size; a weapon's size is how many soldiers carry it (the rest unarmed).
 export const WEAPONS = {
   ac20:   { name: '20mm Autocannon', class: 'vehicle', size: 2, dmg: 4, rof: 0.22, range: 18, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg' },
@@ -115,11 +116,11 @@ export const WEAPONS = {
   laser:  { name: 'Pulse Laser', class: 'vehicle', size: 3, dmg: 12, rof: 1, range: 30, minRange: 3, splash: 0, projSpeed: 0, indirect: false, proj: 'laser', hitscan: true },
   rail:   { name: 'Rail Gun', class: 'vehicle', size: 6, dmg: 50, rof: 2, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },
   rifle:  { name: 'Assault Rifle', class: 'infantry', size: 1, dmg: 2, rof: 0.1, range: 15, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'rifle' },
-  lmg:    { name: 'Light Machine Gun', class: 'infantry', size: 2, dmg: 2, rof: 0.1, range: 22, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg' },
-  hmg:    { name: 'Heavy Machine Gun', class: 'infantry', size: 3, dmg: 3, rof: 0.12, range: 25, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg' },
-  flamer: { name: 'Flamethrower', class: 'infantry', size: 3, dmg: 150, rof: 3, range: 10, minRange: 0, splash: 2, projSpeed: 10, indirect: false, proj: 'flame' },
-  atm:    { name: 'AT Missile', class: 'infantry', size: 3, dmg: 100, rof: 6, range: 35, minRange: 0, splash: 3, projSpeed: 30, indirect: false, proj: 'atm' },
-  mortar: { name: 'Mortar', class: 'infantry', size: 4, dmg: 75, rof: 5, range: 50, minRange: 15, splash: 4, projSpeed: 25, indirect: false, proj: 'mortar' },
+  lmg:    { name: 'Light Machine Gun', class: 'infantry', size: 2, dmg: 2, rof: 0.1, range: 22, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'L' },
+  hmg:    { name: 'Heavy Machine Gun', class: 'infantry', size: 3, dmg: 3, rof: 0.12, range: 25, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'H' },
+  flamer: { name: 'Flamethrower', class: 'infantry', size: 3, dmg: 150, rof: 3, range: 10, minRange: 0, splash: 2, projSpeed: 10, indirect: false, proj: 'flame', icon: 'F' },
+  atm:    { name: 'AT Missile', class: 'infantry', size: 3, dmg: 100, rof: 6, range: 35, minRange: 0, splash: 3, projSpeed: 30, indirect: false, proj: 'atm', icon: 'AT' },
+  mortar: { name: 'Mortar', class: 'infantry', size: 4, dmg: 75, rof: 5, range: 50, minRange: 15, splash: 4, projSpeed: 25, indirect: true, proj: 'mortar', icon: 'M' },
   hqgun:  { name: 'HQ gun', class: 'vehicle', size: 0, dmg: 26, rof: 0.7, range: 26, minRange: 0, splash: 1.5, projSpeed: 60, indirect: false, proj: 'cannon', internal: true },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].internal);
