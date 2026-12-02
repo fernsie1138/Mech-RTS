@@ -28,7 +28,7 @@
   #tools .cat { justify-content:space-between; }
   #tools .cat .arr { opacity:.6; margin-left:6px; }
   #tools .cat.open { border-color:#6fc3ff; background:rgba(60,120,170,.55); }
-  #sub { display:none; top:calc(env(safe-area-inset-top) + 76px); left:200px; overflow-y:auto;
+  #sub { display:none; z-index:5; top:calc(env(safe-area-inset-top) + 76px); left:200px; overflow-y:auto;
          max-height:calc(100% - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   #sub.open { display:block; }
   #sub .grp { display:none; grid-template-columns:repeat(2, 104px); gap:7px; }
@@ -105,7 +105,7 @@
   body.mobile #top { top:calc(env(safe-area-inset-top) + 3px); }
   body.mobile #top .grp { gap:3px; padding:3px; border-radius:6px; }
   body.mobile #mapname { font-size:10px; }
-  body.mobile #tools { top:calc(env(safe-area-inset-top) + 44px); grid-template-columns:100px; gap:3px; padding:3px; }
+  body.mobile #tools { top:calc(env(safe-area-inset-top) + 44px); grid-template-columns:110px; gap:3px; padding:3px; }
   body.mobile #tools .btn, body.mobile #sub .btn { font-size:9.5px; padding:0 3px; }
   body.mobile .hdr { font-size:8px; }
   body.mobile #sub { padding:3px; }
