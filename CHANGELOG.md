@@ -1,5 +1,10 @@
 # Changelog
 
+## v56 — Range circles
+- A **Ranges** button (top right, or the R key) draws a circle on the ground for each weapon range round your units: the selected ones, or all of them when none is selected.
+- A unit with weapons of different ranges gets a circle for each, in its own colour (white, blue, green, orange). A minimum range is a red circle.
+- Ranks are included, and a squad only shows the weapons it still has soldiers for.
+
 ## v55 — No selection panel
 - Removed the panel on the left that listed the selected units (with a single unit's rank and kills). Rank still shows as chevrons by the health bar, and promotions still get a banner.
 - Fix: holding a group slot during a slow frame could count as a tap instead of a hold.
