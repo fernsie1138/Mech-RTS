@@ -248,6 +248,7 @@ export const CAPTURE = {
 };
 export const AI = {
   think: 1,                  // seconds between decisions
+  armyFirst: 5,              // it holds back power for turrets in front and trenches only once it has this many units
   variantChance: 0.7,        // at the start, for each mech and the squad: chance it designs a variant of it
   useVariant: 0.5,           // choosing a unit to build: chance it builds its variant instead
   firstWave: 4,              // mechs in the first attack wave; each wave adds one, up to maxWave

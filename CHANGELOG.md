@@ -7,7 +7,8 @@
   - A green boxed "A" shows by its health bar, next to the variant letter if it has one. Tap Ambush again to end it.
 - **The enemy now always builds its defences.**
   - Before, it spent every credit on units, so no turrets or trenches ever went up.
-  - Now it builds a turret on both HQ pads as soon as its Mech Lab and Barracks are started, then 2–3 turrets in front and two trench sections. It holds back the power for them.
+  - Now it builds a turret on both HQ pads as soon as its Mech Lab and Barracks are started, holding back the power for them.
+  - Once it has an army of 5, it also builds 2–3 turrets in front and two trench sections, holding back power for those too.
   - It keeps two Engineers once its Mech Lab stands, so one can repair retreating mechs while the other builds.
   - Its Infantry ambushers use Ambush.
 - Checked in AI-vs-AI matches:

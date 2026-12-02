@@ -122,10 +122,11 @@ const mid = await g(() => {
   G.step(150);
   const P = m.points[1];
   G.rts.target.set(P.x, 0, P.z); G.rts.distance = 110; G.rts.update(0); G.render();
-  return { t: m.time, foes: G.units.counts()[1], mine: G.units.counts()[0], built: m.teams.map(T => T.built), wave: G.ai.wave, held: [m.held(0), m.held(1)], over: !!m.over,
+  return { pads: G.units.structures.filter(h => h.alive && h.team === 1 && h.type === 'turret' && h.free).length, t: m.time, foes: G.units.counts()[1], mine: G.units.counts()[0], built: m.teams.map(T => T.built), wave: G.ai.wave, held: [m.held(0), m.held(1)], over: !!m.over,
     nan: G.units.list.some(u => !Number.isFinite(u.x + u.z + u.y)) };
 });
-check(mid.built[1] >= 5 && mid.wave >= 1, `the enemy builds (${mid.built[1]} mechs) and sends waves (${mid.wave})`);
+check(mid.built[1] >= 4 && mid.wave >= 1, `the enemy builds (${mid.built[1]} mechs) and sends waves (${mid.wave})`);
+check(mid.pads === 2, `and puts a turret on both pads by its HQ (${mid.pads}; since v53 it always does, so its first mechs come a little later)`);
 check(!mid.nan, `no NaN after ${mid.t.toFixed(0)} s of play (${mid.mine} vs ${mid.foes} mechs, points ${mid.held.join(' / ')})`);
 await page.waitForTimeout(300);
 await page.screenshot({ path: join(out, 'match-midgame.png') });

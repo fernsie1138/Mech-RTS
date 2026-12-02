@@ -253,8 +253,8 @@ export class EnemyAI {
       }
     }
   }
-  // Power kept back from making units: both HQ pad turrets (once its Mech Lab and Barracks are started), then one
-  // turret's worth while it still wants turrets in front of the HQ, or a trench section.
+  // Power kept back from making units: both HQ pad turrets (once its Mech Lab and Barracks are started); then, once it
+  // has AI.armyFirst units, one turret's worth while it still wants turrets in front of the HQ, or a trench section.
   _reserve() {
     const C = this.construction;
     if (!C) return 0;
@@ -262,6 +262,8 @@ export class EnemyAI {
     if (!started('mechlab') || !started('barracks')) return 0;
     const pads = this._pads().filter(q => { const p = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0]; return p.pad && p.ok; }).length;
     if (pads) return pads * BUILD.turret.cost;
+    // (The rest of its defences only once it has a small army: its first wave isn't held up by them.)
+    if (this.units.list.filter(u => u.alive && u.team === this.team && !u.t.unarmed).length < AI.armyFirst) return 0;
     if (this._turretsOwed() && this.match.bvLeft(this.team) >= 1) return BUILD.turret.cost + AI.saveFor;
     if (this.trenchSpots.length < AI.trenches) return BUILD.trench.cost + AI.saveFor;
     return 0;
