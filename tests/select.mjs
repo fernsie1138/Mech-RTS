@@ -83,8 +83,11 @@ const scrollBy = async (page, cdp, sel) => {
   const cdp = await ctx.newCDPSession(page);
   await page.goto(server.url + 'editor.html?map=sample');
   await page.waitForFunction(() => window.__editor?.ready, null, { timeout: 40000 });
-  const t = await scrollBy(page, cdp, '#tools');
-  check(t.room > 50 && t.after > t.before + 30, `phone: the editor's tool list scrolls with a finger (${t.before} -> ${t.after} of ${t.room})`);
+  // (v57: the tool menu is short now; the longest submenu, Buildings, scrolls if it doesn't fit, else it fits on screen.)
+  await page.tap('#tools .cat[data-cat="buildings"]');
+  const t = await scrollBy(page, cdp, '#sub');
+  const fit = await page.evaluate(() => { const r = document.getElementById('sub').getBoundingClientRect(), m = document.getElementById('tools').getBoundingClientRect(); return r.bottom <= innerHeight && m.bottom <= innerHeight; });
+  check(t.room > 20 ? t.after > t.before + 10 : fit, `phone: the editor's tool menu and the Buildings submenu fit, or scroll with a finger (${t.before} -> ${t.after} of ${t.room})`);
   await page.screenshot({ path: join(out, 'select-phone-tools.png') });
   // The game: the instructions on the title screen scroll too.
   await page.goto(server.url);
