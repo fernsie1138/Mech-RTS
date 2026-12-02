@@ -4,6 +4,7 @@
 // the same way, dark, tilted and sinking. Also: selection rings, health bars and projectile tracers.
 import * as THREE from 'three';
 import { BEAM_TIME } from '../combat/projectiles.js';
+import { usable } from './weapons.js';
 import { TORSO_Y, STRUCTURE_TYPES } from './units.js';
 import { MediumMechView } from './mediummech.js';
 import { ModelView, MODELS } from './modelview.js';
@@ -57,6 +58,8 @@ const PARTS = {
 const scaleOf = type => (UNIT_TYPES[type] || STRUCTURE_TYPES[type]).scale;
 const MAX_PARTS = 4000, MAX_UNITS = 200, MAX_TRACERS = 300;
 const ICONS = ['D', 'C', 'H', 'R1', 'R2', 'R3'];      // status icons, then rank chevrons
+const RANGE_COLORS = [0xffffff, 0x6fc4ff, 0x7cff9a, 0xff9a4a];   // range circles: a colour per different range
+const RANGE_RING = 0.4;                                          // range circles: line width (world units)
 // Tracer look per projectile kind: [width, least length, colour, length fixed (not stretched with speed)].
 const TRACER = {
   rifle: [0.055, 1.1, 0xfff4c8], mg: [0.1, 1.6, 0xfff08a], autocannon: [0.17, 1.6, 0xffd060], cannon: [0.25, 1.1, 0xffa040],
@@ -99,7 +102,22 @@ export class MechView {
     this.barBg.material.userData.fogPatched = this.barFg.material.userData.fogPatched = true;
     this.barBg.renderOrder = 100; this.barFg.renderOrder = 101;
     this.tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), MAX_TRACERS);
-    for (const m of [this.rings, this.barBg, this.barFg, this.tracers]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
+    // Range circles (the Ranges button: showRanges): a thin ring on the ground per weapon range round each of your
+    // units (the selected ones, or all of them when none is), and a faint red one for a minimum range.
+    this.showRanges = false;
+    this.rangeRings = new THREE.InstancedMesh(new THREE.RingGeometry(1, 2, 96, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), MAX_UNITS * 4);
+    this.rangeRings.material.userData.fogPatched = true;
+    // The ring runs from radius 1 (inside) to 2 (outside) in the geometry; drawn, its inside is at the range (the
+    // instance's scale) and it is always RANGE_RING world units wide, however big.
+    this.rangeRings.material.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float R = length(instanceMatrix[0].xyz), t = length(position.xz) - 1.0;
+        transformed.xz = normalize(position.xz) * (1.0 + t * ${RANGE_RING.toFixed(2)} / max(R, 0.01));`);
+    };
+    this.rangeRings.renderOrder = 14;
+    this.rangeRings.setColorAt(0, new THREE.Color());
+    for (const m of [this.rings, this.barBg, this.barFg, this.tracers, this.rangeRings]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
     // Status icons over the health bar: D (Defend), C (in cover), H (high ground). Each a white letter on a dark
     // tile, tinted per unit: green (good) or yellow (moderate).
     // Rank: R1-R3, one to three chevrons (like army stripes) in gold, left of the health bar.
@@ -140,6 +158,35 @@ export class MechView {
     this.group.add(m);
     this.icons[L] = m;
     return m;
+  }
+
+  // Range circles: each different range of a unit's weapons (the ones it can fire: a squad's crewed weapons), in its
+  // own colour, and minimum ranges in red.
+  _ranges(units, selected) {
+    const M = this.rangeRings;
+    let n = 0;
+    if (this.showRanges) {
+      const mine = units.list.filter(u => u.alive && u.team === 0 && u.weapons?.length && this.shown(u));
+      const sel = mine.filter(u => selected.has(u)), list = sel.length ? sel : mine;
+      for (const u of list) {
+        const ws = usable(u), seen = new Set();
+        let c = 0;
+        for (const wi of [...ws].sort((a, b) => b.w.range - a.w.range)) {
+          for (const [r, min] of [[wi.w.range, false], [wi.w.minRange || 0, true]]) {
+            if (r <= 0 || seen.has(r + (min ? 'm' : '')) || n >= MAX_UNITS * 4) continue;
+            seen.add(r + (min ? 'm' : ''));
+            this._m.compose(this._p.set(u.x, u.y + 0.35, u.z), this._q.identity(), this._s.set(r, 1, r));
+            M.setMatrixAt(n, this._m);
+            M.setColorAt(n, this._c.setHex(min ? 0xff4a3a : RANGE_COLORS[c % RANGE_COLORS.length]));
+            n++;
+          }
+          if (!seen.has('c' + wi.w.range)) { seen.add('c' + wi.w.range); c++; }
+        }
+      }
+    }
+    M.count = n;
+    M.instanceMatrix.needsUpdate = true;
+    if (M.instanceColor) M.instanceColor.needsUpdate = true;
   }
 
   _pose(n, type, team, s) {
@@ -295,6 +342,7 @@ export class MechView {
       }
     }
     this.rings.count = r; this.barBg.count = this.barFg.count = b;
+    this._ranges(units, selected);
     for (const L of this.iconKeys) { const m = this.icons[L]; m.count = ic[L]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     for (const m of [this.rings, this.barBg, this.barFg]) m.instanceMatrix.needsUpdate = true;
     if (this.barFg.instanceColor) this.barFg.instanceColor.needsUpdate = true;

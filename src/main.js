@@ -233,6 +233,9 @@ function setNavOverlay(on) {
   document.getElementById('btnNav').classList.toggle('on', on);
 }
 document.getElementById('btnNav').addEventListener('pointerup', () => setNavOverlay(!navOverlay.on));
+// Range circles round your units, a ring per weapon range (mech.js _ranges).
+function setRanges(on) { mechView.showRanges = on; document.getElementById('btnRanges').classList.toggle('on', on); }
+document.getElementById('btnRanges').addEventListener('pointerup', () => setRanges(!mechView.showRanges));
 
 // ---------- debug overlay ----------
 const debug = new DebugOverlay(document.getElementById('debug'), document.getElementById('btnDebug'), renderer);
@@ -665,6 +668,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'm') setMoveKind(commander.moveKind === 'amove' ? 'move' : 'amove');
   if (e.key === 'b') barrage(rts.target.x, rts.target.z, { seed: (state.steps % 9973) + 1 });
   if (e.key === 'p' || e.key === 'Escape') setUserPause(!userPaused);
+  if (e.key === 'r') setRanges(!mechView.showRanges);
 });
 
 // ---------- pause, save and load ----------
@@ -777,7 +781,7 @@ window.__game = {
   hf, surface, terrain: view.terrain, effects, damage,
   get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; },
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
-  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
+  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },

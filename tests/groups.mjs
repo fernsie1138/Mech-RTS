@@ -61,6 +61,14 @@ const res = await g(async () => { const G = window.__game, save = JSON.parse(JSO
 check(JSON.stringify(res.s) === JSON.stringify(keep.s) && res.k === keep.k && res.rank === 2 && res.hp === keep.hp && res.dmg > res.base,
   `a saved game keeps groups (${res.s.join(',')}), kills (${res.k}) and rank (${res.rank}, damage ${res.base} -> ${res.dmg})`);
 
+// Range circles: the Ranges button rings each of your units' weapon ranges (the selected ones, or all).
+const rc = await g(() => { const G = window.__game, U = G.units; G.commander.setSelection([]); G.setRanges(false); G.render(); const off = G.mechView.rangeRings.count;
+  document.getElementById('btnRanges').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); G.render();
+  const mine = U.list.filter(u => u.alive && u.team === 0 && u.weapons.length), all = G.mechView.rangeRings.count;
+  const h = U.spawn('assault', 0, -40, 40); G.commander.setSelection([h]); G.render();
+  const one = G.mechView.rangeRings.count; G.setRanges(false); return { off, all, mine: mine.length, one }; });
+check(rc.off === 0 && rc.all >= rc.mine && rc.one === 2, `Ranges: circles round all your units (${rc.all} for ${rc.mine}); a selected Heavy Mech alone: 2 (its range and minimum range)`);
+
 // Dev -> Stats: the rank numbers.
 await g(() => window.__game.statsEditor.open());
 const st = await g(() => [...document.querySelectorAll('#statsDialog input[data-id^="rank."]')].map(i => [i.dataset.id, i.value]));
