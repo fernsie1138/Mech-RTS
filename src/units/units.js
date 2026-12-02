@@ -70,7 +70,7 @@ export const MUZZLES = {
   builder: [[0.85, 0.4, 1.6]],
   infantry: [[0, 0, 0]],                           // (from the soldiers' rifles: Units.muzzle)
   medium: [[0.91, 0.73, 0.91]],
-  artillery: [[0, 2.6, 5.3]],                      // the end of the barrel, deployed (units/artilleryview.js muzzle())                    // the right-shoulder autocannon (units/mediummech.js MEDIUM_MUZZLE)
+  artillery: [[-0.59, 1.75, 3.05]],                // the end of the barrel, deployed (units/artilleryview.js muzzle(): 4.2 up = TORSO_Y + 1.75)                    // the right-shoulder autocannon (units/mediummech.js MEDIUM_MUZZLE)
 };
 export const TORSO_Y = 2.45;          // torso pivot height in model units (x scale)
 export const MECH_HEIGHT = 3.6;       // model height in model units

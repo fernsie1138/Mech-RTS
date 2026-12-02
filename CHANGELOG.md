@@ -1,5 +1,12 @@
 # Changelog
 
+## v51 — New Artillery model
+- The Artillery uses David's new model (`assets/artillery.gltf`, v02).
+  - **Travel:** four track pads under the chassis, barrel level.
+  - **Deployed:** the pads swing out 45° as outriggers and the barrel rises.
+  - Deploying and packing up animate between the two.
+- Shells now leave from the new barrel's tip.
+
 ## v50 — Weapons and loadouts
 - **Units and weapons are now separate.** Each unit has a **weapon rating**, and carries weapons whose sizes add up to no more than it.
   - Each weapon fires on its own, with its own cooldown, range and minimum range. A unit fires only the weapons that can reach its target.

@@ -124,15 +124,15 @@ const art = await page.evaluate(() => {
     return b; };
   const travel = box(0), deployed = box(1);
   a.torsoYaw = 0.5; a.deploy = 1; G.render();
-  const p = G.units.muzzle(a), mesh = V.meshes.ext, m = new THREE.Matrix4(), v = new THREE.Vector3(), pos = mesh.geometry.attributes.position, d = mesh.geometry.attributes.aDelta;
+  const p = G.units.muzzle(a), mesh = V.meshes.barrel, m = new THREE.Matrix4(), v = new THREE.Vector3(), pos = mesh.geometry.attributes.position, d = mesh.geometry.attributes.aDelta;
   mesh.getMatrixAt(0, m);
   let dist = Infinity;
   for (let i = 0; i < pos.count; i++) dist = Math.min(dist, v.set(pos.getX(i) + d.getX(i), pos.getY(i) + d.getY(i), pos.getZ(i) + d.getZ(i)).applyMatrix4(m).distanceTo(new THREE.Vector3(p.x, p.y, p.z)));
   const size = b => b.getSize(new THREE.Vector3());
-  return { tH: size(travel).y, dH: size(deployed).y, tLen: Math.max(size(travel).x, size(travel).z), dLow: deployed.min.y - a.y, tLow: travel.min.y - a.y, dist, n: mesh.count };
+  return { tH: size(travel).y, dH: size(deployed).y, tW: Math.min(size(travel).x, size(travel).z), dW: Math.min(size(deployed).x, size(deployed).z), tLen: Math.max(size(travel).x, size(travel).z), dLow: deployed.min.y - a.y, tLow: travel.min.y - a.y, dist, n: mesh.count };
 });
 check(art.n === 1 && art.tLen > 4 && art.tLen < 7, `the Artillery is drawn with your model (${art.tLen.toFixed(1)} long in Travel)`);
-check(art.dH > art.tH + 0.8 && art.dLow < art.tLow - 0.1, `Deployed it stands taller (barrel raised: ${art.dH.toFixed(1)} vs ${art.tH.toFixed(1)}) with its anchors dug in below the treads`);
+check(art.dH > art.tH + 0.8 && art.dW > art.tW + 1, `Deployed it stands taller (barrel raised: ${art.dH.toFixed(1)} vs ${art.tH.toFixed(1)}) and wider (outriggers out: ${art.dW.toFixed(1)} vs ${art.tW.toFixed(1)})`);
 check(art.dist < 0.4, `deployed, its shells leave the end of the barrel, turret turned (${art.dist.toFixed(2)} from it)`);
 await page.evaluate(() => { const G = window.__game, w0 = G.units.wrecks[0]; G.rts.target.set(w0.x + 5, w0.y + 2, w0.z); G.rts.distance = 22; G.rts.update(0); G.render(); });
 await page.screenshot({ path: join(out, 'models.png') });

@@ -1,27 +1,28 @@
 // The Artillery: David's model (assets/artillery.gltf), drawn with one InstancedMesh per part.
-// The file holds the vehicle twice: in Travel mode (centred: gun compact, treads flush with the chassis, anchors
-// raised) and in Deployed mode (the "_Copy" parts, 2.33 to the side: treads out, anchors down, barrel raised and
-// extended). Each part moves rigidly from one to the other (a rotation and a shift, found by a best fit of its
+// The file (v02) holds the vehicle twice: in Travel mode (centred: four track pads under the chassis, barrel
+// level) and in Deployed mode (1.78 to the side: the pads swung out 45 degrees as outriggers, barrel raised). Parts
+// are named by node index (several share a name in the file). Each part moves rigidly from one to the other (a rotation and a shift, found by a best fit of its
 // vertices), plus a small per-vertex correction so it lands exactly on the Deployed shape. A unit's `deploy`
 // (0 = Travel .. 1 = Deployed) poses every part in between, so deploying and packing up are animated.
-// The turret, barrel and its extension turn with the unit's torso (aim); the rest with the hull.
+// The turret and barrel turn with the unit's torso (aim); the rest with the hull.
 import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
-const DX = 2.32901525;                     // the Deployed copy's offset in the file
+const DX = 1.77669966;                     // the Deployed copy's offset in the file (Chassis_Copy)
 export const ARTILLERY = {
   url: 'assets/artillery.gltf',
   K: 3.4,                                  // model units -> world units (about 5.3 long, 3.4 wide in Travel)
   origin: [0, -0.5563, 0],                 // model point that stands on the unit's position (bottom of the treads)
-  // part: [travel node, deployed node, turns with the turret?, colour]
+  // part: [travel node, deployed node (node indices in the file), turns with the turret?, colour]
   parts: {
-    chassis: ['Chassis', 'Chassis_Copy', false, 'team'],
-    tread0: ['Left_Tread', 'Left_Tread_Copy', false, 0x2e3338], tread1: ['Right_Tread', 'Right_Tread_Copy', false, 0x2e3338],
-    anchor0: ['Left_Anchor', 'Left_Anchor_Copy', false, 0x59616a], anchor1: ['Right_Anchor_', 'Right_Anchor__Copy', false, 0x59616a],
-    turret: ['Turret', 'Turret_Copy', true, 'team'],
-    barrel: ['Main_Barrel', 'Main_Barrel_Copy', true, 0x3a3f45], ext: ['Barrel_Extension', 'Barrel_Extension_Copy', true, 0x8a949c],
+    chassis: [1, 11, false, 'team'],
+    // The four track pads: left rear, left front, right front, right rear. Deployed they swing out as outriggers.
+    pad0: [4, 15, false, 0x2e3338], pad1: [5, 12, false, 0x2e3338], pad2: [6, 17, false, 0x2e3338], pad3: [7, 10, false, 0x2e3338],
+    cyl0: [8, 16, false, 0x59616a], cyl1: [9, 18, false, 0x59616a],          // the two rear cylinders
+    turret: [2, 13, true, 'team'],
+    barrel: [3, 14, true, 0x3a3f45],
   },
 };
 
@@ -73,9 +74,9 @@ export class ArtilleryView {
       return new T(bin, (bv.byteOffset || 0) + (a.byteOffset || 0), a.count * n);
     };
     // A node's vertices in world units relative to the vehicle (shift: the Deployed copy's offset).
-    const bake = (name, shift) => {
-      const node = g.nodes.find(n => n.name === name);
-      if (!node) throw new Error(`${S.url}: no part "${name}"`);
+    const bake = (ref, shift) => {
+      const node = typeof ref === 'number' ? g.nodes[ref] : g.nodes.find(n => n.name === ref);
+      if (!node || node.mesh === undefined) throw new Error(`${S.url}: no part "${ref}"`);
       const prim = g.meshes[node.mesh].primitives[0], src = acc(prim.attributes.POSITION);
       const m = new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1])));
       const out = new Float32Array(src.length), v = new THREE.Vector3();
@@ -166,7 +167,7 @@ export class ArtilleryView {
   // Where the barrel's end is, in the unit's frame (x right, y up, z forward; turret turned by torsoYaw = 0),
   // when fully deployed. For units.js MUZZLES.
   muzzle() {
-    const mesh = this.meshes.ext, pos = mesh.geometry.attributes.position, d = mesh.geometry.attributes.aDelta, mv = this.moves.ext;
+    const mesh = this.meshes.barrel, pos = mesh.geometry.attributes.position, d = mesh.geometry.attributes.aDelta, mv = this.moves.barrel;
     let best = null;
     for (let i = 0; i < pos.count; i++) {
       const v = new THREE.Vector3(pos.getX(i) + d.getX(i), pos.getY(i) + d.getY(i), pos.getZ(i) + d.getZ(i)).applyQuaternion(mv.q).add(mv.t);
