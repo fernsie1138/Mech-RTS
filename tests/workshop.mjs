@@ -1,7 +1,7 @@
 // The Mech Lab and Barracks menus (v52): tap your finished Mech Lab to design a mech variant (loadout, armour traded
 // for weapon rating), Add Variant gives a build button "Light A"; the variant's letter shows next to its health bar;
-// the Barracks menu designs a squad (soldiers carry the weapons, the rest unarmed); variants are kept on the
-// device and in saved games. Run: node tests/workshop.mjs
+// the Barracks menu designs a squad (soldiers carry the weapons, the rest unarmed); variants belong to one
+// game (a saved game keeps them; a new game starts with the stock units only). Run: node tests/workshop.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
 import { join } from 'node:path';
 
@@ -70,7 +70,8 @@ check(sq1.join() === 'Mortar,unarmed' && opts2.join() === 'rifle', `a Mortar tak
 await page.screenshot({ path: join(out, 'workshop-barracks.png') });
 await page.tap('#workshop [data-act="add"]');
 await page.tap('#workshop [data-act="close"]');
-check(await g(() => !!document.querySelector('#build .card[data-type="infantry:A:0"]')), 'Infantry A gets a build button');
+const icard = await g(() => document.querySelector('#build .card[data-type="infantry:A:0"] .nm')?.textContent);
+check(icard === 'Infantry M', `the Mortar squad gets a build button named by its weapon, not a letter ("${icard}")`);
 
 // Ambush: select a squad of Infantry A, tap Ambush: an "A" icon next to its variant letter.
 await g(() => { const G = window.__game, u = G.units.spawn('infantry:A:0', 0, 26, 22); G.units.stop([u]); G.commander.setSelection([u]); G.step(0.05); });
@@ -88,8 +89,8 @@ const back = await g(async () => { const G = window.__game, s = JSON.parse(JSON.
 check(back.v === 'scoutA,infantryA' && back.u === 1 && back.card && back.amb, `a saved game keeps the variants and units of them (${back.v})`);
 await page.reload();
 await ready();
-check(await g(() => !!document.querySelector('#build .card[data-type="scout:A:0"]') && window.__game.config.UNIT_TYPES['infantry:A:0']?.loadout.join() === 'mortar'), 'your variants are remembered on the device');
-await g(() => localStorage.removeItem('mechrts.variants'));
+const fresh = await g(() => ({ cards: [...document.querySelectorAll('#build .card')].map(c => c.dataset.type).filter(t => t.includes(':')).length, types: Object.keys(window.__game.config.UNIT_TYPES).filter(k => k.endsWith(':0')).length }));
+check(fresh.cards === 0 && fresh.types === 0, `a new game starts with the stock units only: no variant build buttons (${fresh.cards}, ${fresh.types} variant types)`);
 check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
 await browser.close();
 await server.close();

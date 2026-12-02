@@ -7,7 +7,7 @@
 //   variantsOf(team, base?)                       the side's variant keys (of one base type)
 //   clearVariants(team)                           forget a side's variants (a new match, a loaded game)
 //   saveVariants(team) / loadVariants(team, list) as plain data (saved games; the player's are kept on the device)
-import { UNIT_TYPES, PRODUCER, VARIANT } from '../config.js';
+import { UNIT_TYPES, PRODUCER, VARIANT, WEAPONS } from '../config.js';
 import { checkLoadout } from './weapons.js';
 
 export const baseOf = key => key.split(':')[0];
@@ -16,10 +16,15 @@ const lists = [[], []];                       // per side: variant keys, in orde
 
 // The variant's stats: the base type's (read live), with its own loadout, and armour (-1..1) moving strength and
 // weapon rating the other way.
+// A squad's special weapons' icons (WEAPONS[..].icon: M, AT, F, L, H), one each, in loadout order.
+export const weaponIcons = loadout => [...new Set(loadout.map(id => WEAPONS[id]?.icon).filter(Boolean))].join(' ');
+
 export function variantType(base, letter, team, { loadout, armour = 0 }) {
   const B = UNIT_TYPES[base];
   return Object.create(B, {
-    name: { value: `${B.name} ${letter}`, enumerable: true }, short: { value: `${B.short || B.name} ${letter}`, enumerable: true },
+    name: { value: `${B.name} ${letter}`, enumerable: true },
+    // Its build button: a mech's letter ("Light A"); a squad's special weapons, as by its health bar ("Infantry M AT").
+    short: { get() { return `${B.short || B.name} ${B.infantry ? weaponIcons(this.loadout) : letter}`.trim(); }, enumerable: true },
     variant: { value: letter, enumerable: true }, base: { value: base, enumerable: true }, team: { value: team, enumerable: true },
     loadout: { value: [...loadout], writable: true, enumerable: true }, armour: { value: armour, writable: true, enumerable: true },
     hp: { get() { return B.hp + this.armour * VARIANT.armourHp; }, enumerable: true },

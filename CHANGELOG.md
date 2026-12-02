@@ -1,5 +1,9 @@
 # Changelog
 
+## v58 — Variants per game, squad weapon labels
+- A new game (and Play Again) starts with only the stock units on the build menu. Variants you design belong to that game; a saved or continued game brings its own back. (Variants are no longer kept on the device.)
+- Infantry variants' build buttons show the squad's special weapons instead of a letter, as by its health bar: "Infantry M" for a Mortar squad, "Infantry AT" for AT Missiles, "Infantry F AT" for both, and so on.
+
 ## v57 — Multi-storey houses, editor menus
 - New buildings: the House, 2, 3, 4 and 5 storeys high ("2 Storeys" ... "5 Storeys" in the editor). The walls lean in as on the House, so each one is widest at the base. Damage breaks wall panels one by one, as on other buildings.
 - If every wall of one storey is destroyed, that storey and all the storeys above it collapse. Infantry on those storeys are killed.
