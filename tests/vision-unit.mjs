@@ -30,7 +30,7 @@ function world(fn = () => 0, { trees = [], buildings = [] } = {}) {
   w.run = secs => { for (let t = 0; t < secs; t += 1 / 60) { w.nav.update(); w.movers.step(1 / 60); w.units.step(1 / 60); w.match?.step(1 / 60); w.ai?.step(1 / 60); w.vision.update(1 / 60); } };
   return w;
 }
-const still = (w, ...us) => { for (const u of us) { u.t = { ...u.t, range: 0.1 }; w.units.stop([u]); } };
+const still = (w, ...us) => { for (const u of us) { u.weapons = []; w.units.stop([u]); } };
 
 // ---------- mechs see each other only with line of sight, within sight range ----------
 {
@@ -76,7 +76,7 @@ const still = (w, ...us) => { for (const u of us) { u.t = { ...u.t, range: 0.1 }
 // ---------- detection: Light Mechs 45%, Medium 65%, trenches x0.8, never below 40%, doubled after firing; spotters ----------
 {
   const T = (await import('../src/config.js'));
-  check(T.UNIT_TYPES.scout.detect === 45 && T.UNIT_TYPES.medium.detect === 65 && T.TURRET_TYPE.range === 35, 'Light Mechs have a 45% detection factor, Medium Mechs 65%; turrets range 35');
+  check(T.UNIT_TYPES.scout.detect === 45 && T.UNIT_TYPES.medium.detect === 65 && T.WEAPONS.ac30.range === 35, 'Light Mechs have a 45% detection factor, Medium Mechs 65%; turrets range 35');
   const w = world(), U = w.units, a = U.spawn('assault', 1, 0, 40), l = U.spawn('scout', 0, -12, 40 - 13), l2 = U.spawn('scout', 0, 10, 40 - 9);   // ~17.7 and ~13.5 away
   still(w, a, l, l2); w.run(1);
   // Heavy Mech sight 36 x 45% = 16.2: a Light Mech 17.7 away is hidden, one 13.5 away is seen.
@@ -104,17 +104,17 @@ const still = (w, ...us) => { for (const u of us) { u.t = { ...u.t, range: 0.1 }
   const w = world(), U = w.units;
   // A Heavy Mech (sight 36, range 23) and a stealthy target 22 away at 50%: the Heavy can't see it (needs 18)...
   const h = U.spawn('assault', 0, 0, 22), e = U.spawn('scout', 1, 0, 0);
-  e.t = { ...e.t, detect: 50, range: 0.1 }; e.hp = e.maxHp = 1e6;
+  e.t = { ...e.t, detect: 50 }; e.weapons = []; e.hp = e.maxHp = 1e6;
   still(w, e); w.units.stop([h]); w.run(2);
   check(!w.vision.sees(0, e) && U.stats.shots === 0, 'a Heavy Mech holds fire at a stealthy mech in range that nobody on its side can see');
   // ...a Light Mech spots it (sight 46 x 50% = 23 from 20 away): now the Heavy fires, though it still can't see it itself.
-  const sp = U.spawn('scout', 0, 20, 0); still(w, sp); sp.t = { ...sp.t, range: 0.1 };
+  const sp = U.spawn('scout', 0, 20, 0); still(w, sp); sp.weapons = [];
   w.run(3);
   check(w.vision.sees(0, e) && U.stats.shots > 0 && h.target === e, `with a Light Mech spotting for it, the Heavy fires at it (${U.stats.shots} shots)`);
   // Line of sight still blocks direct fire: put a wall between them.
   const w2 = world(() => 0, { buildings: [{ type: 'wall', x: 0, z: 11, rot: 0 }, { type: 'wall', x: 10, z: 11, rot: 0 }, { type: 'wall', x: -10, z: 11, rot: 0 }] });
   const h2 = w2.units.spawn('medium', 0, 0, 22), e2 = w2.units.spawn('scout', 1, 0, 2), s2 = w2.units.spawn('scout', 0, 20, 2);
-  e2.t = { ...e2.t, range: 0.1 }; e2.hp = e2.maxHp = 1e6; s2.t = { ...s2.t, range: 0.1 };
+  e2.weapons = []; e2.hp = e2.maxHp = 1e6; s2.weapons = [];
   still(w2, e2, s2); w2.units.stop([h2]); w2.run(3);
   check(w2.vision.sees(0, e2) && h2.target !== e2, 'but not through a wall: spotted, yet a Medium Mech has no clear line, so it holds fire');
   // A Heavy Mech (6.6 tall) fires over the same wall: its guns are above the wall's top.
@@ -122,7 +122,7 @@ const still = (w, ...us) => { for (const u of us) { u.t = { ...u.t, range: 0.1 }
   check(h3.target === e2, 'a Heavy Mech, much taller, can fire over the wall');
   // A turret fires out to 35 when something spots for it (its own sight is 30).
   const w3 = world(), tur = w3.units.addStructure('turret', 0, 0, 34), tg = w3.units.spawn('assault', 1, 0, 0), sc = w3.units.spawn('scout', 0, 20, 10);
-  tg.t = { ...tg.t, range: 0.1 }; tg.hp = tg.maxHp = 1e6; sc.t = { ...sc.t, range: 0.1 };
+  tg.weapons = []; tg.hp = tg.maxHp = 1e6; sc.weapons = [];
   still(w3, tg, sc); w3.run(3);
   check(tur.target === tg && w3.units.stats.shots > 0, 'a turret hits a spotted enemy 32 away (range 35, past its own sight)');
 }

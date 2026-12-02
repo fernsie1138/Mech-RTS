@@ -98,7 +98,7 @@ const g2 = await page.evaluate(() => {
   G.step(8);
   const d1 = Math.hypot(h.x - 20, h.z - 80);
   U.order([h], 'move', 10, 10);
-  return { d0, d1, range: h.t.range, after: h.attackTarget, order: h.order };
+  return { d0, d1, range: Math.max(...h.weapons.map(wi => wi.w.range)), after: h.attackTarget, order: h.order };
 });
 check(g2.d1 < g2.d0 - 10 && g2.d1 <= g2.range + 2, `a spot out of range: it walks up to it first (${g2.d0.toFixed(0)} -> ${g2.d1.toFixed(0)}; range ${g2.range})`);
 check(g2.after === null && g2.order === 'move', 'a move order ends Target Ground');
@@ -108,7 +108,7 @@ const sm = await page.evaluate(() => {
   const G = window.__game, U = G.units, C = G.config;
   for (const u of [...U.list]) G.movers.remove(u.mover); U.list.length = 0;
   const art = U.spawn('artillery', 0, 20, 10), spot = U.spawn('scout', 0, 20, 30), foe = U.spawn('scout', 1, 20, 46);
-  foe.t = { ...foe.t, range: 0.1 }; foe.hp = foe.maxHp = 1e6; spot.holdFire = true;
+  foe.weapons = []; foe.hp = foe.maxHp = 1e6; spot.holdFire = true;
   U.stop([art, spot, foe]);
   G.step(1);
   const seenBefore = U.canSeeDirect(spot, foe) && foe.seenBy[0] > U.time;

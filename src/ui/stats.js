@@ -1,10 +1,13 @@
-// Dev tools: change the stats of every unit while playing (for testing and balancing).
-// Changes apply at once, to units already on the map too, and are remembered on this device until "Reset to
-// defaults". "Copy" puts the changed values on the clipboard as text (to paste into a message).
-import { UNIT_TYPES, UNIT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK } from '../config.js';
+// Dev tools: change the stats of every unit and weapon while playing (for testing and balancing), and try out
+// weapon loadouts. Changes apply at once, to units already on the map too, and are remembered on this device
+// until "Reset to defaults". "Copy" puts the changed values on the clipboard as text (to paste into a message).
+import { UNIT_TYPES, UNIT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK, WEAPONS } from '../config.js';
 import { MOVE } from '../units/movers.js';
+import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponClass, weaponDps } from '../units/weapons.js';
 
-const KEY = 'mechrts.stats';
+const KEY = 'mechrts.stats', LOADOUT_KEY = 'mechrts.loadouts';
+const WCOLS = Object.keys(WEAPONS);                    // (the HQ's own gun too, so it can be tuned)
+const LOADOUT_UNITS = [...UNIT_KEYS.filter(k => !UNIT_TYPES[k].unarmed), 'turret'];
 const TYPES = { ...Object.fromEntries(UNIT_KEYS.map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
 const COLS = [...UNIT_KEYS, 'turret', 'hq'];
 
@@ -16,21 +19,28 @@ const ROWS = [
   ['Build time (s)', 'build', 'seconds to build (a turret: Engineer-seconds)'],
   ['Speed', 'speed', 'world units per second on open ground'],
   ['Strength (hp)', 'hp', 'hit points'],
-  ['Damage', 'dmg', 'damage per hit (Heavy Mech: per salvo of missiles; Heavy, Assault and Medium Mechs also splash)'],
-  ['Fire every (s)', 'rof', 'seconds between shots'],
-  ['Range', 'range', 'how far it shoots'],
-  ['Min range', 'minRange', "can't fire at anything closer than this"],
+  ['Weapon rating', 'weaponRating', 'how much weapon it can carry: the sizes of its weapons add up to no more than this (Infantry: per soldier)'],
   ['Sight', 'sight', 'how far it sees (with a clear line of sight)'],
   ['Detection (%)', 'detect', 'how easily enemies spot it: 100 = normally; 50 = only within half their sight range'],
   ['Accuracy', 'accuracy', 'chance to hit in the open, 0 to 1'],
-  ['Splash radius', 'splash', 'damage to units round the impact'],
-  ['Shot speed', 'projSpeed', 'projectile speed'],
   ['Turn speed', 'turn', 'radians per second'],
   ['Deploy time (s)', 'deploy', 'Artillery: seconds to deploy, or to pack up for travel'],
   ['Repair (hp/s)', 'repair', 'how fast a Engineer mends a damaged unit'],
 ];
 const MOVING = new Set(UNIT_KEYS);
 const ARMED = k => !TYPES[k].unarmed;
+// Rows of the weapons table.
+const WROWS = [
+  ['Size', 'size', 'how much of a unit\'s weapon rating it takes'],
+  ['Damage', 'dmg', 'damage per hit (MLRS: per salvo of missiles)'],
+  ['Fire every (s)', 'rof', 'seconds between shots'],
+  ['Range', 'range', 'how far it shoots'],
+  ['Min range', 'minRange', "can't fire at anything closer than this"],
+  ['Splash radius', 'splash', 'damage to units round the impact'],
+  ['Shot speed', 'projSpeed', 'projectile speed'],
+  ['Arcing (1 = yes)', 'indirect', 'fires over cover at anything its side has spotted (1), or needs its own line (0)'],
+  ['Missiles a salvo', 'salvo', 'MLRS: missiles fired one after another for each shot'],
+];
 
 // Every editable value as [id, label, get, set].
 function fields() {
@@ -46,10 +56,18 @@ function fields() {
       const bk = key === 'cost' ? 'cost' : 'work';
       get = () => BUILD.turret[bk]; set = v => { BUILD.turret[bk] = v; };
     } else if ((key === 'cost' || key === 'build' || key === 'bv') && k === 'hq') continue;
-    else if (!ARMED(k) && ['dmg', 'rof', 'range', 'minRange', 'accuracy', 'splash', 'projSpeed'].includes(key)) continue;
+    else if (!ARMED(k) && ['accuracy', 'weaponRating'].includes(key)) continue;
+    else if (key === 'weaponRating' && k === 'hq') continue;
     else if (t[key] === undefined) continue;
     else { get = () => t[key]; set = v => { t[key] = v; }; }
     f.push({ id: `${k}.${key}`, k, key, label, get, set });
+  }
+  for (const [label, key] of WROWS) for (const k of WCOLS) {
+    const w = WEAPONS[k];
+    if (w[key] === undefined || (key === 'size' && w.internal)) continue;
+    const get = key === 'indirect' ? () => (w.indirect ? 1 : 0) : () => w[key];
+    const set = key === 'indirect' ? v => { w.indirect = !!v; } : v => { w[key] = v; };
+    f.push({ id: `weapon.${k}.${key}`, k: 'weapon:' + k, key, label, get, set });
   }
   for (const j of ['wall', 'trench']) {
     f.push({ id: `build.${j}.cost`, k: j, key: 'cost', label: 'Cost (⚡)', get: () => BUILD[j].cost, set: v => { BUILD[j].cost = v; } });
@@ -71,11 +89,11 @@ const RANK_ROWS = [
   ['accuracy', 'Per rank: extra accuracy'], ['deploy', 'Per rank: faster deploy (s)'],
 ];
 
-// Damage per second: damage per shot (Infantry: per soldier, so x the squad; Heavy Mech: per salvo) / seconds between.
+// Damage per second of a unit type's loadout (all its weapons; Infantry: every soldier), or of one weapon.
+const fmt = v => (v >= 10 ? Math.round(v).toString() : v.toFixed(1));
 export function dps(t) {
-  if (!t || t.unarmed || !t.rof) return '–';
-  const v = (t.infantry ? t.dmg * t.squad : t.dmg) / t.rof;
-  return v >= 10 ? Math.round(v).toString() : v.toFixed(1);
+  if (!t || t.unarmed || !t.loadout?.length) return '–';
+  return fmt(loadoutStats(t).dps);
 }
 
 export class StatsEditor {
@@ -85,9 +103,29 @@ export class StatsEditor {
     this.onChange = onChange;
     this.fields = fields();
     this.defaults = Object.fromEntries(this.fields.map(f => [f.id, f.get()]));
+    this.stock = Object.fromEntries(LOADOUT_UNITS.map(k => [k, [...TYPES[k].loadout]]));
     this.el = null;
     this.load();
   }
+
+  // ---------- loadouts ----------
+  // Give unit type k this loadout (if it fits its weapon rating and is the right class of weapon), and re-arm its
+  // units already on the map (keeping their rank). Returns checkLoadout's answer.
+  setLoadout(k, ids, save = true) {
+    const t = TYPES[k], r = setLoadout(t, ids);
+    if (!r.ok) return r;
+    for (const u of [...this.units.list, ...this.units.structures]) if (u.alive && u.type === k) arm(u, t.loadout, this.units.rng);
+    if (save) this.saveLoadouts();
+    if (this.el) this._fillLoadouts();
+    this.onChange();
+    return r;
+  }
+  loadoutsChanged() {
+    const out = {};
+    for (const k of LOADOUT_UNITS) if (TYPES[k].loadout.join() !== this.stock[k].join()) out[k] = [...TYPES[k].loadout];
+    return out;
+  }
+  saveLoadouts() { try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(this.loadoutsChanged())); } catch { /* not remembered */ } }
 
   byId(id) { return this.fields.find(f => f.id === id); }
 
@@ -119,10 +157,14 @@ export class StatsEditor {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { saved = null; }
     if (saved) for (const [id, v] of Object.entries(saved)) this.set(id, v, false);
+    let lo = null;
+    try { lo = JSON.parse(localStorage.getItem(LOADOUT_KEY) || 'null'); } catch { lo = null; }
+    if (lo) for (const [k, ids] of Object.entries(lo)) if (TYPES[k] && Array.isArray(ids)) this.setLoadout(k, ids, false);
   }
   reset() {
     for (const f of this.fields) this.set(f.id, this.defaults[f.id], false);
-    this.save();
+    for (const k of LOADOUT_UNITS) this.setLoadout(k, this.stock[k], false);
+    this.save(); this.saveLoadouts();
     if (this.el) this._fill();
   }
 
@@ -144,8 +186,16 @@ export class StatsEditor {
       return f ? `<td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td>` : '<td class="na">–</td>';
     };
     const unitRows = ROWS.map(([label, key, hint]) => `<tr><th title="${hint}">${label}</th>${COLS.map(k => cell(k, key)).join('')}</tr>` +
-      // Damage per second, worked out from Damage and Fire every (not edited itself).
-      (key === 'rof' ? `<tr class="dps"><th title="damage per second: damage / fire every (Infantry: all 5 soldiers)">DPS</th>${COLS.map(k => (ARMED(k) ? `<td class="calc" data-dps="${k}"></td>` : '<td class="na">–</td>')).join('')}</tr>` : '')).join('');
+      // Damage per second and reach of its loadout, worked out (not edited here).
+      (key === 'hp' ? `<tr class="dps"><th title="damage per second of all its weapons (Infantry: all 5 soldiers)">DPS</th>${COLS.map(k => (ARMED(k) ? `<td class="calc" data-dps="${k}"></td>` : '<td class="na">–</td>')).join('')}</tr>` +
+        `<tr class="dps"><th title="the furthest any of its weapons reaches">Range</th>${COLS.map(k => (ARMED(k) ? `<td class="calc" data-reach="${k}"></td>` : '<td class="na">–</td>')).join('')}</tr>` : '')).join('');
+    const wcell = (k, key) => {
+      const f = this.byId(`weapon.${k}.${key}`);
+      return f ? `<td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td>` : '<td class="na">–</td>';
+    };
+    const weaponRows = WROWS.map(([label, key, hint]) => `<tr><th title="${hint}">${label}</th>${WCOLS.map(k => wcell(k, key)).join('')}</tr>` +
+      (key === 'rof' ? `<tr class="dps"><th title="damage / fire every">DPS</th>${WCOLS.map(k => `<td class="calc" data-wdps="${k}"></td>`).join('')}</tr>` : '')).join('');
+    const wname = k => `${WEAPONS[k].name}<span class="cls">${WEAPONS[k].internal ? 'HQ only' : WEAPONS[k].class}</span>`;
     const jobRows = [['Cost (⚡)', 'cost'], ['Build time (s)', 'work']].map(([label, key]) =>
       `<tr><th>${label}</th>${['wall', 'trench'].map(k => cell(k, key)).join('')}</tr>`).join('');
     const rankRows = this.fields.filter(f => f.k === 'rank').map(f => `<tr><th>${f.label}</th><td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td></tr>`).join('');
@@ -154,6 +204,9 @@ export class StatsEditor {
       <h2>Unit stats</h2>
       <p class="sub">Changes apply straight away, also to units already on the map, and are remembered on this device.</p>
       <div class="scroll"><table class="grid"><tr><th></th>${COLS.map(k => `<th>${name(k)}</th>`).join('')}</tr>${unitRows}</table>
+      <h3>Weapons</h3><table class="grid weapons"><tr><th></th>${WCOLS.map(k => `<th>${wname(k)}</th>`).join('')}</tr>${weaponRows}</table>
+      <h3>Loadouts</h3><p class="sub">The weapons each unit is built with. Their sizes add up to no more than its weapon rating (Infantry: per soldier); vehicle and infantry weapons don't mix. Units already on the map are re-armed.</p>
+      <table class="grid loadouts" id="statsLoadouts"></table>
       <h3>Engineer jobs</h3><table class="grid"><tr><th></th><th>Wall</th><th>Trench (10 units)</th></tr>${jobRows}</table>
       <h3>Rank</h3><table class="grid">${rankRows}</table>
       <h3>Economy</h3><table class="grid">${ecoRows}</table></div>
@@ -166,26 +219,59 @@ export class StatsEditor {
       const v = parseFloat(e.target.value);
       if (!this.set(id, v)) e.target.value = this.byId(id).get();
       e.target.classList.toggle('mod', this.byId(id).get() !== this.defaults[id]);
+      if (id.endsWith('.weaponRating') || id.endsWith('.size')) this._fillLoadouts();
       this._dps();
     });
     // Keep game gestures (and the canvas) from reacting to touches in the dialog.
     for (const t of ['pointerdown', 'pointerup', 'touchstart', 'wheel']) el.addEventListener(t, e => e.stopPropagation());
+    // Loadouts: remove a weapon, add one, or back to the stock loadout.
+    el.querySelector('#statsLoadouts').addEventListener('click', e => {
+      const rm = e.target.closest('[data-rm]'), st = e.target.closest('[data-stock]');
+      if (rm) { const [k, i] = rm.dataset.rm.split(':'); const ids = [...TYPES[k].loadout]; ids.splice(+i, 1); this.setLoadout(k, ids); }
+      if (st) this.setLoadout(st.dataset.stock, this.stock[st.dataset.stock]);
+      this._dps();
+    });
+    el.querySelector('#statsLoadouts').addEventListener('change', e => {
+      const k = e.target.dataset?.add;
+      if (!k || !e.target.value) return;
+      const r = this.setLoadout(k, [...TYPES[k].loadout, e.target.value]);
+      if (!r.ok) { e.target.value = ''; this._fillLoadouts(r.why, k); }
+      this._dps();
+    });
     el.querySelector('#statsDone').addEventListener('click', () => this.close());
     el.querySelector('#statsReset').addEventListener('click', () => this.reset());
     el.querySelector('#statsCopy').addEventListener('click', () => {
-      const txt = JSON.stringify(this.changed(), null, 1);
+      const lo = this.loadoutsChanged();
+      const txt = JSON.stringify(Object.keys(lo).length ? { ...this.changed(), loadouts: lo } : this.changed(), null, 1);
       navigator.clipboard?.writeText(txt).catch(() => {});
       el.querySelector('#statsCopy').textContent = 'Copied';
       setTimeout(() => { el.querySelector('#statsCopy').textContent = 'Copy'; }, 1500);
     });
   }
 
-  // The DPS row: damage per second for each armed unit.
+  // Worked-out rows: each unit's DPS and reach (from its loadout), each weapon's DPS.
   _dps() {
     for (const td of this.el.querySelectorAll('[data-dps]')) td.textContent = dps(TYPES[td.dataset.dps]);
+    for (const td of this.el.querySelectorAll('[data-reach]')) { const t = TYPES[td.dataset.reach]; td.textContent = t.loadout?.length ? loadoutStats(t).range : '–'; }
+    for (const td of this.el.querySelectorAll('[data-wdps]')) td.textContent = fmt(weaponDps(WEAPONS[td.dataset.wdps]));
+  }
+
+  // The loadouts table: per unit, its weapons (✕ to take one off), how much of its rating they use, a list of the
+  // weapons that fit to add, and Stock.
+  _fillLoadouts(msg = '', msgFor = null) {
+    const tb = this.el.querySelector('#statsLoadouts'), name = k => TYPES[k].short || TYPES[k].name;
+    tb.innerHTML = LOADOUT_UNITS.map(k => {
+      const t = TYPES[k], ids = t.loadout, used = loadoutSize(ids), ok = checkLoadout(t, ids).ok;
+      const chips = ids.map((id, i) => `<span class="chip">${WEAPONS[id].name}<b data-rm="${k}:${i}" title="Take it off">✕</b></span>`).join('') || '<span class="none">no weapons</span>';
+      const fit = Object.keys(WEAPONS).filter(id => !WEAPONS[id].internal && WEAPONS[id].class === weaponClass(t) && used + WEAPONS[id].size <= t.weaponRating);
+      const add = `<select data-add="${k}"><option value="">+ Add…</option>${fit.map(id => `<option value="${id}">${WEAPONS[id].name} (${WEAPONS[id].size})</option>`).join('')}</select>`;
+      const stock = ids.join() === this.stock[k].join() ? '' : `<span class="btn small" data-stock="${k}">Stock</span>`;
+      return `<tr><th>${name(k)}</th><td class="used${ok ? '' : ' over'}" title="weapon sizes used / weapon rating">${used} / ${t.weaponRating}${t.infantry ? ' each' : ''}</td><td class="chips">${chips}</td><td>${add}</td><td>${stock}${msgFor === k && msg ? `<span class="why">${msg}</span>` : ''}</td></tr>`;
+    }).join('');
   }
 
   _fill() {
+    this._fillLoadouts();
     this._dps();
     for (const inp of this.el.querySelectorAll('input[data-id]')) {
       const id = inp.dataset.id, v = this.byId(id).get();

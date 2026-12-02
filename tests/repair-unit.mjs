@@ -80,7 +80,7 @@ function world() {
   w.con.repair([b], tur);
   w.run(60, () => tur.hp >= tur.maxHp);
   check(tur.hp === tur.maxHp, 'Builders repair turrets');
-  const foe = U.spawn('scout', 1, 4, 30); foe.hp = 10; foe.t = { ...foe.t, range: 0.1 }; U.stop([foe]);
+  const foe = U.spawn('scout', 1, 4, 30); foe.hp = 10; foe.weapons = []; U.stop([foe]);
   w.con.repair([b], foe);
   check(b.repairTarget !== foe, "they won't repair enemies");
   b.hp = 50; U.stop([b]);

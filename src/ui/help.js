@@ -1,6 +1,7 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE, RANK } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS } from '../config.js';
+import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
 const pct = v => `${Math.round(v * 100)}%`;
 const num = v => (Math.round(v * 100) / 100).toString();
@@ -11,10 +12,18 @@ export function helpHTML() {
   const rows = [...UNIT_KEYS.map(k => UNIT_TYPES[k]), TURRET_TYPE, HQ_TYPE]
     .map(t => `<tr><td>${t.name}</td><td>${t.sight}</td><td>${t.detect ?? 100}%</td></tr>`).join('');
   const lightTrench = Math.max(C.minDetect, light.detect / 100 * C.trenchDetect);
-  const inf = UNIT_TYPES.infantry;
+  const inf = UNIT_TYPES.infantry, rifle = WEAPONS[inf.loadout[0]] || WEAPONS.rifle, art = loadoutStats(UNIT_TYPES.artillery);
+  const wrows = WEAPON_KEYS.map(k => WEAPONS[k]).map(w => `<tr><td>${w.name}</td><td>${w.size}</td><td>${w.dmg}${w.salvo ? ` (${w.salvo} missiles)` : ''}</td><td>${w.rof}</td><td>${num(w.dmg / w.rof)}</td><td>${w.range}</td><td>${w.minRange || '–'}</td><td>${w.splash || '–'}</td><td>${w.indirect ? 'yes' : ''}</td></tr>`).join('');
+  const lrows = [...UNIT_KEYS.map(k => UNIT_TYPES[k]), TURRET_TYPE].filter(t => !t.unarmed)
+    .map(t => `<tr><td>${t.name}</td><td>${t.weaponRating}${t.infantry ? ' each' : ''}</td><td>${loadoutNames(t.loadout)} (${loadoutSize(t.loadout)})</td><td>${num(loadoutStats(t).dps)}</td></tr>`).join('');
   return `
   <h2>How combat works</h2>
   <p class="sub">The numbers here are the game's current settings.</p>
+
+  <h3>Weapons and loadouts</h3>
+  <p>Every unit has a <b>weapon rating</b> and carries weapons whose sizes add up to no more than it (Infantry: each soldier). Each weapon fires on its own, with its own range: a unit fires the weapons that can reach its target, and not the others. Arcing weapons fire over cover at anything your side has spotted; the rest need their own clear line.</p>
+  <table class="grid"><tr><th></th><th>Size</th><th>Damage</th><th>Every (s)</th><th>DPS</th><th>Range</th><th>Min</th><th>Splash</th><th>Arcing</th></tr>${wrows}</table>
+  <table class="grid"><tr><th></th><th>Rating</th><th>Loadout (size)</th><th>DPS</th></tr>${lrows}</table>
 
   <h3>Status icons</h3>
   <p class="icons"><span class="ic g">D</span> Defend &nbsp; <span class="ic g">C</span><span class="ic y">C</span> in cover &nbsp; <span class="ic g">H</span><span class="ic y">H</span> high ground</p>
@@ -63,12 +72,12 @@ export function helpHTML() {
   <p class="eg">A Heavy Mech (sight ${heavy.sight}) spots a Light Mech (${light.detect}%) within ${num(heavy.sight * light.detect / 100)}; in a trench within ${num(heavy.sight * lightTrench)}; for ${C.fireReveal} s after it fires within ${num(heavy.sight * light.detect / 100 * 2)}.</p>
 
   <h3>Infantry</h3>
-  <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier fires (${inf.dmg} damage a shot each), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
+  <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier fires his ${rifle.name} (${rifle.dmg} damage a shot each), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
   <p><b>Cover:</b> in cratered, torn-up ground or on rubble Infantry get full cover (${num(C.trenchCover)}, as in a trench).</p>
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 
   <h3>Spotting for each other</h3>
-  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Heavy Mech, Artillery) only needs the target spotted. The Artillery's range (${UNIT_TYPES.artillery.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Engineers are unarmed but spot too.</p>`;
+  <p>When any of your units spots an enemy, your whole side knows where it is. A unit may fire at any spotted enemy in its range, even one it can't see itself; direct fire still needs its own clear line. Arcing fire (Heavy Mech, Artillery) only needs the target spotted. The Artillery's range (${art.range}) is beyond its sight (${UNIT_TYPES.artillery.sight}): it needs spotters. Engineers are unarmed but spot too.</p>`;
 }
 
 export class HelpPage {

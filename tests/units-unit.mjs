@@ -11,7 +11,8 @@ import { Movers } from '../src/units/movers.js';
 import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
 import { lineOfSight, coverAt } from '../src/combat/los.js';
-import { TERRAIN, MAP_SIZE, COMBAT, UNIT_TYPES } from '../src/config.js';
+import { TERRAIN, MAP_SIZE, COMBAT, UNIT_TYPES, WEAPONS } from '../src/config.js';
+import { loadoutStats } from '../src/units/weapons.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -84,7 +85,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(!U.canSeeDirect(titan, target) && blind === 0, `a Titan behind a ridge holds fire at an enemy nobody can see (${blind} shots)`);
   const spotter = U.spawn('scout', 0, 30, 0);                              // off to the side, in the open: sees the target
   U.stop([spotter]);
-  spotter.t = { ...spotter.t, range: 0.1 };                                 // the spotter itself doesn't shoot
+  spotter.weapons = [];                                 // the spotter itself doesn't shoot
   w.run(10);
   const titanShots = U.stats.shots;
   check(titanShots >= 2 && target.hp < target.maxHp, `once a Scout spots it, the Titan shells it over the ridge (${titanShots} shells, ${Math.round(target.maxHp - target.hp)} damage)`);
@@ -95,7 +96,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const dmg = moving => {
     const w = world(), U = w.units, titan = U.spawn('assault', 0, 0, 22), scout = U.spawn('scout', 1, -14, 0);
     scout.t = { ...scout.t, detect: 100 };          // (seen at full sight: this is about dodging)
-    scout.hp = scout.maxHp = 1e6; scout.t = { ...scout.t, range: 0.1 };
+    scout.hp = scout.maxHp = 1e6; scout.weapons = [];
     // (The Titan has no orders, so it guards: it may step forward to keep sight of the Scout in its craters.)
     if (moving) U.order([scout], 'move', 14, 0);
     let back = false;
@@ -123,16 +124,16 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 {
   const w = world(), U = w.units;
   const a = U.spawn('medium', 0, -15, 40), m = U.spawn('medium', 0, 15, 40);
-  const foe = U.spawn('titan', 1, 0, 0); foe.hp = foe.maxHp = 1e6; foe.t = { ...foe.t, range: 0.1 };
+  const foe = U.spawn('titan', 1, 0, 0); foe.hp = foe.maxHp = 1e6; foe.weapons = [];
   U.order([a], 'amove', -15, -60); U.order([m], 'move', 15, -60);
   w.run(12);
   check(a.z > -5 && m.z < -20, `attack-move stops to fight (z ${a.z.toFixed(0)}); move walks on past (z ${m.z.toFixed(0)})`);
-  check(a.cool <= a.t.rof * 1.1 && U.stats.shots > 10, `both fire on the way (the torso turns independently of the legs; ${U.stats.shots} shots, cool ${a.cool.toFixed(2)})`);
+  check(a.weapons.every(wi => wi.cool <= wi.w.rof * 1.1) && U.stats.shots > 10, `both fire on the way (the torso turns independently of the legs; ${U.stats.shots} shots, cool ${a.weapons[0].cool.toFixed(2)})`);
 }
 {
   const w = world(), U = w.units, a = U.spawn('assault', 0, 0, 50);
   const near = U.spawn('scout', 1, 0, 20), far = U.spawn('scout', 1, 40, -30);
-  near.t = far.t = { ...near.t, range: 0.1 };
+  near.weapons = []; far.weapons = [];
   U.attack([a], far);
   w.run(40, () => !far.alive);
   check(!far.alive && near.alive, 'an attack order goes after its target and ignores a closer enemy');
@@ -168,7 +169,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   // Fresh mechs (no orders yet) still guard: they go after a nearby enemy.
   const g = world(), gu = g.units.spawn('medium', 0, 0, 30), gf = g.units.spawn('scout', 1, 0, 0);
   gf.t = { ...gf.t, detect: 100 };
-  gf.t = { ...gf.t, range: 0.1 }; g.units.order([gf], 'move', 0, 4);
+  gf.weapons = []; g.units.order([gf], 'move', 0, 4);
   g.run(6);
   check(gu.z < 29, `a mech that hasn't been given orders still guards (goes after an enemy 26 away; now at z ${gu.z.toFixed(0)})`);
   // Re-ordering mid-fight takes effect at once.
@@ -217,20 +218,20 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(finite(w), 'no NaN in the big battle');
 }
 
-// ---------- the Assault Mech fires a stream of small missiles ----------
+// ---------- the Heavy Mech's MLRS rack fires a stream of small missiles ----------
 {
   const w = world(), U = w.units;
   const a = U.spawn('assault', 0, 0, 20), e = U.spawn('medium', 1, 0, 0);
-  e.t = { ...e.t, range: 0.1 }; e.hp = e.maxHp = 1e6;
+  e.weapons = []; e.hp = e.maxHp = 1e6;
   U.stop([e]); U.stop([a]);
-  const T = a.t, seen = [];
+  const T = WEAPONS.mlrs75, seen = [];
   let t = 0;
   for (; t < 6 && seen.length < T.salvo; t += 1 / 60) {
     w.nav.update(); w.movers.step(1 / 60); U.step(1 / 60);
     for (const p of U.projectiles.list) if (!seen.includes(p)) { p.launchT = t; seen.push(p); }
   }
   const spread = seen.length ? seen[seen.length - 1].launchT - seen[0].launchT : 0;
-  check(T.dmg === 75 && T.splash === 4 && T.proj === 'missile' && T.indirect, `Heavy Mech: damage ${T.dmg} a salvo, splash ${T.splash}, missiles (arcing)`);
+  check(a.weapons.length === 1 && a.weapons[0].id === 'mlrs75' && T.dmg === 75 && T.splash === 4 && T.proj === 'missile' && T.indirect, `Heavy Mech: one 75mm MLRS Rack, damage ${T.dmg} a salvo, splash ${T.splash}, missiles (arcing)`);
   const D = Math.hypot(seen[0].to.x - seen[0].from.x, seen[0].to.z - seen[0].from.z), angle = Math.atan(Math.PI * seen[0].arc / D) * 180 / Math.PI;
   check(Math.abs(angle - 30) < 0.5, `missiles leave the launcher at ${angle.toFixed(1)}° up`);
   check(seen.length === T.salvo && seen.every(p => p.kind === 'missile'), `a salvo is a stream of ${seen.length} missiles`);
@@ -238,7 +239,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(Math.abs(seen.reduce((s, p) => s + p.dmg, 0) - T.dmg) < 1e-6 && seen.every(p => p.splash === T.splash), `together they carry its ${T.dmg} damage, each with a splash of ${T.splash}`);
   check(new Set(seen.map(p => `${p.from.x.toFixed(2)},${p.from.y.toFixed(2)}`)).size >= 2, 'from both forearm guns in turn');
   const as = U.spawn('titan', 0, 30, 20);
-  check(as.t.proj === 'cannon' && !as.t.indirect && !as.t.salvo, 'the Assault Mech fires single cannon rounds, flat (direct fire)');
+  check(as.weapons.length === 2 && as.weapons.every(wi => wi.id === 'c120' && wi.w.proj === 'cannon' && !wi.w.indirect && !wi.w.salvo), 'the Assault Mech carries two 120mm Cannons: single rounds, flat (direct fire)');
   const hp0 = e.hp;
   w.run(4);
   check(e.hp < hp0 && seen.every(p => !U.projectiles.list.includes(p)), `they land on the target (${(hp0 - e.hp).toFixed(0)} damage)`);
@@ -247,10 +248,10 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 
 // ---------- the Heavy Mech's minimum range (it had the Assault Mech's weapon numbers from v48) ----------
 {
-  const w = world(), U = w.units, T = UNIT_TYPES.assault;
-  check(T.minRange === 10, `Heavy Mech: minimum range ${T.minRange}`);
+  const w = world(), U = w.units, T = WEAPONS.mlrs75;
+  check(T.minRange === 10, `Heavy Mech (MLRS): minimum range ${T.minRange}`);
   const a = U.spawn('assault', 0, 0, 20), near = U.spawn('scout', 1, 0, 14);         // 6 away (5 to its edge)
-  near.t = { ...near.t, range: 0.1 }; near.hp = near.maxHp = 1e6;
+  near.weapons = []; near.hp = near.maxHp = 1e6;
   U.stop([a, near]);
   w.run(6);
   check(U.stats.shots === 0, `it won't fire at an enemy ${(Math.hypot(near.x - a.x, near.z - a.z) - near.radius).toFixed(1)} away, inside its minimum range (${U.stats.shots} shots)`);
@@ -262,24 +263,24 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(U.stats.shots > 0 && d >= T.minRange, `ordered to attack it, it backs off to ${d.toFixed(1)} away, then fires (${U.stats.shots} shots)`);
   // Something just beyond the minimum range is fair game.
   const w2 = world(), U2 = w2.units, a2 = U2.spawn('assault', 0, 0, 20), far = U2.spawn('scout', 1, 0, 6);
-  far.t = { ...far.t, range: 0.1 }; far.hp = far.maxHp = 1e6; U2.stop([a2, far]);
+  far.weapons = []; far.hp = far.maxHp = 1e6; U2.stop([a2, far]);
   w2.run(4);
   check(U2.stats.shots > 0, `an enemy ${(Math.hypot(far.x - a2.x, far.z - a2.z) - far.radius).toFixed(1)} away (beyond the minimum range): it fires`);
   // Other mechs have none.
-  check(['scout', 'medium', 'titan'].every(k => UNIT_TYPES[k].minRange === 0), 'other mechs have no minimum range');
+  check(['scout', 'medium', 'titan'].every(k => loadoutStats(UNIT_TYPES[k]).minRange === 0), 'other mechs have no minimum range');
 }
 
 // ---------- Artillery: Travel and Deployed ----------
 {
-  const T = UNIT_TYPES.artillery;
-  check(T && T.range === 50 && T.dmg === 200 && T.rof === 3 && Math.abs(3.6 * T.speed - 3) < 1e-9 && T.cost === 500 && T.build === 12 && T.hp === 300 && T.sight === 40 && T.detect === 100 && T.accuracy === 0.5 && T.splash === 5 && T.projSpeed === 45 && T.turn === 2,
+  const T = UNIT_TYPES.artillery, W = WEAPONS[T.loadout[0]];
+  check(T && T.loadout.join() === 'how155' && W.range === 50 && W.dmg === 200 && W.rof === 3 && Math.abs(3.6 * T.speed - 3) < 1e-9 && T.cost === 500 && T.build === 12 && T.hp === 300 && T.sight === 40 && T.detect === 100 && T.accuracy === 0.5 && W.splash === 5 && W.projSpeed === 45 && T.turn === 2,
     'Artillery stats: range 50, damage 200, every 3 s, speed 3, cost 500, build 12 s, 300 hp, sight 40, detection 100, accuracy 0.5 (since v32), splash 5, shot speed 45, turn 2');
   const w = world(), U = w.units;
   const a = U.spawn('artillery', 0, 0, 40, Math.PI);
   check(a.deploy === 0 && !a.deployWant, 'it starts in Travel mode');
   // Drives (Travel), and can't fire while doing so, even with an enemy in range.
-  const e = U.spawn('assault', 1, 0, 0); e.t = { ...e.t, range: 0.1 }; e.hp = e.maxHp = 1e6; U.stop([e]);
-  const spot = U.spawn('scout', 0, 6, 10); spot.t = { ...spot.t, range: 0.1 }; U.stop([spot]);       // spots for it
+  const e = U.spawn('assault', 1, 0, 0); e.weapons = []; e.hp = e.maxHp = 1e6; U.stop([e]);
+  const spot = U.spawn('scout', 0, 6, 10); spot.weapons = []; U.stop([spot]);       // spots for it
   U.order([a], 'move', 30, 40);
   let moved = 0, shotsMoving = 0;
   w.run(5, () => { moved = Math.hypot(a.x, a.z - 40); shotsMoving = U.stats.shots; return false; });
@@ -303,7 +304,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(stillThere < 0.3 && a3.deploy === 0 && Math.hypot(a3.x - x0, a3.z - z0) > 5, `a move order: it packs up first (${stillThere.toFixed(2)} moved while packing), then drives off`);
   // Attack-move into range: it deploys by itself and fires; a far target 48 away is in range.
   const w2 = world(), U2 = w2.units, a2 = U2.spawn('artillery', 0, 0, 48, Math.PI), e2 = U2.spawn('assault', 1, 0, 0), s2 = U2.spawn('scout', 0, 0, 12);
-  e2.t = { ...e2.t, range: 0.1 }; e2.hp = e2.maxHp = 1e6; s2.t = { ...s2.t, range: 0.1 }; U2.stop([e2, s2]);
+  e2.weapons = []; e2.hp = e2.maxHp = 1e6; s2.weapons = []; U2.stop([e2, s2]);
   U2.stop([a2]);
   w2.run(10, () => U2.stats.shots > 0);
   check(a2.deploy === 1 && U2.stats.shots > 0, `an enemy ${(Math.hypot(e2.x - a2.x, e2.z - a2.z) - e2.radius).toFixed(0)} away, spotted by a Light Mech: it deploys by itself and fires (range 50, beyond its sight 40)`);
@@ -316,7 +317,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 {
   check(Object.values(UNIT_TYPES).every(t => t.accuracy === 0.5), `every unit's accuracy is 0.5 (${Object.values(UNIT_TYPES).map(t => t.accuracy).join(', ')})`);
   const w = world(), U = w.units, h = U.spawn('assault', 0, 0, 20), e = U.spawn('assault', 1, 0, 0);
-  e.t = { ...e.t, range: 0.1 }; e.hp = e.maxHp = 1e6; U.stop([h, e]);
+  e.weapons = []; e.hp = e.maxHp = 1e6; U.stop([h, e]);
   U.holdFire([h]);
   w.run(5);
   check(h.holdFire && U.stats.shots === 0, `Hold Fire: an enemy in range, and it doesn't shoot (${U.stats.shots} shots)`);

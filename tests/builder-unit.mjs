@@ -37,7 +37,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 // ---------- a Builder doesn't fight ----------
 {
   const w = world(), b = w.units.spawn('builder', 0, 0, 20), e = w.units.spawn('medium', 1, 0, -1);   // 21 away: within sight 30 x 65% (19.5 + its radius), out of its chase reach
-  e.t = { ...e.t, range: 0.1 };
+  e.weapons = [];
   w.units.stop([e]);
   w.run(5);
   check(w.units.stats.shots === 0 && Math.hypot(b.x, b.z - 20) < 1, `a Builder is unarmed: it neither shoots nor chases enemies (shots ${w.units.stats.shots}, moved ${Math.hypot(b.x, b.z - 20).toFixed(1)})`);
@@ -96,7 +96,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   w.nav.flush();
   check(!w.nav.passable(0, 0, 0), 'it blocks movement');
   const foe = w.units.spawn('scout', 1, 0, -15);
-  foe.t = { ...foe.t, range: 0.1 };
+  foe.weapons = [];
   w.units.stop([foe]);
   w.run(20, () => !foe.alive);
   check(!foe.alive, 'it shoots down an enemy Scout that comes in range');
@@ -113,7 +113,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   w2.run(60, () => w2.units.structures[0]?.built > 0.3);
   w2.units.order([b2], 'move', 30, 30);
   const half = w2.units.structures[0], f2 = w2.units.spawn('scout', 1, 0, -12);
-  f2.t = { ...f2.t, range: 0.1 }; w2.units.stop([f2]);
+  f2.weapons = []; w2.units.stop([f2]);
   w2.run(6);
   check(half.built < 1 && w2.units.stats.shots === 0, `a half-built turret (${(half.built * 100).toFixed(0)}%) holds fire; its Builder left when sent away`);
   // Tapping the site again: back to work.

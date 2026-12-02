@@ -63,31 +63,50 @@ export const SIM = {
 };
 
 // ---------------- units and combat (milestone 7) ----------------
-// From the prototype, rebalanced a little for the new terrain. cls = nav size class (0 small, 1 medium, 2 large).
-//   hp, speed (from MOVE.speeds via cls), range, dmg per hit, rof (seconds between shots), proj = weapon
-//   (also its TERRAIN_DAMAGE profile), projSpeed, splash (radius of damage to units), scale (model size),
-//   turn (rad/s legs), spread (miss distance), indirect (lobs shells over obstacles).
+// cls = nav size class (0 small, 1 medium, 2 large). hp, speed (from MOVE.speeds via cls), scale (model size),
+//   turn (rad/s legs), sight, accuracy.
 //   detect: detection factor, % (100 = normal). An enemy only spots this unit within its sight x detect / 100, so a
 //   stealthy 50% unit is seen at half the usual distance. (The enemy still clears the fog of war as normal.)
-//   minRange: it can't fire at anything closer than this (the Assault Mech's missiles need room to arc).
 //   bv: Battle Value. A side's units (alive and queued) and turrets may add up to ECONOMY.bvStart, plus bvPerPoint
 //   for each capture point it holds, so nobody can field only the biggest mechs.
+// Weapons are separate (WEAPONS, units/weapons.js): each unit has a weaponRating and carries a loadout of weapons
+// whose sizes add up to no more than it (Infantry: per soldier). `loadout` is its stock one.
 export const UNIT_TYPES = {
-  scout:   { name: 'Light Mech', short: 'Light', cls: 0, detect: 45, bv: 1, cost: 100, build: 4,  hp: 140, range: 18, minRange: 0, sight: 50,  dmg: 9,   rof: 0.22, proj: 'mg',     projSpeed: 90, splash: 0,   scale: 0.8,  turn: 6, accuracy: 0.5 },
-  // Medium Mech (David's model, units/mediummech.js): between the Light and Heavy. Autocannon, digitigrade legs.
-  medium:  { name: 'Medium Mech', short: 'Medium', cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 250, range: 21, minRange: 0, sight: 40, dmg: 15, rof: 0.45, proj: 'autocannon', projSpeed: 75, splash: 0.6, scale: 1, turn: 5, accuracy: 0.5, speed: 1.25 },
-  assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 450, range: 32, minRange: 10, sight: 34,  dmg: 75,  rof: 2.6,  proj: 'missile', projSpeed: 38, splash: 4, scale: 1.84, turn: 4, accuracy: 0.5, indirect: true, salvo: 6, salvoGap: 0.12 },   // dmg: per salvo of `salvo` missiles (from its forearm guns)
-  titan:   { name: 'Assault Mech', short: 'Assault', cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, range: 23, sight: 36,  dmg: 28,  rof: 0.9,  proj: 'cannon', projSpeed: 60, splash: 1.5, minRange: 0,  scale: 1.6,  turn: 2, accuracy: 0.5 },   // single cannon rounds, flat (from its arm cannons in turn)
-  // Unarmed: builds walls and turrets and digs trenches (see BUILD). Spots for Titans like any mech.
+  scout:   { name: 'Light Mech', short: 'Light', cls: 0, detect: 45, bv: 1, cost: 100, build: 4,  hp: 140, sight: 50, scale: 0.8,  turn: 6, accuracy: 0.5, weaponRating: 4, loadout: ['ac20', 'ac20'] },
+  // Medium Mech (David's model, units/mediummech.js): between the Light and Heavy. Digitigrade legs.
+  medium:  { name: 'Medium Mech', short: 'Medium', cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 250, sight: 40, scale: 1, turn: 5, accuracy: 0.5, speed: 1.25, weaponRating: 6, loadout: ['c40', 'c40'] },
+  assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 450, sight: 34, scale: 1.84, turn: 4, accuracy: 0.5, weaponRating: 8, loadout: ['mlrs75'] },
+  titan:   { name: 'Assault Mech', short: 'Assault', cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 1.6,  turn: 2, accuracy: 0.5, weaponRating: 10, loadout: ['c120', 'c120'] },
   // Artillery (David's model, assets/artillery.gltf): a tracked gun with two states. Travel: it drives but can't fire.
   // Deployed (anchors down, barrel raised; `deploy` seconds to change): it fires long-range shells but can't move.
-  artillery: { name: 'Artillery', short: 'Artillery', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 300, range: 50, minRange: 15, sight: 40, dmg: 200, rof: 3, proj: 'shell', projSpeed: 45, splash: 5, scale: 1, turn: 2, accuracy: 0.5, indirect: true, speed: 3 / 3.6, deploy: 3, vehicle: true },
+  artillery: { name: 'Artillery', short: 'Artillery', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 300, sight: 40, scale: 1, turn: 2, accuracy: 0.5, speed: 3 / 3.6, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['how155'] },
   // Infantry: a squad of `squad` soldiers moved and ordered as one unit. hp is the whole squad's (hp / squad per
-  // soldier: a soldier falls at every 20% of the bar); dmg is per soldier still standing. Can't be repaired: they
-  // get soldiers back by resupplying at their HQ (INFANTRY). They can go into buildings (INFANTRY.capacity).
-  infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 30, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, range: 22, minRange: 0, sight: 36, dmg: 2, rof: 0.1, proj: 'rifle', projSpeed: 100, splash: 0, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true },
-  builder: { name: 'Engineer', short: 'Engineer', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, range: 0, sight: 30,  dmg: 0,   rof: 1,    proj: null,     projSpeed: 0,  splash: 0,   scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25 },   // repair: hp per second it mends
+  // soldier: a soldier falls at every 20% of the bar). Each soldier carries the loadout (weaponRating is per
+  // soldier), so a squad fires less as it loses men. Can't be repaired: they get soldiers back by resupplying at
+  // their HQ (INFANTRY). They can go into buildings (INFANTRY.capacity).
+  infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 30, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, sight: 36, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true, weaponRating: 1, loadout: ['rifle'] },
+  // Engineer: unarmed. Builds walls, turrets and buildings, digs trenches, repairs (BUILD). Spots like any mech.
+  builder: { name: 'Engineer', short: 'Engineer', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, sight: 30, scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25, weaponRating: 0, loadout: [] },   // repair: hp per second it mends
 };
+
+// Weapons (units/weapons.js). class: 'vehicle' (mechs, Artillery, turrets) or 'infantry'. size: how much of a
+// unit's weaponRating it takes. dmg per hit (a salvo: all its missiles together), rof: seconds between shots,
+// range / minRange (can't fire at anything closer), splash: radius of damage round the hit, projSpeed,
+// indirect: arcs over cover at anything its side has spotted. proj: how it looks and what it does to the ground
+// (a TERRAIN_DAMAGE profile): mg a small tracer, autocannon a medium tracer with a smoke trail, cannon a large one,
+// missile rockets with smoke trails (salvo of them, salvoGap s apart, arcing up COMBAT.missileAngle), shell a large
+// arcing tracer, rifle a rifle round. internal: not offered for loadouts (the HQ's own gun).
+export const WEAPONS = {
+  ac20:   { name: '20mm Autocannon', class: 'vehicle', size: 2, dmg: 5, rof: 0.22, range: 18, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg' },
+  c40:    { name: '40mm Cannon', class: 'vehicle', size: 3, dmg: 8, rof: 0.45, range: 21, minRange: 0, splash: 0.6, projSpeed: 75, indirect: false, proj: 'autocannon' },
+  mlrs75: { name: '75mm MLRS Rack', class: 'vehicle', size: 8, dmg: 75, rof: 2.6, range: 32, minRange: 10, splash: 4, projSpeed: 38, indirect: true, proj: 'missile', salvo: 6, salvoGap: 0.12 },
+  c120:   { name: '120mm Cannon', class: 'vehicle', size: 5, dmg: 14, rof: 0.9, range: 23, minRange: 0, splash: 2, projSpeed: 60, indirect: false, proj: 'cannon' },
+  how155: { name: '155mm Howitzer', class: 'vehicle', size: 12, dmg: 200, rof: 3, range: 50, minRange: 15, splash: 5, projSpeed: 45, indirect: true, proj: 'shell' },
+  ac30:   { name: '30mm Autocannon', class: 'vehicle', size: 3, dmg: 5, rof: 0.16, range: 35, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg' },
+  rifle:  { name: 'Assault Rifle', class: 'infantry', size: 1, dmg: 2, rof: 0.1, range: 22, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'rifle' },
+  hqgun:  { name: 'HQ gun', class: 'vehicle', size: 0, dmg: 26, rof: 0.7, range: 26, minRange: 0, splash: 1.5, projSpeed: 60, indirect: false, proj: 'cannon', internal: true },
+};
+export const WEAPON_KEYS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].internal);
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
 export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder', 'infantry'];
@@ -158,7 +177,7 @@ export const ECONOMY = {
 // radius / height: the main building (what is shot at and repaired); the pad in front of it is open ground.
 // blockers: more obstacles round a structure besides the main building, [x, z, r] in its own frame (+z = its front,
 // which faces the middle of the map): tanks, crates.
-export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, range: 26, minRange: 0, sight: 40, dmg: 26, rof: 0.7, proj: 'cannon', projSpeed: 60, splash: 1.5,
+export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, sight: 40, weaponRating: 0, loadout: ['hqgun'],
   scale: 1, turn: 2.5, accuracy: 0.5, radius: 4.8, height: 5.5, blockers: [[-3.8, 4.7, 3.3], [-6.4, 9.2, 2.8]],
   pad: { z: 7.4, half: 12.4, turn: Math.PI / 4, blend: 4 },
   // The two yellow octagons on the pad (in the HQ's frame): a turret built on one costs power but no Battle Value.
@@ -166,14 +185,14 @@ export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, range: 26, m
 // Production buildings, put up by Engineers within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
 // assets/barracks.gltf). Unarmed. A side needs a Mech Lab to build mechs (and Artillery) and Barracks to train
 // Infantry; with more than one, each has its own queue.
-export const MECHLAB_TYPE = { name: 'Mech Lab', cls: 2, detect: 100, hp: 3000, range: 0, minRange: 0, sight: 24, dmg: 0, rof: 1, proj: null, projSpeed: 0, splash: 0,
+export const MECHLAB_TYPE = { name: 'Mech Lab', cls: 2, detect: 100, hp: 3000, sight: 24, weaponRating: 0, loadout: [],
   scale: 1, turn: 0, accuracy: 0.5, radius: 4.6, height: 6, unarmed: true, blockers: [[-2.4, 5.3, 2.6], [2.6, -5.0, 2.2], [6.0, -0.4, 2.2]] };
-export const BARRACKS_TYPE = { name: 'Barracks', cls: 2, detect: 100, hp: 2000, range: 0, minRange: 0, sight: 24, dmg: 0, rof: 1, proj: null, projSpeed: 0, splash: 0,
+export const BARRACKS_TYPE = { name: 'Barracks', cls: 2, detect: 100, hp: 2000, sight: 24, weaponRating: 0, loadout: [],
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.8, height: 5, unarmed: true, blockers: [[-5.3, 0.35, 1.4], [-4.2, 4.2, 1.9]] };
 // Which building makes each unit type.
 export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
-export const TURRET_TYPE = { name: 'Turret', cls: 1, detect: 100, bv: 1, hp: 700, range: 35, minRange: 0, sight: 30, dmg: 9, rof: 0.16, proj: 'mg', projSpeed: 90, splash: 0,
+export const TURRET_TYPE = { name: 'Turret', cls: 1, detect: 100, bv: 1, hp: 700, sight: 30, weaponRating: 6, loadout: ['ac30', 'ac30'],
   scale: 1, turn: 3, accuracy: 0.5, radius: 1.7, height: 3.4 };
 
 // What Engineers make. cost: credits, paid when ordered. work: builder-seconds to finish one (two Engineers take half).

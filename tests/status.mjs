@@ -31,7 +31,7 @@ const r = await page.evaluate(() => {
   for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) S.base[k + dj * hf.verts + di] = 4;   // SURFACE.RUBBLE
   G.nav.rebuild(); G.view.terrain.rebuildAll();
   const def = G.units.spawn('assault', 0, x, z), rub = G.units.spawn('assault', 0, x + 10, z), hill = G.units.spawn('assault', 0, x + 30, z), open = G.units.spawn('assault', 0, x - 12, z);
-  const foe = G.units.spawn('assault', 1, x + 30, z + 22); foe.t = { ...foe.t, range: 0.1 }; foe.hp = foe.maxHp = 1e6;
+  const foe = G.units.spawn('assault', 1, x + 30, z + 22); foe.weapons = []; foe.hp = foe.maxHp = 1e6;
   G.units.stop([def, rub, hill, open, foe]);
   G.units.defend([def]);
   G.step(1);

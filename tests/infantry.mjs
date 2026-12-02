@@ -29,7 +29,7 @@ const a = await page.evaluate(() => {
   for (const u of [...U.list]) G.movers.remove(U.list[0].mover), U.list.shift();
   G.commander.setSelection([]);
   const s = U.spawn('infantry', 0, 20, 20), foe = U.spawn('assault', 1, 20, 31);
-  foe.hp = foe.maxHp = 1e6; foe.t = { ...foe.t, range: 0.1 };
+  foe.hp = foe.maxHp = 1e6; foe.weapons = [];
   G.units.stop([s, foe]);
   G.render();
   const drawn = G.mechView.infantry.n;
@@ -176,7 +176,7 @@ check(red.canEnter === false, "your Infantry can't go into a building the enemy 
 // ---- v34 fixes: Artillery minimum range, Builders demolish ----
 const fx = await page.evaluate(() => {
   const G = window.__game, U = G.units, C = G.construction, B = G.buildings, cfg = G.config;
-  const minRange = cfg.UNIT_TYPES.artillery.minRange;
+  const minRange = cfg.WEAPONS.how155.minRange;
   for (const u of [...U.list]) G.movers.remove(u.mover); U.list.length = 0;
   U.wrecks.length = 0;
   const bld = U.spawn('builder', 0, 25, 34), bld2 = U.spawn('builder', 0, 15, 40);
@@ -200,7 +200,7 @@ const v35 = await page.evaluate(() => {
   for (const u of [...U.list]) G.movers.remove(u.mover); U.list.length = 0;
   const s = U.spawn('infantry', 0, -20, 60), m = U.spawn('scout', 0, -14, 60), foe = U.spawn('scout', 1, -20, 80);
   U.stop([s, m, foe]);
-  const det = U.detectOf(s), range = s.t.range;
+  const det = U.detectOf(s), range = s.weapons[0].w.range;
   const open = U.hitChance(foe, s);
   // Churn the ground under both to cratered earth (wear 1+).
   for (const x of [-20, -14]) { const k = hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(60))); for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) S.damage[k + dj * hf.verts + di] = 1.5; }
