@@ -72,9 +72,19 @@ await page.tap('#workshop [data-act="add"]');
 await page.tap('#workshop [data-act="close"]');
 check(await g(() => !!document.querySelector('#build .card[data-type="infantry:A:0"]')), 'Infantry A gets a build button');
 
+// Ambush: select a squad of Infantry A, tap Ambush: an "A" icon next to its variant letter.
+await g(() => { const G = window.__game, u = G.units.spawn('infantry:A:0', 0, 26, 22); G.units.stop([u]); G.commander.setSelection([u]); G.step(0.05); });
+await page.waitForTimeout(300);
+check(await page.isVisible('#btnAmbush'), 'with Infantry selected there is an Ambush button');
+await page.tap('#btnAmbush');
+const amb = await g(() => { const G = window.__game, u = [...G.selected][0]; G.render(); return { a: u.ambush, hf: u.holdFire, icon: G.mechView.icons.AMB?.count, v: G.mechView.icons.VA?.count, on: document.getElementById('btnAmbush').classList.contains('on') }; });
+check(amb.a && amb.hf && amb.icon === 1 && amb.v >= 1 && amb.on, 'tapped: the squad is in Ambush (holding fire), with an "A" icon by its variant letter');
+await g(() => { const G = window.__game, u = [...G.selected][0]; G.rts.target.set(u.x, u.y, u.z); G.rts.distance = 22; G.rts.update(0); G.render(); });
+await page.screenshot({ path: join(out, 'ambush.png') });
+
 // Kept in a saved game, and on the device.
-const back = await g(async () => { const G = window.__game, s = JSON.parse(JSON.stringify(await G.captureSave())); await G.applySave(s); return { v: s.variants[0].map(x => x.base + x.letter).join(), u: G.units.list.filter(u => u.vkey === 'scout:A:0').length, card: !!document.querySelector('#build .card[data-type="scout:A:0"]') }; });
-check(back.v === 'scoutA,infantryA' && back.u === 1 && back.card, `a saved game keeps the variants and units of them (${back.v})`);
+const back = await g(async () => { const G = window.__game, s = JSON.parse(JSON.stringify(await G.captureSave())); await G.applySave(s); return { amb: G.units.list.some(u => u.vkey === 'infantry:A:0' && u.ambush), v: s.variants[0].map(x => x.base + x.letter).join(), u: G.units.list.filter(u => u.vkey === 'scout:A:0').length, card: !!document.querySelector('#build .card[data-type="scout:A:0"]') }; });
+check(back.v === 'scoutA,infantryA' && back.u === 1 && back.card && back.amb, `a saved game keeps the variants and units of them (${back.v})`);
 await page.reload();
 await ready();
 check(await g(() => !!document.querySelector('#build .card[data-type="scout:A:0"]') && window.__game.config.UNIT_TYPES['infantry:A:0']?.loadout.join() === 'mortar'), 'your variants are remembered on the device');

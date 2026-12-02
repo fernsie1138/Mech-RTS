@@ -121,6 +121,7 @@ export class Damage {
     }
     u.hp -= amount;
     u.hitT = 0.15;
+    if (u.ambush && amount > 0) this.world.units?.springAmbush(u);      // under fire: an ambush opens up
     // Hits knock bits off turrets and HQs: rubble heaps gather round their base.
     if (u.isStructure && this.world.decals && Math.random() < Math.min(1, amount / u.maxHp * (u.isHQ ? 40 : 6))) {
       const a = Math.random() * Math.PI * 2, r = u.radius * (0.9 + Math.random() * 0.4);

@@ -126,7 +126,8 @@ export class MechView {
         const y = 32 - (n - 1) * 6.5 + c * 13;
         k.beginPath(); k.moveTo(14, y + 8); k.lineTo(32, y - 6); k.lineTo(50, y + 8); k.stroke();
       }
-    } else { k.fillStyle = L[0] === 'V' ? '#ffd25a' : '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L[0] === 'V' ? L.slice(1) : L, 32, 35); }
+    } else if (L === 'AMB') { k.strokeStyle = '#7cff9a'; k.lineWidth = 4; k.strokeRect(8, 8, 48, 48); k.fillStyle = '#7cff9a'; k.font = 'bold 40px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('A', 32, 35); }
+    else { k.fillStyle = L[0] === 'V' ? '#ffd25a' : '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L[0] === 'V' ? L.slice(1) : L, 32, 35); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.InstancedMesh(this._bar.clone(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }), MAX_UNITS);
     m.material.userData.fogPatched = true;
@@ -271,6 +272,17 @@ export class MechView {
           this.icons[RK].setMatrixAt(ic[RK], this._m);
           this.icons[RK].setColorAt(ic[RK], this._c.setHex(0xffc83d));
           ic[RK]++;
+        }
+        // Ambush (Infantry): a green "A", right of the bar (after the variant letter, if it has one).
+        if (u.ambush) {
+          if (!this.icons.AMB) { this._makeIcon('AMB'); this.iconKeys.push('AMB'); ic.AMB = 0; }
+          if (ic.AMB < MAX_UNITS) {
+            this._p.set(wdt / 2 + 0.08 * k + sz * (u.variant ? 1.67 : 0.55), 0, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
+            this._m.compose(this._p, camQ, this._s.set(sz, sz, 1));
+            this.icons.AMB.setMatrixAt(ic.AMB, this._m);
+            this.icons.AMB.setColorAt(ic.AMB, this._c.setHex(0xffffff));
+            ic.AMB++;
+          }
         }
         // Variant letter: right of the bar.
         if (u.variant) {

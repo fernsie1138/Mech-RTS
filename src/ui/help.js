@@ -73,6 +73,7 @@ export function helpHTML() {
 
   <h3>Infantry</h3>
   <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier carries a share of the squad's weapons (stock: an ${rifle.name} each, ${rifle.dmg} damage a shot), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
+  <p><b>Ambush</b> (button): the squad can't be spotted further away than ${C.ambushSpot}, even after firing, and holds its fire until it is shot at (or you order an attack). A green boxed A shows by its health bar.</p>
   <p><b>Cover:</b> in cratered, torn-up ground or on rubble Infantry get full cover (${num(C.trenchCover)}, as in a trench).</p>
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>
 

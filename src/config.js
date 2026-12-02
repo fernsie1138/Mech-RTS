@@ -159,6 +159,7 @@ export const RANK = {
 };
 
 export const COMBAT = {
+  ambushSpot: 15,            // Infantry in Ambush can't be spotted further away than this (whatever their detection)
   missileAngle: 30,
   mortarAngle: 60,           // mortar bombs (Infantry) go up at this many degrees          // missiles (the Heavy Mech's) leave the launcher at this many degrees up: the arc over cover
   retarget: 0.35,            // seconds between target searches
