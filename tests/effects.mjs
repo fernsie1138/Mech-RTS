@@ -51,7 +51,7 @@ const sw = await page.evaluate(() => {
   const life = E.rings.life[ring], tilt = Math.abs(E.rings.rot[ring]);
   // Rounds in flight: a Light, a Heavy and an Assault Mech firing at a tough target.
   const shooters = ['scout', 'assault', 'titan'].map((t, k) => g.units.spawn(t, 0, h.x + 40 + k * 5, h.z - 60));
-  const tg = g.units.spawn('assault', 1, h.x + 45, h.z - 80); tg.hp = tg.maxHp = 1e6; tg.t = { ...tg.t, range: 0.1 };
+  const tg = g.units.spawn('assault', 1, h.x + 45, h.z - 80); tg.hp = tg.maxHp = 1e6; tg.weapons = [];
   g.units.stop([...shooters, tg]);
   const t0 = E.trails.alive;
   g.step(3);

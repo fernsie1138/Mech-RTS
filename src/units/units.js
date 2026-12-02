@@ -23,14 +23,11 @@ import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, 
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
 // A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
-// in RANK for each rank. Rank 0: the type itself.
+// in RANK for each rank. Rank 0: the type itself. (Its weapons get their part of the bonus: weapons.js rankedWeapon.)
 export function rankedType(base, r) {
   if (!r) return base;
   const def = (key, fn) => (base[key] !== undefined ? { [key]: { get: fn, enumerable: true } } : {});
   return Object.create(base, {
-    ...def('dmg', () => Math.ceil(base.dmg * (1 + RANK.dmg * r))),
-    ...def('range', () => Math.ceil(base.range * (1 + RANK.range * r))),
-    ...def('minRange', () => Math.max(0, base.minRange - RANK.minRange * r)),
     ...def('sight', () => base.sight + RANK.sight * r),
     ...def('hp', () => base.hp + RANK.hp * r),
     ...def('accuracy', () => Math.min(1, base.accuracy + RANK.accuracy * r)),
@@ -53,6 +50,7 @@ import { NAV_CLASSES } from '../nav/navgrid.js';
 import { lineOfSight, coverAt } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
+import { arm, rerank, reach, minReach, anyIndirect } from './weapons.js';
 
 // The mover already finished a path to this goal (arrived, or stopped as close as it could get), and is still
 // near it: one shoved well away since (by mechs walking past) goes back. One that gave the goal up (it couldn't get
@@ -104,11 +102,12 @@ export class Units {
       id: nextId++, type, t, team, alive: true, hp: t.hp, maxHp: t.hp, mover,
       x: p.x, z: p.z, y: mover.y, yaw, torsoYaw: 0, radius: NAV_CLASSES[t.cls].radius, height: MECH_HEIGHT * t.scale,
       order: 'idle', goal: null, guard: { x: p.x, z: p.z }, attackTarget: null, target: null, near: null,
-      cool: this.rng() * t.rof, retargetT: this.rng() * COMBAT.retarget, chaseT: 0, gun: 0,
+      retargetT: this.rng() * COMBAT.retarget, chaseT: 0, gun: 0,
       seenBy: [0, 0], hitT: 0, phase: this.rng() * 6, amp: 0, kills: 0, rank: 0,
     };
     mover.unit = u;
     mover.speedMult = t.speed || 1;
+    arm(u, t.loadout, this.rng);                    // its weapons (units/weapons.js)
     if (t.unarmed) u.jobs = [];
     if (t.deploy) { u.deploy = 0; u.deployWant = false; u.idleT = 0; }    // Artillery: 0 = Travel .. 1 = Deployed
     if (t.infantry) { u.soldiers = t.squad; u.garrison = null; }
@@ -128,8 +127,9 @@ export class Units {
     const h = {
       id: nextId++, type, isHQ: type === 'hq', isStructure: true, t, team, alive: true, hp: t.hp * Math.max(0.1, built), maxHp: t.hp,
       x, z, y, yaw, torsoYaw: 0, radius: t.radius, height: t.height, built,
-      target: null, near: null, cool: 0, retargetT: 0, gun: 0, seenBy: [0, 0], hitT: 0,
+      target: null, near: null, retargetT: 0, gun: 0, seenBy: [0, 0], hitT: 0,
     };
+    arm(h, t.loadout, () => 0);
     this.structures.push(h);
     h.blockers = structureBlockers(t, x, z, yaw);
     h.blocker = h.blockers[0];
@@ -317,8 +317,7 @@ export class Units {
     if (u.holdFire) target = null;
     const aim = target ? Math.atan2(target.x - u.x, target.z - u.z) : u.yaw + u.torsoYaw;
     u.torsoYaw = turnToward(u.torsoYaw, wrap(aim - u.yaw), u.t.turn * dt);
-    u.cool -= dt;
-    if (target && u.cool <= 0) { u.cool = u.t.rof * (0.9 + this.rng() * 0.2); this._fire(u, target); }
+    this._fireWeapons(u, target, dt);
     u.amp += (0 - u.amp) * Math.min(1, dt * 6);
     if (u.hitT > 0) u.hitT -= dt;
     u.crouch = 0;
@@ -329,9 +328,19 @@ export class Units {
   // ---------- helpers ----------
   eye(u) { return u.y + u.height * COMBAT.eyeHeight; }
   centre(u) { return u.y + u.height * 0.55; }
-  // In range: no further than its range, and no closer than its minimum range (the Heavy Mech's missiles).
-  inRange(u, e, range = u.t.range) { const d = Math.hypot(e.x - u.x, e.z - u.z) - e.radius; return d <= range && d >= (u.t.minRange || 0); }
-  tooClose(u, e) { return Math.hypot(e.x - u.x, e.z - u.z) - e.radius < (u.t.minRange || 0); }
+  // In range of at least one of its weapons: no further than the furthest reaches, no closer than the closest
+  // can fire (a weapon with a minimum range, like the Heavy Mech's missiles, can't fire at anything closer).
+  inRange(u, e, range = reach(u)) { const d = Math.hypot(e.x - u.x, e.z - u.z) - (e.radius || 0); return d <= range && d >= minReach(u); }
+  tooClose(u, e) { return Math.hypot(e.x - u.x, e.z - u.z) - (e.radius || 0) < minReach(u); }
+  // Can this one weapon fire at e? Its own range and minimum range; direct fire needs a clear line from the unit
+  // (when the unit also has arcing weapons its target may be out of its sight: checked here, kept a moment).
+  weaponReaches(u, w, e) {
+    const d = Math.hypot(e.x - u.x, e.z - u.z) - (e.radius || 0);
+    if (d > w.range || d < (w.minRange || 0)) return false;
+    if (w.indirect || !anyIndirect(u) || e.isGround) return true;
+    if (u.losE !== e || u.losT < this.time) { u.losE = e; u.losT = this.time + COMBAT.retarget; u.losOk = this.canSeeDirect(u, e); }
+    return u.losOk;
+  }
   // Line of sight between two units. A squad inside a building looks (and is seen) through its windows: from a
   // point just outside its wall on that side.
   canSeeDirect(u, e) {
@@ -344,7 +353,7 @@ export class Units {
   canShoot(u, e) {
     if (!e.alive || !this.inRange(u, e)) return false;
     const spotted = e.seenBy[u.team] > this.time;
-    if (u.t.indirect) return spotted;
+    if (anyIndirect(u)) return spotted;
     return spotted && this.canSeeDirect(u, e);
   }
 
@@ -363,23 +372,23 @@ export class Units {
   _findTargets(u) {
     // Nearest shootable enemy in range, and nearest visible enemy within chase distance.
     let best = null, bd = Infinity, near = null, nd = Infinity;
-    const reach = u.t.range + COMBAT.chaseRange;
+    const range = reach(u), minR = minReach(u), indirect = anyIndirect(u), far = range + COMBAT.chaseRange;
     for (let li = 0; li < 2; li++) for (const e of li ? this.structures : this.list) {
       if (!e.alive || e.team === u.team) continue;
       const d = Math.hypot(e.x - u.x, e.z - u.z) - e.radius;
       const sight = u.t.sight || COMBAT.sightRange;
-      if (d > Math.max(reach, sight)) continue;
+      if (d > Math.max(far, sight)) continue;
       // Spotted only within sight x the target's detection factor (stealthy units must be closer to be seen).
       const sees = d <= sight * this.detectOf(e) && this.canSeeDirect(u, e);
       if (sees) e.seenBy[u.team] = this.time + 1.0;       // spotted: its whole side knows where it is for a moment
       // Fire at it if in range and this side has spotted it (by this unit or another one spotting for it).
       // Shells go over obstacles; direct fire still needs a clear line from this unit.
-      const close = d < (u.t.minRange || 0);             // inside its minimum range: can't fire at it, and no use chasing it
-      if (d <= u.t.range && !close && d < bd) {
+      const close = d < minR;                            // inside every weapon's minimum range: can't fire at it, and no use chasing it
+      if (d <= range && !close && d < bd) {
         const spotted = sees || e.seenBy[u.team] > this.time;
-        if (spotted && (sees || u.t.indirect || this.canSeeDirect(u, e))) { bd = d; best = e; }
+        if (spotted && (sees || indirect || this.canSeeDirect(u, e))) { bd = d; best = e; }
       }
-      if (d <= reach && !close && d < nd && (sees || e.seenBy[u.team] > this.time)) { nd = d; near = e; }
+      if (d <= far && !close && d < nd && (sees || e.seenBy[u.team] > this.time)) { nd = d; near = e; }
     }
     u.target = best; u.near = near;
   }
@@ -433,7 +442,7 @@ export class Units {
       if (u.garrison != null && this._garrisonStep(u, dt)) continue;
       const m = u.mover;
       u.x = m.x; u.z = m.z; u.y = m.y;
-      if (u.salvo) this._salvoStep(u, dt);          // a missile salvo still launching
+      for (const wi of u.weapons) if (wi.salvo) this._salvoStep(u, wi, dt);          // a missile salvo still launching
       // Infantry ordered into a building: in once they reach its wall (or as close as they could get).
       if (u.order === 'enter') {
         const b = this.world.buildings?.list[u.enterB];
@@ -463,7 +472,7 @@ export class Units {
           const e = u.attackTarget;
           if (this.tooClose(u, e)) {
             // Too close to fire at: back off to just beyond the minimum range, then fire.
-            const dx = u.x - e.x, dz = u.z - e.z, l = Math.hypot(dx, dz) || 1, r = u.t.minRange + e.radius + 2;
+            const dx = u.x - e.x, dz = u.z - e.z, l = Math.hypot(dx, dz) || 1, r = minReach(u) + e.radius + 2;
             this._goTo(u, e.x + dx / l * r, e.z + dz / l * r);
           } else this._goTo(u, e.x, e.z);
         }
@@ -486,17 +495,8 @@ export class Units {
       else if (target && !(art && u.deploy > 0)) u.yaw = turnToward(u.yaw, aim, u.t.turn * 0.5 * dt);   // a deployed gun's hull is anchored
       const rel = Math.max(-2.3, Math.min(2.3, wrap(aim - u.yaw)));
       u.torsoYaw = turnToward(u.torsoYaw, target && (!art || u.deploy >= 1) ? rel : 0, u.t.turn * 1.5 * dt);   // Artillery: turret locked in Travel
-      // Firing.
-      u.cool -= dt;
-      if (target && u.cool <= 0 && (!art || u.deploy >= 1) && Math.abs(wrap(aim - u.yaw - u.torsoYaw)) < 0.2) {
-        u.cool = u.t.rof * (0.9 + this.rng() * 0.2);
-        if (u.smokeShot && target === u.attackTarget) {
-          // A smoke shell instead of a round, then it holds there (still deployed).
-          this._shootSmoke(u, target);
-          u.smokeShot = false; u.smokeCool = SMOKE.cooldown;
-          this.stop([u]);
-        } else this._fire(u, target);
-      }
+      // Firing: each weapon on its own, when the torso is on target (Artillery: fully deployed).
+      this._fireWeapons(u, target && (!art || u.deploy >= 1) && Math.abs(wrap(aim - u.yaw - u.torsoYaw)) < 0.2 ? target : null, dt);
       // Titans flatten trees as they walk.
       if (u.t.cls === 2 && moving && world.forest) {
         if (world.forest.crush(u.x, u.z, u.radius * 0.9, m.heading) && world.nav) world.nav.markDirty(u.x, u.z, u.radius + 2);
@@ -523,9 +523,8 @@ export class Units {
     if (target) {
       const aim = wrap(Math.atan2(target.x - h.x, target.z - h.z) - h.yaw);
       h.torsoYaw = turnToward(h.torsoYaw, aim, h.t.turn * dt);
-      h.cool -= dt;
-      if (h.cool <= 0 && Math.abs(wrap(aim - h.torsoYaw)) < 0.15) { h.cool = h.t.rof * (0.9 + this.rng() * 0.2); this._fire(h, target); }
-    } else h.cool = Math.max(0, h.cool - dt);
+      this._fireWeapons(h, Math.abs(wrap(aim - h.torsoYaw)) < 0.15 ? target : null, dt);
+    } else for (const wi of h.weapons) wi.cool = Math.max(0, wi.cool - dt);
     if (h.hitT > 0) h.hitT -= dt;
   }
 
@@ -556,36 +555,55 @@ export class Units {
     return Math.max(0.03, Math.min(0.98, e.defend ? p * COMBAT.defendHit : p));
   }
 
-  // Fire at e. A unit with a salvo (the Heavy Mech's missiles) starts a stream of `salvo` missiles, salvoGap
-  // seconds apart, from its barrels in turn; together they do its damage.
-  _fire(u, e) {
-    if (u.t.salvo > 1) { u.salvo = { left: u.t.salvo, t: 0, target: e, x: e.x, z: e.z }; this._salvoStep(u, 0); return; }
-    this._shoot(u, e, u.t.infantry ? u.t.dmg * u.soldiers : u.t.dmg);     // infantry: per soldier standing
+  // Each weapon cools down on its own; those ready that can reach the target fire at it (others can't: out of
+  // their range, inside their minimum range, or direct fire without a line). An Artillery smoke order: the next
+  // shell is a smoke shell, then it holds there (still deployed).
+  _fireWeapons(u, target, dt) {
+    for (const wi of u.weapons) wi.cool -= dt;
+    if (!target) return;
+    for (const wi of u.weapons) {
+      if (wi.cool > 0 || wi.salvo || !this.weaponReaches(u, wi.w, target)) continue;
+      wi.cool = wi.w.rof * (0.9 + this.rng() * 0.2);
+      if (u.smokeShot && target === u.attackTarget && wi.w.indirect) {
+        this._shootSmoke(u, target, wi.w);
+        u.smokeShot = false; u.smokeCool = SMOKE.cooldown;
+        this.stop([u]);
+        return;
+      }
+      this._fire(u, wi, target);
+    }
   }
-  _salvoStep(u, dt) {
-    const s = u.salvo;
+  // Fire one weapon at e. A salvo weapon (the MLRS rack) starts a stream of `salvo` missiles, salvoGap seconds
+  // apart, from the unit's barrels in turn; together they do its damage. Infantry: once per soldier standing.
+  _fire(u, wi, e) {
+    const w = wi.w;
+    if (w.salvo > 1) { wi.salvo = { left: w.salvo, t: 0, target: e, x: e.x, z: e.z }; this._salvoStep(u, wi, 0); return; }
+    this._shoot(u, e, u.t.infantry ? w.dmg * u.soldiers : w.dmg, w);
+  }
+  _salvoStep(u, wi, dt) {
+    const s = wi.salvo, w = wi.w;
     s.t -= dt;
     while (s.left > 0 && s.t <= 0) {
-      s.t += u.t.salvoGap;
+      s.t += w.salvoGap;
       s.left--;
       // The target may have died or slipped out of sight: the rest of the salvo goes where it was.
       const e = s.target.alive ? s.target : { x: s.x, z: s.z, alive: false };
       if (s.target.alive) { s.x = e.x; s.z = e.z; }
-      this._shoot(u, e, u.t.dmg / u.t.salvo);
+      this._shoot(u, e, w.dmg / w.salvo, w);
     }
-    if (s.left <= 0) u.salvo = null;
+    if (s.left <= 0) wi.salvo = null;
   }
-  _shootSmoke(u, e) {
+  _shootSmoke(u, e, w) {
     const from = this.muzzle(u, e), a = this.rng() * 6.283, r = Math.sqrt(this.rng()) * COMBAT.shellSpread;
     const x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r;
     u.firedT = this.time + COMBAT.fireReveal;
     this.stats.shots++;
-    const p = this.projectiles.fire({ kind: 'smoke', team: u.team, dmg: 0, splash: 0, from, to: { x, y: this.world.hf.heightAt(x, z), z }, speed: u.t.projSpeed, target: null, willHit: false, shooter: u });
+    const p = this.projectiles.fire({ kind: 'smoke', team: u.team, dmg: 0, splash: 0, from, to: { x, y: this.world.hf.heightAt(x, z), z }, speed: w.projSpeed, target: null, willHit: false, shooter: u });
     this.events.push({ type: 'fire', kind: 'shell', x: from.x, y: from.y, z: from.z, unit: u, p });
   }
-  _shoot(u, e, dmg) {
+  _shoot(u, e, dmg, t) {
     if (e.isGround) e.y = this.world.hf.heightAt(e.x, e.z);       // (the spot may have been cratered since)
-    const from = this.muzzle(u, e), t = u.t;
+    const from = this.muzzle(u, e);
     u.firedT = this.time + COMBAT.fireReveal;
     this.stats.shots++;
     let to, willHit = false;
@@ -642,6 +660,7 @@ export class Units {
     const before = u.t.hp;
     u.rank = r;
     u.t = rankedType(UNIT_TYPES[u.type], r);
+    rerank(u);
     u.maxHp += u.t.hp - before; u.hp = Math.max(1, u.hp + u.t.hp - before);
     if (events) this.events.push({ type: 'rankup', unit: u, rank: r, x: u.x, y: u.y + u.height, z: u.z });
   }

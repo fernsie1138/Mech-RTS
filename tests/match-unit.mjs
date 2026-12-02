@@ -113,7 +113,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(m.events.some(e => e.type === 'lost' && e.team === 0), 'losing it is reported');
   // Contested: both sides in the ring, nothing changes.
   const mine = w.units.spawn('assault', 0, 3, -3);
-  for (const u of [...foes, mine]) { u.t = { ...u.t, range: 0.1 }; w.units.stop([u]); }
+  for (const u of [...foes, mine]) { u.weapons = []; w.units.stop([u]); }
   const c = p.control;
   w.run(3);
   check(p.control === c, 'a contested point does not change hands');
@@ -125,7 +125,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   w.nav.flush?.();
   check(!w.nav.passable(1, H.x, H.z) && !w.nav.passable(0, H.x + 4, H.z), 'the HQ blocks movement');
   const s = w.units.spawn('scout', 0, H.x, H.z + 16);              // (a Light Mech is spotted within 40 x 45% = 18)
-  w.units.stop([s]); s.t = { ...s.t, range: 0.1 };
+  w.units.stop([s]); s.weapons = [];
   w.run(20, null, () => !s.alive);
   check(!s.alive, 'the HQ turret destroys a mech that comes in range');
   const squad = [];

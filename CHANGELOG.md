@@ -1,5 +1,33 @@
 # Changelog
 
+## v50 — Weapons and loadouts
+- **Units and weapons are now separate.** Each unit has a **weapon rating**, and carries weapons whose sizes add up to no more than it.
+  - Each weapon fires on its own, with its own cooldown, range and minimum range. A unit fires only the weapons that can reach its target.
+  - Weapons are vehicle weapons or infantry weapons, and the two don't mix.
+- **Stock loadouts:**
+  - Light Mech 4: 2× 20mm Autocannon.
+  - Medium Mech 6: 2× 40mm Cannon.
+  - Heavy Mech 8: 75mm MLRS Rack.
+  - Assault Mech 10: 2× 120mm Cannon.
+  - Artillery 12: 155mm Howitzer.
+  - Turret 6: 2× 30mm Autocannon.
+  - Infantry 1 per soldier: Assault Rifle.
+- **Weapons:**
+  - 20mm Autocannon: size 2, 5 dmg / 0.22 s, range 18.
+  - 40mm Cannon: size 3, 8 / 0.45 s, range 21, splash 0.6.
+  - 75mm MLRS Rack: size 8, 75 a salvo of 6 rockets / 2.6 s, range 32, min 10, splash 4, arcing at 30°.
+  - 120mm Cannon: size 5, 14 / 0.9 s, range 23, splash 2.
+  - 155mm Howitzer: size 12, 200 / 3 s, range 50, min 15, splash 5, arcing.
+  - 30mm Autocannon: size 3, 5 / 0.16 s, range 35.
+  - Assault Rifle: size 1, 2 / 0.1 s, range 22.
+- Armour, sight, accuracy, turn, deploy, detection and movement are unchanged. The HQ keeps its own gun.
+- **Dev → Stats (Unit Stats):**
+  - The unit table shows weapon rating, DPS and range from the loadout.
+  - A new **Weapons** table holds every weapon's numbers.
+  - A new **Loadouts** editor: take weapons off, add any that fit, or go back to Stock. Units on the map are re-armed, and the change is remembered on the device.
+- Rank now improves each weapon (damage, range, minimum range).
+- How combat works lists the weapons and loadouts.
+
 ## v49 — Heavy Mech missiles, Assault Mech cannon
 - **Heavy Mech:** now fires a barrage of 6 missiles from its forearm guns on an arcing path, launched at 30° up.
   - It fires over cover at anything another of your units can see, and at what it sees itself.

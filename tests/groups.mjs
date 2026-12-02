@@ -57,7 +57,7 @@ await page.screenshot({ path: join(out, 'groups.png') });
 // Saved and loaded: groups, kills and rank.
 const keep = await g(() => { const G = window.__game; return { s: G.groups.slots.map(s => s.length), k: G.groups.slots[0][0].kills, hp: G.groups.slots[0][0].maxHp }; });
 const res = await g(async () => { const G = window.__game, save = JSON.parse(JSON.stringify(await G.captureSave())); await G.applySave(save);
-  const u = G.groups.slots[0][0]; return { s: G.groups.slots.map(s => s.length), k: u?.kills, rank: u?.rank, hp: u?.maxHp, dmg: u?.t.dmg, base: G.config.UNIT_TYPES[u?.type]?.dmg }; });
+  const u = G.groups.slots[0][0]; return { s: G.groups.slots.map(s => s.length), k: u?.kills, rank: u?.rank, hp: u?.maxHp, dmg: u?.weapons[0].w.dmg, base: G.config.WEAPONS[u?.weapons[0].id]?.dmg }; });
 check(JSON.stringify(res.s) === JSON.stringify(keep.s) && res.k === keep.k && res.rank === 2 && res.hp === keep.hp && res.dmg > res.base,
   `a saved game keeps groups (${res.s.join(',')}), kills (${res.k}) and rank (${res.rank}, damage ${res.base} -> ${res.dmg})`);
 

@@ -10,7 +10,7 @@ import { NavGrid } from '../src/nav/navgrid.js';
 import { Movers } from '../src/units/movers.js';
 import { Units, rankFor } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
-import { TERRAIN, MAP_SIZE, UNIT_TYPES, RANK } from '../src/config.js';
+import { TERRAIN, MAP_SIZE, UNIT_TYPES, RANK, WEAPONS } from '../src/config.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -44,29 +44,29 @@ check(rankFor(4) === 0 && rankFor(5) === 1 && rankFor(11) === 1 && rankFor(12) =
 
 // ---------- ranks and what they add ----------
 {
-  const T = UNIT_TYPES.assault, u = U.spawn('assault', 0, -40, -40), hp0 = u.maxHp;   // (the Heavy Mech: it has a minimum range)
+  const T = UNIT_TYPES.assault, W = WEAPONS.mlrs75, u = U.spawn('assault', 0, -40, -40), hp0 = u.maxHp, uw = () => u.weapons[0].w;   // (the Heavy Mech: it has a minimum range)
   for (let k = 0; k < 4; k++) U.addKill(u);
   check(u.rank === 0 && !U.events.some(e => e.type === 'rankup'), '4 kills: no rank yet');
   U.addKill(u);
   check(u.rank === 1 && U.events.some(e => e.type === 'rankup' && e.unit === u && e.rank === 1), '5 kills: rank 1 (a "rankup" event)');
   const t = u.t;
-  check(t.dmg === Math.ceil(T.dmg * 1.1) && t.range === Math.ceil(T.range * 1.05) && t.minRange === T.minRange - 1 && t.sight === T.sight + 3 && Math.abs(t.accuracy - (T.accuracy + 0.1)) < 1e-9,
-    `rank 1 Heavy Mech: damage ${T.dmg} -> ${t.dmg}, range ${T.range} -> ${t.range}, min range ${T.minRange} -> ${t.minRange}, sight ${T.sight} -> ${t.sight}, accuracy ${T.accuracy} -> ${t.accuracy}`);
+  check(uw().dmg === Math.ceil(W.dmg * 1.1) && uw().range === Math.ceil(W.range * 1.05) && uw().minRange === W.minRange - 1 && t.sight === T.sight + 3 && Math.abs(t.accuracy - (T.accuracy + 0.1)) < 1e-9,
+    `rank 1 Heavy Mech: damage ${W.dmg} -> ${uw().dmg}, range ${W.range} -> ${uw().range}, min range ${W.minRange} -> ${uw().minRange}, sight ${T.sight} -> ${t.sight}, accuracy ${T.accuracy} -> ${t.accuracy}`);
   check(u.maxHp === hp0 + 10 && t.hp === T.hp + 10, `strength ${hp0} -> ${u.maxHp}`);
   U.setKills(u, 12);
-  check(u.rank === 2 && u.t.dmg === Math.ceil(T.dmg * 1.2) && u.maxHp === hp0 + 20, `12 kills: rank 2 (damage ${u.t.dmg}, strength ${u.maxHp})`);
+  check(u.rank === 2 && uw().dmg === Math.ceil(W.dmg * 1.2) && u.maxHp === hp0 + 20, `12 kills: rank 2 (damage ${uw().dmg}, strength ${u.maxHp})`);
   U.setKills(u, 20);
-  check(u.rank === 3 && u.t.dmg === Math.ceil(T.dmg * 1.3) && u.t.range === Math.ceil(T.range * 1.15) && u.t.minRange === Math.max(0, T.minRange - 3) && u.maxHp === hp0 + 30, `20 kills: rank 3 (damage ${u.t.dmg}, range ${u.t.range}, min range ${u.t.minRange})`);
+  check(u.rank === 3 && uw().dmg === Math.ceil(W.dmg * 1.3) && uw().range === Math.ceil(W.range * 1.15) && uw().minRange === Math.max(0, W.minRange - 3) && u.maxHp === hp0 + 30, `20 kills: rank 3 (damage ${uw().dmg}, range ${uw().range}, min range ${uw().minRange})`);
   const art = U.spawn('artillery', 0, -60, -40), A = UNIT_TYPES.artillery;
   U.setKills(art, 12);
   check(art.t.deploy === Math.max(0.5, A.deploy - 1) && art.t.deploy > 0, `Artillery at rank 2 deploys in ${art.t.deploy} s (from ${A.deploy})`);
-  // Live changes (Dev -> Stats): the type's and the rank's numbers.
-  const keep = T.dmg, keepR = RANK.dmg;
-  T.dmg = 100; RANK.dmg = 0.2;
-  check(u.t.dmg === Math.ceil(100 * 1.6), `changes to the stats apply to ranked units at once (${u.t.dmg})`);
-  T.dmg = keep; RANK.dmg = keepR;
+  // Live changes (Dev -> Stats): the weapon's and the rank's numbers.
+  const keep = W.dmg, keepR = RANK.dmg;
+  W.dmg = 100; RANK.dmg = 0.2;
+  check(uw().dmg === Math.ceil(100 * 1.6), `changes to the stats apply to ranked units at once (${uw().dmg})`);
+  W.dmg = keep; RANK.dmg = keepR;
   const sc = U.spawn('scout', 0, -20, -40); U.setKills(sc, 5);
-  check(sc.t.accuracy <= 1 && sc.t.minRange === 0, 'accuracy never above 1, minimum range never below 0');
+  check(sc.t.accuracy <= 1 && sc.weapons.every(wi => wi.w.minRange === 0), 'accuracy never above 1, minimum range never below 0');
   check(U.spawn('assault', 0, 0, -60).t === T, 'an unranked unit uses its type as before');
 }
 done();

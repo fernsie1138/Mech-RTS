@@ -1,0 +1,75 @@
+// Weapons and loadouts (no three.js). The weapons themselves are in config.js (WEAPONS).
+// Each unit type has a weaponRating and a loadout (weapon ids); the sizes of the weapons in it may add up to no
+// more than the rating. Infantry carry the loadout per soldier (rating per soldier) and fire it once per soldier
+// standing. Vehicle weapons (mechs, Artillery, turrets) and infantry weapons can't be mixed.
+//   checkLoadout(t, ids)  is this loadout allowed for unit type t? { ok, used, rating, why }
+//   setLoadout(t, ids)    make it t's loadout (if allowed): units built from now on carry it
+//   arm(u, ids, rng)      give a unit its weapons: u.weapons = [{ id, w (with its rank), cool, salvo }]
+// Each weapon fires on its own: its own cooldown, range and minimum range, so a unit may fire only the weapons that
+// can reach its target. Rank (RANK) makes each weapon better: damage and range up (rounded up), minimum range down.
+import { WEAPONS, RANK } from '../config.js';
+
+export const weaponClass = t => (t.infantry ? 'infantry' : 'vehicle');
+
+// A weapon's numbers at a rank (live: changes to WEAPONS or RANK apply at once).
+export function rankedWeapon(base, r = 0) {
+  if (!r) return base;
+  return Object.create(base, {
+    dmg: { get: () => Math.ceil(base.dmg * (1 + RANK.dmg * r)), enumerable: true },
+    range: { get: () => Math.ceil(base.range * (1 + RANK.range * r)), enumerable: true },
+    minRange: { get: () => Math.max(0, base.minRange - RANK.minRange * r), enumerable: true },
+  });
+}
+
+export const loadoutSize = ids => ids.reduce((a, id) => a + (WEAPONS[id]?.size || 0), 0);
+
+export function checkLoadout(t, ids) {
+  const rating = t.weaponRating || 0, used = loadoutSize(ids);
+  for (const id of ids) {
+    const w = WEAPONS[id];
+    if (!w) return { ok: false, used, rating, why: `no weapon called "${id}"` };
+    if (!w.internal && w.class !== weaponClass(t)) return { ok: false, used, rating, why: `${w.name} is ${w.class === 'infantry' ? 'an infantry' : 'a vehicle'} weapon` };
+  }
+  if (t.unarmed && ids.length) return { ok: false, used, rating, why: `${t.name} can't carry weapons` };
+  if (used > rating && !ids.every(id => WEAPONS[id].internal)) return { ok: false, used, rating, why: `too big: ${used} of ${rating}` };
+  return { ok: true, used, rating, why: '' };
+}
+
+export function setLoadout(t, ids) {
+  const c = checkLoadout(t, ids);
+  if (c.ok) t.loadout = [...ids];
+  return c;
+}
+
+export function arm(u, ids = u.t.loadout || [], rng = Math.random) {
+  u.weapons = ids.filter(id => WEAPONS[id]).map(id => {
+    const w = rankedWeapon(WEAPONS[id], u.rank || 0);
+    return { id, w, cool: rng() * w.rof, salvo: null };
+  });
+  return u.weapons;
+}
+// After a rank change: the same weapons, at the new rank.
+export function rerank(u) { for (const wi of u.weapons || []) wi.w = rankedWeapon(WEAPONS[wi.id], u.rank || 0); }
+
+// Summaries of what a unit (its weapons) can do: the furthest any weapon reaches, the closest any can fire, and
+// whether any fires over cover.
+export const reach = u => (u.weapons || []).reduce((a, wi) => Math.max(a, wi.w.range), 0);
+export const minReach = u => (u.weapons?.length ? Math.min(...u.weapons.map(wi => wi.w.minRange || 0)) : 0);
+export const anyIndirect = u => (u.weapons || []).some(wi => wi.w.indirect);
+
+// The same for a unit type's (stock or current) loadout, and its damage per second (Infantry: the whole squad).
+export function loadoutStats(t, ids = t.loadout || []) {
+  const ws = ids.map(id => WEAPONS[id]).filter(Boolean);
+  return {
+    range: ws.reduce((a, w) => Math.max(a, w.range), 0),
+    minRange: ws.length ? Math.min(...ws.map(w => w.minRange || 0)) : 0,
+    indirect: ws.some(w => w.indirect),
+    dps: ws.reduce((a, w) => a + w.dmg / w.rof, 0) * (t.infantry ? t.squad || 1 : 1),
+  };
+}
+export const weaponDps = w => w.dmg / w.rof;
+export const loadoutNames = ids => {
+  const n = {};
+  for (const id of ids) n[id] = (n[id] || 0) + 1;
+  return Object.entries(n).map(([id, k]) => `${k > 1 ? k + '× ' : ''}${WEAPONS[id]?.name || id}`).join(', ');
+};

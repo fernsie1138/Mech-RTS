@@ -17,6 +17,7 @@
 //   hold (sometimes the second nearest), and every third wave goes for the player's HQ. Waves grow by one each time.
 import { AI, BUILD, HQ_TYPE, UNIT_TYPES } from '../config.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
+import { anyIndirect } from '../units/weapons.js';
 import { SURFACE, FEATURE } from '../terrain/surface.js';
 
 export class EnemyAI {
@@ -241,7 +242,7 @@ export class EnemyAI {
     // Fill empty slots from the pool's idle units (sturdy ones first; no Artillery or Assault Mechs).
     if (guards.length < want) {
       const free = slots.filter(s => !guards.some(g => g.guardSlot && Math.hypot(g.guardSlot.x - s.x, g.guardSlot.z - s.z) < 1));
-      const pick = all.filter(u => !u.aiRole && u.order === 'idle' && !u.t.deploy && !u.t.indirect)
+      const pick = all.filter(u => !u.aiRole && u.order === 'idle' && !u.t.deploy && !anyIndirect(u))
         .sort((a, b) => (b.t.infantry ? 2 : b.type === 'assault' || b.type === 'medium' ? 1 : 0) - (a.t.infantry ? 2 : a.type === 'assault' || a.type === 'medium' ? 1 : 0));
       for (const u of pick) {
         if (guards.length >= want || !free.length) break;

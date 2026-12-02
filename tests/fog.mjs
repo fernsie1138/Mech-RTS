@@ -45,7 +45,7 @@ check(await g(() => !window.__game.vision.sees(0, window.__game.units.structures
 const foe = await g(() => {
   const G = window.__game, h = G.map.markers.playerHQ;
   const sq = G.spawnSquad(1, h.x + 30, h.z - 95, ['assault', 'assault', 'assault']);
-  for (const u of sq) { u.t = { ...u.t, range: 0.1 }; G.units.stop([u]); }
+  for (const u of sq) { u.weapons = []; G.units.stop([u]); }
   G.step(1);
   G.rts.target.set(h.x + 30, 0, h.z - 85); G.rts.distance = 70; G.rts.update(0); G.render();
   const u = sq[1], p = G.commander.screen(u);
