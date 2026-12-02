@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 
 // Boxes of the visible HUD elements, and any pairs that overlap or stick out of the screen.
 const layout = page => page.evaluate(() => {
-  const ids = ['btnMobile', 'res', 'build', 'fire', 'minimap', 'topright', 'buildpanel', 'selinfo', 'placebar', 'buildhint'];
+  const ids = ['btnMobile', 'res', 'build', 'fire', 'minimap', 'topright', 'buildpanel', 'placebar', 'buildhint'];
   const box = {};
   for (const id of ids) {
     const e = document.getElementById(id);

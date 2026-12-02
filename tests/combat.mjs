@@ -70,8 +70,7 @@ check((await mine()).every(x => x.order === 'amove'), 'with A-Move on, tapping t
 const mk = await page.evaluate(() => window.__game.effects.marks.map(m => m.color));
 check(mk.length >= 1 && mk.includes(0xffa22a) && mk.includes(0x7cff9a), `a move order pops up a small marker where they were sent (green for Move, orange for A-Move: ${mk.length})`);
 await page.tap('#btnKind');
-const info = await page.textContent('#selinfo');
-check(/2 Light Mechs/.test(info) && /2 Assault Mechs/.test(info), `the selection panel lists the selected mechs ("${info.trim()}")`);
+check(!(await page.$('#selinfo')), 'no selection panel on the left (removed in v55)');
 
 // +Enemy, then tap an enemy: attack it.
 await page.tap('#btnEnemy');

@@ -28,8 +28,10 @@ export class Groups {
       b.addEventListener('pointerup', e => {
         e.stopPropagation();
         if (downT === null) return;            // (a hold: already done)
+        // (Held long enough but the timer hasn't run yet, e.g. a slow frame: still a hold.)
+        const held = performance.now() - downT >= HOLD * 1000;
         cancel(); downT = null;
-        this.tap(g);
+        if (held) this.hold(g); else this.tap(g);
       });
       b.addEventListener('pointerleave', () => { cancel(); downT = null; });
       b.addEventListener('pointercancel', () => { cancel(); downT = null; });

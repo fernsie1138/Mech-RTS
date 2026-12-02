@@ -1,5 +1,9 @@
 # Changelog
 
+## v55 — No selection panel
+- Removed the panel on the left that listed the selected units (with a single unit's rank and kills). Rank still shows as chevrons by the health bar, and promotions still get a banner.
+- Fix: holding a group slot during a slow frame could count as a tap instead of a hold.
+
 ## v54 — Infantry weapon icons, arcing Mortar
 - **Mortar:** now arcing fire over cover. It fires at anything your side has spotted, like the Heavy Mech's rockets and the Artillery.
 - **Infantry icons:** a squad no longer shows a variant letter by its health bar. It shows an orange icon for each special weapon it carries instead:
