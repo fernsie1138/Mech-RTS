@@ -10,6 +10,7 @@
 // Every fallen piece adds to a rubble mound in the terrain (applied by combat/damage.js), which stays as
 // cover and an obstacle and can itself be shelled.
 import { FEATURE, SURFACE } from '../terrain/surface.js';
+import { infraBlueprints, INFRA_NAMES } from './infrastructure.js';
 
 export const BUILDING = {
   ruinFrac: 0.5,       // structural pieces left below this: the building counts as a ruin
@@ -427,8 +428,11 @@ export const BUILDING_NAMES = {
   house: 'House', storey2: 'House, 2 storeys', storey3: 'House, 3 storeys', storey4: 'House, 4 storeys', storey5: 'House, 5 storeys', house2: 'Two-storey house', house3: 'Long house', house4: 'Dome house', house5: 'House + garage', house6: 'Tower house',
   factory: 'Factory', bunker: 'Bunker', wall: 'Wall', bridge: 'Bridge',
   gastank: 'Gas tanks', crane: 'Crane', crates: 'Storage crates', fence: 'Wire fence', biodome: 'Bio-dome', landingpad: 'Landing pad', farm: 'Farmland',
+  ...INFRA_NAMES,
 };
 
+// Spaceport infrastructure and spacecraft (world/infrastructure.js).
+Object.assign(BLUEPRINTS, infraBlueprints({ piece, C, pick }));
 export const BUILDING_TYPES = Object.keys(BLUEPRINTS);
 // Volume of a cosine mound of height h and radius r is h * pi * r^2 * MOUND_SHAPE.
 const MOUND_SHAPE = 0.5 - 2 / (Math.PI * Math.PI);

@@ -549,7 +549,10 @@ export class Units {
       if (u.hitT > 0) u.hitT -= dt;
       u.crouch = (u.crouch || 0) + ((u.defend ? 1 : 0) - (u.crouch || 0)) * Math.min(1, dt * 5);
     }
-    for (const h of this.structures) if (h.alive && h.built >= 1 && !h.t.unarmed) this._stepHQ(h, dt);
+    for (const h of this.structures) {
+      if (h.hitT > 0) h.hitT -= dt;           // (the hit flash fades on every structure, unarmed ones too: Mech Lab, Barracks)
+      if (h.alive && h.built >= 1 && !h.t.unarmed) this._stepHQ(h, dt);
+    }
     this.projectiles.step(dt);
     for (const w of this.wrecks) w.t += dt;
     this.wrecks = this.wrecks.filter(w => w.t < COMBAT.wreckTime + 3);
@@ -566,7 +569,6 @@ export class Units {
       h.torsoYaw = turnToward(h.torsoYaw, aim, h.t.turn * dt);
       this._fireWeapons(h, Math.abs(wrap(aim - h.torsoYaw)) < 0.15 ? target : null, dt);
     } else for (const wi of h.weapons) wi.cool = Math.max(0, wi.cool - dt);
-    if (h.hitT > 0) h.hitT -= dt;
   }
 
   // Cheap re-check between target searches: still in range and (for direct fire) still visible every few frames.

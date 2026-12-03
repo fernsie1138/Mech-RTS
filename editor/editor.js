@@ -23,6 +23,7 @@ import { riverStamp, roadStamp, forestStamp, treeStamp, eraseStamp, biomeStamp }
 import { SURFACE } from '../src/terrain/surface.js';
 import { randomMap } from '../src/maps/random.js';
 import { blueprint, flattenFootprint, fitBridge, fillLots, BUILDING_NAMES } from '../src/world/buildings.js';
+import { SPACECRAFT, INFRA, PAD_TOP } from '../src/world/infrastructure.js';
 import { History, copyRect, pasteRect } from './history.js';
 
 const $ = id => document.getElementById(id);
@@ -79,7 +80,7 @@ const BIOME_TOOLS = { desert: SURFACE.DESERT, rocky: SURFACE.ROCKY, industrial: 
 const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase', ...Object.keys(BIOME_TOOLS)]);
 const BRUSH_TOOLS = new Set([...HEIGHT_TOOLS, ...FEATURE_TOOLS]);
 const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker', 'wall', 'bridge',
-  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']);
+  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA, ...SPACECRAFT]);
 const NO_SIZE = new Set(['tree', ...BUILD_TOOLS]);
 const HINTS = {
   raise: 'Drag one finger to raise ground · two fingers to move the view',
@@ -103,7 +104,8 @@ const HINTS = {
   bunker: 'Tap to place a bunker · tap a building to select it',
   wall: 'Tap to place a wall section · tap a building to select it',
   bridge: 'Tap on a river to bridge it (fits itself) · tap a building to select it',
-  ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm']
+  ...Object.fromEntries(SPACECRAFT.map(t => [t, `Tap a landing pad to set the ${BUILDING_NAMES[t].toLowerCase()} down on it (or tap open ground) · tap a building to select it`])),
+  ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA]
     .map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
   arrow: 'Tap a building, bridge, wall, tree, HQ or capture point to select it, then drag it to move it or Delete it',
@@ -424,8 +426,25 @@ function settle(def) {
 }
 const union = (a, b) => !a ? b : { i0: Math.min(a.i0, b.i0), j0: Math.min(a.j0, b.j0), i1: Math.max(a.i1, b.i1), j1: Math.max(a.j1, b.j1) };
 
+// A landing pad at map building index i with nothing on it yet: { x, z, rot, y } where a ship stands on it.
+function padSpot(i, self = -1) {
+  const d = map.buildings[i];
+  if (!d || PAD_TOP[d.type] === undefined) return null;
+  if (map.buildings.some((o, k) => k !== self && SPACECRAFT.includes(o.type) && Math.hypot(o.x - d.x, o.z - d.z) < 2)) return null;
+  return { x: d.x, z: d.z, rot: d.rot || 0, y: view.buildings.list[i].y + PAD_TOP[d.type] };
+}
+
 function buildingTap(x, z) {
   const hit = view.buildings.at(x, z);
+  // A spacecraft tool on an empty landing pad: set the ship down in the middle of the pad, lined up with it.
+  const spot = SPACECRAFT.includes(state.tool) && hit >= 0 ? padSpot(hit) : null;
+  if (spot) {
+    const def = { type: state.tool, ...spot };
+    editBuildings(() => { map.buildings.push(def); return map.hf.rect(def.x, def.z, 1); });
+    select(map.buildings.length - 1);
+    status(`${BUILDING_NAMES[def.type]} set down on the landing pad`);
+    return;
+  }
   if (hit >= 0) { select(hit); return; }
   let def = { type: state.tool, x, z, rot: state.rot || 0 };
   if (state.tool === 'bridge') {
@@ -466,6 +485,13 @@ function endDrag() {
   const d0 = g.before.buildings[g.i], d = map.buildings[g.i];
   if (Math.hypot(d.x - d0.x, d.z - d0.z) < 0.01) return;
   g.before.rect = map.hf.rect(d0.x, d0.z, 14);
+  if (SPACECRAFT.includes(d.type)) {
+    // A ship dropped on an empty landing pad stands on it; anywhere else, on the ground.
+    const pad = map.buildings.findIndex((o, k) => k !== g.i && PAD_TOP[o.type] !== undefined && Math.hypot(o.x - d.x, o.z - d.z) < blueprint(o).footprint.hd * 0.7);
+    const spot = pad >= 0 ? padSpot(pad, g.i) : null;
+    if (spot) { map.buildings[g.i] = { ...d, ...spot }; editBuildings(() => map.hf.rect(spot.x, spot.z, 1), g.before); select(g.i); return; }
+    delete d.y;
+  }
   editBuildings(() => settle(d), g.before);
   select(g.i);
 }
