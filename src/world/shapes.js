@@ -78,6 +78,20 @@ export const SHAPES = {
   sphere: () => geo(lathe(Array.from({ length: 7 }, (_, s) => { const a = -Math.PI / 2 + Math.PI * s / 6; return [Math.cos(a) * 0.5, Math.sin(a) * 0.5]; }), 12)),
   // Cylinder lying along x (pipes, horizontal tanks).
   hcyl: () => geo(extrudeX(circle(0.5, 10))),
+  // ---- v59: infrastructure and spacecraft ----
+  // Cone, point up (nose cones, roofs of masts).
+  cone: () => geo(lathe([[0.5, -0.5], [0, 0.5]], 12)),
+  // Engine bell / nozzle: wide at the bottom, narrow at the top.
+  bell: () => geo(lathe([[0.5, -0.5], [0.36, -0.1], [0.24, 0.5]], 12)),
+  // Cone lying along x, point at +x (a ship's nose; at the back of a ship, its engine bell).
+  xcone: () => geo(lathe([[0.5, -0.5], [0, 0.5]], 12)).rotateZ(-Math.PI / 2),
+  // Wing plates (thin triangles; flat in x-z): the root along -z (wingR) or +z (wingL), the tip trailing back (-x).
+  wingR: () => geo(loft([[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]], [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]])),
+  wingL: () => geo(loft([[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5]], [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5]])),
+  // A dish (radar, antenna): a bowl, open face up (tilt it with rx).
+  dish: () => geo(lathe([[0.03, -0.5], [0.3, -0.3], [0.45, 0.05], [0.5, 0.5]], 14)),
+  // Cooling tower: waisted, flaring at the top.
+  hyper: () => geo(lathe([[0.5, -0.5], [0.38, 0.05], [0.37, 0.3], [0.42, 0.5]], 14)),
 };
 export const SHAPE_KINDS = Object.keys(SHAPES);
 

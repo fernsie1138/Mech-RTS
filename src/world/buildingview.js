@@ -211,7 +211,7 @@ export class BuildingView {
       mesh = mesh[st];
     }
     if (!p.alive && !override) this._m.makeScale(0, 0, 0);
-    else this._matrix(p, override || { x: p.px, y: p.py, z: p.pz, rx: 0, rz: 0 });
+    else this._matrix(p, override || { x: p.px, y: p.py, z: p.pz, rx: p.rx || 0, rz: p.rz || 0 });     // (rx, rz: a tilted piece, in its own frame)
     mesh.setMatrixAt(n, this._m);
     // Damaged pieces darken a little (their marks do most of the showing).
     const hpFrac = p.alive ? Math.max(0, p.hp / p.maxHp) : 0.3;
@@ -235,7 +235,7 @@ export class BuildingView {
     const flat = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
     for (const p of B.pieces) {
       if (!p.alive || !p.brk || n >= MAX_FRAMES) continue;
-      this._matrix(p, { x: p.px, y: p.py, z: p.pz, rx: 0, rz: 0 });
+      this._matrix(p, { x: p.px, y: p.py, z: p.pz, rx: p.rx || 0, rz: p.rz || 0 });
       // The frame lies in the panel's plane: a wall's x-y, a slab's x-z. Centred in depth except in a battered wall.
       if (p.flat) this._m.multiply(flat);
       else if (p.kind !== 'batter') this._m.multiply(this._m2.makeTranslation(0, 0, -0.2));
@@ -260,7 +260,7 @@ export class BuildingView {
     let dirty = false;
     for (const f of B.falling) {
       const p = B.pieces[f.i];
-      this.anims.push({ ...f, t: 0, x: p.px, y: p.py, z: p.pz, rx: 0, rz: 0 });
+      this.anims.push({ ...f, t: 0, x: p.px, y: p.py, z: p.pz, rx: p.rx || 0, rz: p.rz || 0 });
     }
     B.falling.length = 0;
     for (const i of B.changed) { this._write(i); dirty = true; }

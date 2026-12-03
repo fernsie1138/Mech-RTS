@@ -79,6 +79,11 @@ check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ 
   w.run(UNIT_TYPES.scout.build + 0.3);
   const s = w.units.list.find(u => u.type === 'scout');
   check(!!s && Math.hypot(s.x - lab.x, s.z - lab.z) < lab.radius + 8, 'the Light Mech comes out of the Mech Lab');
+  // Hit: it flashes, and the flash fades (v59: it stayed on, leaving the Lab painted plain white).
+  w.damage.hitUnit(lab, 1);
+  const flash = lab.hitT > 0;
+  w.run(0.5);
+  check(flash && lab.hitT <= 0, `a hit Mech Lab flashes and the flash fades (${lab.hitT.toFixed(2)})`);
   // A second Lab: a new order goes to the one with the shorter queue, and both work at once.
   const lab2 = w.units.addStructure('mechlab', 0, -15, 104);
   w.nav.flush();

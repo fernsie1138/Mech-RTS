@@ -61,6 +61,7 @@ src/
     hqview.js         the HQ's paint (shader: armour, windows, door, markings, pad) and extra parts (pipes, roof units)
     buildingpaint.js  the same paint for the Mech Lab and Barracks (instanced; layout in MODELS[..].paint)
     buildings.js      modular destructible buildings, bridges and rubble (no three.js)
+    infrastructure.js spaceport blueprints: large pad, gantry, fuel depot, cargo, mast, radar, generator; spacecraft (no three.js)
     buildingview.js   instanced building rendering (blast marks, holes and framework in its shader)
     shapes.js         unit shapes for building pieces and the HQ (sloped panel, roof slab, buttress, ...)
     construction.js   Builders' jobs: walls, auto turrets, trenches, Mech Labs, Barracks (no three.js)
@@ -178,6 +179,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - Walls: five segments of David's model (`assets/wall-segment.gltf`, kind `wallseg`), each in three damage stages (`wallStage`: intact, battered below 2/3, half height below 1/3; at half height it can be seen and shot over, `WALLSEG.lowTop`). `buildingview.js` keeps one mesh per stage.
 - **Multi-storey houses** (`storey2`–`storey5`, `storeyHouse` in buildings.js): the House carried up 2–5 storeys, walls battered (widest at the base). Pieces carry `storey`; `b.storeys` [{y0, h}]. When every structural wall of a storey is gone, `_settle` sets `b.collapsedAt` and destroys that storey and all above it; garrisoned Infantry on `u.floor >= collapsedAt` are killed (`crushed` event). Infantry climb with Up / Down (`Units.climb`, `u.floor`, saved), fire from that storey's windows (`windowY`) and see `INFANTRY.storeySight` (7%) further per storey (`sightOf`).
 - Types: six houses (house, house2–6), factory, bunker, walls, bridges, and infrastructure: gas tanks (explode when destroyed: `explosive` pieces), crane, storage crates, wire fence, bio-dome, landing pad, farmland (`BUILDING_NAMES`). Bridges can be destroyed, which cuts the river crossing. High or see-through parts (crane jib, fence, crops) are `detail` pieces: they block neither sight nor movement.
+- **Spaceport** (`world/infrastructure.js`, v59): large landing pad, cargo gantry, refuelling depot, cargo terminal, servicing mast, radar station, power generator; and spacecraft (`SPACECRAFT`: shuttle, lander, freighter, rocket; nose at +x). A spacecraft tool on an empty pad (`landingpad`, `bigpad`) sets the ship on its deck (`def.y` = pad y + `PAD_TOP`; editor `padSpot`). Fuel tanks, the reactor core and ships' fuel sections are `explosive`. Pieces can be tilted (`rx`, `rz`, in the piece's frame) for braces and fins.
 
 ### 6.3 Roads
 - Painted into the surface layer and slightly flattened into the terrain.
@@ -218,6 +220,7 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - **Rivers and roads:** drawn as paths with a finger. Rivers carve their channel and roads flatten and paint the ground.
 - **Forests:** density spray brush, single-tree placement and an eraser.
 - **Buildings:** place from a palette, rotate and scale.
+- **Spacecraft:** set down on landing pads (or anywhere on the ground).
 - **Gameplay layer:** HQ positions, capture points, start positions.
 - **Tool menu:** Select plus one button per category (`#tools .cat`); a category opens its tools in a submenu beside it (`#sub .grp`, `openCat` in editor.js); picking a tool or touching the map closes it. Tests pick tools with `tapTool(page, id)` (tests/harness.mjs).
 - **Select tool** (internal id `arrow`): select a building, bridge, wall, tree, HQ or capture point; drag to move it, Delete to remove it.

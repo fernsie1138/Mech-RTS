@@ -1,5 +1,11 @@
 # Changelog
 
+## v59 — Spaceport buildings and spacecraft
+- New infrastructure (editor: Infrastructure): Large landing pad, Cargo gantry, Refuelling depot, Cargo terminal, Servicing mast, Radar station and Power generator.
+- New Spacecraft category in the editor: Shuttle, Lander, Freighter and Rocket. Pick one and tap a landing pad (small or large): the ship is set down in the middle of the pad, on its deck. Dragging a ship onto an empty pad snaps it there. Tapping a pad that already has a ship selects the ship.
+- All of them are built from many small parts and break up piece by piece, like the other buildings, ending as rubble. Fuel tanks, the generator's reactor core and each ship's fuel section explode when destroyed.
+- Fixed: a Mech Lab or Barracks that was hit stayed plain white. The hit flash now fades as on everything else.
+
 ## v58 — Variants per game, squad weapon labels
 - A new game (and Play Again) starts with only the stock units on the build menu. Variants you design belong to that game; a saved or continued game brings its own back. (Variants are no longer kept on the device.)
 - Infantry variants' build buttons show the squad's special weapons instead of a letter, as by its health bar: "Infantry M" for a Mortar squad, "Infantry AT" for AT Missiles, "Infantry F AT" for both, and so on.
