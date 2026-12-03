@@ -22,7 +22,7 @@ import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { Groups } from './ui/groups.js';
 import { Workshop } from './ui/workshop.js';
-import { loadVariants, saveVariants, variantsOf } from './units/variants.js';
+import { variantsOf, clearVariants } from './units/variants.js';
 import { MAP_SIZE, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
 import { Construction } from './world/construction.js';
 import { initMobileMode } from './ui/mobile.js';
@@ -571,23 +571,23 @@ document.getElementById('btnReset').addEventListener('pointerup', resetTerrain);
 const MUZZLE_FLASH = { rifle: 0.55, mg: 0.4, autocannon: 0.6, cannon: 0.8, missile: 0.5, laser: 0.35, rail: 0.9, flame: 0.6, atm: 0.6, mortar: 0.5 };
 // Rank names (one, two, three chevrons).
 const RANK_NAMES = ['', 'Private First Class', 'Corporal', 'Sergeant'];
-// Your unit variants (the Mech Lab and Barracks menus: ui/workshop.js), kept on this device for every game.
-const VARIANTS_KEY = 'mechrts.variants';
-const storeVariants = () => { try { localStorage.setItem(VARIANTS_KEY, JSON.stringify(saveVariants(0))); } catch { /* not kept */ } };
-try { loadVariants(0, JSON.parse(localStorage.getItem(VARIANTS_KEY) || '[]')); } catch { /* none */ }
+// Your unit variants (the Mech Lab and Barracks menus: ui/workshop.js) belong to one game: a new game starts with
+// the stock units only (a saved or continued game brings its own back: savegame.js). (Before v58 they were kept on
+// the device: forget those.)
+try { localStorage.removeItem('mechrts.variants'); } catch { /* nothing kept */ }
 // Match HUD and minimap.
 const hud = new Hud({
   getMatch: () => match,
   onBuild: type => { if (!match) return; const r = match.enqueue(0, type); if (r !== true) hud.refused(r); },
   onUnbuild: type => match?.dequeue(0, type),
   onStart: () => { game.started = true; hud.banner('Build mechs and take the capture points'); },
-  onAgain: () => { resetTerrain(); game.started = true; },
+  onAgain: () => { clearVariants(0); hud.clearVariantCards(); resetTerrain(); game.started = true; },     // (a new game: stock units only)
 });
 costsReady = true;
 refreshCosts();
 // Build buttons for your variants; the Mech Lab / Barracks menu (tap one of yours).
 for (const k of variantsOf(0)) hud.addCard(k);
-const workshop = new Workshop({ team: 0, onAdd: k => { hud.addCard(k); storeVariants(); } });
+const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k) });
 commander.onWorkshop = h => workshop.open(h.type);
 // Mobile Mode: compact UI for phones; the camera starts a little closer so mechs are big enough to tap.
 let mobileFirst = true;
