@@ -1,5 +1,11 @@
 # Changelog
 
+## v61 — New Assault Mech model
+- The Assault Mech uses David's new model (v03): the mech without its weapons, which will become separate models.
+- Coloured: team-coloured chest, shoulders and shins, dark vents in the shoulders, grey arms, thighs and head, dark hips and feet.
+- The model has four weapon attach points: the ends of both arms and the tops of both shoulders. They aren't drawn. The game reads their positions, ready for weapon models to be mounted on them.
+- Until the weapon models arrive, the Assault Mech's cannon shots come from the ends of its arms (attach points 1 and 2).
+
 ## v60 — Engineers repair bridges
 - Select Engineers, tap **Repair**, then tap a bridge (on it, or the gap where its deck fell). They mend its damaged parts and rebuild the parts that were destroyed, so a cut bridge can be crossed again.
 - They rebuild from the banks outward, using whatever deck still stands: pillars first, then the deck sections on them, then the side rails. A section being rebuilt grows into place as they work.

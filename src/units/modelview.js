@@ -37,14 +37,20 @@ export const MODELS = {
     walk: { bob: 0.12, hip: 0.45, knee: 0.7 }, crouch: { drop: 0.5, hip: 0.6, knee: 1.1 },
     torsoPivot: 'body',
   },
+  // The Assault Mech, v03: the base model without its weapons (they will be separate models, mounted on its four
+  // attach points: the ends of the arms, then the tops of the shoulders). A part [name, group, colour, primitive]
+  // can take one primitive of a node: the shoulders' armour (0) and their dark vents (1).
   assault: {
-    url: 'assets/assault-mech.gltf', height: 5.76, origin: [0, -1.0943, 0], yaw: 0,
+    url: 'assets/assault-mech.gltf', height: 5.76, origin: [0, -1.02879, 0], yaw: 0,
     parts: {
-      body: ['Body', 'torso', 'team'], sh0: ['Left_shoulder', 'torso', 'team'], sh1: ['Right_shoulder', 'torso', 'team'],
-      arm0: ['Left_arm', 'torso', 0x3a3f45], arm1: ['Right_arm', 'torso', 0x3a3f45], hips: ['Hips', 'body', 0x2e3338],
-      thigh0: ['left_thigh_', 'leg', 0x59616a], calf0: ['Left_calf', 'leg', 0x8a949c], foot0: ['Left_foot', 'leg', 0x2e3338],
-      thigh1: ['Right_thigh', 'leg', 0x59616a], calf1: ['Right_calf', 'leg', 0x8a949c], foot1: ['Right_foot', 'leg', 0x2e3338],
+      body: ['Body', 'torso', 'team'], head: ['Head', 'torso', 0x8a949c],
+      sh0: ['Left_shoulder', 'torso', 'team', 0], sh0v: ['Left_shoulder', 'torso', 0x23272b, 1],
+      sh1: ['Right_shoulder', 'torso', 'team', 0], sh1v: ['Right_shoulder', 'torso', 0x23272b, 1],
+      arm0: ['Left_Arm', 'torso', 0x59616a], arm1: ['Right_arm', 'torso', 0x59616a], hips: ['Hips', 'body', 0x2e3338],
+      thigh0: ['Left_Thigh', 'leg', 0x59616a], calf0: ['Left_calf', 'leg', 'team'], foot0: ['Left_foot', 'leg', 0x2e3338],
+      thigh1: ['Right_thigh', 'leg', 0x59616a], calf1: ['Right_calf', 'leg', 'team'], foot1: ['Right_Foot', 'leg', 0x2e3338],
     },
+    attach: ['Attach_Point_1', 'Attach_Point_2', 'Attach_Point_3', 'Attach_Point_4'],
     walk: { bob: 0.2, hip: 0.4, knee: 0.65 }, crouch: { drop: 1.0, hip: 0.75, knee: 1.4 },
     torsoPivot: 'body',
   },
@@ -111,33 +117,44 @@ export async function loadGltf(url) {
   };
   return {
     json: g,
-    node(name) {
-      const node = typeof name === 'number' ? g.nodes[name] : g.nodes.find(n => n.name === name);
+    // prim: just that one primitive (one material) of the node's mesh, so a part can be coloured in two colours.
+    node(name, prim = null) {
+      const node = this.find(name);
       if (!node || node.mesh === undefined) throw new Error(`${url}: no part "${name}"`);
-      const prims = g.meshes[node.mesh].primitives, prim = prims[0];
+      const all = g.meshes[node.mesh].primitives, prims = prim === null ? all : [all[prim]], p0 = prims[0];
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(acc(prim.attributes.POSITION)), 3));
-      if (prim.indices !== undefined) geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(prims.flatMap(p => [...acc(p.indices)])), 1));
-      geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1]))));
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(acc(p0.attributes.POSITION)), 3));
+      if (p0.indices !== undefined) geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(prims.flatMap(p => [...acc(p.indices)])), 1));
+      geo.applyMatrix4(this.matrix(node));
       return geo;
     },
+    find(name) { return typeof name === 'number' ? g.nodes[name] : g.nodes.find(n => n.name === name); },
+    matrix(node) { return new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1]))); },
   };
 }
 
-// The parts of a model spec as geometries in world units (origin on the ground, front +z). Returns { geos, scale }.
+// The parts of a model spec as geometries in world units (origin on the ground, front +z). Returns
+// { geos, scale, attach }: attach, the model's weapon attach points (spec.attach: node names, in order: weapon 1 goes
+// on the first) in the same world units, as [{ x, y, z }]. The attach point markers themselves aren't drawn.
 export async function modelGeometries(spec, base = '') {
   const file = await loadGltf(base + spec.url), geos = {}, all = new THREE.Box3();
-  for (const [key, [name]] of Object.entries(spec.parts)) {
-    const geo = file.node(name);
-    geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-spec.origin[0], -spec.origin[1], -spec.origin[2]));
-    geo.applyMatrix4(new THREE.Matrix4().makeRotationY(spec.yaw || 0));
+  const place = new THREE.Matrix4().makeRotationY(spec.yaw || 0).multiply(new THREE.Matrix4().makeTranslation(-spec.origin[0], -spec.origin[1], -spec.origin[2]));
+  for (const [key, [name, , , prim]] of Object.entries(spec.parts)) {
+    const geo = file.node(name, prim ?? null);
+    geo.applyMatrix4(place);
     geo.computeBoundingBox();
     all.union(geo.boundingBox);
     geos[key] = geo;
   }
   const K = spec.scale || spec.height / (all.max.y - all.min.y);
   for (const geo of Object.values(geos)) { geo.applyMatrix4(new THREE.Matrix4().makeScale(K, K, K)); geo.computeBoundingBox(); }
-  return { geos, scale: K };
+  const attach = (spec.attach || []).map(name => {
+    const node = file.find(name);
+    if (!node) throw new Error(`${spec.url}: no attach point "${name}"`);
+    const v = new THREE.Vector3().setFromMatrixPosition(file.matrix(node)).applyMatrix4(place).multiplyScalar(K);
+    return { x: v.x, y: v.y, z: v.z };
+  });
+  return { geos, scale: K, attach };
 }
 
 
@@ -158,7 +175,8 @@ export class ModelView {
   async load(base = '') {
     const S = this.spec;
     // Model -> world: stand the origin on the ground, face +z, scale to the unit's height.
-    const { geos, scale: K } = await modelGeometries(S, base);
+    const { geos, scale: K, attach } = await modelGeometries(S, base);
+    this.attach = attach;                 // weapon attach points (world units, unit frame)
     this.joints = {};
     for (const [key, geo] of Object.entries(geos)) {
       const b = geo.boundingBox;
