@@ -39,7 +39,7 @@ const s = await g(() => {
   G.commander.setSelection([e]);
   G.rts.target.set(b.def.x, b.y, b.def.z + 2); G.rts.distance = 38; G.rts.yaw = 0.4; G.rts.pitch = 0.75; G.rts.update(0); G.render();
   const down = B.piecesOf(b).filter(p => !p.alive).length;
-  return { down, n: b.count, state: b.state, mid: G.commander.screen({ x: b.def.x, y: b.y, z: b.def.z }), id: e.id, canCross: !Number.isNaN(G.nav.deck[G.nav.idx(b.def.x, b.def.z)]) };
+  return { down, n: b.count, state: b.state, mid: (() => { const v = new G.THREE.Vector3(b.def.x, b.y - 0.5, b.def.z).project(G.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; })(), id: e.id, canCross: !Number.isNaN(G.nav.deck[G.nav.idx(b.def.x, b.def.z)]) };
 });
 check(s.state === 'broken' && s.down > 3 && !s.canCross, `the sample map's bridge, shelled: ${s.down} of ${s.n} pieces down, its middle gone`);
 await shot('bridgerepair-broken');
