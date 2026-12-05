@@ -20,13 +20,16 @@
 // hp per second; several Engineers add up) until it is whole. Engineers only repair when ordered to (the player
 // picks what to mend). Repairs are free.
 // Infantry can't be repaired (they get lost soldiers back by resupplying at the HQ).
+// Bridges: Engineers ordered to repair a bridge (target { bridge }) mend its damaged pieces and rebuild the fallen
+// ones, working out from the banks and the deck still standing (Buildings.bridgeTask), so a broken bridge becomes
+// crossable again. Any side's Engineers can mend any bridge. Free, like other repairs.
 //
 // Demolish: a Engineer ordered to take down one of its side's turrets or walls (ones Engineers made) walks over and
 // takes it apart (BUILD.demolish x its build time; several Engineers share the work). It is gone without rubble or
 // a wreck, and BUILD.refund of its cost comes back. An unfinished turret can be taken down too.
 import { BUILD, MAP_SIZE, SITE_KINDS, HQ_TYPE } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
-import { flattenFootprint } from './buildings.js';
+import { flattenFootprint, BRIDGE_REPAIR } from './buildings.js';
 import { STRUCTURE_TYPES, structureBlockers, faceMiddle } from '../units/units.js';
 
 let nextJob = 1;
@@ -231,13 +234,16 @@ export class Construction {
   repair(builders, target) {
     if (!this.canRepair(target)) return false;
     for (const u of builders) {
-      if (!u.alive || !u.jobs || u === target || u.team !== target.team) continue;
-      u.order = 'repair'; u.repairTarget = target; u.goal = null; u.attackTarget = null; u.workT = 0; u.defend = false;
+      if (!u.alive || !u.jobs || u === target || (!target.bridge && u.team !== target.team)) continue;
+      u.order = 'repair'; u.repairTarget = target; u.bridgeBan = null; u.bridgeStand = null; u.goal = null; u.attackTarget = null; u.workT = 0; u.defend = false;
       u.jobs = [];
     }
     return true;
   }
-  canRepair(target) { return !!target && !target.t?.infantry; }
+  canRepair(target) {
+    if (target?.bridge) return this.world.buildings.needsRepair(target.bridge);
+    return !!target && !target.t?.infantry;
+  }
 
   // ---------- demolish ----------
   // What can be taken down: a turret of this team (finished or not), or a wall its Engineers made (a building with
@@ -310,9 +316,42 @@ export class Construction {
   }
 
 
+  // Mend a bridge: walk to the spot for the next piece (a bank or the standing deck beside it), then mend it.
+  _repairBridge(u, dt) {
+    const B = this.world.buildings, b = u.repairTarget.bridge, units = this.units;
+    const task = B.needsRepair(b) ? B.bridgeTask(b, u, u.bridgeBan) : null;
+    if (!task) { u.repairTarget = null; u.bridgeBan = null; units.stop([u]); return; }
+    const p = B.pieces[task.i], st = task.stand;
+    const d = Math.hypot(st.x - u.x, st.z - u.z), idle = u.mover.state === 'idle';
+    // There (or stopped close by: others may be standing on the spot).
+    if (d > 1.8 && !(idle && d < 3.5)) {
+      u.workT -= dt;
+      if (u.bridgeStand !== st.lx) { u.bridgeStand = st.lx; u.bridgeTries = 0; u.workT = 1.5; units.movers.order([u.mover], st.x, st.z); }
+      else if (idle && u.workT <= 0) {
+        // Stopped short of the spot: try again, and after a few goes count it as out of reach (e.g. over the river
+        // on the far side of the gap) and pick another.
+        if (++u.bridgeTries > 2 || u.mover.gaveUp) { (u.bridgeBan ||= new Set()).add(st.lx); u.bridgeStand = null; return; }
+        u.workT = 1.5; units.movers.order([u.mover], st.x, st.z);
+      }
+      return;
+    }
+    if (u.mover.state !== 'idle') units.movers.stop(u.mover);
+    u.working = true;
+    u.yaw = Math.atan2(p.px - u.x, p.pz - u.z);
+    u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
+    const wasDown = !p.alive;
+    if (B.mend(task.i, u.t.repair * BRIDGE_REPAIR.rate * dt) && wasDown) {
+      // A deck segment stands again: the way across it is open (nav), and the view redraws it.
+      this.world.nav?.markDirty(p.px, p.pz, Math.max(p.sx, p.sz) / 2 + 2);
+      this.events.push({ type: 'mended', bridge: b, x: p.px, z: p.pz, team: u.team });
+    }
+    if (Math.random() < dt * 10) this.events.push({ type: 'work', kind: 'repair', x: p.px + (Math.random() - 0.5) * p.sx * 0.6, y: p.py + (Math.random() - 0.5) * p.sy, z: p.pz + (Math.random() - 0.5) * p.sz * 0.6 });
+  }
+
   _repair(u, dt) {
     const t = u.repairTarget, units = this.units;
     u.working = false;
+    if (t?.bridge) { this._repairBridge(u, dt); return; }
     if (!t || !t.alive || t.hp >= t.maxHp) {
       // Done (or it was destroyed): it holds there.
       u.repairTarget = null;

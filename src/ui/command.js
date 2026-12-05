@@ -93,13 +93,14 @@ export class Commander {
   tap(cx, cy) {
     if (this.state.weapon !== 'move') return this.fireTap(cx, cy);
     if (this.placing === 'repair' && this.construction) {
-      // Repair: tap one of your mechs, turrets or the HQ; the selected Engineers go and mend it.
-      const t = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team, true) || this.nearestOnScreen(cx, cy, this.team);
+      // Repair: tap one of your mechs, turrets or the HQ, or a bridge (on it, or where it was); the selected
+      // Engineers go and mend it.
+      const t = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team, true) || this.bridgeTargetAt(cx, cy) || this.nearestOnScreen(cx, cy, this.team);
       const kind = this.placing;
       this.setPlacing(null);
       const ok = !!t && this.construction.repair(this.builders(), t);
-      if (ok) this.effects.orderMarker(t.x, t.y + (t.height || 2) * 0.5, t.z, 'repair');
-      this.onPlaced?.({ jobs: [], refused: ok ? null : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
+      if (ok) { const m = this.repairMark(t); this.effects.orderMarker(m.x, m.y, m.z, 'repair'); }
+      this.onPlaced?.({ jobs: [], refused: ok ? null : t?.bridge ? 'whole' : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
       return;
     }
     if (this.placing === 'ground' || this.placing === 'smoke') {
@@ -187,6 +188,18 @@ export class Commander {
   }
 
   // Your turret or Engineer-made wall under the screen point, as a demolish target, or null.
+  // A bridge under a tap: a piece of it, or the ground on or beside it (a broken one has gaps). { bridge } or null.
+  bridgeTargetAt(cx, cy) {
+    const B = this.view.buildings;
+    if (!B) return null;
+    const h = this.view.pickBuilding(cx, cy);
+    if (h) { const b = B.list[B.pieces[h.piece].b]; return b.def.type === 'bridge' ? { bridge: b } : null; }
+    const g = this.view.pickGround(cx, cy), b = g && B.bridgeAt(g.x, g.z, 2);
+    return b ? { bridge: b } : null;
+  }
+  // Where the repair marker goes: over a unit, or the middle of a bridge's deck.
+  repairMark(t) { return t.bridge ? { x: t.bridge.def.x, y: t.bridge.y + 1, z: t.bridge.def.z } : { x: t.x, y: t.y + (t.height || 2) * 0.5, z: t.z }; }
+
   demolishTargetAt(cx, cy) {
     const ray = this.rts.screenRay(cx, cy), C = this.construction;
     const s = this.mechView.pick(ray, { list: [], structures: this.units.structures }, this.team, true);
