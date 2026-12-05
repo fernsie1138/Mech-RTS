@@ -17,7 +17,7 @@
 //   hold (sometimes the second nearest), and every third wave goes for the player's HQ. Waves grow by one each time.
 import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT } from '../config.js';
 import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
-import { weaponClass, loadoutSize } from '../units/weapons.js';
+import { offered, fits } from '../units/weapons.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
 import { anyIndirect } from '../units/weapons.js';
 import { SURFACE, FEATURE } from '../terrain/surface.js';
@@ -49,11 +49,11 @@ export class EnemyAI {
     for (const base of [...VARIANT.mechs, ...VARIANT.infantry]) {
       if (rng() > AI.variantChance) continue;
       const armour = VARIANT.mechs.includes(base) ? Math.floor(rng() * 3) - 1 : 0;
-      const T = variantType(base, '?', this.team, { loadout: [], armour }), rating = T.weaponRating;
-      const pool = Object.keys(WEAPONS).filter(id => !WEAPONS[id].internal && !WEAPONS[id].turretOnly && WEAPONS[id].class === weaponClass(T));
+      const T = variantType(base, '?', this.team, { loadout: [], armour });
+      const pool = Object.keys(WEAPONS).filter(id => offered(WEAPONS[id], T));
       const loadout = [];
       for (let tries = 0; tries < 30; tries++) {
-        const left = rating - loadoutSize(loadout), fit = pool.filter(id => WEAPONS[id].size <= left);
+        const fit = pool.filter(id => fits(T, loadout, WEAPONS[id]));
         if (!fit.length) break;
         loadout.push(fit[Math.floor(rng() * fit.length)]);
       }

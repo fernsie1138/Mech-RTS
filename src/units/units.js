@@ -51,6 +51,7 @@ import { lineOfSight, coverAt } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
 import { arm, rerank, reach, minReach, anyIndirect, usable } from './weapons.js';
+import { mountMuzzle, mountCount } from './mounts.js';
 
 // The mover already finished a path to this goal (arrived, or stopped as close as it could get), and is still
 // near it: one shoved well away since (by mechs walking past) goes back. One that gave the goal up (it couldn't get
@@ -64,8 +65,8 @@ const turnToward = (cur, target, step) => { const d = wrap(target - cur); return
 export const MUZZLES = {
   scout: [[0, 0.98, 1.64]],                                      // the gun on top of David's model (assets/light-mech.gltf)
   assault: [[-0.91, -0.12, 0.12], [0.91, -0.12, 0.12]],        // the forearm guns of David's model (assets/heavy-mech.gltf)
-  // The Assault Mech (assets/assault-mech.gltf v03, no weapon models yet): from its attach points 1 and 2, the ends of
-  // its arms (just in front of them). Checked against the model by tests/models.mjs.
+  // The Assault Mech (assets/assault-mech.gltf v03): each weapon fires from the barrel of its own model (mounts.js,
+  // mountMuzzle). These, its attach points 1 and 2, are only for a weapon with no model.
   titan: [[-1.732, 0.217, 0.2], [1.731, 0.217, 0.2]],
   hq: [[-0.4, 10.3, 2.9], [0.4, 10.3, 2.9]],          // the HQ's roof turret
   turret: [[0.22, 0.62, 1.55], [-0.22, 0.62, 1.55]],          // the two barrels of David's model (assets/turret.gltf)
@@ -579,7 +580,9 @@ export class Units {
     return e.seenBy[u.team] > this.time;            // still spotted by this side (detection factor)
   }
 
-  muzzle(u, target = null) {
+  // slot: which of the unit's weapons fires (its place in u.weapons): on a vehicle with weapon models (units/mounts.js)
+  // the shot leaves that weapon's barrel.
+  muzzle(u, target = null, slot = null) {
     if (u.t.infantry) {
       if (u.garrison != null) return this.port(this._inside(u), target ? target.x : u.x, target ? target.z : u.z + 1, 0.6, u.floor || 0);
       // From the rifle of each soldier still standing, in turn.
@@ -587,7 +590,9 @@ export class Units {
       const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
       return { x: p.x + mz[0] * c + mz[2] * sn, y: this.world.hf.heightAt(p.x, p.z) + mz[1], z: p.z - mz[0] * sn + mz[2] * c };
     }
-    const mz = MUZZLES[u.type][u.gun = (u.gun + 1) % MUZZLES[u.type].length], s = u.t.scale, a = u.yaw + u.torsoYaw;
+    // (no slot given, on a vehicle with weapon models: each of its weapons in turn)
+    if (slot == null && u.weapons?.length && mountCount(u.type)) slot = u.gun = (u.gun + 1) % u.weapons.length;
+    const mz = (slot != null && mountMuzzle(u.type, slot, u.weapons?.[slot]?.id, TORSO_Y)) || MUZZLES[u.type][u.gun = (u.gun + 1) % MUZZLES[u.type].length], s = u.t.scale, a = u.yaw + u.torsoYaw;
     const c = Math.cos(a), sn = Math.sin(a);
     return { x: u.x + (mz[0] * c + mz[2] * sn) * s, y: u.y + (TORSO_Y + mz[1]) * s, z: u.z + (-mz[0] * sn + mz[2] * c) * s };
   }
@@ -623,7 +628,7 @@ export class Units {
   _fire(u, wi, e) {
     const w = wi.w;
     if (w.salvo > 1) { wi.salvo = { left: w.salvo, t: 0, target: e, x: e.x, z: e.z }; this._salvoStep(u, wi, 0); return; }
-    this._shoot(u, e, w.dmg, w);
+    this._shoot(u, e, w.dmg, w, u.weapons.indexOf(wi));
   }
   _salvoStep(u, wi, dt) {
     const s = wi.salvo, w = wi.w;
@@ -634,7 +639,7 @@ export class Units {
       // The target may have died or slipped out of sight: the rest of the salvo goes where it was.
       const e = s.target.alive ? s.target : { x: s.x, z: s.z, alive: false };
       if (s.target.alive) { s.x = e.x; s.z = e.z; }
-      this._shoot(u, e, w.dmg / w.salvo, w);
+      this._shoot(u, e, w.dmg / w.salvo, w, u.weapons.indexOf(wi));
     }
     if (s.left <= 0) wi.salvo = null;
   }
@@ -646,9 +651,9 @@ export class Units {
     const p = this.projectiles.fire({ kind: 'smoke', team: u.team, dmg: 0, splash: 0, from, to: { x, y: this.world.hf.heightAt(x, z), z }, speed: w.projSpeed, target: null, willHit: false, shooter: u });
     this.events.push({ type: 'fire', kind: 'shell', x: from.x, y: from.y, z: from.z, unit: u, p });
   }
-  _shoot(u, e, dmg, t) {
+  _shoot(u, e, dmg, t, slot = null) {
     if (e.isGround) e.y = this.world.hf.heightAt(e.x, e.z);       // (the spot may have been cratered since)
-    const from = this.muzzle(u, e);
+    const from = this.muzzle(u, e, slot);
     u.firedT = this.time + COMBAT.fireReveal;
     this.stats.shots++;
     let to, willHit = false;
@@ -742,7 +747,7 @@ export class Units {
       const p = soldierPos(u, 0, this.time);
       this.wrecks.push({ type: 'soldier', x: p.x, y: this.world.hf.heightAt(p.x, p.z), z: p.z, yaw: p.yaw, torsoYaw: 0, team: u.team, t: 0, tilt: 1, phase: 0 });
       u.soldiers = 0;
-    } else this.wrecks.push({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, type: u.type, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: u.phase, deploy: u.deploy });
+    } else this.wrecks.push({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, type: u.type, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: u.phase, deploy: u.deploy, weapons: (u.weapons || []).map(wi => wi.id) });
     this.events.push({ type: 'death', x: u.x, y: u.y + u.height * 0.5, z: u.z, unit: u });
     this.list = this.list.filter(o => o !== u);
   }

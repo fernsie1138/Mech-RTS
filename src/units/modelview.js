@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 import { buildingMaterial } from '../world/buildingpaint.js';
+import { WEAPON_MODELS } from './mounts.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -51,6 +52,7 @@ export const MODELS = {
       thigh1: ['Right_thigh', 'leg', 0x59616a], calf1: ['Right_calf', 'leg', 'team'], foot1: ['Right_Foot', 'leg', 0x2e3338],
     },
     attach: ['Attach_Point_1', 'Attach_Point_2', 'Attach_Point_3', 'Attach_Point_4'],
+    weapons: 'assets/weapons.gltf',          // its weapons' models (units/mounts.js WEAPON_MODELS), one on each attach point
     walk: { bob: 0.2, hip: 0.4, knee: 0.65 }, crouch: { drop: 1.0, hip: 0.75, knee: 1.4 },
     torsoPivot: 'body',
   },
@@ -129,6 +131,8 @@ export async function loadGltf(url) {
       return geo;
     },
     find(name) { return typeof name === 'number' ? g.nodes[name] : g.nodes.find(n => n.name === name); },
+    // An attach point: the middle of its marker (a small cube), in model units.
+    attachPoint(name) { const geo = this.node(name); geo.computeBoundingBox(); return geo.boundingBox.getCenter(new THREE.Vector3()); },
     matrix(node) { return new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1]))); },
   };
 }
@@ -148,13 +152,13 @@ export async function modelGeometries(spec, base = '') {
   }
   const K = spec.scale || spec.height / (all.max.y - all.min.y);
   for (const geo of Object.values(geos)) { geo.applyMatrix4(new THREE.Matrix4().makeScale(K, K, K)); geo.computeBoundingBox(); }
-  const attach = (spec.attach || []).map(name => {
-    const node = file.find(name);
-    if (!node) throw new Error(`${spec.url}: no attach point "${name}"`);
-    const v = new THREE.Vector3().setFromMatrixPosition(file.matrix(node)).applyMatrix4(place).multiplyScalar(K);
-    return { x: v.x, y: v.y, z: v.z };
+  const raw = (spec.attach || []).map(name => {
+    if (!file.find(name)) throw new Error(`${spec.url}: no attach point "${name}"`);
+    return file.attachPoint(name);
   });
-  return { geos, scale: K, attach };
+  const attach = raw.map(p => { const v = p.clone().applyMatrix4(place).multiplyScalar(K); return { x: v.x, y: v.y, z: v.z }; });
+  // (raw: in the model's own units; place: model -> standing on the origin, facing +z, before scaling by K)
+  return { geos, scale: K, attach, raw, place };
 }
 
 
@@ -175,8 +179,21 @@ export class ModelView {
   async load(base = '') {
     const S = this.spec;
     // Model -> world: stand the origin on the ground, face +z, scale to the unit's height.
-    const { geos, scale: K, attach } = await modelGeometries(S, base);
+    const { geos, scale: K, attach, raw, place } = await modelGeometries(S, base);
     this.attach = attach;                 // weapon attach points (world units, unit frame)
+    // Weapon models (units/mounts.js): each one's shape with its attach point at the origin, in model units. They are
+    // put on an attach point (mirrored on the right) when a unit first carries one there (_weaponMesh).
+    this.weaponGeos = {};
+    this.wmeshes = {};
+    if (S.weapons) {
+      const wf = await loadGltf(base + S.weapons);
+      for (const [id, W] of Object.entries(WEAPON_MODELS)) {
+        const geo = wf.node(W.node), ap = wf.attachPoint(W.attach);
+        geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-ap.x, -ap.y, -ap.z));
+        this.weaponGeos[id] = geo;
+      }
+      this._mount = { raw, place, K };
+    }
     this.joints = {};
     for (const [key, geo] of Object.entries(geos)) {
       const b = geo.boundingBox;
@@ -207,9 +224,39 @@ export class ModelView {
     this.ready = true;
   }
 
-  begin() { this.n = 0; }
+  begin() { this.n = 0; for (const w of Object.values(this.wmeshes || {})) w.n = 0; }
 
-  // Pose one unit (or wreck). s: { x, y, z, yaw, torsoYaw, phase, amp, flash, crouch, tiltX, tiltZ, sink, wreck }
+  // The mesh of weapon `id` on attach point k (made the first time it's needed): the weapon's attach point on the
+  // vehicle's, mirrored right of the middle so it hangs outward (its faces turned back the right way out).
+  _weaponMesh(id, k) {
+    const key = id + '@' + k;
+    if (this.wmeshes[key]) return this.wmeshes[key];
+    const src = this.weaponGeos[id], M = this._mount;
+    if (!src || !M || k >= M.raw.length) return null;
+    const geo = src.clone(), a = M.raw[k];
+    if (a.x > 0) {
+      geo.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1));
+      const ix = geo.index.array;
+      for (let t = 0; t < ix.length; t += 3) { const b = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = b; }
+    }
+    geo.applyMatrix4(new THREE.Matrix4().makeTranslation(a.x, a.y, a.z));
+    geo.applyMatrix4(M.place);
+    geo.applyMatrix4(new THREE.Matrix4().makeScale(M.K, M.K, M.K));
+    const flat = geo.toNonIndexed();
+    flat.computeVertexNormals();
+    flat.computeBoundingBox();
+    const mesh = new THREE.InstancedMesh(flat, this.material, this.max);
+    mesh.count = 0;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.setColorAt(0, this._c.setHex(0xffffff));
+    this.group.add(mesh);
+    return (this.wmeshes[key] = { mesh, n: 0, color: WEAPON_MODELS[id].color, id, k });
+  }
+
+  // Pose one unit (or wreck). s: { x, y, z, yaw, torsoYaw, phase, amp, flash, crouch, tiltX, tiltZ, sink, wreck,
+  // weapons }: weapons, its loadout (weapon ids, or u.weapons) for a vehicle drawn with weapon models.
   pose(team, s) {
     if (!this.ready || this.n >= this.max) return;
     const S = this.spec, g = this.g, T = this._t, i = this.n++;
@@ -237,10 +284,30 @@ export class ModelView {
       mesh.setColorAt(i, this._c);
       if (S.paint) mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
     }
+    // Its weapons, on its attach points in order (they turn with the torso).
+    if (s.weapons && this._mount) {
+      const n = Math.min(s.weapons.length, this._mount.raw.length);
+      for (let k = 0; k < n; k++) {
+        const wm = this._weaponMesh(s.weapons[k]?.id ?? s.weapons[k], k);
+        if (!wm) continue;
+        const j = wm.n++;
+        wm.mesh.setMatrixAt(j, g.torso);
+        this._c.setHex(wm.color);
+        if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
+        if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
+        wm.mesh.setColorAt(j, this._c);
+      }
+    }
   }
 
   end() {
     if (!this.ready) return;
+    for (const w of Object.values(this.wmeshes)) {
+      w.mesh.count = w.n;
+      w.mesh.visible = w.n > 0;
+      w.mesh.instanceMatrix.needsUpdate = true;
+      if (w.mesh.instanceColor) w.mesh.instanceColor.needsUpdate = true;
+    }
     for (const mesh of Object.values(this.meshes)) {
       mesh.count = this.n;
       mesh.instanceMatrix.needsUpdate = true;
