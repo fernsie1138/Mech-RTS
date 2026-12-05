@@ -210,11 +210,17 @@ export class BuildingView {
       mesh.forEach((m, k) => { if (k !== st) m.setMatrixAt(n, ZERO); });
       mesh = mesh[st];
     }
-    if (!p.alive && !override) this._m.makeScale(0, 0, 0);
+    if (!p.alive && !override && p.hp > 0) {
+      // Being rebuilt (a bridge section an Engineer is mending: its strength so far is in hp): it grows into place,
+      // a pillar up from its foot, a deck or rail out along its length.
+      const f = Math.max(0.05, p.hp / p.maxHp), up = p.role === 'pillar';
+      this._matrix(p, { x: p.px, y: up ? p.py - p.sy * (1 - f) / 2 : p.py, z: p.pz, rx: 0, rz: 0 });
+      this._m.scale(this._s.set(up ? 1 : f, up ? f : 1, 1));
+    } else if (!p.alive && !override) this._m.makeScale(0, 0, 0);
     else this._matrix(p, override || { x: p.px, y: p.py, z: p.pz, rx: p.rx || 0, rz: p.rz || 0 });     // (rx, rz: a tilted piece, in its own frame)
     mesh.setMatrixAt(n, this._m);
     // Damaged pieces darken a little (their marks do most of the showing).
-    const hpFrac = p.alive ? Math.max(0, p.hp / p.maxHp) : 0.3;
+    const hpFrac = p.alive ? Math.max(0, p.hp / p.maxHp) : p.hp > 0 && !override ? 0.6 : 0.3;
     this._c.setHex(p.color).multiplyScalar(0.8 + 0.2 * hpFrac);
     mesh.setColorAt(n, this._c);
     const g = mesh.geometry.attributes;

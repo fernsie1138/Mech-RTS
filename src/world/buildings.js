@@ -19,6 +19,10 @@ export const BUILDING = {
   brokenFrac: 0.5,     // a piece below this fraction of its strength is broken (a hole, framework showing)     // rubble mound volume per unit of fallen piece volume (a collapsed house: ~1.7 high)
 };
 
+// Engineers mending a bridge: they stand on a bank (`bank` units past the end of the deck) or a standing deck segment
+// and reach pieces up to `reach` along the bridge from there. `rate`: x the Engineer's repair rate (hp per second).
+export const BRIDGE_REPAIR = { reach: 6, bank: 1.6, rate: 1 };
+
 // Per weapon: how hard explosions hit buildings. Damage to a piece = power * (1 - d / radius)^2,
 // d = distance from the blast to the piece's surface.
 export const BUILDING_DAMAGE = {
@@ -673,6 +677,78 @@ export class Buildings {
   clearChunks(x, z, r) {
     for (const c of this.chunks) if (c.alive && (c.x - x) ** 2 + (c.z - z) ** 2 < r * r) { c.alive = false; this.chunksChanged = true; }
     for (const k of this.piles.keys()) { const cx = Math.round(k / 4096), cz = k - cx * 4096; if ((cx * 0.8 - x) ** 2 + (cz * 0.8 - z) ** 2 < r * r) this.piles.delete(k); }
+  }
+
+  // ---------- bridge repair (Engineers, world/construction.js) ----------
+  // The bridge at (x, z) (its footprint, `pad` units wider all round), or null.
+  bridgeAt(x, z, pad = 3) {
+    let best = null, bd = Infinity;
+    for (const b of this.list) {
+      if (b.def.type !== 'bridge') continue;
+      const { lx, lz } = this._local(b, x, z), fp = b.footprint;
+      const out = Math.max(Math.abs(lx) - fp.hw, Math.abs(lz) - fp.hd, 0);
+      if (out <= pad && out < bd) { bd = out; best = b; }
+    }
+    return best;
+  }
+  _local(b, x, z) { const c = Math.cos(b.def.rot || 0), s = Math.sin(b.def.rot || 0), dx = x - b.def.x, dz = z - b.def.z; return { lx: dx * c - dz * s, lz: dx * s + dz * c }; }
+  _world(b, lx, lz) { const c = Math.cos(b.def.rot || 0), s = Math.sin(b.def.rot || 0); return { x: b.def.x + lx * c + lz * s, z: b.def.z - lx * s + lz * c }; }
+  // Something to mend: a piece that is damaged, or gone.
+  needsRepair(b) { for (let i = b.first; i < b.first + b.count; i++) { const p = this.pieces[i]; if (!p.alive || p.hp < p.maxHp) return true; } return false; }
+  // Where an Engineer can stand to work on a bridge: on its banks (just past each end of the deck) or on a deck
+  // segment still standing. [{ x, z, lx }]
+  bridgeStands(b) {
+    const out = [], hw = b.footprint.hw;
+    for (const lx of [-hw - BRIDGE_REPAIR.bank, hw + BRIDGE_REPAIR.bank]) out.push({ ...this._world(b, lx, 0), lx });
+    for (let i = b.first; i < b.first + b.count; i++) {
+      const p = this.pieces[i];
+      if (p.role === 'deck' && p.alive) { const { lx } = this._local(b, p.px, p.pz); out.push({ x: p.px, z: p.pz, lx }); }
+    }
+    return out;
+  }
+  // The next piece of a bridge to mend, and the spot to stand on to do it: a piece that can be reached from a bank
+  // or a standing deck (within BRIDGE_REPAIR.reach) and could stand again (a deck needs its pillars, a rail its
+  // deck); the nearest spot to `from` wins, fallen pillars, then deck, then rails a little ahead of damaged pieces.
+  // So a broken bridge is rebuilt outwards from the banks and the standing deck, on the Engineer's side.
+  // ban: spots (their lx) the Engineer couldn't get to. null when nothing can be reached.
+  bridgeTask(b, from, ban = null) {
+    const stands = this.bridgeStands(b);
+    const rank = p => !p.alive ? (p.role === 'pillar' ? 0 : p.role === 'deck' ? 1 : 2) : 3;
+    let best = null;
+    for (let i = b.first; i < b.first + b.count; i++) {
+      const p = this.pieces[i];
+      if (p.alive && p.hp >= p.maxHp) continue;
+      if (!p.alive && p.supports.length && p.supports.filter(k => this.pieces[k].alive).length / p.supports.length < Math.max(p.need, 1e-6)) continue;
+      const { lx } = this._local(b, p.px, p.pz);
+      let st = null, sd = Infinity;
+      for (const s of stands) {
+        if (ban?.has(s.lx)) continue;
+        const d = Math.abs(s.lx - lx);
+        if (d > BRIDGE_REPAIR.reach) continue;
+        // (Of the spots in reach, the one nearest the Engineer.)
+        const dd = Math.hypot(s.x - from.x, s.z - from.z);
+        if (!st || dd < sd) { sd = dd; st = s; }
+      }
+      if (!st) continue;
+      const score = rank(p) * 4 + sd;
+      if (!best || score < best.score) best = { i, stand: st, score };
+    }
+    return best;
+  }
+  // Mend piece i by `amount` strength. A fallen piece is rebuilt (its strength, kept in hp while it is down, grows
+  // to full) and then stands again, whole. Returns true when the piece is done.
+  mend(i, amount) {
+    const p = this.pieces[i], b = this.list[p.b];
+    p.hp = Math.min(p.maxHp, p.hp + amount);
+    this.changed.add(i);
+    if (p.alive) {
+      if (p.brk && p.hp >= p.maxHp * BUILDING.brokenFrac) { p.brk = null; this.brokenChanged = true; }
+      if (p.hp >= p.maxHp) { p.marks = []; p.stage = 0; }
+    } else if (p.hp >= p.maxHp) {
+      p.alive = true; p.marks = []; p.brk = null; p.stage = 0;
+    }
+    if (p.hp >= p.maxHp) this._settle(b);
+    return p.hp >= p.maxHp;
   }
 
   // Deck top height if (x, z) is on a standing bridge deck segment, else null (units walk on it later).

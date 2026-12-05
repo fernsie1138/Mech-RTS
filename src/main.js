@@ -326,8 +326,8 @@ function simStep(dt) {
   // While your Engineers are mending something, a cyan marker pulses on it.
   if ((game.repairPulse = (game.repairPulse || 0) - dt) <= 0) {
     game.repairPulse = 1.5;
-    const mending = new Set(units.list.filter(u => u.alive && u.team === 0 && u.order === 'repair' && u.repairTarget?.alive).map(u => u.repairTarget));
-    for (const t of mending) effects.orderMarker(t.x, t.y + (t.height || 2) * 0.5, t.z, 'repair');
+    const mending = new Set(units.list.filter(u => u.alive && u.team === 0 && u.order === 'repair' && (u.repairTarget?.alive || u.repairTarget?.bridge)).map(u => u.repairTarget.bridge || u.repairTarget));
+    for (const t of mending) { const m = commander.repairMark(t.def ? { bridge: t } : t); effects.orderMarker(m.x, m.y, m.z, 'repair'); }
   }
   effects.update(dt);
 }
@@ -403,7 +403,7 @@ btnRepair.addEventListener('pointerup', () => {
   selectWeapon('move');
   const on = commander.placing !== 'repair';
   setPlacing(null);
-  if (on) { commander.setPlacing('repair'); btnRepair.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap the mech, turret or HQ to repair'; }
+  if (on) { commander.setPlacing('repair'); btnRepair.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap the mech, turret, HQ or bridge to repair'; }
 });
 // Demolish: tap one of your turrets or walls.
 const btnDemolish = document.getElementById('btnDemolish');
@@ -428,7 +428,7 @@ buildBtns.forEach(b => b.addEventListener('pointerup', () => { selectWeapon('mov
 commander.onPlaced = (r, kind) => {
   setPlacing(null);
   commander.onPending(null);
-  if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : 'Tap one of your mechs to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
+  if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.bridge ? 'the bridge' : r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : r.refused === 'whole' ? 'That bridge needs no repair' : 'Tap one of your mechs or a bridge to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
   if (kind === 'ground') { hud.banner(r.sent.length ? `${r.sent.length > 1 ? r.sent.length + ' units' : r.sent[0].t.name} firing at the ground` : 'Tap the ground to fire at', '#ff9a7a', 1.5); return; }
   if (kind === 'smoke') {
     if (r.sent.length) hud.banner(`Smoke shell${r.sent.length > 1 ? 's' : ''} on the way`, '#e8eef2', 1.5);

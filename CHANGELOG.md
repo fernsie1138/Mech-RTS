@@ -1,5 +1,10 @@
 # Changelog
 
+## v60 — Engineers repair bridges
+- Select Engineers, tap **Repair**, then tap a bridge (on it, or the gap where its deck fell). They mend its damaged parts and rebuild the parts that were destroyed, so a cut bridge can be crossed again.
+- They rebuild from the banks outward, using whatever deck still stands: pillars first, then the deck sections on them, then the side rails. A section being rebuilt grows into place as they work.
+- Each Engineer mends 25 strength a second, and several add up (two Engineers rebuild a badly shelled bridge in about a minute). It's free, like other repairs. Either side's Engineers can repair any bridge.
+
 ## v59 — Spaceport buildings and spacecraft
 - New infrastructure (editor: Infrastructure): Large landing pad, Cargo gantry, Refuelling depot, Cargo terminal, Servicing mast, Radar station and Power generator.
 - New Spacecraft category in the editor: Shuttle, Lander, Freighter and Rocket. Pick one and tap a landing pad (small or large): the ship is set down in the middle of the pad, on its deck. Dragging a ship onto an empty pad snaps it there. Tapping a pad that already has a ship selects the ship.
