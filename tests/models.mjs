@@ -26,19 +26,20 @@ const mechs = await page.evaluate(() => {
   for (const u of [...G.units.list]) G.movers.remove(u.mover);
   G.units.list.length = 0;
   const out = {};
-  for (const [type, guns] of [['scout', ['gun']], ['assault', ['arm0', 'arm1']], ['titan', ['arm0', 'arm1']]]) {
+  for (const type of ['scout', 'assault', 'titan']) {
     for (const u of [...G.units.list]) G.movers.remove(u.mover);
     G.units.list.length = 0;
     const u = G.units.spawn(type, 0, 20, 20, 0.4);
     u.torsoYaw = 0.5;
     G.render();
     const mv = M[type], m = new THREE.Matrix4(), v = new THREE.Vector3(), all = new THREE.Box3();
-    for (const mesh of Object.values(mv.meshes)) { mesh.getMatrixAt(0, m); const b = (mesh.geometry.boundingBox || (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox)).clone().applyMatrix4(m); all.union(b); }
+    // (the body and its stock weapons: separate models on its attach points)
+    const wms = u.weapons.map((wi, k) => mv.weapons.meshes[wi.id + '@' + k].mesh);
+    for (const mesh of [...Object.values(mv.meshes), ...wms]) { mesh.getMatrixAt(0, m); const b = (mesh.geometry.boundingBox || (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox)).clone().applyMatrix4(m); all.union(b); }
     const dist = p => {
       let d = Infinity;
-      // The Assault Mech: its shots come from the barrels of its weapon models (mounted on its attach points).
-      if (type === 'titan') { for (const w of Object.values(mv.wmeshes)) { if (!w.n) continue; const pos = w.mesh.geometry.attributes.position; w.mesh.getMatrixAt(0, m); for (let k = 0; k < pos.count; k++) d = Math.min(d, v.fromBufferAttribute(pos, k).applyMatrix4(m).distanceTo(p)); } return d; }
-      for (const g of guns) { const mesh = mv.meshes[g], pos = mesh.geometry.attributes.position; mesh.getMatrixAt(0, m); for (let k = 0; k < pos.count; k++) d = Math.min(d, v.fromBufferAttribute(pos, k).applyMatrix4(m).distanceTo(p)); }
+      // Shots come from the barrels of its weapon models.
+      for (const mesh of wms) { const pos = mesh.geometry.attributes.position; mesh.getMatrixAt(0, m); for (let k = 0; k < pos.count; k++) d = Math.min(d, v.fromBufferAttribute(pos, k).applyMatrix4(m).distanceTo(p)); }
       return d;
     };
     const mz = [];
@@ -52,12 +53,13 @@ const mechs = await page.evaluate(() => {
 });
 for (const [type, r] of Object.entries(mechs)) {
   const name = { scout: 'Light', assault: 'Heavy', titan: 'Assault' }[type];
-  check(r.count === 1 && Math.abs(r.h - r.want) < 0.3 && Math.abs(r.footY) < 0.25, `${name} Mech: drawn with the model, ${r.h.toFixed(2)} tall (unit height ${r.want.toFixed(2)}), feet on the ground (${r.footY.toFixed(2)})`);
+  check(r.count === 1 && Math.abs(r.h - r.want) < r.want * 0.1 && Math.abs(r.footY) < 0.25, `${name} Mech: drawn with the model, ${r.h.toFixed(2)} tall with its weapons (unit height ${r.want.toFixed(2)}), feet on the ground (${r.footY.toFixed(2)})`);
   check(r.mz < r.want * 0.1, `${name} Mech: shots come out of its guns, torso turned (${r.mz.toFixed(2)} from the barrel's corners; allowed ${(r.want * 0.1).toFixed(2)}, the barrels being that wide)`);
   check(r.legMoved > 0.05, `${name} Mech: legs move as it walks (${r.legMoved.toFixed(2)})`);
 }
-check(Math.abs(mechs.assault.h / 4.14 - 1.6) < 0.05, `the Heavy Mech is 60% bigger than before (${mechs.assault.h.toFixed(2)} vs 4.14)`);
-check(Math.abs(mechs.scout.h - 2.88) < 0.2 && Math.abs(mechs.titan.h - 5.76) < 0.3, `Light and Assault Mechs are the size of the old ones (${mechs.scout.h.toFixed(2)}, ${mechs.titan.h.toFixed(2)})`);
+// The base models without built-in guns (v63) are drawn at the same scale as the models with them were.
+const K = await page.evaluate(() => Object.fromEntries(Object.entries(window.__game.mechView.models).map(([t, m]) => [t, m.scale])));
+check(Math.abs(K.scout - 2.88 / 1.715126) < 1e-4 && Math.abs(K.assault - 6.62 / 35.505873) < 1e-5, `the Light and Heavy Mechs' bodies are the same size as before their guns came off (scale ${K.scout.toFixed(4)}, ${K.assault.toFixed(5)})`);
 
 // The Assault Mech v03 (weapons drawn as separate models): four weapon attach points (the ends of the arms, the tops of the shoulders),
 // none of them drawn. A close-up of a blue and a red one, walking and turned, for a look.
@@ -100,12 +102,13 @@ const r = await page.evaluate(() => {
     return d;
   };
   const all = new THREE.Box3();
-  for (const mesh of Object.values(M.assault.meshes)) all.union(box(mesh, 0));
+  const wms = heavy.weapons.map((wi, k) => M.assault.weapons.meshes[wi.id + '@' + k].mesh);
+  for (const mesh of [...Object.values(M.assault.meshes), ...wms]) all.union(box(mesh, 0));
   const tb = new THREE.Box3();
   for (const mesh of Object.values(M.turret.meshes)) tb.union(box(mesh, 0));
   // Muzzles: each gun's shot starts at its barrel.
   const mz = [], tz = [];
-  for (let k = 0; k < 2; k++) { const p = G.units.muzzle(heavy); mz.push(Math.min(dist(M.assault.meshes.arm0, new THREE.Vector3(p.x, p.y, p.z)), dist(M.assault.meshes.arm1, new THREE.Vector3(p.x, p.y, p.z)))); }
+  for (let k = 0; k < 2; k++) { const p = G.units.muzzle(heavy); mz.push(Math.min(...wms.map(w => dist(w, new THREE.Vector3(p.x, p.y, p.z))))); }
   for (let k = 0; k < 2; k++) { const p = G.units.muzzle(tur); tz.push(Math.min(dist(M.turret.meshes.gun0, new THREE.Vector3(p.x, p.y, p.z)), dist(M.turret.meshes.gun1, new THREE.Vector3(p.x, p.y, p.z)))); }
   // Walking: the feet move.
   const foot0 = box(M.assault.meshes.foot0, 0).getCenter(new THREE.Vector3());
@@ -126,7 +129,7 @@ const r = await page.evaluate(() => {
 check(r.counts[0] === 1 && r.counts[1] === 1, `one Heavy Mech and one turret drawn with the models (${r.counts.join(', ')})`);
 
 check(Math.abs(r.th - 3.4) < 0.3, `the turret is ${r.th.toFixed(2)} tall`);
-check(r.mz.every(d => d < 0.66), `Heavy Mech shots come out of its forearm guns (${r.mz.map(d => d.toFixed(2)).join(', ')} from the barrels), with the torso turned`);
+check(r.mz.every(d => d < 0.66), `Heavy Mech shots come out of its MLRS rack (${r.mz.map(d => d.toFixed(2)).join(', ')} from the barrels), with the torso turned`);
 check(r.tz.every(d => d < 0.3), `turret shots come out of its barrels (${r.tz.map(d => d.toFixed(2)).join(', ')}), with the head turned`);
 check(r.legMoved > 0.1, `the legs move as it walks (foot moved ${r.legMoved.toFixed(2)})`);
 check(r.wreck === 1 && r.wrecks === 1, 'a destroyed Heavy Mech is drawn as a wreck with the model');

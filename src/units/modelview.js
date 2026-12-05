@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 import { buildingMaterial } from '../world/buildingpaint.js';
-import { WEAPON_MODELS } from './mounts.js';
+import { WeaponMounts } from './weaponview.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -28,19 +28,23 @@ const WHITE = new THREE.Color(1, 0.95, 0.8);
 // Heights match the old box models (3.6 x the unit's scale), so the game's sizes are unchanged; the Heavy Mech is
 // 60% bigger (scale 1.84).
 export const MODELS = {
+  // The Light, Heavy and Assault Mechs are base models without weapons: the weapons are separate models (units/
+  // mounts.js, weaponview.js), mounted on their attach points (mounts: the unit type in MOUNT_MODELS). scale: K,
+  // kept from the models with built-in guns so the mechs stay the same size.
+  // The Light Mech, v02: attach points on top of the body and the right hip.
   light: {
-    url: 'assets/light-mech.gltf', height: 2.88, origin: [0, -1.3124, 0], yaw: 0,
+    url: 'assets/light-mech.gltf', scale: 1.679157, origin: [0, -1.3124, 0], yaw: 0,
     parts: {
-      body: ['Body', 'torso', 'team'], gun: ['Gun', 'torso', 0x3a3f45],
+      body: ['Body', 'torso', 'team'],
       thigh0: ['Left_thigh', 'leg', 0x59616a], calf0: ['Left_Calf', 'leg', 'team'], foot0: ['Left_Foot', 'leg', 0x2e3338],
       thigh1: ['Right_thigh', 'leg', 0x59616a], calf1: ['Right_calf', 'leg', 'team'], foot1: ['Right_foot', 'leg', 0x2e3338],
     },
+    attach: ['Attach_Point_1', 'Attach_Point_2'], mounts: 'scout',
     walk: { bob: 0.12, hip: 0.45, knee: 0.7 }, crouch: { drop: 0.5, hip: 0.6, knee: 1.1 },
     torsoPivot: 'body',
   },
-  // The Assault Mech, v03: the base model without its weapons (they will be separate models, mounted on its four
-  // attach points: the ends of the arms, then the tops of the shoulders). A part [name, group, colour, primitive]
-  // can take one primitive of a node: the shoulders' armour (0) and their dark vents (1).
+  // The Assault Mech, v03: four attach points (the outsides of the arms, then the tops of the shoulders). A part
+  // [name, group, colour, primitive] can take one primitive of a node: the shoulders' armour (0) and their dark vents (1).
   assault: {
     url: 'assets/assault-mech.gltf', height: 5.76, origin: [0, -1.02879, 0], yaw: 0,
     parts: {
@@ -52,20 +56,24 @@ export const MODELS = {
       thigh1: ['Right_thigh', 'leg', 0x59616a], calf1: ['Right_calf', 'leg', 'team'], foot1: ['Right_Foot', 'leg', 0x2e3338],
     },
     attach: ['Attach_Point_1', 'Attach_Point_2', 'Attach_Point_3', 'Attach_Point_4'],
-    weapons: 'assets/weapons.gltf',          // its weapons' models (units/mounts.js WEAPON_MODELS), one on each attach point
+    mounts: 'titan',
     walk: { bob: 0.2, hip: 0.4, knee: 0.65 }, crouch: { drop: 1.0, hip: 0.75, knee: 1.4 },
     torsoPivot: 'body',
   },
+  // The Heavy Mech, v02: attach points on top of the right and left arms and on top of the body. Its body's two
+  // back vents are primitives 1 and 2.
   heavy: {
-    url: 'assets/heavy-mech.gltf', height: 6.62, origin: [0, -23.55, 0], yaw: 0,
+    url: 'assets/heavy-mech.gltf', scale: 0.186448, origin: [0, -23.55, 0], yaw: 0,
     parts: {
-      body: ['Body', 'torso', 'team'], pod: ['Rocket_Pod', 'torso', 0x3a3f45], arm0: ['Left_Arm', 'torso', 0x59616a], arm1: ['Right_Arm', 'torso', 0x59616a],
+      body: ['Body', 'torso', 'team', 0], vent0: ['Body', 'torso', 0x3a3f45, 1], vent1: ['Body', 'torso', 0x3a3f45, 2],
+      arm0: ['Left_Arm', 'torso', 0x59616a], arm1: ['Right_Arm', 'torso', 0x59616a],
       hips: ['Hips', 'body', 0x2e3338],
       thigh0: ['Left_Thigh', 'leg', 'team'], calf0: ['Left_Calf', 'leg', 0x8a949c], foot0: ['Left_Foot', 'leg', 0x2e3338],
       thigh1: ['Right_Thigh', 'leg', 'team'], calf1: ['Right_Calf', 'leg', 0x8a949c], foot1: ['Right_Foot', 'leg', 0x2e3338],
     },
     walk: { bob: 0.16, hip: 0.5, knee: 0.75 }, crouch: { drop: 0.8, hip: 0.8, knee: 1.5 },
-    torsoPivot: 'body',                                  // (not the middle of body + pod: the pod is off to one side)
+    attach: ['Attach_Point_1', 'Attach_Point_2', 'Attach_Point_3'], mounts: 'assault',
+    torsoPivot: 'body',
   },
   turret: {
     url: 'assets/turret.gltf', height: 3.4, origin: [0, -0.7674, 0], yaw: -Math.PI / 2,
@@ -179,20 +187,13 @@ export class ModelView {
   async load(base = '') {
     const S = this.spec;
     // Model -> world: stand the origin on the ground, face +z, scale to the unit's height.
-    const { geos, scale: K, attach, raw, place } = await modelGeometries(S, base);
+    const { geos, scale: K, attach, place } = await modelGeometries(S, base);
     this.attach = attach;                 // weapon attach points (world units, unit frame)
-    // Weapon models (units/mounts.js): each one's shape with its attach point at the origin, in model units. They are
-    // put on an attach point (mirrored on the right) when a unit first carries one there (_weaponMesh).
-    this.weaponGeos = {};
-    this.wmeshes = {};
-    if (S.weapons) {
-      const wf = await loadGltf(base + S.weapons);
-      for (const [id, W] of Object.entries(WEAPON_MODELS)) {
-        const geo = wf.node(W.node), ap = wf.attachPoint(W.attach);
-        geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-ap.x, -ap.y, -ap.z));
-        this.weaponGeos[id] = geo;
-      }
-      this._mount = { raw, place, K };
+    // Weapon models on the attach points (units/weaponview.js), for a vehicle built that way (spec.mounts: its type).
+    this.weapons = null;
+    if (S.mounts) {
+      this.weapons = new WeaponMounts(this.group, this.material, S.mounts, new THREE.Matrix4().makeScale(K, K, K).multiply(place), this.max);
+      await this.weapons.load(base, loadGltf);
     }
     this.joints = {};
     for (const [key, geo] of Object.entries(geos)) {
@@ -224,36 +225,7 @@ export class ModelView {
     this.ready = true;
   }
 
-  begin() { this.n = 0; for (const w of Object.values(this.wmeshes || {})) w.n = 0; }
-
-  // The mesh of weapon `id` on attach point k (made the first time it's needed): the weapon's attach point on the
-  // vehicle's, mirrored right of the middle so it hangs outward (its faces turned back the right way out).
-  _weaponMesh(id, k) {
-    const key = id + '@' + k;
-    if (this.wmeshes[key]) return this.wmeshes[key];
-    const src = this.weaponGeos[id], M = this._mount;
-    if (!src || !M || k >= M.raw.length) return null;
-    const geo = src.clone(), a = M.raw[k];
-    if (a.x > 0) {
-      geo.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1));
-      const ix = geo.index.array;
-      for (let t = 0; t < ix.length; t += 3) { const b = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = b; }
-    }
-    geo.applyMatrix4(new THREE.Matrix4().makeTranslation(a.x, a.y, a.z));
-    geo.applyMatrix4(M.place);
-    geo.applyMatrix4(new THREE.Matrix4().makeScale(M.K, M.K, M.K));
-    const flat = geo.toNonIndexed();
-    flat.computeVertexNormals();
-    flat.computeBoundingBox();
-    const mesh = new THREE.InstancedMesh(flat, this.material, this.max);
-    mesh.count = 0;
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.setColorAt(0, this._c.setHex(0xffffff));
-    this.group.add(mesh);
-    return (this.wmeshes[key] = { mesh, n: 0, color: WEAPON_MODELS[id].color, id, k });
-  }
+  begin() { this.n = 0; this.weapons?.begin(); }
 
   // Pose one unit (or wreck). s: { x, y, z, yaw, torsoYaw, phase, amp, flash, crouch, tiltX, tiltZ, sink, wreck,
   // weapons }: weapons, its loadout (weapon ids, or u.weapons) for a vehicle drawn with weapon models.
@@ -285,29 +257,12 @@ export class ModelView {
       if (S.paint) mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
     }
     // Its weapons, on its attach points in order (they turn with the torso).
-    if (s.weapons && this._mount) {
-      const n = Math.min(s.weapons.length, this._mount.raw.length);
-      for (let k = 0; k < n; k++) {
-        const wm = this._weaponMesh(s.weapons[k]?.id ?? s.weapons[k], k);
-        if (!wm) continue;
-        const j = wm.n++;
-        wm.mesh.setMatrixAt(j, g.torso);
-        this._c.setHex(wm.color);
-        if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
-        if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
-        wm.mesh.setColorAt(j, this._c);
-      }
-    }
+    if (s.weapons) this.weapons?.add(s.weapons, g.torso, s.wreck, flash);
   }
 
   end() {
     if (!this.ready) return;
-    for (const w of Object.values(this.wmeshes)) {
-      w.mesh.count = w.n;
-      w.mesh.visible = w.n > 0;
-      w.mesh.instanceMatrix.needsUpdate = true;
-      if (w.mesh.instanceColor) w.mesh.instanceColor.needsUpdate = true;
-    }
+    this.weapons?.end();
     for (const mesh of Object.values(this.meshes)) {
       mesh.count = this.n;
       mesh.instanceMatrix.needsUpdate = true;

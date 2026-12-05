@@ -1,5 +1,14 @@
 # Changelog
 
+## v63 — Weapon models on every mech
+- David's new Light, Medium and Heavy Mech models (v02) are in: the mechs without their built-in guns. Their weapons are now separate models from the weapon master file, like the Assault Mech's.
+- Attach points: Light Mech 2 (top of the body, right hip), Medium Mech 2 (top of the body, the sloped top right edge), Heavy Mech 3 (top of each arm, top of the body). That's how many weapons each can carry; the Mech Lab and Stats show the mounts.
+- A weapon now sits against the face its attach point is on: hanging outward on a side, upright on top, tilted on a sloped face. On the Assault Mech the shoulder weapons now sit on top of the shoulders instead of half inside them.
+- Weapons are the same size on every mech (a 120mm Cannon is as long on a Light Mech as on an Assault Mech).
+- The Heavy Mech's stock MLRS rack sits on attach point 1 (its right arm), and all its missiles come from it.
+- The Light and Heavy Mechs' bodies are the same size as before. The Heavy Mech's two back vents are dark grey.
+- (Correction to v62: attach point 1 on the Assault Mech is its right arm and point 2 its left; in the model files +x is the mech's left.)
+
 ## v62 — Weapon models
 - David's weapon master file is in the game. The Assault Mech now carries real weapon models: weapon 1 of its loadout on attach point 1 (left arm), weapon 2 on point 2 (right arm), 3 on the right shoulder, 4 on the left shoulder. Weapons on the right side are mirrored so they hang outward.
 - Any loadout shows: change it in the Mech Lab (a variant) or Dev -> Stats and the mech carries those guns. Wrecks keep their weapons.

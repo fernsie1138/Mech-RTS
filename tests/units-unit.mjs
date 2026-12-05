@@ -237,7 +237,8 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(seen.length === T.salvo && seen.every(p => p.kind === 'missile'), `a salvo is a stream of ${seen.length} missiles`);
   check(Math.abs(spread - (T.salvo - 1) * T.salvoGap) < 0.05, `launched one after another over ${spread.toFixed(2)} s`);
   check(Math.abs(seen.reduce((s, p) => s + p.dmg, 0) - T.dmg) < 1e-6 && seen.every(p => p.splash === T.splash), `together they carry its ${T.dmg} damage, each with a splash of ${T.splash}`);
-  check(new Set(seen.map(p => `${p.from.x.toFixed(2)},${p.from.y.toFixed(2)}`)).size >= 2, 'from both forearm guns in turn');
+  const mz = U.muzzle(a, null, 0);
+  check(seen.every(p => Math.hypot(p.from.x - mz.x, p.from.y - mz.y, p.from.z - mz.z) < 1.5), 'all from its MLRS rack (its weapon model on attach point 1)');
   const as = U.spawn('titan', 0, 30, 20);
   check(as.weapons.length === 2 && as.weapons.every(wi => wi.id === 'c120' && wi.w.proj === 'cannon' && !wi.w.indirect && !wi.w.salvo), 'the Assault Mech carries two 120mm Cannons: single rounds, flat (direct fire)');
   const hp0 = e.hp;

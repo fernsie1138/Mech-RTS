@@ -77,10 +77,10 @@ export const SIM = {
 // Weapons are separate (WEAPONS, units/weapons.js): each unit has a weaponRating and carries a loadout of weapons
 // whose sizes add up to no more than it (Infantry: per soldier). `loadout` is its stock one.
 export const UNIT_TYPES = {
-  scout:   { name: 'Light Mech', short: 'Light', cls: 0, detect: 45, bv: 1, cost: 100, build: 4,  hp: 140, sight: 50, scale: 0.8,  turn: 6, accuracy: 0.5, weaponRating: 4, loadout: ['ac20', 'ac20'] },
+  scout:   { name: 'Light Mech', short: 'Light', cls: 0, detect: 45, bv: 1, cost: 100, build: 4,  hp: 140, sight: 50, scale: 0.8,  turn: 6, accuracy: 0.5, weaponRating: 4, mounts: 2, loadout: ['ac20', 'ac20'] },
   // Medium Mech (David's model, units/mediummech.js): between the Light and Heavy. Digitigrade legs.
-  medium:  { name: 'Medium Mech', short: 'Medium', cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 250, sight: 40, scale: 1, turn: 5, accuracy: 0.5, speed: 1.25, weaponRating: 6, loadout: ['c40', 'c40'] },
-  assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 450, sight: 34, scale: 1.84, turn: 4, accuracy: 0.5, weaponRating: 8, loadout: ['mlrs75'] },
+  medium:  { name: 'Medium Mech', short: 'Medium', cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 250, sight: 40, scale: 1, turn: 5, accuracy: 0.5, speed: 1.25, weaponRating: 6, mounts: 2, loadout: ['c40', 'c40'] },
+  assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 450, sight: 34, scale: 1.84, turn: 4, accuracy: 0.5, weaponRating: 8, mounts: 3, loadout: ['mlrs75'] },
   titan:   { name: 'Assault Mech', short: 'Assault', cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 1.6,  turn: 2, accuracy: 0.5, weaponRating: 10, mounts: 4, loadout: ['c120', 'c120'] },   // mounts: its model's weapon attach points (units/mounts.js)
   // Artillery (David's model, assets/artillery.gltf): a tracked gun with two states. Travel: it drives but can't fire.
   // Deployed (anchors down, barrel raised; `deploy` seconds to change): it fires long-range shells but can't move.

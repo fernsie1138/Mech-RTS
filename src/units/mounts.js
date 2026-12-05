@@ -2,45 +2,91 @@
 // weapon models"). A base model has attach points (nodes Attach_Point_1, 2, ...); each weapon model (all in
 // assets/weapons.gltf, David's weapon master file) has its own attach point. Weapon k of a unit's loadout is mounted
 // with its attach point on the vehicle's attach point k; a vehicle carries at most as many weapons as it has attach
-// points. The weapons are modelled for the left side (their attach point on their inner, +x, face): on an attach
-// point right of the middle (x > 0) a weapon is mirrored, so it hangs outward on both sides.
+// points.
 //
-// Numbers are in the model files' own units (the weapons are modelled at the Assault Mech's scale). The view
-// (units/modelview.js) reads the shapes from the files; these copies are for the game rules (where a shot leaves:
-// the muzzle) and are checked against the files by tests/weapons-models.mjs.
+// Each attach point sits on a face of the vehicle (its `normal`, pointing out of it: an arm's side, the top of the
+// body or a shoulder, a sloped face). Each weapon's own attach point is on one of its faces (`face`: the side, x+,
+// for most; the bottom, y-, for the MLRS rack). The weapon is turned about its barrel (forward stays forward) so
+// that face lies against the vehicle's: on a side it hangs outward (mirrored on the vehicle's left, x > 0, rather
+// than turned upside down), on top it sits upright.
+//
+// The weapons are modelled at the Assault Mech's scale and are the same size in the world on every vehicle; each
+// vehicle's file has its own units (K: world units per model unit). Numbers are in the files' own units. The view
+// (units/weaponview.js) draws the shapes from the file; the numbers here are for the game rules too (where a shot
+// leaves: the muzzle) and are checked against the files by tests/weapons-models.mjs.
+
 import { UNIT_TYPES } from '../config.js';
 
-// Vehicles with attach points: the attach points (model units), and how the model is placed in the game (origin:
-// the model point on the ground; K: world units per model unit; the model's height is UNIT_TYPES[..].scale x 3.6).
+// World units per weapon-model unit (the Assault Mech model's K).
+export const WEAPON_K = 3.140217;
+
+// Vehicles with attach points (by unit type): how the model is placed in the game (origin: the model point on the
+// ground; K: world units per model unit), its attach points (model units) and the faces they sit on.
 export const MOUNT_MODELS = {
-  titan: {
-    origin: [0, -1.02879, 0], K: 3.140217,
+  scout: {         // Light Mech v02: on top of the body, the right hip
+    origin: [0, -1.3124, 0], K: 1.679157,
+    attach: [[0, 0.224719, 0], [-0.471218, -0.033198, -0.006844]],
+    normal: [[0, 1, 0], [-1, 0, 0]],
+  },
+  medium: {        // Medium Mech v02: on top of the body (left), the sloped top right edge
+    origin: [-0.076, -1.65, -0.3], K: 1.45,
+    attach: [[0.550591, 0.659317, -0.679495], [-0.387771, 0.387771, -0.616667]],
+    normal: [[0, 1, 0], [-0.707107, 0.707107, 0]],
+  },
+  assault: {       // Heavy Mech v02: on top of the right and left arms (sloping forward), on top of the body
+    origin: [0, -23.55, 0], K: 0.186448,
+    attach: [[-6.210982, 7.782708, -1.991003], [6.204621, 7.782708, -1.991003], [0, 5, 0]],
+    normal: [[0.035, 0.84, 0.541], [-0.035, 0.84, 0.541], [0, 1, 0]],
+  },
+  titan: {         // Assault Mech v03: the outsides of the right and left arms, the tops of the left and right shoulders
+    origin: [0, -1.02879, 0], K: WEAPON_K,
     attach: [[-0.882472, 0.330112, -0.043512], [0.88212, 0.330112, -0.043512], [0.468743, 0.805483, -0.302791], [-0.468743, 0.805483, -0.302791]],
+    normal: [[-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 1, 0]],
   },
 };
 
-// Weapon models: the weapon's node, its attach point's node, the muzzle (the middle of the barrel's front end)
-// relative to the attach point as modelled (for the left side), and its colour. The 30mm Autocannon (turrets only)
-// and the 155mm Howitzer (Artillery only) are part of those vehicles' own models.
+// Weapon models: the weapon's node, its attach point's node, the face its attach point is on ([x, y]: side or
+// bottom), the muzzle (the middle of the barrel's front end) relative to the attach point, and its colour. The 30mm
+// Autocannon (turrets only) and the 155mm Howitzer (Artillery only) are part of those vehicles' own models.
 export const WEAPON_MODELS = {
-  ac20:   { node: '20mm_Autocannon', attach: '20mm_Autocannon_Attach_point', tip: [-0.035, 0, 0.24], color: 0x4a5058 },
-  c40:    { node: '40mm_Cannon', attach: '40mm_Cannon_Attach_Point', tip: [-0.086, 0, 0.433], color: 0x4a5058 },
-  mlrs75: { node: '75mm_MLRS', attach: '75mm_MLRS_Attach_Point', tip: [0, 0.187, 0.249], color: 0x59616a },
-  c120:   { node: '120mm_Cannon', attach: '120mm_Cannon_Attach_Point', tip: [-0.11, 0, 0.87], color: 0x3a3f45 },
-  laser:  { node: 'Pulse_Laser', attach: 'Pulse_Laser_Attach_Point', tip: [-0.076, 0.011, 0.496], color: 0x6a7480 },
-  rail:   { node: 'Rail_Gun', attach: 'Rail_Gun_Attach_Point', tip: [-0.066, -0.042, 0.986], color: 0x56606a },
+  ac20:   { node: '20mm_Autocannon', attach: '20mm_Autocannon_Attach_point', face: [1, 0], tip: [-0.035, 0, 0.24], color: 0x4a5058 },
+  c40:    { node: '40mm_Cannon', attach: '40mm_Cannon_Attach_Point', face: [1, 0], tip: [-0.086, 0, 0.433], color: 0x4a5058 },
+  mlrs75: { node: '75mm_MLRS', attach: '75mm_MLRS_Attach_Point', face: [0, -1], tip: [0, 0.187, 0.249], color: 0x59616a },
+  c120:   { node: '120mm_Cannon', attach: '120mm_Cannon_Attach_Point', face: [1, 0], tip: [-0.11, 0, 0.87], color: 0x3a3f45 },
+  laser:  { node: 'Pulse_Laser', attach: 'Pulse_Laser_Attach_Point', face: [1, 0], tip: [-0.076, 0.011, 0.496], color: 0x6a7480 },
+  rail:   { node: 'Rail_Gun', attach: 'Rail_Gun_Attach_Point', face: [1, 0], tip: [-0.066, -0.042, 0.986], color: 0x56606a },
 };
 
 // How many weapons a vehicle type can carry (its attach points), or null if it isn't built that way.
 export const mountCount = type => MOUNT_MODELS[type]?.attach.length ?? null;
-// Is the weapon on attach point k mirrored (right of the middle)?
-export const mirrored = (type, k) => MOUNT_MODELS[type].attach[k][0] > 0;
+
+// How weapon `id` sits on attach point k of a `type`: a = the attach point, s = its scale (vehicle model units per
+// weapon model unit), mirror (x flipped), then turned by `roll` radians about the forward axis (cos c, sin sn).
+// A weapon point p (relative to its attach point) goes to a + s * Rz(roll) * (mirror ? (-x, y, z) : p).
+export function mountPlace(type, k, id) {
+  const M = MOUNT_MODELS[type], W = WEAPON_MODELS[id];
+  if (!M || !W || k == null || k >= M.attach.length) return null;
+  const a = M.attach[k];
+  let [nx, ny] = M.normal[k];
+  const L = Math.hypot(nx, ny);
+  if (L < 0.3) { nx = a[0] > 0 ? 1 : -1; ny = 0; } else { nx /= L; ny /= L; }   // (a face to the front or back: as a side)
+  const ang = (fx, fy) => { let r = Math.atan2(-ny, -nx) - Math.atan2(fy, fx); while (r > Math.PI) r -= 2 * Math.PI; while (r <= -Math.PI) r += 2 * Math.PI; return r; };
+  let mirror = false, roll = ang(W.face[0], W.face[1]);
+  if (Math.abs(roll) > Math.PI * 0.56) { mirror = true; roll = ang(-W.face[0], W.face[1]); }   // not upside down: mirrored
+  return { a, s: WEAPON_K / M.K, mirror, roll, c: Math.cos(roll), sn: Math.sin(roll) };
+}
+
+// A weapon point (relative to its attach point, weapon model units) on the vehicle, in vehicle model units.
+export function mountPoint(P, p) {
+  const x = P.mirror ? -p[0] : p[0], y = p[1];
+  return [P.a[0] + P.s * (x * P.c - y * P.sn), P.a[1] + P.s * (x * P.sn + y * P.c), P.a[2] + P.s * p[2]];
+}
 
 // Where a shot from the weapon on attach point `slot` leaves, in the unit's torso frame as units.js MUZZLES are
 // (x right, y up from the torso pivot at TORSO_Y, z forward; units of the unit's scale). null if there's no model.
 export function mountMuzzle(type, slot, id, torsoY) {
-  const M = MOUNT_MODELS[type], W = WEAPON_MODELS[id];
-  if (!M || !W || slot == null || slot >= M.attach.length) return null;
-  const a = M.attach[slot], s = UNIT_TYPES[type].scale, k = M.K / s, mx = a[0] > 0 ? -1 : 1;
-  return [(a[0] + W.tip[0] * mx - M.origin[0]) * k, (a[1] + W.tip[1] - M.origin[1]) * k - torsoY, (a[2] + W.tip[2] - M.origin[2]) * k];
+  const P = mountPlace(type, slot, id);
+  if (!P) return null;
+  const M = MOUNT_MODELS[type], q = mountPoint(P, WEAPON_MODELS[id].tip), k = M.K / UNIT_TYPES[type].scale;
+  return [(q[0] - M.origin[0]) * k, (q[1] - M.origin[1]) * k - torsoY, (q[2] - M.origin[2]) * k];
 }
