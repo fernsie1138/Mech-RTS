@@ -64,7 +64,9 @@ const turnToward = (cur, target, step) => { const d = wrap(target - cur); return
 export const MUZZLES = {
   scout: [[0, 0.98, 1.64]],                                      // the gun on top of David's model (assets/light-mech.gltf)
   assault: [[-0.91, -0.12, 0.12], [0.91, -0.12, 0.12]],        // the forearm guns of David's model (assets/heavy-mech.gltf)
-  titan: [[1.71, -0.12, 0.58], [-1.71, -0.12, 0.58], [1.71, 0.48, 0.58], [-1.71, 0.48, 0.58]],   // the arm cannons (assets/assault-mech.gltf)
+  // The Assault Mech (assets/assault-mech.gltf v03, no weapon models yet): from its attach points 1 and 2, the ends of
+  // its arms (just in front of them). Checked against the model by tests/models.mjs.
+  titan: [[-1.732, 0.217, 0.2], [1.731, 0.217, 0.2]],
   hq: [[-0.4, 10.3, 2.9], [0.4, 10.3, 2.9]],          // the HQ's roof turret
   turret: [[0.22, 0.62, 1.55], [-0.22, 0.62, 1.55]],          // the two barrels of David's model (assets/turret.gltf)
   builder: [[0.85, 0.4, 1.6]],

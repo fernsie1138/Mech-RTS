@@ -36,6 +36,8 @@ const mechs = await page.evaluate(() => {
     for (const mesh of Object.values(mv.meshes)) { mesh.getMatrixAt(0, m); const b = (mesh.geometry.boundingBox || (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox)).clone().applyMatrix4(m); all.union(b); }
     const dist = p => {
       let d = Infinity;
+      // The Assault Mech has no weapon models yet: its shots come from its weapon attach points 1 and 2.
+      if (type === 'titan') { mv.meshes.body.getMatrixAt(0, m); for (const a of mv.attach.slice(0, 2)) d = Math.min(d, v.set(a.x, a.y, a.z).applyMatrix4(m).distanceTo(p)); return d; }
       for (const g of guns) { const mesh = mv.meshes[g], pos = mesh.geometry.attributes.position; mesh.getMatrixAt(0, m); for (let k = 0; k < pos.count; k++) d = Math.min(d, v.fromBufferAttribute(pos, k).applyMatrix4(m).distanceTo(p)); }
       return d;
     };
@@ -56,6 +58,23 @@ for (const [type, r] of Object.entries(mechs)) {
 }
 check(Math.abs(mechs.assault.h / 4.14 - 1.6) < 0.05, `the Heavy Mech is 60% bigger than before (${mechs.assault.h.toFixed(2)} vs 4.14)`);
 check(Math.abs(mechs.scout.h - 2.88) < 0.2 && Math.abs(mechs.titan.h - 5.76) < 0.3, `Light and Assault Mechs are the size of the old ones (${mechs.scout.h.toFixed(2)}, ${mechs.titan.h.toFixed(2)})`);
+
+// The Assault Mech v03 (no weapons): four weapon attach points (the ends of the arms, the tops of the shoulders),
+// none of them drawn. A close-up of a blue and a red one, walking and turned, for a look.
+const am = await page.evaluate(() => {
+  const G = window.__game, mv = G.mechView.models.titan;
+  for (const u of [...G.units.list]) G.movers.remove(u.mover);
+  G.units.list.length = 0;
+  const a = mv.attach, x = 30, z = 30;
+  const u0 = G.units.spawn('titan', 0, x, z, 0.5), u1 = G.units.spawn('titan', 1, x + 9, z + 2, -0.6);
+  u1.torsoYaw = 0.6; u0.phase = 0.8; u0.amp = 1;
+  G.rts.target.set(x + 4.5, G.heightAt(x, z) + 3, z + 1); G.rts.distance = 20; G.rts.yaw = 0.35; G.rts.pitch = 0.32; G.rts.update(0); G.render();
+  return { n: a.length, arms: a.slice(0, 2).every(p => Math.abs(Math.abs(p.x) - 2.77) < 0.05 && Math.abs(p.y - 4.27) < 0.05), shoulders: a.slice(2).every(p => Math.abs(p.y - 5.76) < 0.05),
+    parts: Object.keys(mv.meshes).length, drawn: Object.keys(mv.meshes).some(k => /attach/i.test(k)) };
+});
+check(am.n === 4 && am.arms && am.shoulders && !am.drawn, `the Assault Mech model has its 4 weapon attach points (arms, shoulders), not drawn; ${am.parts} parts drawn`);
+await page.waitForTimeout(300);
+await page.screenshot({ path: join(out, 'models-assault.png') });
 
 const r = await page.evaluate(() => {
   const G = window.__game, THREE = G.THREE, M = G.mechView.models;
