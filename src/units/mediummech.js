@@ -1,14 +1,16 @@
-// The Medium Mech: David's model (assets/medium-mech.gltf), drawn with one InstancedMesh per part.
-// Parts: body (with its left-shoulder launcher tube), gun (right shoulder), and per leg a hip pod ("thigh"), shin
-// ("calf") and foot. The legs are digitigrade: hip -> knee goes back and down, knee -> ankle forward and down, so
+// The Medium Mech: David's model (assets/medium-mech.gltf, v02: without weapons), drawn with one InstancedMesh per
+// part. Parts: body, and per leg a hip pod ("thigh"), shin ("calf") and foot. Its weapons are separate models on
+// its two attach points (top of the body, its sloped top right edge: units/mounts.js, weaponview.js). The legs are digitigrade: hip -> knee goes back and down, knee -> ankle forward and down, so
 // the knee bends backwards. The walk cycle swings each leg at the hip, folds the knee back to lift the foot and
 // keeps the foot level; the torso (body and gun) turns on its own. The model has no textures or UVs: its look
 // (team colours, armour panel lines, grime toward the feet) is painted in the shader from the part's position.
 import * as THREE from 'three';
+import { WeaponMounts } from './weaponview.js';
+import { loadGltf } from './modelview.js';
 
 // Where the model's parts are (node names in the file) and how it maps to game units.
 const NODES = {
-  body: 'Heavy_Mech_Body', gun: 'Heavy_Mech_Gun',
+  body: 'Heavy_Mech_Body',
   thigh0: 'Heavy_Mech_Left_Thigh', calf0: 'Heavy_Mech_Left_Calf', foot0: 'Heavy_Mech_Right_foot',     // (+x side; the file names this foot "Right_foot")
   thigh1: 'Heavy_Mech_Right_Thigh', calf1: 'Heavy_Mech_Right_Calf', foot1: 'Heavy_Mech_Right_Foot',
 };                                                       // ("Heavy_Mech_Right_Thigh_Copy" duplicates the right thigh: not used)
@@ -22,11 +24,9 @@ const TORSO_PIVOT = [-0.076, -0.45];                     // [x, z] the torso tur
 export const CROUCH = { drop: 0.5, hip: 0.5, knee: 0.9, ankle: -1.2 };
 const toWorld = (x, y, z) => new THREE.Vector3((x - ORIGIN[0]) * K, (y - ORIGIN[1]) * K, (z - ORIGIN[2]) * K);
 
-// Muzzle of the gun in world units relative to the unit (for units.js MUZZLES, torso frame at TORSO_Y = 2.45).
-export const MEDIUM_MUZZLE = (() => { const p = toWorld(0.553, 0.546, 0.33); return [p.x, p.y - 2.45, p.z]; })();
 
 const TEAM = [0x3d8fe0, 0xd9442e];
-const PART_COLOR = { gun: 0x3a3f45, thigh: 0x59616a, calf: 0x8a949c, foot: 0x2e3338 };
+const PART_COLOR = { thigh: 0x59616a, calf: 0x8a949c, foot: 0x2e3338 };
 
 export class MediumMechView {
   constructor(group, max = 200) {
@@ -44,6 +44,8 @@ export class MediumMechView {
     this.ankle = LEG_X.map(x => toWorld(x, JOINTS.ankle[0], JOINTS.ankle[1]));
     this.torsoPivot = toWorld(TORSO_PIVOT[0], 0, TORSO_PIVOT[1]);
     this.material = paintedMaterial();
+    // Its weapons: model units -> the unit's frame in world units, as the parts are.
+    this.weapons = new WeaponMounts(group, this.material, 'medium', new THREE.Matrix4().makeScale(K, K, K).multiply(new THREE.Matrix4().makeTranslation(-ORIGIN[0], -ORIGIN[1], -ORIGIN[2])), max);
   }
 
   // Load the model file (glTF with an embedded buffer).
@@ -78,12 +80,14 @@ export class MediumMechView {
       this.group.add(mesh);
       this.meshes[part] = mesh;
     }
+    await this.weapons.load(url.replace(/assets\/medium-mech\.gltf.*$/, ''), loadGltf);
     this.ready = true;
   }
 
-  begin() { this.n = 0; }
+  begin() { this.n = 0; this.weapons.begin(); }
 
-  // Pose one Medium Mech (or wreck). s: { x, y, z, yaw, torsoYaw, phase, amp, flash, crouch, tiltX, tiltZ, sink, wreck }
+  // Pose one Medium Mech (or wreck). s: { x, y, z, yaw, torsoYaw, phase, amp, flash, crouch, tiltX, tiltZ, sink, wreck,
+  // weapons (ids, or u.weapons) }
   pose(team, s) {
     if (!this.ready || this.n >= this.max) return;
     const g = this.g, i = this.n++, T = this._t;
@@ -113,7 +117,7 @@ export class MediumMechView {
       mesh.setColorAt(i, this._c);
     };
     set('body', g.torso, TEAM[team]);
-    set('gun', g.torso, PART_COLOR.gun);
+    if (s.weapons) this.weapons.add(s.weapons, g.torso, s.wreck, flash);
     for (const k of [0, 1]) {
       set(`thigh${k}`, g[`hip${k}`], PART_COLOR.thigh);
       set(`calf${k}`, g[`knee${k}`], PART_COLOR.calf);
@@ -123,6 +127,7 @@ export class MediumMechView {
 
   end() {
     if (!this.ready) return;
+    this.weapons.end();
     for (const mesh of Object.values(this.meshes)) {
       mesh.count = this.n;
       mesh.instanceMatrix.needsUpdate = true;

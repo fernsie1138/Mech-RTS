@@ -63,17 +63,17 @@ const turnToward = (cur, target, step) => { const d = wrap(target - cur); return
 
 // Muzzles in the mech's torso frame (x right, y up from the torso pivot, z forward), from the prototype models.
 export const MUZZLES = {
-  scout: [[0, 0.98, 1.64]],                                      // the gun on top of David's model (assets/light-mech.gltf)
-  assault: [[-0.91, -0.12, 0.12], [0.91, -0.12, 0.12]],        // the forearm guns of David's model (assets/heavy-mech.gltf)
-  // The Assault Mech (assets/assault-mech.gltf v03): each weapon fires from the barrel of its own model (mounts.js,
-  // mountMuzzle). These, its attach points 1 and 2, are only for a weapon with no model.
+  // The Light, Medium, Heavy and Assault Mechs: each weapon fires from the barrel of its own model (mounts.js,
+  // mountMuzzle). These (where their old built-in guns were) are only for a weapon with no model.
+  scout: [[0, 0.98, 1.64]],
+  assault: [[-0.91, -0.12, 0.12], [0.91, -0.12, 0.12]],
   titan: [[-1.732, 0.217, 0.2], [1.731, 0.217, 0.2]],
   hq: [[-0.4, 10.3, 2.9], [0.4, 10.3, 2.9]],          // the HQ's roof turret
   turret: [[0.22, 0.62, 1.55], [-0.22, 0.62, 1.55]],          // the two barrels of David's model (assets/turret.gltf)
   builder: [[0.85, 0.4, 1.6]],
   infantry: [[0, 0, 0]],                           // (from the soldiers' rifles: Units.muzzle)
   medium: [[0.91, 0.73, 0.91]],
-  artillery: [[-0.59, 1.75, 3.05]],                // the end of the barrel, deployed (units/artilleryview.js muzzle(): 4.2 up = TORSO_Y + 1.75)                    // the right-shoulder autocannon (units/mediummech.js MEDIUM_MUZZLE)
+  artillery: [[-0.59, 1.75, 3.05]],                // the end of the barrel, deployed (units/artilleryview.js muzzle(): 4.2 up = TORSO_Y + 1.75)
 };
 export const TORSO_Y = 2.45;          // torso pivot height in model units (x scale)
 export const MECH_HEIGHT = 3.6;       // model height in model units
