@@ -81,7 +81,7 @@ export const UNIT_TYPES = {
   // Medium Mech (David's model, units/mediummech.js): between the Light and Heavy. Digitigrade legs.
   medium:  { name: 'Medium Mech', short: 'Medium', cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 250, sight: 40, scale: 1, turn: 5, accuracy: 0.5, speed: 1.25, weaponRating: 6, loadout: ['c40', 'c40'] },
   assault: { name: 'Heavy Mech', short: 'Heavy', cls: 1, detect: 100, bv: 4, cost: 220, build: 7,  hp: 450, sight: 34, scale: 1.84, turn: 4, accuracy: 0.5, weaponRating: 8, loadout: ['mlrs75'] },
-  titan:   { name: 'Assault Mech', short: 'Assault', cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 1.6,  turn: 2, accuracy: 0.5, weaponRating: 10, loadout: ['c120', 'c120'] },
+  titan:   { name: 'Assault Mech', short: 'Assault', cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 1.6,  turn: 2, accuracy: 0.5, weaponRating: 10, mounts: 4, loadout: ['c120', 'c120'] },   // mounts: its model's weapon attach points (units/mounts.js)
   // Artillery (David's model, assets/artillery.gltf): a tracked gun with two states. Travel: it drives but can't fire.
   // Deployed (anchors down, barrel raised; `deploy` seconds to change): it fires long-range shells but can't move.
   artillery: { name: 'Artillery', short: 'Artillery', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 300, sight: 40, scale: 1, turn: 2, accuracy: 0.5, speed: 3 / 3.6, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['how155'] },
@@ -103,7 +103,7 @@ export const UNIT_TYPES = {
 // missile rockets with smoke trails (salvo of them, salvoGap s apart, arcing up COMBAT.missileAngle), shell a large
 // arcing tracer, rifle a rifle round, laser a flickering green beam (hitscan: hits at once), rail a blue streak with a
 // shockwave where it hits, flame a stream of fire, atm a missile with a smoke trail, mortar a small bomb arcing up
-// COMBAT.mortarAngle with a smoke trail (arcing fire). internal: not offered for loadouts (the HQ's own gun). turretOnly:
+// COMBAT.mortarAngle with a smoke trail (arcing fire). internal: not offered for loadouts (the HQ's own gun). artilleryOnly: only the Artillery carries it. turretOnly:
 // turrets only. icon: an Infantry squad carrying it shows this by its health bar (instead of a variant letter).
 // Infantry: weaponRating is the squad's size; a weapon's size is how many soldiers carry it (the rest unarmed).
 export const WEAPONS = {
@@ -111,7 +111,7 @@ export const WEAPONS = {
   c40:    { name: '40mm Cannon', class: 'vehicle', size: 3, dmg: 8, rof: 0.45, range: 21, minRange: 0, splash: 0.6, projSpeed: 75, indirect: false, proj: 'autocannon' },
   mlrs75: { name: '75mm MLRS Rack', class: 'vehicle', size: 8, dmg: 75, rof: 2.6, range: 32, minRange: 10, splash: 4, projSpeed: 38, indirect: true, proj: 'missile', salvo: 6, salvoGap: 0.12 },
   c120:   { name: '120mm Cannon', class: 'vehicle', size: 5, dmg: 17, rof: 0.9, range: 23, minRange: 0, splash: 2, projSpeed: 60, indirect: false, proj: 'cannon' },
-  how155: { name: '155mm Howitzer', class: 'vehicle', size: 12, dmg: 200, rof: 3, range: 50, minRange: 15, splash: 5, projSpeed: 45, indirect: true, proj: 'shell' },
+  how155: { name: '155mm Howitzer', class: 'vehicle', size: 12, dmg: 200, rof: 3, range: 50, minRange: 15, splash: 5, projSpeed: 45, indirect: true, proj: 'shell', artilleryOnly: true },
   ac30:   { name: '30mm Autocannon', class: 'vehicle', size: 3, dmg: 5, rof: 0.16, range: 35, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg', turretOnly: true },
   laser:  { name: 'Pulse Laser', class: 'vehicle', size: 3, dmg: 12, rof: 1, range: 30, minRange: 3, splash: 0, projSpeed: 0, indirect: false, proj: 'laser', hitscan: true },
   rail:   { name: 'Rail Gun', class: 'vehicle', size: 6, dmg: 50, rof: 2, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },

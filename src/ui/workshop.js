@@ -4,7 +4,7 @@
 // "<unit> A", "B"... For the squad, each soldier carries part of the loadout: a weapon of size n needs n soldiers,
 // the rest go unarmed.
 import { UNIT_TYPES, WEAPONS, VARIANT } from '../config.js';
-import { loadoutSize, loadoutStats, loadoutNames, weaponClass } from '../units/weapons.js';
+import { loadoutSize, loadoutStats, loadoutNames, offered, fits } from '../units/weapons.js';
 import { variantType, checkVariant, addVariant, variantsOf } from '../units/variants.js';
 
 const fmt = v => (v >= 10 ? Math.round(v).toString() : v.toFixed(1));
@@ -77,8 +77,7 @@ export class Workshop {
       return `<div class="wbase${k === this.base ? ' on' : ''}"><div class="btn${k === this.base ? ' go' : ''}" data-act="base" data-base="${k}">${UNIT_TYPES[k].name}</div>${vs}</div>`;
     }).join('');
     // The loadout being designed.
-    const left = rating - used;
-    const fit = Object.keys(WEAPONS).filter(id => { const w = WEAPONS[id]; return !w.internal && !w.turretOnly && w.class === weaponClass(B) && w.size <= left; });
+    const fit = Object.keys(WEAPONS).filter(id => offered(WEAPONS[id], T) && fits(T, d.loadout, WEAPONS[id]));
     const add = fit.length ? `<select data-act="addw"><option value="">+ Add weapon…</option>${fit.map(id => `<option value="${id}">${WEAPONS[id].name} (size ${WEAPONS[id].size})</option>`).join('')}</select>` : '<span class="none">full</span>';
     const chips = d.loadout.map((id, i) => `<span class="chip">${WEAPONS[id].name} <small>${WEAPONS[id].size}</small><b data-act="rm" data-i="${i}" title="Take it off">✕</b></span>`).join('') || '<span class="none">no weapons</span>';
     let extra = '';
@@ -91,7 +90,7 @@ export class Workshop {
         <p class="sub">Soldiers fall smallest weapons first (the unarmed before them). A weapon with fewer soldiers left than its size can't fire.</p>`;
     } else {
       extra = `<div class="armour">Armour <span class="btn small" data-act="armour" data-d="-1">−</span> <b>${d.armour > 0 ? '+' : ''}${d.armour}</b> <span class="btn small" data-act="armour" data-d="1">+</span>
-        <span class="sub">strength ${T.hp} · weapon rating ${rating} (one unit of armour = ${VARIANT.armourHp} strength for 1 weapon rating)</span></div>`;
+        <span class="sub">strength ${T.hp} · weapon rating ${rating} (one unit of armour = ${VARIANT.armourHp} strength for 1 weapon rating)${T.mounts != null ? ` · ${d.loadout.length} of ${T.mounts} weapon mounts used` : ''}</span></div>`;
     }
     el.querySelector('.scroll').innerHTML = `<div class="wgrid"><div class="wbases">${tabs}</div><div class="wedit">
       <h3>New ${B.name} variant</h3>

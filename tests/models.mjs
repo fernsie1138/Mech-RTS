@@ -36,8 +36,8 @@ const mechs = await page.evaluate(() => {
     for (const mesh of Object.values(mv.meshes)) { mesh.getMatrixAt(0, m); const b = (mesh.geometry.boundingBox || (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox)).clone().applyMatrix4(m); all.union(b); }
     const dist = p => {
       let d = Infinity;
-      // The Assault Mech has no weapon models yet: its shots come from its weapon attach points 1 and 2.
-      if (type === 'titan') { mv.meshes.body.getMatrixAt(0, m); for (const a of mv.attach.slice(0, 2)) d = Math.min(d, v.set(a.x, a.y, a.z).applyMatrix4(m).distanceTo(p)); return d; }
+      // The Assault Mech: its shots come from the barrels of its weapon models (mounted on its attach points).
+      if (type === 'titan') { for (const w of Object.values(mv.wmeshes)) { if (!w.n) continue; const pos = w.mesh.geometry.attributes.position; w.mesh.getMatrixAt(0, m); for (let k = 0; k < pos.count; k++) d = Math.min(d, v.fromBufferAttribute(pos, k).applyMatrix4(m).distanceTo(p)); } return d; }
       for (const g of guns) { const mesh = mv.meshes[g], pos = mesh.geometry.attributes.position; mesh.getMatrixAt(0, m); for (let k = 0; k < pos.count; k++) d = Math.min(d, v.fromBufferAttribute(pos, k).applyMatrix4(m).distanceTo(p)); }
       return d;
     };
@@ -59,7 +59,7 @@ for (const [type, r] of Object.entries(mechs)) {
 check(Math.abs(mechs.assault.h / 4.14 - 1.6) < 0.05, `the Heavy Mech is 60% bigger than before (${mechs.assault.h.toFixed(2)} vs 4.14)`);
 check(Math.abs(mechs.scout.h - 2.88) < 0.2 && Math.abs(mechs.titan.h - 5.76) < 0.3, `Light and Assault Mechs are the size of the old ones (${mechs.scout.h.toFixed(2)}, ${mechs.titan.h.toFixed(2)})`);
 
-// The Assault Mech v03 (no weapons): four weapon attach points (the ends of the arms, the tops of the shoulders),
+// The Assault Mech v03 (weapons drawn as separate models): four weapon attach points (the ends of the arms, the tops of the shoulders),
 // none of them drawn. A close-up of a blue and a red one, walking and turned, for a look.
 const am = await page.evaluate(() => {
   const G = window.__game, mv = G.mechView.models.titan;

@@ -237,7 +237,7 @@ export class MechView {
       if (u.type === 'medium') { this.medium.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch }); continue; }
       if (u.type === 'artillery') { this.artillery.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
       const mv = this._model(u.type);
-      if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch }); continue; }
+      if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons }); continue; }
       n = this._pose(n, u.type, u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch });
     }
     for (const h of units.structures || []) {
@@ -253,6 +253,7 @@ export class MechView {
       const fall = Math.min(1, w.t / 0.8);
       const ws = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, torsoYaw: w.torsoYaw, phase: w.phase, amp: 0.3,
         tiltX: 0.35 * fall, tiltZ: w.tilt * 1.1 * fall, wreck: true, sink: (w.sink0 || 0) + Math.max(0, w.t - COMBAT.wreckTime) * 1.5 };
+      ws.weapons = w.weapons || UNIT_TYPES[w.type]?.loadout;   // (wrecks from saves before v62 had none)
       if (w.type === 'mechlab' || w.type === 'barracks') {
         // A building doesn't topple: it slumps a little, burnt out, and stays as long as a wreck does.
         ws.tiltX = 0.04 * fall; ws.tiltZ = w.tilt * 0.05 * fall; ws.sink += 0.8 * fall; ws.amp = 0;

@@ -1,5 +1,13 @@
 # Changelog
 
+## v62 — Weapon models
+- David's weapon master file is in the game. The Assault Mech now carries real weapon models: weapon 1 of its loadout on attach point 1 (left arm), weapon 2 on point 2 (right arm), 3 on the right shoulder, 4 on the left shoulder. Weapons on the right side are mirrored so they hang outward.
+- Any loadout shows: change it in the Mech Lab (a variant) or Dev -> Stats and the mech carries those guns. Wrecks keep their weapons.
+- Shots leave from the end of each weapon's own barrel.
+- The Assault Mech can carry at most 4 weapons (one per attach point). The Mech Lab and Stats show "n of 4 weapon mounts used".
+- The 155mm Howitzer is for the Artillery only, and the 30mm Autocannon for turrets only.
+- The other mechs keep their built-in guns until their base models arrive.
+
 ## v61 — New Assault Mech model
 - The Assault Mech uses David's new model (v03): the mech without its weapons, which will become separate models.
 - Coloured: team-coloured chest, shoulders and shins, dark vents in the shoulders, grey arms, thighs and head, dark hips and feet.

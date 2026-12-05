@@ -3,7 +3,7 @@
 // until "Reset to defaults". "Copy" puts the changed values on the clipboard as text (to paste into a message).
 import { UNIT_TYPES, UNIT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK, WEAPONS } from '../config.js';
 import { MOVE } from '../units/movers.js';
-import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponClass, weaponDps } from '../units/weapons.js';
+import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponDps, offered, fits } from '../units/weapons.js';
 
 const KEY = 'mechrts.stats', LOADOUT_KEY = 'mechrts.loadouts';
 const WCOLS = Object.keys(WEAPONS);                    // (the HQ's own gun too, so it can be tuned)
@@ -263,10 +263,10 @@ export class StatsEditor {
     tb.innerHTML = LOADOUT_UNITS.map(k => {
       const t = TYPES[k], ids = t.loadout, used = loadoutSize(ids), ok = checkLoadout(t, ids).ok;
       const chips = ids.map((id, i) => `<span class="chip">${WEAPONS[id].name}<b data-rm="${k}:${i}" title="Take it off">✕</b></span>`).join('') || '<span class="none">no weapons</span>';
-      const fit = Object.keys(WEAPONS).filter(id => !WEAPONS[id].internal && !WEAPONS[id].turretOnly && WEAPONS[id].class === weaponClass(t) && used + WEAPONS[id].size <= t.weaponRating);
+      const fit = Object.keys(WEAPONS).filter(id => offered(WEAPONS[id], t) && fits(t, ids, WEAPONS[id]));
       const add = `<select data-add="${k}"><option value="">+ Add…</option>${fit.map(id => `<option value="${id}">${WEAPONS[id].name} (${WEAPONS[id].size})</option>`).join('')}</select>`;
       const stock = ids.join() === this.stock[k].join() ? '' : `<span class="btn small" data-stock="${k}">Stock</span>`;
-      return `<tr><th>${name(k)}</th><td class="used${ok ? '' : ' over'}" title="weapon sizes used / weapon rating">${used} / ${t.weaponRating}${t.infantry ? ' soldiers' : ''}</td><td class="chips">${chips}</td><td>${add}</td><td>${stock}${msgFor === k && msg ? `<span class="why">${msg}</span>` : ''}</td></tr>`;
+      return `<tr><th>${name(k)}</th><td class="used${ok ? '' : ' over'}" title="weapon sizes used / weapon rating">${used} / ${t.weaponRating}${t.infantry ? ' soldiers' : ''}${t.mounts != null ? ` · ${ids.length} / ${t.mounts} mounts` : ''}</td><td class="chips">${chips}</td><td>${add}</td><td>${stock}${msgFor === k && msg ? `<span class="why">${msg}</span>` : ''}</td></tr>`;
     }).join('');
   }
 

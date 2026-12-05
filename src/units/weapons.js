@@ -2,7 +2,8 @@
 // Each unit type has a weaponRating and a loadout (weapon ids); the sizes of the weapons in it may add up to no
 // more than the rating. Infantry: the loadout is the squad's, a weapon's size is how many soldiers carry it (rating =
 // the squad); soldiers fall smallest weapons first, and a weapon with fewer soldiers left than its size can't fire.
-// Vehicle weapons (mechs, Artillery, turrets) and infantry weapons can't be mixed; turretOnly ones are for turrets.
+// Vehicle weapons (mechs, Artillery, turrets) and infantry weapons can't be mixed; turretOnly ones are for turrets,
+// artilleryOnly ones for the Artillery. A vehicle with weapon models (t.mounts) carries one weapon per attach point.
 //   checkLoadout(t, ids)  is this loadout allowed for unit type t? { ok, used, rating, why }
 //   setLoadout(t, ids)    make it t's loadout (if allowed): units built from now on carry it
 //   arm(u, ids, rng)      give a unit its weapons: u.weapons = [{ id, w (with its rank), cool, salvo }]
@@ -24,6 +25,12 @@ export function rankedWeapon(base, r = 0) {
 
 export const loadoutSize = ids => ids.reduce((a, id) => a + (WEAPONS[id]?.size || 0), 0);
 
+// Can unit type t carry this weapon at all (leaving size and mounts aside)? The 30mm Autocannon is the turret's, the
+// 155mm Howitzer the Artillery's.
+export const offered = (w, t) => !w.internal && w.class === weaponClass(t) && (!w.turretOnly || !!t.isTurret) && (!w.artilleryOnly || !!t.vehicle);
+// Room for one more weapon of this size? (weapon rating left, and on a vehicle with weapon models a free attach point)
+export const fits = (t, ids, w) => w.size <= (t.weaponRating || 0) - loadoutSize(ids) && (t.mounts == null || ids.length < t.mounts);
+
 export function checkLoadout(t, ids) {
   const rating = t.weaponRating || 0, used = loadoutSize(ids);
   for (const id of ids) {
@@ -31,8 +38,11 @@ export function checkLoadout(t, ids) {
     if (!w) return { ok: false, used, rating, why: `no weapon called "${id}"` };
     if (!w.internal && w.class !== weaponClass(t)) return { ok: false, used, rating, why: `${w.name} is ${w.class === 'infantry' ? 'an infantry' : 'a vehicle'} weapon` };
     if (w.turretOnly && !t.isTurret) return { ok: false, used, rating, why: `${w.name} is for turrets only` };
+    if (w.artilleryOnly && !t.vehicle) return { ok: false, used, rating, why: `${w.name} is for the Artillery only` };
   }
   if (t.unarmed && ids.length) return { ok: false, used, rating, why: `${t.name} can't carry weapons` };
+  // A vehicle with weapon models: one weapon on each of its attach points (units/mounts.js).
+  if (t.mounts != null && ids.length > t.mounts) return { ok: false, used, rating, why: `${t.name} has ${t.mounts} weapon mounts` };
   if (used > rating && !ids.every(id => WEAPONS[id].internal)) return { ok: false, used, rating, why: `too big: ${used} of ${rating}` };
   return { ok: true, used, rating, why: '' };
 }
