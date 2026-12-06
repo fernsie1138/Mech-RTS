@@ -716,11 +716,17 @@ export class Units {
     if (events) this.events.push({ type: 'rankup', unit: u, rank: r, x: u.x, y: u.y + u.height, z: u.z });
   }
   // Who gets the kill for u (just destroyed): the enemy unit that did more than RANK.share of the damage to it.
+  // Units at the top rank are left out (their damage still hurts, but it no longer counts for kills), so the others
+  // can rank up too.
   creditKill(u) {
     if (u.isStructure || !u.dmgBy || !u.dmgTotal) return null;
-    let best = null, most = 0;
-    for (const [by, d] of u.dmgBy) if (d > most) { most = d; best = by; }
-    if (!best || most <= RANK.share * u.dmgTotal || best.team === u.team) return null;
+    const top = RANK.kills.length;
+    let best = null, most = 0, total = u.dmgTotal;
+    for (const [by, d] of u.dmgBy) {
+      if ((by.rank || 0) >= top) { total -= d; continue; }
+      if (d > most) { most = d; best = by; }
+    }
+    if (!best || most <= RANK.share * total || best.team === u.team) return null;
     this.addKill(best);
     return best;
   }

@@ -42,6 +42,22 @@ check(rankFor(4) === 0 && rankFor(5) === 1 && rankFor(11) === 1 && rankFor(12) =
   check(!e4.alive && b.kills === 1, 'a kill by splash damage counts');
 }
 
+// ---------- a unit at rank 3 no longer takes the kills (v65): the others can rank up ----------
+{
+  const vet = U.spawn('artillery', 0, -20, 0), a = U.spawn('medium', 0, -10, 0), b = U.spawn('medium', 0, -14, 0);
+  U.setKills(vet, 20, false);
+  const e = U.spawn('scout', 1, -10, 30), hp = e.hp;
+  damage.hitUnit(e, hp * 0.7, vet); damage.hitUnit(e, hp * 0.1, a); damage.hitUnit(e, hp, b);   // (b: the last 20%)
+  check(!e.alive && vet.kills === 20 && b.kills === 1 && a.kills === 0, `rank 3 did 70%: the kill goes to whoever did most of the rest (veteran ${vet.kills}, ${a.kills}, ${b.kills})`);
+  const e2 = U.spawn('scout', 1, -10, 30);
+  damage.hitUnit(e2, e2.hp, vet);
+  check(!e2.alive && vet.kills === 20, 'all of it from the rank 3 unit: nobody gets it (its damage still kills)');
+  const r2 = U.spawn('medium', 0, -30, 0); U.setKills(r2, 12, false);
+  const e3 = U.spawn('scout', 1, -10, 30);
+  damage.hitUnit(e3, e3.hp, r2);
+  check(r2.kills === 13, 'a rank 2 unit still gets its kills');
+}
+
 // ---------- ranks and what they add ----------
 {
   const T = UNIT_TYPES.assault, W = WEAPONS.mlrs75, u = U.spawn('assault', 0, -40, -40), hp0 = u.maxHp, uw = () => u.weapons[0].w;   // (the Heavy Mech: it has a minimum range)

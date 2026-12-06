@@ -1,5 +1,9 @@
 # Changelog
 
+## v65 — Veterans share the kills; selection panel back
+- A unit at rank 3 (Sergeant) no longer takes kills. Its damage still hurts the enemy, but it's left out when working out who gets the kill, so the unit that did most of the rest of the damage gets it (still more than half of that rest). Your other units can rank up even with a veteran Artillery gun in the battle. How combat works says so.
+- The selection panel is back: how many of each unit are selected, and their kills (one unit: its rank too). It now sits in the middle at the bottom, just above the order buttons, not in the left column, and moves up out of the way of anything it would cover (the Engineer's Build / Cancel bar, the build hint, and so on).
+
 ## v64 — Rock cliffs with sharp edges
 - Cliff faces now show David's four rock photos, a random one per patch, blended into each other.
 - In the editor, when you lift your finger after raising (or lowering) ground into a cliff, it gets sharp edges: a level top, a sheer rock face and a level foot, instead of a rounded hill. Existing maps aren't reshaped when they load; a Raise or Lower stroke over an old cliff sharpens that cliff. Undo puts the ground back exactly.

@@ -303,7 +303,7 @@ function simStep(dt) {
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
-    else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); }
+    else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); updateSelInfo(); }
     else if (e.type === 'crushed' && e.unit.team === 0) hud.banner('The storeys came down: your Infantry inside were killed', '#ff8a70', 2.2);
     else if (e.type === 'ambushSprung' && e.unit.team === 0) hud.banner('Ambush sprung: your Infantry open fire', '#ffd25a', 1.6);
     else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
@@ -370,7 +370,40 @@ function resetTerrain() {
 const commander = new Commander({ units, mechView, view, rts, effects, damage, selected, state, boxEl: document.getElementById('boxsel'), construction });
 commander.canSee = u => seesEnemy(u) || (u.isStructure && u.known);
 document.getElementById('btnFog').classList.toggle('on', fog.on);
-commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); groups.update(); };
+commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); groups.update(); updateSelInfo(); };
+
+// The selection panel (bottom middle, above the order bar): how many of each unit are selected, and their kills
+// (one unit: its rank too). It moves up out of the way of any other HUD item it would cover.
+const selInfo = document.getElementById('selinfo');
+const SEL_AVOID = ['fire', 'placebar', 'buildhint', 'build', 'buildpanel', 'minimap', 'groups', 'res', 'topright', 'btnMobile', 'debug'];
+let selText = null;
+function updateSelInfo() {
+  const n = {};
+  let kills = 0, armed = 0;
+  for (const u of selected) {
+    n[u.t.name] = (n[u.t.name] || 0) + 1;
+    if (!u.isStructure && !u.t.unarmed) { kills += u.kills || 0; armed++; }
+  }
+  let txt = Object.entries(n).map(([k, v]) => `${v} ${k}${v > 1 ? 's' : ''}`).join(', ');
+  const one = selected.size === 1 ? [...selected][0] : null;
+  if (armed) txt += `\n${one && one.rank ? RANK_NAMES[one.rank] + ', ' : ''}${kills} kill${kills === 1 ? '' : 's'}`;
+  if (txt !== selText) { selText = txt; selInfo.textContent = txt; selInfo.style.display = txt ? 'block' : 'none'; }
+  placeSelInfo();
+}
+function placeSelInfo() {
+  if (!selText) return;
+  selInfo.style.bottom = '0px';
+  const H = innerHeight, me = () => selInfo.getBoundingClientRect();
+  const boxes = SEL_AVOID.map(id => document.getElementById(id)).filter(e => e && e.offsetParent !== null && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden')
+    .map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  let bottom = 6;
+  for (let pass = 0; pass < 12; pass++) {       // (up past whatever it would cover, until it covers nothing)
+    selInfo.style.bottom = bottom + 'px';
+    const r = me(), hit = boxes.filter(b => b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom);
+    if (!hit.length) return;
+    bottom = H - Math.min(...hit.map(b => b.top)) + 6;
+  }
+}
 // Groups: slots down the right side (ui/groups.js).
 groups = new Groups(document.getElementById('groups'), {
   selected, select: list => commander.setSelection(list),
@@ -773,7 +806,7 @@ function frame(now) {
   updateResupplyBtn();
   updateTargetBtns();
   updateHoldFireBtn();
-  if ((groupsPlaceT -= dt) <= 0) { groupsPlaceT = 0.25; groups.place(); }      // (the Engineer's panel comes and goes)
+  if ((groupsPlaceT -= dt) <= 0) { groupsPlaceT = 0.25; groups.place(); updateSelInfo(); }      // (the Engineer's panel comes and goes; kills change)
   view.render();
   debug.frame(dt);
   requestAnimationFrame(frame);

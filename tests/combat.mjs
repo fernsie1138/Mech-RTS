@@ -70,7 +70,14 @@ check((await mine()).every(x => x.order === 'amove'), 'with A-Move on, tapping t
 const mk = await page.evaluate(() => window.__game.effects.marks.map(m => m.color));
 check(mk.length >= 1 && mk.includes(0xffa22a) && mk.includes(0x7cff9a), `a move order pops up a small marker where they were sent (green for Move, orange for A-Move: ${mk.length})`);
 await page.tap('#btnKind');
-check(!(await page.$('#selinfo')), 'no selection panel on the left (removed in v55)');
+await page.waitForTimeout(400);
+const si = await page.evaluate(() => {
+  const e = document.getElementById('selinfo'), r = e.getBoundingClientRect(), f = document.getElementById('fire').getBoundingClientRect();
+  const over = ['fire', 'groups', 'minimap', 'topright', 'btnMobile', 'res', 'build'].filter(id => { const o = document.getElementById(id); if (!o || o.offsetParent === null) return false; const b = o.getBoundingClientRect(); return b.width && b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom; });
+  return { txt: e.textContent, shown: getComputedStyle(e).display !== 'none', mid: Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2, above: r.bottom <= f.top, over };
+});
+check(si.shown && /\d+ [A-Z]/.test(si.txt) && /\d+ kills?/.test(si.txt), `the selection panel shows what is selected and its kills ("${si.txt.replace(/\n/g, ' / ')}")`);
+check(si.mid && si.above && si.over.length === 0, `it sits in the middle above the order bar, covering nothing${si.over.length ? ' (covers ' + si.over.join(', ') + ')' : ''}`);
 
 // +Enemy, then tap an enemy: attack it.
 await page.tap('#btnEnemy');
