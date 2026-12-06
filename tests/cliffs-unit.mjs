@@ -1,4 +1,4 @@
-// Cliffs, biomes and random maps (v38). Checks: ground raised steep enough to turn grey becomes a cliff, which
+// Cliffs, biomes and random maps (v38; sharp cliff edges v64). Checks: ground raised steep enough to turn grey becomes a cliff, which
 // nothing can cross (paths go round); river banks and road sides never become cliffs; in a match craters make no
 // new cliffs, but blasting a cliff wears it away; cliffs are grey and steep ground that isn't a cliff is not; the
 // sample map's HQs and capture points are joined up; the biome brushes paint desert / rocky / industrial over grass
@@ -98,19 +98,77 @@ function joined(nav, c, ax, az, points) {
 // ---------- in a match: craters make no new cliffs; blasting a cliff wears it away ----------
 {
   const hf = newHf(), sf = new Surface(hf);
-  hf.generate((x) => (x > 20 ? 1.4 * Math.min(20, x - 20) : 0));      // a cliff wall at x 20..34
+  hf.generate((x) => (x > 20 ? 1.4 * Math.min(2.5, x - 20) : 0));     // a low cliff at x 20..22.5, 3.5 high (since v64 a
+                                                                       // taller one is sheer: shells can't wear that below a cliff)
   sf.findCliffs();                                                       // (locked: a match)
   const c0 = count(sf.cliff);
   const dmg = new Damage({ hf, surface: sf });
   for (let k = 0; k < 12; k++) dmg.explode(-40 + (k % 4) * 6, -30 + Math.floor(k / 4) * 6, 'shell');
   const flatCliffs = count(sf.cliff.filter((v, k) => v && hf.wx(k % hf.verts) < 0));
   check(c0 > 0 && flatCliffs === 0, `shell craters on open ground make no cliffs (${flatCliffs})`);
-  for (let k = 0; k < 120; k++) dmg.explode(27 + (k % 3) - 1, -2 + (k % 5), 'shell', hf.heightAt(27, 0));
-  const near = (a) => count(a.filter((v, k) => v && Math.abs(hf.wx(k % hf.verts) - 27) < 3 && Math.abs(hf.wz(Math.floor(k / hf.verts))) < 2));
+  for (let k = 0; k < 120; k++) dmg.explode(21.25 + (k % 3) - 1, -2 + (k % 5), 'shell', hf.heightAt(21.25, 0));
+  const near = (a) => count(a.filter((v, k) => v && Math.abs(hf.wx(k % hf.verts) - 21.25) < 3 && Math.abs(hf.wz(Math.floor(k / hf.verts))) < 2));
   const before = new Uint8Array(sf.cliff.length);
-  const hf3 = newHf(), sf3 = new Surface(hf3); hf3.generate((x) => (x > 20 ? 1.4 * Math.min(20, x - 20) : 0)); sf3.findCliffs();
+  const hf3 = newHf(), sf3 = new Surface(hf3); hf3.generate((x) => (x > 20 ? 1.4 * Math.min(2.5, x - 20) : 0)); sf3.findCliffs();
   check(near(sf.cliff) < near(sf3.cliff), `120 shells on one spot of a cliff wear it away there (${near(sf3.cliff)} -> ${near(sf.cliff)} cliff samples)`);
   void before;
+}
+
+// ---------- sharp cliff edges (v64): a level top edge and a near-vertical face, not a rounded shoulder ----------
+{
+  // A round hill steep enough in the middle of its side to be a cliff (David's "present" sketch).
+  const hf = newHf(), sf = new Surface(hf), R = 14, A = 8;
+  const hill = (x, z) => { const d = Math.hypot(x, z); return d < R ? A * 0.5 * (1 + Math.cos(Math.PI * d / R)) : 0; };
+  hf.generate(hill);
+  const prof = [], at = x => hf.heightAt(x, 0);
+  sf.findCliffs();
+  for (let x = 0; x <= 16; x += 0.5) prof.push(at(x));
+  let face = 0, faceAt = 0;
+  for (let k = 1; k < prof.length; k++) { const s = (prof[k - 1] - prof[k]) / 0.5; if (s > face) { face = s; faceAt = k * 0.5; } }
+  const shelf = prof.filter((h, k) => k * 0.5 > faceAt - 4 && k * 0.5 < faceAt - 0.75), foot = prof.filter((h, k) => k * 0.5 > faceAt + 0.75 && k * 0.5 < faceAt + 4);
+  const spread = a => Math.max(...a) - Math.min(...a);
+  check(face > 5, `the cliff on a round hill becomes a sheer face (steepest ${face.toFixed(1)}:1 at ${faceAt} from the top; it was ${(A * Math.PI / 2 / R).toFixed(2)}:1)`);
+  check(spread(shelf) < 0.15 && spread(foot) < 0.4 && Math.min(...shelf) - Math.max(...foot) > 6, `with a level top edge above it (${prof.slice(0, 33).map(h => h.toFixed(1)).filter((_, k) => k % 2 === 0).join(' ')})`);
+  check(prof.every((h, k) => k === 0 || h <= prof[k - 1] + 0.12), 'and the ground still falls all the way down (no ridge or dip at the top or foot)');
+  const snap = Float32Array.from(hf.h);
+  sf.findCliffs();
+  check(hf.h.every((v, k) => v === snap[k]), 'working the cliffs out again changes nothing (a map shown again, a saved game, Reset)');
+  const hf2 = newHf(), sf2 = new Surface(hf2);
+  hf2.generate((x, z) => hill(x, z) * 0.85);
+  sf2.findCliffs();
+  check(count(sf2.cliff) === 0 && hf2.h.every((v, k) => Math.abs(v - hill(hf2.wx(k % hf2.verts), hf2.wz(Math.floor(k / hf2.verts))) * 0.85) < 1e-4), 'a hill just short of a cliff is left as it is');
+  // In a match (locked) cliffs aren't reshaped as they wear.
+  const hf3 = newHf(), sf3 = new Surface(hf3);
+  hf3.generate(hill); sf3.findCliffs(); sf3.lockCliffs();
+  const hf4 = newHf(), sf4 = new Surface(hf4);          // (a twin that can never reshape cliffs)
+  hf4.h.set(hf3.h); sf4.cliff.set(sf3.cliff); sf4.lockCliffs(); sf4.sharpenCliffs = () => null;
+  let calls = 0;
+  const sharpen = sf3.sharpenCliffs.bind(sf3);
+  sf3.sharpenCliffs = (...a) => { calls++; return sharpen(...a); };
+  new Damage({ hf: hf3, surface: sf3 }).explode(faceAt, 0, 'shell');
+  new Damage({ hf: hf4, surface: sf4 }).explode(faceAt, 0, 'shell');
+  let diff = 0;
+  for (let k = 0; k < hf3.h.length; k++) if (hf3.h[k] !== hf4.h[k]) diff++;
+  check(calls === 0 && diff === 0, `in a match a shell on the cliff only digs its crater (nothing else is reshaped; ${diff} samples differ)`);
+}
+// ---------- the editor: raising ground into a cliff gives it sharp edges as you go ----------
+{
+  const hf = newHf(), sf = new Surface(hf);
+  sf.cliffsLocked = false;
+  for (let k = 0; k < 120; k++) applyBrush(hf, 'raise', 0, 0, { radius: 12, strength: 1, dt: 1 / 60 });
+  let face = 0;
+  for (let x = 0; x < 13; x += 0.5) face = Math.max(face, (hf.heightAt(x, 0) - hf.heightAt(x + 0.5, 0)) / 0.5);
+  const top = hf.heightAt(0, 0);
+  check(top > 8 && face > 5 && count(sf.cliff) > 100, `two seconds of the Raise brush: a ${top.toFixed(1)}-high mound with a sheer cliff round it (steepest ${face.toFixed(1)}:1, ${count(sf.cliff)} cliff samples)`);
+  const hfR = newHf(), sfR = new Surface(hfR);
+  hfR.generate(() => 0);
+  sfR.base.fill(SURFACE.ROAD);
+  sfR.cliffsLocked = false;
+  for (let k = 0; k < 120; k++) applyBrush(hfR, 'raise', 0, 0, { radius: 12, strength: 1, dt: 1 / 60 });
+  let faceR = 0;
+  for (let x = 0; x < 13; x += 0.5) faceR = Math.max(faceR, (hfR.heightAt(x, 0) - hfR.heightAt(x + 0.5, 0)) / 0.5);
+  const brushSlope = hfR.heightAt(0, 0) * Math.PI / 24;   // (the brush's own cosine slope)
+  check(faceR < brushSlope * 1.1 && count(sfR.cliff) === 0, `the same mound raised on road keeps the brush's smooth slope (steepest ${faceR.toFixed(1)}:1, brush ${brushSlope.toFixed(1)}:1: no cliff there)`);
 }
 
 // ---------- the sample map ----------

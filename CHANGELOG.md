@@ -1,5 +1,11 @@
 # Changelog
 
+## v64 — Rock cliffs with sharp edges
+- Cliff faces now show David's four rock photos, a random one per patch, blended into each other.
+- Ground raised into a cliff gets a sharp edge: a level top, a sheer face, a level foot (instead of a rounded hill). This happens live in the editor while you raise ground, and existing maps are sharpened when they load.
+- Faces are about 0.75 units wide (the terrain grid is 0.5 units), so very steep but not perfectly vertical.
+- In a match cliffs aren't reshaped: shells only dig their craters. River banks and roads are never sharpened.
+
 ## v63 — Weapon models on every mech
 - David's new Light, Medium and Heavy Mech models (v02) are in: the mechs without their built-in guns. Their weapons are now separate models from the weapon master file, like the Assault Mech's.
 - Attach points: Light Mech 2 (top of the body, right hip), Medium Mech 2 (top of the body, the sloped top right edge), Heavy Mech 3 (top of each arm, top of the body). That's how many weapons each can carry; the Mech Lab and Stats show the mounts.

@@ -20,6 +20,13 @@ export const BIOMES = [SURFACE.DESERT, SURFACE.ROCKY, SURFACE.INDUSTRIAL];
 // Cliffs: slope (rise / run) at which steep ground turns to grey rock and becomes impassable, the slope below which
 // a blasted cliff stops being one, and how far (samples) from water or road no cliff forms (river banks, cuttings).
 export const CLIFF = { slope: 0.85, keep: 0.6, clearWater: 8, clearRoad: 3 };
+// Sharp cliff edges (worked out with the cliffs, unlocked: the editor, a map being shown). Steep ground round a cliff
+// is a band from where the slope rises above `gentle` to where it falls below it again; a band wider than `wide`
+// units is squeezed into a face `face` units wide about its middle height: the ground above the middle rises to the
+// top of the band (a level top edge), the ground below drops to its foot. Cliffs already that sharp are left alone,
+// so working them out again changes nothing. `reach`: how far (samples) a band is followed each way; `near`: how
+// far (samples) round an edit to look for bands; `minDrop`: bands with less height than this are left as they are.
+export const CLIFF_EDGE = { gentle: 0.35, wide: 2.5, face: 0.75, reach: 16, near: 16, minDrop: 1 };
 
 // Feature bits (from the map's feature layer). Trees, water and buildings are drawn from these in later
 // milestones; until then they tint the ground so imported maps show their layout.
@@ -98,14 +105,60 @@ export class Surface {
   }
 
   // Work out the cliffs in a sample rectangle (default: everywhere). Once locked (a match), only wears them away.
+  // Unlocked, their edges are made sharp first (sharpenCliffs).
   updateCliffs(i0 = 0, j0 = 0, i1 = Infinity, j1 = Infinity) {
     const V = this.hf.verts, C = this.cliff;
     i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(V - 1, i1); j1 = Math.min(V - 1, j1);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const k = j * V + i;
-      if (this.cliffsLocked) { if (C[k] && this.slopeAt(i, j) < CLIFF.keep) C[k] = 0; continue; }
-      C[k] = this.slopeAt(i, j) > CLIFF.slope && !this._nearWaterOrRoad(i, j) ? 1 : 0;
+    const mark = (a0, b0, a1, b1) => {
+      for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) {
+        const k = j * V + i;
+        if (this.cliffsLocked) { if (C[k] && this.slopeAt(i, j) < CLIFF.keep) C[k] = 0; continue; }
+        C[k] = this.slopeAt(i, j) > CLIFF.slope && !this._nearWaterOrRoad(i, j) ? 1 : 0;
+      }
+    };
+    if (this.cliffsLocked || this._sharpening) { mark(i0, j0, i1, j1); return; }
+    // The cliffs round about first (a band is found from the cliff samples near it), then the edges, then the cliffs
+    // again where the ground changed (the height grid's change, below, marks them).
+    const n = CLIFF_EDGE.near;
+    mark(Math.max(0, i0 - n), Math.max(0, j0 - n), Math.min(V - 1, i1 + n), Math.min(V - 1, j1 + n));
+    const r = this.sharpenCliffs(i0, j0, i1, j1);
+    if (r) { this._sharpening = true; try { this.hf.changed(r.i0, r.j0, r.i1, r.j1); } finally { this._sharpening = false; } }
+  }
+
+  // Make the cliffs' edges sharp in a sample rectangle (CLIFF_EDGE): returns the rectangle that changed, or null.
+  sharpenCliffs(i0, j0, i1, j1) {
+    const hf = this.hf, V = hf.verts, H = hf.h, C = this.cliff, e = hf.spacing, E = CLIFF_EDGE;
+    // Height and slope between samples (bilinear; f, g in samples).
+    const at = (f, g) => {
+      f = Math.max(0, Math.min(V - 1.001, f)); g = Math.max(0, Math.min(V - 1.001, g));
+      const a = Math.floor(f), b = Math.floor(g), u = f - a, v = g - b, k = b * V + a;
+      return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + V] * (1 - u) + H[k + V + 1] * u) * v;
+    };
+    const slope = (f, g) => Math.hypot(at(f + 0.5, g) - at(f - 0.5, g), at(f, g + 0.5) - at(f, g - 0.5)) / e;
+    const out = [];
+    let ri0 = Infinity, rj0 = Infinity, ri1 = -1, rj1 = -1;
+    for (let j = Math.max(1, j0); j <= Math.min(V - 2, j1); j++) for (let i = Math.max(1, i0); i <= Math.min(V - 2, i1); i++) {
+      const k = j * V + i, h = H[k];
+      const gx = H[k + 1] - H[k - 1], gz = H[k + V] - H[k - V], gl = Math.hypot(gx, gz);
+      if (gl / (2 * e) < E.gentle) continue;
+      // Follow the steepest way up and down to the ends of the steep band.
+      const dx = gx / gl, dz = gz / gl;
+      let up = 0, down = 0, steepest = slope(i, j), at0 = 0;
+      for (let s = 0.5; s <= E.reach; s += 0.5) { const sl = slope(i + dx * s, j + dz * s); if (sl < E.gentle) break; up = s; if (sl > steepest) { steepest = sl; at0 = s; } }
+      for (let s = 0.5; s <= E.reach; s += 0.5) { const sl = slope(i - dx * s, j - dz * s); if (sl < E.gentle) break; down = s; if (sl > steepest) { steepest = sl; at0 = -s; } }
+      // (the band has to be a cliff: its steepest point is one, so river banks and road sides are left alone)
+      if (!C[Math.round(j + dz * at0) * V + Math.round(i + dx * at0)]) continue;
+      const top = at(i + dx * (up + 0.5), j + dz * (up + 0.5)), foot = at(i - dx * (down + 0.5), j - dz * (down + 0.5));
+      const width = (up + down + 1) * e;
+      if (steepest < CLIFF.slope || width <= E.wide || top - foot < E.minDrop) continue;
+      // Squeeze the band into the face: its height across the band, stretched about the middle.
+      const t = Math.min(1, Math.max(0, 0.5 + ((h - foot) / (top - foot) - 0.5) * width / E.face));
+      out.push(k, foot + (top - foot) * t);
+      if (i < ri0) ri0 = i; if (i > ri1) ri1 = i; if (j < rj0) rj0 = j; if (j > rj1) rj1 = j;
     }
+    if (!out.length) return null;
+    for (let n = 0; n < out.length; n += 2) H[out[n]] = out[n + 1];
+    return { i0: ri0, j0: rj0, i1: ri1, j1: rj1 };
   }
   // Fix the cliffs as they are now (start of a match). findCliffs: work them out afresh (unlocked), e.g. after a reset.
   lockCliffs() { this.cliffsLocked = true; }
