@@ -1,6 +1,6 @@
 // Ground and trees (v42): the grass is drawn from David's photo tiles (assets/grass.jpg), blended at the tile edges,
 // only where the ground is plain grass (not on roads, worn or scorched ground); and shelling a forest leaves about
-// a third of the trees it would flatten as bare trunks still standing. Screenshots. No errors.
+// a third of the trees it would flatten as bare trunks still standing. Cliff faces get the rock photos (v64). Screenshots. No errors.
 // Run: node tests/ground.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
 import { join } from 'node:path';
@@ -38,6 +38,25 @@ await page.screenshot({ path: join(out, 'grass-close.png') });
 await page.evaluate(() => { const G = window.__game; G.rts.target.set(0, 0, 40); G.rts.distance = 120; G.rts.pitch = 0.95; G.rts.update(0); G.render(); });
 await page.waitForTimeout(400);
 await page.screenshot({ path: join(out, 'grass-wide.png') });
+
+// Cliffs (v64): the rock photos on the cliff faces, sharp edges.
+await page.waitForFunction(() => window.__game.terrain.cliffReady, null, { timeout: 30000 });
+const cl = await page.evaluate(() => {
+  const G = window.__game, S = G.surface, hf = G.hf;
+  let best = null, bn = 0;
+  for (let x = -110; x <= 110; x += 8) for (let z = -110; z <= 110; z += 8) {
+    let n = 0;
+    for (let dz = -10; dz <= 10; dz += 1) for (let dx = -10; dx <= 10; dx += 1) n += S.cliff[hf.index(Math.round(hf.gx(x + dx)), Math.round(hf.gz(z + dz)))] ? 1 : 0;
+    if (n > bn) { bn = n; best = { x, z }; }
+  }
+  return { ...best, n: bn };
+});
+check(cl.n > 20, `cliff rock tiles load; a cliff to look at (${cl.n} samples)`);
+for (const [name, d, p, yaw] of [['cliffs-close', 30, 0.45, 0.6], ['cliffs-wide', 70, 0.7, 2.4]]) {
+  await page.evaluate(([x, z, d, p, yaw]) => { const G = window.__game; G.rts.target.set(x, G.heightAt(x, z), z); G.rts.distance = d; G.rts.pitch = p; if ('yaw' in G.rts) G.rts.yaw = yaw; G.rts.update(0); G.render(); }, [cl.x, cl.z, d, p, yaw]);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(out, name + '.png') });
+}
 
 // Shell a forest: about a third of the trees knocked down are left standing as bare trunks.
 const f = await page.evaluate(() => {

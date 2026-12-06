@@ -294,6 +294,17 @@ rts.onStrokeMove = (cx, cy) => {
 };
 rts.onStrokeEnd = () => { if (state.drag) endDrag(); else if (state.treeDrag) endTreeDrag(); else if (state.markerDrag) endMarkerDrag(); else endStroke(); };
 
+// The sample rectangle where two height grids differ (null if they don't).
+function diffRect(a, b, V) {
+  let r = null;
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) {
+    const i = k % V, j = (k - i) / V;
+    if (!r) r = { i0: i, j0: j, i1: i, j1: j };
+    else { if (i < r.i0) r.i0 = i; if (i > r.i1) r.i1 = i; if (j < r.j0) r.j0 = j; if (j > r.j1) r.j1 = j; }
+  }
+  return r;
+}
+
 function unionRect(a, b) {
   if (!b) return a;
   if (!a) return { ...b };
@@ -327,7 +338,10 @@ function endStroke() {
 }
 
 function commitStroke(s) {
-  const V = map.hf.verts, r = s.rect;
+  // Ground raised or lowered into a cliff gets sharp edges when the finger lifts (CLAUDE.md §5.5); they may reach
+  // past the brush, so the undo record covers everything that changed.
+  if (s.tool === 'raise' || s.tool === 'lower') map.surface.sharpen(s.rect.i0, s.rect.j0, s.rect.i1, s.rect.j1);
+  const V = map.hf.verts, r = unionRect(s.rect, diffRect(s.before, map.hf.h, V));
   if (FEATURE_TOOLS.has(s.tool)) {
     map.trees = view.forest.snapshot();
     history.push({
@@ -875,6 +889,6 @@ window.__editor = {
   get map() { return map; },
   selectTool, openCat, toolCat, undo, redo, replaceMap, autosave, buildingTap, rotateSelected, get selected() { return selected; }, select, selectMarker, get selMarker() { return selMarker; },
   get selectedTree() { return selTree; }, selectTree, arrowTap, arrowPress, deleteTree,
-  paintStep, endStroke,
+  paintStep, endStroke, beginStroke, rts,
   ready: true,
 };

@@ -6,20 +6,24 @@
 // each vertex says how much plain grass shows there (aGrass, from Surface.colorAt), and the shader lays the tiles
 // over the ground in GRASS.cell-unit cells, a random tile per cell. Four grids of cells offset by half a cell are
 // blended, each tile fading out toward its cell's edges, so tiles blend into each other with no visible seams.
+// Cliffs are drawn from David's rock photos (assets/cliff.jpg: four 768 x 512 tiles, tools/make-cliff.mjs): each vertex
+// says whether it is cliff (aCliff), and the shader projects the tiles onto the ground from the side it faces most
+// (from above on the flatter bits), CLIFF_TEX.w x CLIFF_TEX.h-unit cells, a random tile per cell, blended the same way.
 import * as THREE from 'three';
 
+export const CLIFF_TEX = { url: 'assets/cliff.jpg', w: 9, h: 6, tiles: 4, cols: 2, rows: 2, tint: 0.95 };
 export const GRASS = { url: 'assets/grass.jpg', cell: 10, tiles: 10, cols: 4, rows: 3, sharp: 3.0, tint: 0.92 };
 
 // The grass tiles (loaded once; drawn once they arrive). Off on a software renderer (no graphics chip, e.g. the
 // headless test browser), where they would halve the frame rate; ?grass=1 turns them on regardless.
-const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 } };
+const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 }, cliffMap: { value: null }, cliffOn: { value: 0 } };
 let grassAllowed = true;
 export function allowGrass(renderer) {
   try {
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('grass') === '1') return;
     const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
     const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    if (/swiftshader|llvmpipe|software/i.test(String(name))) { grassAllowed = false; grassUniforms.grassOn.value = 0; }
+    if (/swiftshader|llvmpipe|software/i.test(String(name))) { grassAllowed = false; grassUniforms.grassOn.value = 0; grassUniforms.cliffOn.value = 0; }
   } catch { /* keep the default */ }
 }
 function loadGrass() {
@@ -28,6 +32,10 @@ function loadGrass() {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 1;
   grassUniforms.grassMap.value = t;
+  const c = new THREE.TextureLoader().load(CLIFF_TEX.url, () => { grassUniforms.cliffOn.value = grassAllowed ? 1 : 0; });
+  c.colorSpace = THREE.SRGBColorSpace;
+  c.anisotropy = 1;
+  grassUniforms.cliffMap.value = c;
 }
 
 // The grass shader: patched into the terrain material before anything else (decals and fog draw over it).
@@ -38,11 +46,41 @@ export function patchGrass(material, everywhere = false) {
   material.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, grassUniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\n${everywhere ? '' : 'attribute float aGrass;'} varying float vGrass; varying vec2 vGrassXZ;`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\nvGrass = ${everywhere ? '1.0' : 'aGrass'}; vGrassXZ = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;`);
+      .replace('#include <common>', `#include <common>\n${everywhere ? '' : 'attribute float aGrass; attribute float aCliff;'} varying float vGrass; varying vec2 vGrassXZ; varying float vCliff; varying vec3 vCliffP;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvGrass = ${everywhere ? '1.0' : 'aGrass'}; vCliffP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vGrassXZ = vCliffP.xz; vCliff = ${everywhere ? '0.0' : 'aCliff'};`);
+    const C = CLIFF_TEX;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D grassMap; uniform float grassOn; varying float vGrass; varying vec2 vGrassXZ;
+        uniform sampler2D cliffMap; uniform float cliffOn; varying float vCliff; varying vec3 vCliffP;
+        // Rock tiles on a plane (p: across, up, in world units), a random tile per cell, cells blended at their edges.
+        vec3 cliffTiles(vec2 p, float seed) {
+          vec2 q = p / vec2(${C.w.toFixed(1)}, ${C.h.toFixed(1)}), dx = dFdx(q), dy = dFdy(q), sc = vec2(${(0.96 / C.cols).toFixed(5)}, ${(0.96 / C.rows).toFixed(5)});
+          vec3 acc = vec3(0.0); float ws = 0.0;
+          for (int L = 0; L < 4; L++) {
+            vec2 off = vec2(float(L - (L / 2) * 2), float(L / 2)) * 0.5;
+            vec2 qq = q + off, cell = floor(qq), f = qq - cell;
+            vec2 tri = 1.0 - abs(f * 2.0 - 1.0);
+            float w = tri.x * tri.y; w = w * w;
+            if (w < 0.01) continue;
+            float t = floor(fract(sin(dot(cell + off * 13.0 + seed, vec2(269.5, 183.3))) * 43758.5453) * ${C.tiles.toFixed(1)});
+            vec2 tile = vec2(mod(t, ${C.cols.toFixed(1)}), floor(t / ${C.cols.toFixed(1)}));
+            vec2 uv = vec2((tile.x + 0.02 + f.x * 0.96) / ${C.cols.toFixed(1)}, 1.0 - (tile.y + 0.02 + (1.0 - f.y) * 0.96) / ${C.rows.toFixed(1)});
+            acc += textureGrad(cliffMap, uv, dx * sc * vec2(1.0, -1.0), dy * sc * vec2(1.0, -1.0)).rgb * w;
+            ws += w;
+          }
+          return acc / ws;
+        }
+        // The rock on a cliff: from the sides it faces (x, z) and from above, weighted by its face's slope.
+        vec3 cliffRock(vec3 P) {
+          vec3 n = abs(normalize(cross(dFdx(P), dFdy(P))));
+          vec3 b = n * n * n * n; b /= (b.x + b.y + b.z);
+          vec3 acc = vec3(0.0);
+          if (b.x > 0.02) acc += cliffTiles(vec2(P.z, P.y), 1.0) * b.x;
+          if (b.z > 0.02) acc += cliffTiles(vec2(P.x, P.y), 2.0) * b.z;
+          if (b.y > 0.02) acc += cliffTiles(P.xz * vec2(1.0, ${(C.h / C.w).toFixed(4)}), 3.0) * b.y;
+          return acc / max(0.001, (b.x > 0.02 ? b.x : 0.0) + (b.z > 0.02 ? b.z : 0.0) + (b.y > 0.02 ? b.y : 0.0));
+        }
         vec3 grassTiles(vec2 p) {
           vec2 q = p / ${G.cell.toFixed(1)}, dx = dFdx(q), dy = dFdy(q), sc = vec2(${(0.96 / G.cols).toFixed(5)}, ${(0.96 / G.rows).toFixed(5)});
           vec3 acc = vec3(0.0); float ws = 0.0;
@@ -61,7 +99,8 @@ export function patchGrass(material, everywhere = false) {
           return acc / ws;
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        if (grassOn > 0.5 && vGrass > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, grassTiles(vGrassXZ) * ${G.tint.toFixed(2)}, vGrass);`);
+        if (grassOn > 0.5 && vGrass > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, grassTiles(vGrassXZ) * ${G.tint.toFixed(2)}, vGrass);
+        if (cliffOn > 0.5 && vCliff > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, cliffRock(vCliffP) * ${C.tint.toFixed(2)}, vCliff);`);
   };
   material.customProgramCacheKey = () => everywhere ? 'grass-all' : 'grass';
 }
@@ -91,6 +130,7 @@ export class TerrainMesh {
 
   // The grass photo tiles have loaded (and are drawn).
   get grassReady() { return grassUniforms.grassOn.value === 1; }
+  get cliffReady() { return grassUniforms.cliffOn.value === 1; }
   get grassAllowed() { return grassAllowed; }
   // (tests: turn the grass photos off and on)
   setGrass(on) { if (grassUniforms.grassMap.value) grassUniforms.grassOn.value = on && grassAllowed ? 1 : 0; }
@@ -116,6 +156,7 @@ export class TerrainMesh {
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('aGrass', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aCliff', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
     geo.setIndex(w * d > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
     geo.boundingBox = new THREE.Box3();
     geo.boundingSphere = new THREE.Sphere();
@@ -204,7 +245,7 @@ export class TerrainMesh {
   _rebuild(c) {
     const hf = this.hf, sf = this.surface, H = hf.h, V = hf.verts, e2 = 2 * hf.spacing;
     const pos = c.geo.attributes.position.array, nrm = c.geo.attributes.normal.array, col = c.geo.attributes.color.array;
-    const grass = c.geo.attributes.aGrass.array;
+    const grass = c.geo.attributes.aGrass.array, cliff = c.geo.attributes.aCliff.array;
     const rgb = [0, 0, 0, 0];
     let minY = Infinity, maxY = -Infinity;
     for (let j = 0; j < c.d; j++) {
@@ -227,9 +268,10 @@ export class TerrainMesh {
         const slope = Math.hypot(dx, dz) / e2;
         sf.colorAt(gi, gj, slope, y, rgb);
         grass[j * c.w + i] = rgb[3];
-        if (this.overlay) {                                // debug tint (e.g. the nav grid): no grass photo where tinted
+        cliff[j * c.w + i] = sf.cliff[gj * V + gi];
+        if (this.overlay) {                                // debug tint (e.g. the nav grid): no photos where tinted
           const r0 = rgb[0]; this.overlay(gi, gj, rgb);
-          if (rgb[0] !== r0) grass[j * c.w + i] = 0;
+          if (rgb[0] !== r0) grass[j * c.w + i] = cliff[j * c.w + i] = 0;
         }
         // Palette is authored in sRGB; vertex colours are linear in three.js.
         col[k] = rgb[0] ** 2.2; col[k + 1] = rgb[1] ** 2.2; col[k + 2] = rgb[2] ** 2.2;
@@ -240,6 +282,7 @@ export class TerrainMesh {
     g.attributes.normal.needsUpdate = true;
     g.attributes.color.needsUpdate = true;
     g.attributes.aGrass.needsUpdate = true;
+    g.attributes.aCliff.needsUpdate = true;
     g.boundingBox.min.set(hf.wx(c.i0), minY, hf.wz(c.j0));
     g.boundingBox.max.set(hf.wx(c.i1), maxY, hf.wz(c.j1));
     g.boundingBox.getBoundingSphere(g.boundingSphere);

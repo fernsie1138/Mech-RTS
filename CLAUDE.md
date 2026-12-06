@@ -50,7 +50,7 @@ src/
   version.js          version label (bump every change)
   terrain/
     heightfield.js    height grid data, sampling, deformation
-    chunks.js         chunked terrain meshes, rebuild of dirty chunks; grass photo tiles in the shader (assets/grass.jpg, tools/make-grass.mjs)
+    chunks.js         chunked terrain meshes, rebuild of dirty chunks; grass photo tiles in the shader (assets/grass.jpg, tools/make-grass.mjs); cliff rock photo tiles on cliff faces (assets/cliff.jpg, tools/make-cliff.mjs)
     surface.js        surface paint layers (grass/dirt/scorch/road)
     water.js          rivers, water level, flooding
     watermesh.js      chunked water surface
@@ -156,6 +156,8 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - Ground steeper than `CLIFF.slope` (0.85) is a **cliff** (`surface.cliff`). It is drawn as grey rock and is impassable for every unit (nav grid). Grey means cliff and nothing else: steep ground short of a cliff is drawn as bare earth.
 - River banks and road sides never become cliffs (`CLIFF.clearWater`, `clearRoad`).
 - In the editor, cliffs follow every edit (`createView(..., {liveCliffs: true})`). In a match they are found once at the start and then locked: craters make no new ones, and a cliff blasted below `CLIFF.keep` stops being one. They are saved with the game.
+- **Sharp edges** (v64, `CLIFF_EDGE`, `Surface.sharpen` / `sharpenCliffs`): in the editor, when a Raise or Lower stroke ends (`commitStroke`), the steep bands round the cliffs it touched (slope >= `gentle`, a band holding a cliff) are squeezed into a face about `face` (0.75) units wide, with a level top and a level foot: a raised mound becomes a flat-topped mesa with sheer sides (as near vertical as the 0.5-unit grid allows). Distance fields from each band's top edge (or its highest point) and foot, smoothed, keep neighbouring samples in step, and a final pass removes lone spikes. Idempotent (sharp bands are skipped). Loading a map (`findCliffs`) never reshapes it, a match never does, and the stroke's undo record covers everything that changed. Water banks and roads are left alone.
+- **Look:** cliff faces are drawn with David's four rock photos (`assets/cliff.jpg`, 2x2 atlas made by `tools/make-cliff.mjs` from `assets/cliff-source.png`), a random tile per 9 × 6-unit cell, projected triplanar onto the face, edges blended like the grass (per-vertex `aCliff`). Off on software renderers (tests force it with `?grass=1`).
 
 ### 5.4 Water and rivers
 - Rivers are carved channels with a water surface at a set level.
