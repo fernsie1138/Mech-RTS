@@ -1,5 +1,13 @@
 # Changelog
 
+## v67 — Enemy attacks in formations
+- The enemy no longer sends its units out in ones and twos. New units gather at a rally point beside its HQ, and a wave goes out only when enough have gathered: 5 at first, growing by one each wave up to 16. On the 45-second timer it still needs most of a full wave.
+- A big wave splits up to attack from several directions: 7 or more units in two groups, 12 or more in three, one head-on and the others round the flanks. Each group forms up at its own staging point near the target, the groups wait for each other, then all attack at the same moment.
+- A group marches together at its slowest unit's pace, and the units in front slow down until the rest catch up, so Light Mechs no longer run ahead of the Assault Mechs.
+- The enemy sends single units only to capture points nobody holds. Your capture points are left to its waves.
+- Fewer units stay behind: one trench guard per 4 units in its army (3 at most), and no mech ambushers until its army is bigger.
+- Fixed: a trench guard that was pushed just short of its trench could stand there forever without crouching.
+
 ## v66 — An enemy that pushes
 - Income is now 4 power per second, plus 2 per capture point held (was 6 and 3).
 - The enemy no longer sits at home. It used to wait for a wave bigger than its Battle Value allowed, so its army never left. Now it attacks every 40 seconds with whatever it has (3 units or more), and at once when it can't build any more. Every third wave goes for your base: your Mech Lab, Barracks and turrets first, your HQ with a big wave.

@@ -19,7 +19,7 @@
 //   and every third wave goes for the player's HQ. Waves grow by one each time.
 //   Ranks up: a nearly dead enemy is finished off by the unit nearest its next rank; ranked units pull back early to
 //   be mended. Engineers mend any hurt unit, turret or building near the base, and rebuild fallen bridges.
-import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK } from '../config.js';
+import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
 import { offered, fits } from '../units/weapons.js';
@@ -46,6 +46,10 @@ export class EnemyAI {
     this.lastWave = 0;                   // match time of the last wave
     this.bridgeT = AI.bridgeCheck;       // seconds to the next look at the bridges
     this.bridgeJob = null;               // the bridge its Engineer is rebuilding
+    // Attack groups (formations) out on a wave: { id, wave, x, z, kind, legs: [{ x, z }], leg, t, ready }. Their units
+    // have aiRole 'wave' and waveG = the group's id.
+    this.groups = [];
+    this.nextGroup = 1;
     clearVariants(team);
     this.makeVariants();
   }
@@ -79,7 +83,11 @@ export class EnemyAI {
     this.timer = AI.think;
 
     const all = this.units.list.filter(u => u.alive && u.team === this.team && !u.t.unarmed);
-    for (const u of all) if (u.aiRole === undefined || (u.aiRole === 'expand' && u.expandPoint == null)) u.aiRole = null;
+    for (const u of all) {
+      if (u.aiRole === undefined || (u.aiRole === 'expand' && u.expandPoint == null)
+        || (u.aiRole === 'wave' && !this.groups.some(g => g.id === u.waveG))) u.aiRole = null;
+      if (u.aiRole !== 'wave') { u.waveG = null; if (u.mover?.pace != null) u.mover.pace = null; }
+    }
     this._retreats(all);
     this._ambushes(all);
     this._base();
@@ -109,6 +117,7 @@ export class EnemyAI {
     const d2 = (a, b) => this.d2(a, b);
     this._finish(all);
     this._expand(all);
+    this._groupsStep(all);
     const mine = all.filter(u => !u.aiRole);
 
     // Defend the base.
@@ -127,20 +136,14 @@ export class EnemyAI {
       if (m.points.some(p => p.owner === this.team && d2(u, p) < 12)) this.units.defend([u], true);
     }
 
-    // Units waiting for the next wave don't stand about in front of the HQ, where they'd be in the Engineers' way:
-    // they gather a little way out.
-    for (const u of mine) {
-      if (u.order !== 'idle' || d2(u, me) > HQ_TYPE.radius + 12) continue;
-      const a = me.yaw + (rng() - 0.5) * 1.2, d = AI.turretDist - 6 + rng() * 4;
-      this.units.order([u], 'move', me.x + Math.sin(a) * d, me.z + Math.cos(a) * d);
-    }
-
-    // Attack in waves: a full wave, or every AI.attackEvery seconds with a few, or at once when it can't build more
-    // (so it never waits for a wave it can't field).
+    // Attack in waves, as formations: a full wave, or every AI.attackEvery seconds once most of one is waiting, or when
+    // it can't build more and most of its army is waiting (so it never waits for a wave it can't field).
     const idle = mine.filter(u => u.order === 'idle');
     const capped = m.bvLeft(this.team) < 2 || !(m.canMake(this.team, 'scout') || m.canMake(this.team, 'infantry'));
     const due = m.time - this.lastWave >= AI.attackEvery;
-    if (idle.length >= this.waveSize || (idle.length >= AI.minWave && (due || capped))) {
+    const minNow = Math.max(AI.minWave, Math.ceil(this.waveSize * AI.minShare));
+    if (idle.length >= this.waveSize || (idle.length >= minNow && due)
+      || (capped && idle.length >= Math.max(AI.minWave, Math.ceil(mine.length * AI.cappedShare)))) {
       const theirs = m.points.filter(p => p.owner === 1 - this.team).sort((a, b) => d2(a, me) - d2(b, me));
       const open = m.points.filter(p => p.owner !== this.team).sort((a, b) => d2(a, me) - d2(b, me));
       let dest, target;
@@ -148,17 +151,147 @@ export class EnemyAI {
       // turrets first, the HQ itself only with a big wave.
       if (!open.length || this.wave % 3 === 2) {
         const foe = m.teams[1 - this.team].hq;
-        const big = idle.length >= Math.max(AI.minWave + 3, Math.ceil(this.waveSize * 0.75));
+        const big = idle.length >= Math.max(AI.minWave + 4, Math.ceil(this.waveSize * 0.75));
         const outer = this.units.structures.filter(h => h.alive && h.team === 1 - this.team && !h.isHQ).sort((a, b) => d2(a, me) - d2(b, me));
         if (big || !outer.length) { dest = foe; target = 'hq'; } else { dest = outer[0]; target = 'base'; }
       }
       else { const list = theirs.length ? theirs : open; dest = list[Math.min(list.length - 1, rng() < 0.7 ? 0 : 1)]; target = 'point'; }
-      this.units.order(idle, 'amove', dest.x, dest.z);
-      this.events.push({ type: 'wave', target, x: dest.x, z: dest.z, size: idle.length });
+      const n = this._launch(idle, dest, target);
+      this.events.push({ type: 'wave', target, x: dest.x, z: dest.z, size: idle.length, groups: n });
       this.wave++;
       this.lastWave = m.time;
       this.waveSize = Math.min(AI.maxWave, AI.firstWave + this.wave);
     }
+
+    // Units waiting for the next wave gather at the rally point beside the HQ (out of the Engineers' way), unless
+    // they are holding a capture point it owns.
+    const rally = this._rally();
+    for (const u of mine) {
+      if (u.order !== 'idle' || d2(u, rally) < AI.rallyRadius || (u.rallyT && m.time - u.rallyT < 20)) continue;
+      if (d2(u, me) > HQ_TYPE.radius + 12 && m.points.some(p => p.owner === this.team && d2(u, p) < 12)) continue;
+      const a = rng() * Math.PI * 2, r = rng() * AI.rallyRadius * 0.6;
+      u.rallyT = m.time;
+      if (u.defend) this.units.defend([u], false);
+      this.units.order([u], 'move', rally.x + Math.sin(a) * r, rally.z + Math.cos(a) * r);
+    }
+  }
+
+  // ---------- formations ----------
+  // Where units wait for the next wave: AI.rallyDist from the HQ, off to one side (clear of the turrets and trenches
+  // in front of it, and of its other buildings). Looked for again every 20 s.
+  _rally() {
+    const m = this.match, me = m.teams[this.team].hq;
+    if (this.rallyPt && m.time - this.rallyPt.t < 20) return this.rallyPt;
+    const clear = p => p && !this.units.structures.some(h => h.alive && h.team === this.team && !h.isHQ && this.d2(h, p) < 14)
+      && !this.trenchSpots.some(t => this.d2(t, p) < 14);
+    let best = null;
+    for (const a of [1.4, -1.4, 1.9, -1.9, 1.0, -1.0, 2.4, -2.4]) {
+      const p = this._ground(me.x + Math.sin(me.yaw + a) * AI.rallyDist, me.z + Math.cos(me.yaw + a) * AI.rallyDist);
+      if (clear(p)) { best = p; break; }
+      best ||= p;
+    }
+    best ||= { x: me.x, z: me.z };
+    this.rallyPt = { x: best.x, z: best.z, t: m.time };
+    return this.rallyPt;
+  }
+  // A spot on the map that every unit can stand on, near (x, z).
+  _ground(x, z) {
+    const h = MAP_SIZE / 2 - 10;
+    x = Math.max(-h, Math.min(h, x)); z = Math.max(-h, Math.min(h, z));
+    const nav = this.world.nav;
+    return nav ? nav.nearestPassable(2, x, z, 6) : { x, z };
+  }
+  // Split a wave into groups: one head-on, one or two from the flanks. Each forms up at its own staging point first.
+  _launch(units, dest, kind) {
+    const U = this.units, rally = this._rally();
+    const n = units.length >= AI.split[1] ? 3 : units.length >= AI.split[0] ? 2 : 1;
+    let dx = dest.x - rally.x, dz = dest.z - rally.z;
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    const back = Math.min(AI.stageDist, L * 0.6);
+    // Staging points: head-on, then left and right of the line to the target (closer in, swung out to the side).
+    const stages = [this._ground(dest.x - dx * back, dest.z - dz * back)];
+    for (const side of [1, -1]) {
+      if (stages.length >= n) break;
+      const f = Math.min(AI.flankDist, L * 0.7);
+      stages.push(this._ground(dest.x - dx * back * 0.4 + dz * side * f, dest.z - dz * back * 0.4 - dx * side * f));
+    }
+    const legs = stages.filter(Boolean);
+    if (!legs.length) legs.push({ x: dest.x, z: dest.z });
+    // Each group gets a fair share of the strong and the weak (dealt out, most costly first).
+    const sorted = units.slice().sort((a, b) => (b.t.cost || 0) - (a.t.cost || 0));
+    const wave = this.wave;
+    legs.forEach((st, k) => {
+      const g = { id: this.nextGroup++, wave, x: dest.x, z: dest.z, kind, legs: [{ x: st.x, z: st.z }], leg: 0, t: 0, ready: false };
+      const mine = sorted.filter((_, i) => i % legs.length === k);
+      if (!mine.length) return;
+      this.groups.push(g);
+      for (const u of mine) {
+        u.aiRole = 'wave'; u.waveG = g.id; u.stageTry = 0; u.stageT = null;
+        if (u.defend) U.defend([u], false);
+      }
+      U.order(mine, 'amove', st.x, st.z);
+    });
+    return legs.length;
+  }
+  // Marching together: the group keeps to its slowest unit's pace, and units well ahead of its rear (nearer the
+  // target by more than 2 x AI.keepUp) slow to half that, so the group closes up on its last units. (A straggler far
+  // behind, more than 40 from the middle, doesn't hold the rest up.)
+  _pace(g) {
+    const slow = Math.min(...g.units.map(u => this._speed(u)));
+    const dist = u => Math.hypot(u.x - g.x, u.z - g.z);
+    const ds = g.units.map(dist).sort((a, b) => a - b), mid = ds[ds.length >> 1];
+    const rear = Math.max(...ds.filter(d => d <= mid + 40));
+    for (const u of g.units) {
+      if (!u.mover) continue;
+      const gap = rear - dist(u);
+      u.mover.pace = gap > AI.keepUp * 2 ? slow * 0.5 : gap > AI.keepUp ? slow : null;
+    }
+  }
+  // Groups on the move: form up at the staging point, wait for the wave's other groups, then attack together at the
+  // slowest member's pace; done once they have stopped at the target (or taken too long).
+  _groupsStep(all) {
+    const U = this.units, m = this.match;
+    const members = g => all.filter(u => u.aiRole === 'wave' && u.waveG === g.id);
+    const release = list => { for (const u of list) { u.aiRole = null; u.waveG = null; if (u.mover) u.mover.pace = null; } };
+    for (const g of this.groups) {
+      g.units = members(g);
+      g.t += AI.think;
+      if (g.leg === 0) {
+        const st = g.legs[0];
+        // (Anyone who stopped short of it, e.g. after a fight on the way, carries on to it: twice more at most, 10 s
+        // apart; after that it counts as there, as near as it can get.)
+        for (const u of g.units) {
+          if (u.order !== 'idle' || this.d2(u, st) <= AI.stageRadius || (u.stageTry || 0) >= 2 || m.time - (u.stageT || -99) < 10) continue;
+          u.stageTry = (u.stageTry || 0) + 1; u.stageT = m.time;
+          U.order([u], 'amove', st.x, st.z);
+        }
+        const there = g.units.filter(u => this.d2(u, st) < AI.stageRadius || (u.order === 'idle' && (u.stageTry || 0) >= 2)).length;
+        if (!g.ready && (there >= Math.ceil(g.units.length * AI.formShare) || g.t > AI.stageWait)) { g.ready = true; g.readyT = 0; }
+        if (g.ready) g.readyT += AI.think;
+      } else {
+        this._pace(g);
+      }
+    }
+    this.groups = this.groups.filter(g => g.units.length);
+    // A wave whose groups are all formed up (or one that has waited long enough for the others) attacks.
+    for (const w of new Set(this.groups.map(g => g.wave))) {
+      const gs = this.groups.filter(g => g.wave === w && g.leg === 0);
+      if (!gs.length || !gs.some(g => g.ready)) continue;
+      if (!gs.every(g => g.ready) && !gs.some(g => g.readyT > AI.syncWait)) continue;
+      for (const g of gs) {
+        g.leg = 1; g.t = 0;
+        this._pace(g);
+        if (g.units.some(u => u.defend)) U.defend(g.units.filter(u => u.defend), false);
+        U.order(g.units, 'amove', g.x, g.z);
+      }
+    }
+    // Attacking: done when every unit has stopped (at the target, or fought its way there), or after AI.waveGiveUp.
+    this.groups = this.groups.filter(g => {
+      if (g.leg !== 1) return true;
+      if (g.t > AI.waveGiveUp || g.units.every(u => u.order === 'idle')) { release(g.units); return false; }
+      return true;
+    });
+    for (const g of this.groups) delete g.units;
   }
 
   // ---------- expansion: take every capture point ----------
@@ -417,7 +550,8 @@ export class EnemyAI {
     // Each dug section takes up to two guards (one at each side of its middle), AI.guards in all.
     const slots = [];
     for (const t of dug) for (const k of [-1, 1]) slots.push({ x: t.x + (t.bx - t.ax) / 10 * 2.5 * k, z: t.z + (t.bz - t.az) / 10 * 2.5 * k });
-    const want = Math.min(AI.guards, slots.length);
+    // (One guard per `perGuard` units in its army: a small army goes out in the waves.)
+    const want = Math.min(AI.guards, slots.length, Math.floor(all.length / AI.perGuard));
     const guards = all.filter(u => u.aiRole === 'guard');
     // Fill empty slots from the pool's idle units (sturdy ones first; no Artillery or Assault Mechs).
     if (guards.length < want) {
@@ -436,8 +570,10 @@ export class EnemyAI {
     for (const g of guards) {
       if (!g.guardSlot) { g.aiRole = null; continue; }
       const d = Math.hypot(g.x - g.guardSlot.x, g.z - g.guardSlot.z);
-      if (d < 2.5 && !g.defend && g.mover?.state === 'idle') U.defend([g], true);
-      else if (d > 6 && g.order === 'idle') U.order([g], 'move', g.guardSlot.x, g.guardSlot.z);
+      if (g.defend || g.order !== 'idle' || g.mover?.state !== 'idle') continue;
+      // (Short of the slot, crowded off it: a few more tries, then it crouches where it is.)
+      if (d < 2.5 || (d < 4 && (g.guardTry || 0) >= 3)) { U.defend([g], true); g.guardTry = 0; }
+      else { g.guardTry = (g.guardTry || 0) + 1; U.order([g], 'move', g.guardSlot.x, g.guardSlot.z); }
     }
   }
   _freeGuard(u) { u.guardSlot = null; u.defend = false; }
@@ -469,7 +605,8 @@ export class EnemyAI {
       if (this.seen.has(u)) continue;
       this.seen.add(u);
       if (u.aiRole || count >= AI.maxAmbush) continue;
-      const chance = u.t.infantry ? AI.ambushChance : (u.type === 'scout' || u.type === 'medium') ? AI.mechAmbush : 0;
+      // (Mechs hide only once it has an army: its first mechs go and take the capture points.)
+      const chance = u.t.infantry ? AI.ambushChance : (u.type === 'scout' || u.type === 'medium') && all.length >= AI.perGuard * 2 ? AI.mechAmbush : 0;
       if (U.rng() >= chance) continue;
       if (this._hide(u)) count++;
     }

@@ -253,14 +253,15 @@ export const AI = {
   armyFirst: 5,              // it holds back power for turrets in front and trenches only once it has this many units
   variantChance: 0.7,        // at the start, for each mech and the squad: chance it designs a variant of it
   useVariant: 0.5,           // choosing a unit to build: chance it builds its variant instead
-  firstWave: 4,              // mechs in the first attack wave; each wave adds one, up to maxWave
-  maxWave: 14,
+  firstWave: 5,              // mechs in the first attack wave; each wave adds one, up to maxWave
+  maxWave: 16,
   defendRadius: 42,          // enemies this close to its HQ make it defend
   lateGame: 180,             // seconds: after this it builds more Assaults and Titans
   // Base defences (once its Mech Lab and Barracks are up): a turret on each HQ pad, 2-3 turrets in front of the HQ
   // (`turretDist` from it), and `trenches` 10-unit trench sections across the approach (`trenchDist` out), manned by
   // up to `guards` units in Defend stance.
   turretsAround: [2, 3], turretDist: 26, trenches: 2, trenchDist: 36, guards: 3, saveFor: 120,
+  perGuard: 4,               // at most one trench guard per this many units in its army
   // Retreat: below this share of their health units go back to the HQ to be repaired (Infantry: resupplied); costly
   // units (cost >= `costly`) already below `retreatCostly`. Back to the fight at `healed`.
   retreat: 0.35, retreatCostly: 0.5, costly: 220, healed: 0.9,
@@ -268,14 +269,23 @@ export const AI = {
   // chance (and now and then a Light or Medium Mech, crouched in forest or rubble: `mechAmbush`), at most
   // `maxAmbush` at a time. They open fire when an enemy comes within `ambushTrigger`.
   ambushChance: 0.45, mechAmbush: 0.12, maxAmbush: 3, ambushTrigger: 14,
-  // Pressure: a wave also goes out every `attackEvery` seconds with at least `minWave` idle units (or at once when it
-  // can't build more: no Battle Value left), so it never sits waiting for a wave it can't field.
-  attackEvery: 40, minWave: 3,
-  // Expansion: capture points it doesn't hold each get `expanders` units (fast ones first; `expandersHeld` for one
-  // the player holds), at most `expandMax` at a time; given up on after `expandGiveUp` s. Until it has a claim on
-  // every point, its first mechs are Light Mechs.
+  // Pressure: a wave also goes out every `attackEvery` seconds once `minShare` of a full wave (at least `minWave`) is
+  // waiting, or when it can't build more (Battle Value or power) and `cappedShare` of its free army is waiting.
+  attackEvery: 45, minWave: 4, minShare: 0.6, cappedShare: 0.75,
+  // Formations: units waiting for a wave gather at a rally point `rallyDist` from the HQ, to one side of it (within `rallyRadius`).
+  // A wave of `split[0]`+ units attacks in two groups, `split[1]`+ in three: one head-on from a staging point
+  // `stageDist` short of the target, the others from the flanks (`flankDist` to each side). Each group forms up at its
+  // staging point (`formShare` of it within `stageRadius`, or after `stageWait` s), the groups wait for each other
+  // (at most `syncWait` s after the first is ready), then all attack together, each marching at its slowest unit's
+  // pace. A wave is over when its units have stopped at the target, or after `waveGiveUp` s.
+  rallyDist: 28, rallyRadius: 12,
+  split: [7, 12], stageDist: 30, flankDist: 34, stageRadius: 14, formShare: 0.85, stageWait: 60, syncWait: 30, waveGiveUp: 150,
+  keepUp: 5,                 // marching: units more than this ahead of the group's rear keep to its slowest unit's pace, twice this slow to half
+  // Expansion: capture points nobody holds each get `expanders` units (fast ones first; `expandersHeld` for one the
+  // player holds: 0, those are taken by waves), at most `expandMax` at a time; given up on after `expandGiveUp` s.
+  // Until it has a claim on every neutral point, its first mechs are Light Mechs.
   claimFirst: 2,       // units made (Light Mechs, to claim capture points) before it saves for its Barracks
-  expanders: 1, expandersHeld: 2, expandMax: 5, expandGiveUp: 90,
+  expanders: 1, expandersHeld: 0, expandMax: 5, expandGiveUp: 90,
   // Bridges: every `bridgeCheck` s an Engineer goes to rebuild a fallen bridge near its routes, if no enemy is within
   // `bridgeSafe` of it (a third Engineer is made for it).
   bridgeCheck: 15, bridgeSafe: 30,
