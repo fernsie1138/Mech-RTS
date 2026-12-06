@@ -75,7 +75,6 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     if (view.outside) scene.remove(view.outside);
     view.map = m;
     m.surface.cliffsLocked = !liveCliffs;   // the editor: cliffs follow the brushes; a match: fixed (only worn away)
-    m.surface.sharpEdges = liveCliffs;      // the editor: ground raised into a cliff gets sharp edges
     m.surface.findCliffs();                 // grey rock cliffs from the map's ground
     view.terrain = new TerrainMesh(m.hf, m.surface, { ...TERRAIN, maxRebuildsPerFrame });
     scene.add(view.terrain.group);

@@ -2,7 +2,7 @@
 
 ## v64 — Rock cliffs with sharp edges
 - Cliff faces now show David's four rock photos, a random one per patch, blended into each other.
-- In the editor, ground raised (or lowered) into a cliff gets a sharp edge as you brush: a level top, a sheer face, a level foot, instead of a rounded hill. Existing maps aren't reshaped when they load; brushing over an old cliff sharpens that cliff. Undo puts the ground back exactly.
+- In the editor, when you lift your finger after raising (or lowering) ground into a cliff, it gets sharp edges: a level top, a sheer rock face and a level foot, instead of a rounded hill. Existing maps aren't reshaped when they load; a Raise or Lower stroke over an old cliff sharpens that cliff. Undo puts the ground back exactly.
 - Faces are about 0.75 units wide (the terrain grid is 0.5 units), so very steep but not perfectly vertical.
 - In a match cliffs aren't reshaped: shells only dig their craters. River banks and roads are never sharpened.
 - The rock photos are on every cliff, old maps included.

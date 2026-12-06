@@ -124,8 +124,9 @@ function joined(nav, c, ax, az, points) {
   const raw = Float32Array.from(hf.h);
   sf.findCliffs();
   check(hf.h.every((v, k) => v === raw[k]), 'loading a map never reshapes its cliffs');
-  sf.cliffsLocked = false; sf.sharpEdges = true;       // (the editor: an edit of the hill)
-  hf.changed(0, 0, hf.verts - 1, hf.verts - 1);
+  sf.cliffsLocked = false;                             // (the editor: a stroke over the hill)
+  const all = [0, 0, hf.verts - 1, hf.verts - 1];
+  sf.sharpen(...all);
   for (let x = 0; x <= 16; x += 0.5) prof.push(at(x));
   let face = 0, faceAt = 0;
   for (let k = 1; k < prof.length; k++) { const s = (prof[k - 1] - prof[k]) / 0.5; if (s > face) { face = s; faceAt = k * 0.5; } }
@@ -135,16 +136,16 @@ function joined(nav, c, ax, az, points) {
   check(spread(shelf) < 0.15 && spread(foot) < 0.4 && Math.min(...shelf) - Math.max(...foot) > 6, `with a level top edge above it (${prof.slice(0, 33).map(h => h.toFixed(1)).filter((_, k) => k % 2 === 0).join(' ')})`);
   check(prof.every((h, k) => k === 0 || h <= prof[k - 1] + 0.12), 'and the ground still falls all the way down (no ridge or dip at the top or foot)');
   const snap = Float32Array.from(hf.h);
-  hf.changed(0, 0, hf.verts - 1, hf.verts - 1);
-  check(hf.h.every((v, k) => v === snap[k]), 'editing it again leaves the sharp cliff as it is');
+  sf.sharpen(...all);
+  check(hf.h.every((v, k) => v === snap[k]), 'another stroke over it leaves the sharp cliff as it is');
   const hf2 = newHf(), sf2 = new Surface(hf2);
   hf2.generate((x, z) => hill(x, z) * 0.85);
-  sf2.cliffsLocked = false; sf2.sharpEdges = true;
-  hf2.changed(0, 0, hf2.verts - 1, hf2.verts - 1);
+  sf2.cliffsLocked = false;
+  sf2.sharpen(...all);
   check(count(sf2.cliff) === 0 && hf2.h.every((v, k) => Math.abs(v - hill(hf2.wx(k % hf2.verts), hf2.wz(Math.floor(k / hf2.verts))) * 0.85) < 1e-4), 'a hill just short of a cliff is left as it is');
   // In a match (locked) cliffs aren't reshaped as they wear.
   const hf3 = newHf(), sf3 = new Surface(hf3);
-  hf3.h.set(hf.h); sf3.findCliffs(); sf3.lockCliffs(); sf3.sharpEdges = true;
+  hf3.h.set(hf.h); sf3.findCliffs(); sf3.lockCliffs();
   const hf4 = newHf(), sf4 = new Surface(hf4);          // (a twin that can never reshape cliffs)
   hf4.h.set(hf3.h); sf4.cliff.set(sf3.cliff); sf4.lockCliffs(); sf4.sharpenCliffs = () => null;
   let calls = 0;
@@ -156,20 +157,25 @@ function joined(nav, c, ax, az, points) {
   for (let k = 0; k < hf3.h.length; k++) if (hf3.h[k] !== hf4.h[k]) diff++;
   check(calls === 0 && diff === 0, `in a match a shell on the cliff only digs its crater (nothing else is reshaped; ${diff} samples differ)`);
 }
-// ---------- the editor: raising ground into a cliff gives it sharp edges as you go ----------
+// ---------- the editor: a Raise stroke that makes a cliff gives it sharp edges when the finger lifts ----------
 {
   const hf = newHf(), sf = new Surface(hf);
-  sf.cliffsLocked = false; sf.sharpEdges = true;
+  sf.cliffsLocked = false;
   for (let k = 0; k < 120; k++) applyBrush(hf, 'raise', 0, 0, { radius: 12, strength: 1, dt: 1 / 60 });
+  const br = hf.rect(0, 0, 12);
+  sf.sharpen(br.i0, br.j0, br.i1, br.j1);                // (the finger lifts)
+  const top0 = hf.heightAt(0, 0), mesa = [1, 2, 3, 4, 5].every(x => Math.abs(hf.heightAt(x, 0) - top0) < 0.5 && Math.abs(hf.heightAt(0, x) - top0) < 0.5);
   let face = 0;
   for (let x = 0; x < 13; x += 0.5) face = Math.max(face, (hf.heightAt(x, 0) - hf.heightAt(x + 0.5, 0)) / 0.5);
   const top = hf.heightAt(0, 0);
-  check(top > 8 && face > 5 && count(sf.cliff) > 100, `two seconds of the Raise brush: a ${top.toFixed(1)}-high mound with a sheer cliff round it (steepest ${face.toFixed(1)}:1, ${count(sf.cliff)} cliff samples)`);
+  check(top > 8 && face > 5 && count(sf.cliff) > 100, `two seconds of the Raise brush, then the finger lifts: a ${top.toFixed(1)}-high mound with a sheer cliff round it (steepest ${face.toFixed(1)}:1, ${count(sf.cliff)} cliff samples)`);
+  check(mesa, `with a level top (${[0, 2, 4, 6, 8, 10, 12].map(x => hf.heightAt(x, 0).toFixed(1)).join(' ')})`);
   const hfR = newHf(), sfR = new Surface(hfR);
   hfR.generate(() => 0);
   sfR.base.fill(SURFACE.ROAD);
-  sfR.cliffsLocked = false; sfR.sharpEdges = true;
+  sfR.cliffsLocked = false;
   for (let k = 0; k < 120; k++) applyBrush(hfR, 'raise', 0, 0, { radius: 12, strength: 1, dt: 1 / 60 });
+  sfR.sharpen(br.i0, br.j0, br.i1, br.j1);
   let faceR = 0;
   for (let x = 0; x < 13; x += 0.5) faceR = Math.max(faceR, (hfR.heightAt(x, 0) - hfR.heightAt(x + 0.5, 0)) / 0.5);
   const brushSlope = hfR.heightAt(0, 0) * Math.PI / 24;   // (the brush's own cosine slope)

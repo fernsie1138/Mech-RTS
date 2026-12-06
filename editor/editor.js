@@ -168,11 +168,6 @@ function status(msg) { $('status').textContent = msg; }
 
 // ---------- undo / redo ----------
 function applyEntry(e, which) {
-  // (undo and redo put the ground back exactly: no sharpening of cliff edges on the way)
-  map.surface.sharpEdges = false;
-  try { applyEntry1(e, which); } finally { map.surface.sharpEdges = true; }
-}
-function applyEntry1(e, which) {
   if (e.kind === 'heights') {
     pasteRect(map.hf.h, map.hf.verts, e.rect, e[which]);
     map.hf.changed(e.rect.i0, e.rect.j0, e.rect.i1, e.rect.j1);
@@ -343,7 +338,10 @@ function endStroke() {
 }
 
 function commitStroke(s) {
-  const V = map.hf.verts, r = unionRect(s.rect, diffRect(s.before, map.hf.h, V));   // (sharpened cliffs may reach past the brush)
+  // Ground raised or lowered into a cliff gets sharp edges when the finger lifts (CLAUDE.md §5.5); they may reach
+  // past the brush, so the undo record covers everything that changed.
+  if (s.tool === 'raise' || s.tool === 'lower') map.surface.sharpen(s.rect.i0, s.rect.j0, s.rect.i1, s.rect.j1);
+  const V = map.hf.verts, r = unionRect(s.rect, diffRect(s.before, map.hf.h, V));
   if (FEATURE_TOOLS.has(s.tool)) {
     map.trees = view.forest.snapshot();
     history.push({

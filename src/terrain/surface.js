@@ -20,11 +20,11 @@ export const BIOMES = [SURFACE.DESERT, SURFACE.ROCKY, SURFACE.INDUSTRIAL];
 // Cliffs: slope (rise / run) at which steep ground turns to grey rock and becomes impassable, the slope below which
 // a blasted cliff stops being one, and how far (samples) from water or road no cliff forms (river banks, cuttings).
 export const CLIFF = { slope: 0.85, keep: 0.6, clearWater: 8, clearRoad: 3 };
-// Sharp cliff edges (the editor: as ground is raised or lowered into a cliff, Surface.sharpEdges). Steep ground round a cliff
+// Sharp cliff edges (the editor: a Raise or Lower stroke that makes a cliff, Surface.sharpen). Steep ground round a cliff
 // is a band from where the slope rises above `gentle` to where it falls below it again; a band wider than `wide`
 // units is squeezed into a face `face` units wide about its middle height: the ground above the middle rises to the
 // top of the band (a level top edge), the ground below drops to its foot. Cliffs already that sharp are left alone,
-// so working them out again changes nothing. `near`: how far (samples) round an edit bands are reshaped (a band
+// so sharpening again changes nothing. `near`: how far (samples) round an edit bands are reshaped (a band
 // reaching further is cut there); `minDrop`: bands with less height than this are left as they are.
 export const CLIFF_EDGE = { gentle: 0.35, wide: 2.5, face: 0.75, near: 32, minDrop: 1 };
 
@@ -79,7 +79,6 @@ export class Surface {
     this.features = new Uint8Array(n);
     this.cliff = new Uint8Array(n);
     this.cliffsLocked = true;              // false in the editor: cliffs follow every edit (view setMap)
-    this.sharpEdges = false;               // true in the editor: ground raised into a cliff gets sharp edges
     this.listeners = [];
     // Cliffs follow the ground: they come first among the height grid's listeners, so the terrain and the nav
     // grid see them up to date.
@@ -128,7 +127,6 @@ export class Surface {
   }
 
   // Work out the cliffs in a sample rectangle (default: everywhere). Once locked (a match), only wears them away.
-  // With sharpEdges (the editor's brushes), the edges of the cliffs the change touches are made sharp first.
   updateCliffs(i0 = 0, j0 = 0, i1 = Infinity, j1 = Infinity) {
     const V = this.hf.verts, C = this.cliff;
     i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(V - 1, i1); j1 = Math.min(V - 1, j1);
@@ -140,13 +138,18 @@ export class Surface {
         C[k] = this.slopeAt(i, j) > CLIFF.slope && !clear(i, j) ? 1 : 0;
       }
     };
-    if (this.cliffsLocked || this._sharpening || !this.sharpEdges) { mark(i0, j0, i1, j1); return; }
-    // The cliffs round about first (a band is found from the cliff samples near it), then the edges, then the cliffs
-    // again where the ground changed (the height grid's change, below, marks them).
-    const n = CLIFF_EDGE.near;
-    mark(Math.max(0, i0 - n), Math.max(0, j0 - n), Math.min(V - 1, i1 + n), Math.min(V - 1, j1 + n));
+    mark(i0, j0, i1, j1);
+  }
+
+  // The editor, at the end of a Raise or Lower stroke over a sample rectangle: give the cliffs it touched sharp edges
+  // (sharpenCliffs) and update everything that follows the ground. Returns the rectangle that changed, or null.
+  sharpen(i0, j0, i1, j1) {
+    if (this.cliffsLocked) return null;
+    const V = this.hf.verts, n = CLIFF_EDGE.near;
+    this.updateCliffs(i0 - n, j0 - n, i1 + n, j1 + n);
     const r = this.sharpenCliffs(i0 - n, j0 - n, i1 + n, j1 + n, { i0, j0, i1, j1 });
-    if (r) { this._sharpening = true; try { this.hf.changed(r.i0, r.j0, r.i1, r.j1); } finally { this._sharpening = false; } }
+    if (r) this.hf.changed(r.i0, r.j0, r.i1, r.j1);
+    return r;
   }
 
   // Make the cliffs' edges sharp in a sample rectangle (CLIFF_EDGE): returns the rectangle that changed, or null.
@@ -185,6 +188,14 @@ export class Surface {
       keep.push(cliff && hit);
     }
     if (!keep.some(Boolean)) return null;
+    // (each band's highest and lowest samples: a raised bump with no level top still has a top edge, its peak)
+    const hi = new Int32Array(keep.length).fill(-1), lo = new Int32Array(keep.length).fill(-1);
+    for (let q = 0; q < n; q++) {
+      if (!S[q]) continue;
+      const id = lab[q], k = (Math.floor(q / w) + j0) * V + q % w + i0;
+      if (hi[id] < 0 || H[k] > H[hi[id]]) hi[id] = k;
+      if (lo[id] < 0 || H[k] < H[lo[id]]) lo[id] = k;
+    }
     // 3. Distance to the top edge and to the foot (and their heights), grown through the band from the samples
     //    just outside it: above the band (higher than the band beside them) or below it.
     const grow = upper => {
@@ -199,6 +210,7 @@ export class Surface {
         }
         if (c && (H[j * V + i] > s / c) === upper) { D[q] = 0; Hs[q] = H[j * V + i]; }
       }
+      for (const k of upper ? hi : lo) if (k >= 0) { const q = K(k % V, Math.floor(k / V)); D[q] = 0; Hs[q] = H[k]; }
       // (two rounds of a chamfer pass each way, neighbours as flat offsets: this is the hot loop of a brush dab)
       const R2 = Math.SQRT2, hgt = j1 - j0 + 1;
       for (let round = 0; round < 2; round++) for (const dir of [1, -1]) {
@@ -270,12 +282,7 @@ export class Surface {
   }
   // Fix the cliffs as they are now (start of a match). findCliffs: work them out afresh (unlocked), e.g. after a reset.
   lockCliffs() { this.cliffsLocked = true; }
-  // (A map's cliffs are never reshaped here: only edits sharpen them.)
-  findCliffs() {
-    const l = this.cliffsLocked, s = this.sharpEdges;
-    this.cliffsLocked = false; this.sharpEdges = false;
-    try { this.updateCliffs(); } finally { this.cliffsLocked = l; this.sharpEdges = s; }
-  }
+  findCliffs() { const l = this.cliffsLocked; this.cliffsLocked = false; this.updateCliffs(); this.cliffsLocked = l; }
   // Is world point (x, z) on a cliff?
   cliffAt(x, z) { const hf = this.hf; return this.cliff[hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)))] === 1; }
 
