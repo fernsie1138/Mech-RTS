@@ -1,5 +1,14 @@
 # Changelog
 
+## v66 — An enemy that pushes
+- Income is now 4 power per second, plus 2 per capture point held (was 6 and 3).
+- The enemy no longer sits at home. It used to wait for a wave bigger than its Battle Value allowed, so its army never left. Now it attacks every 40 seconds with whatever it has (3 units or more), and at once when it can't build any more. Every third wave goes for your base: your Mech Lab, Barracks and turrets first, your HQ with a big wave.
+- It expands fast. Straight after its Mech Lab it makes two Light Mechs that run for the capture points, and while any point is unclaimed most of its new mechs are Light Mechs. Each point it doesn't hold gets a unit or two sent to take it.
+- It rebuilds bridges. When a bridge on its way to the capture points or your HQ is down and none of your units are near it, a spare Engineer (it makes a third) goes to rebuild it, and pulls out if you come close.
+- It ranks its units up. When one of your units is badly hurt, the enemy unit nearest its next promotion is sent to finish it off. Its ranked units pull back to be repaired early.
+- It repairs. Its Engineers mend any damaged unit, turret or building near its base, not only the ones that came back badly hurt.
+- Fixed: the enemy could spend all its power on cheap mechs and never build its Barracks, and while saving for one its Engineers repaired nothing.
+
 ## v65 — Veterans share the kills; selection panel back
 - A unit at rank 3 (Sergeant) no longer takes kills. Its damage still hurts the enemy, but it's left out when working out who gets the kill, so the unit that did most of the rest of the damage gets it (still more than half of that rest). Your other units can rank up even with a veteran Artillery gun in the battle. How combat works says so.
 - The selection panel is back: how many of each unit are selected, and their kills (one unit: its rank too). It now sits in the middle at the bottom, just above the order buttons, not in the left column, and moves up out of the way of anything it would cover (the Engineer's Build / Cancel bar, the build hint, and so on).

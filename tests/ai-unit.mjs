@@ -15,7 +15,7 @@ import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { Construction } from '../src/world/construction.js';
 import { EnemyAI } from '../src/ai/enemy.js';
-import { TERRAIN, MAP_SIZE, AI, TURRET_TYPE } from '../src/config.js';
+import { TERRAIN, MAP_SIZE, AI, TURRET_TYPE, ECONOMY, RANK } from '../src/config.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -73,6 +73,7 @@ function world(buildings = []) {
 {
   const w = world(), m = w.match, T = m.teams[1], U = w.units;
   T.credits = 2000; w.ai.waveSize = 99;
+  for (const p of m.points) { p.owner = 1; p.control = -1; }      // (nothing to expand to: a healed unit rejoins the pool)
   w.run(5);
   const heavy = U.spawn('assault', 1, 30, -30);
   w.run(2);
@@ -82,7 +83,6 @@ function world(buildings = []) {
   const t = w.run(120, () => heavy.aiRole !== 'retreat');
   check(heavy.aiRole === null && heavy.hp >= heavy.maxHp * AI.healed, `a Builder repairs it at the base, and it rejoins (${t.toFixed(0)} s, ${Math.round(heavy.hp / heavy.maxHp * 100)}%)`);
   // Resting on a capture point it holds: Defend stance.
-  m.points[0].owner = 1; m.points[0].control = -1;
   const holder = U.spawn('medium', 1, m.points[0].x + 2, m.points[0].z);
   U.stop([holder]);
   w.run(3);
@@ -128,5 +128,63 @@ function world(buildings = []) {
   const w = world(), U = w.units, h = U.spawn('assault', 1, 0, -60);
   for (let k = 0; k < 5; k++) { const f = U.spawn('scout', 0, 40 + k * 4, 40); w.damage.hitUnit(f, 1e6, h); }
   check(h.kills === 5 && h.rank === 1, `an enemy Heavy Mech that makes 5 kills is promoted (rank ${h.rank})`);
+}
+// ---------- v66: it attacks often, expands fast, rebuilds bridges, ranks up and repairs ----------
+check(ECONOMY.baseIncome === 4 && ECONOMY.pointIncome === 2, `income ${ECONOMY.baseIncome}/s, plus ${ECONOMY.pointIncome}/s per capture point`);
+{
+  // A few idle units and a wave that would need many more: the timer sends them anyway.
+  const w = world(), m = w.match, U = w.units;
+  m.teams[1].credits = 0; w.ai.waveSize = 99;
+  for (const p of m.points) { p.owner = 1; p.control = -1; }       // (nothing left to expand to)
+  const army = [0, 1, 2, 3].map(k => U.spawn('medium', 1, -10 + k * 5, -80));
+  const t = w.run(AI.attackEvery + 10, () => w.ai.events.some(e => e.type === 'wave'));
+  const ev = w.ai.events.find(e => e.type === 'wave');
+  check(ev && army.filter(u => u.order === 'amove').length >= AI.minWave, `with only ${army.length} idle units it still attacks within ${AI.attackEvery} s (${t.toFixed(0)} s, target ${ev?.target})`);
+}
+{
+  // Capture points nobody holds: the fastest units go and take them at once.
+  const w = world(), m = w.match, U = w.units;
+  m.teams[1].credits = 0; w.ai.waveSize = 99;
+  const slow = U.spawn('titan', 1, 0, -85), fast = U.spawn('scout', 1, 5, -85);
+  w.run(3);
+  check(fast.aiRole === 'expand' && fast.order === 'amove', `a Light Mech heads for an unclaimed capture point (${fast.aiRole}, ${fast.order})`);
+  const t = w.run(120, () => m.points.every(p => p.owner === 1));
+  check(m.points.every(p => p.owner === 1), `it takes both capture points (${t.toFixed(0)} s)`);
+}
+{
+  // A broken bridge, with no foe near it: a spare Engineer rebuilds it.
+  const w = world([{ type: 'bridge', x: 40, z: -70, rot: 0, len: 20, drop: 4, y: 0.3 }]), m = w.match, U = w.units, B = w.buildings, b = B.list[0];
+  w.nav.flush();
+  m.teams[1].credits = 0; w.ai.waveSize = 99;
+  for (let k = 0; k < 12; k++) w.damage.explode(40, -70, 'shell', 1);
+  const down = B.piecesOf(b).filter(p => !p.alive).length;
+  U.spawn('builder', 1, 10, -90); U.spawn('builder', 1, 14, -90);
+  w.ai.bridgeT = 0;
+  const t = w.run(60, () => U.list.some(u => u.alive && u.team === 1 && u.repairTarget?.bridge === b));
+  check(down > 0 && U.list.some(u => u.alive && u.team === 1 && u.repairTarget?.bridge === b), `an Engineer is sent to rebuild a broken bridge (${down} pieces down, ${t.toFixed(0)} s)`);
+  w.run(300, () => !B.needsRepair(b));
+  check(!B.needsRepair(b), 'and the bridge is whole again');
+}
+{
+  // A wounded enemy within reach of two units: the one nearest its next rank finishes it.
+  const w = world(), m = w.match, U = w.units;
+  m.teams[1].credits = 0; w.ai.waveSize = 99;
+  const a = U.spawn('medium', 1, -6, -10), b = U.spawn('medium', 1, 6, -10);
+  a.kills = 1; b.kills = RANK.kills[0] - 1;
+  U.stop([a, b]);
+  const prey = U.spawn('scout', 0, 0, 10); prey.hp = prey.maxHp * 0.2; U.stop([prey]);
+  w.run(2);
+  check(b.order === 'attack' && a.order !== 'attack', `the unit one kill from promotion is sent to finish a wounded foe (${a.order}, ${b.order})`);
+}
+{
+  // A damaged unit and turret by the base (not badly enough to retreat): an Engineer mends them.
+  const w = world(), m = w.match, U = w.units;
+  m.teams[1].credits = 0; w.ai.waveSize = 99;
+  for (const p of m.points) { p.owner = 1; p.control = -1; }
+  const e1 = U.spawn('builder', 1, 8, -90), e2 = U.spawn('builder', 1, -8, -90);
+  const mech = U.spawn('medium', 1, 12, -80); U.stop([mech]);
+  mech.hp = mech.maxHp * 0.6;
+  const t = w.run(90, () => mech.hp >= mech.maxHp);
+  check(mech.hp >= mech.maxHp && mech.aiRole !== 'retreat', `an Engineer repairs a damaged mech near the HQ (${t.toFixed(0)} s, ${Math.round(mech.hp / mech.maxHp * 100)}%)`);
 }
 done();

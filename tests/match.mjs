@@ -91,7 +91,7 @@ const cap = await g(() => {
   return { owner: p.owner, income: G.match.income(0), banner: document.getElementById('banner').textContent };
 });
 await page.waitForTimeout(300);
-check(cap.owner === 0 && cap.income === 9, `walking the army onto a capture point takes it (income now +${cap.income}/s)`);
+check(cap.owner === 0 && cap.income === 6, `walking the army onto a capture point takes it (income now +${cap.income}/s)`);
 check(/secured/.test(cap.banner), `a banner says so ("${cap.banner}")`);
 await page.screenshot({ path: join(out, 'match-capture.png') });
 
