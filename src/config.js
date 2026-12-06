@@ -190,8 +190,8 @@ export const COMBAT = {
 // ---------------- match: economy, HQs, capture points, enemy AI (milestone 8) ----------------
 export const ECONOMY = {
   startCredits: 400,
-  baseIncome: 6,             // credits per second
-  pointIncome: 3,            // + per capture point held
+  baseIncome: 4,             // credits per second
+  pointIncome: 2,            // + per capture point held
   queueMax: 8,               // build queue length per HQ
   bvStart: 30,               // Battle Value a side may field at the start (units alive + queued + turrets)
   bvPerPoint: 5,             // + per capture point held
@@ -268,6 +268,23 @@ export const AI = {
   // chance (and now and then a Light or Medium Mech, crouched in forest or rubble: `mechAmbush`), at most
   // `maxAmbush` at a time. They open fire when an enemy comes within `ambushTrigger`.
   ambushChance: 0.45, mechAmbush: 0.12, maxAmbush: 3, ambushTrigger: 14,
+  // Pressure: a wave also goes out every `attackEvery` seconds with at least `minWave` idle units (or at once when it
+  // can't build more: no Battle Value left), so it never sits waiting for a wave it can't field.
+  attackEvery: 40, minWave: 3,
+  // Expansion: capture points it doesn't hold each get `expanders` units (fast ones first; `expandersHeld` for one
+  // the player holds), at most `expandMax` at a time; given up on after `expandGiveUp` s. Until it has a claim on
+  // every point, its first mechs are Light Mechs.
+  claimFirst: 2,       // units made (Light Mechs, to claim capture points) before it saves for its Barracks
+  expanders: 1, expandersHeld: 2, expandMax: 5, expandGiveUp: 90,
+  // Bridges: every `bridgeCheck` s an Engineer goes to rebuild a fallen bridge near its routes, if no enemy is within
+  // `bridgeSafe` of it (a third Engineer is made for it).
+  bridgeCheck: 15, bridgeSafe: 30,
+  // Repairs: Engineers mend any of its units, turrets or buildings below `repairAt` of their health within
+  // `repairRadius` of the HQ. Ranked units pull back to be repaired as early as costly ones (retreatCostly).
+  repairAt: 0.8, repairRadius: 45,
+  // Rank: an enemy below `finishHp` of its health in reach of its units is finished off by the one nearest its next
+  // rank (only units that can still rank up get kills).
+  finishHp: 0.35,
 };
 
 // Artillery smoke shells (combat/smoke.js): fired by hand (the Smoke button), once every `cooldown` seconds per gun.
