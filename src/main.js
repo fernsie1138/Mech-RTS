@@ -377,6 +377,8 @@ commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); group
 const selInfo = document.getElementById('selinfo');
 const SEL_AVOID = ['fire', 'placebar', 'buildhint', 'build', 'buildpanel', 'minimap', 'groups', 'res', 'topright', 'btnMobile', 'debug'];
 let selText = null;
+// (re-placed at once whenever any of them changes size, e.g. the order bar gaining buttons for the selection)
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeSelInfo()); for (const id of SEL_AVOID) { const e = document.getElementById(id); if (e) ro.observe(e); } }
 function updateSelInfo() {
   const n = {};
   let kills = 0, armed = 0;

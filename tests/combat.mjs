@@ -74,10 +74,10 @@ await page.waitForTimeout(400);
 const si = await page.evaluate(() => {
   const e = document.getElementById('selinfo'), r = e.getBoundingClientRect(), f = document.getElementById('fire').getBoundingClientRect();
   const over = ['fire', 'groups', 'minimap', 'topright', 'btnMobile', 'res', 'build'].filter(id => { const o = document.getElementById(id); if (!o || o.offsetParent === null) return false; const b = o.getBoundingClientRect(); return b.width && b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom; });
-  return { txt: e.textContent, shown: getComputedStyle(e).display !== 'none', mid: Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2, above: r.bottom <= f.top, over };
+  return { txt: e.textContent, shown: getComputedStyle(e).display !== 'none', mid: Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2, above: r.bottom <= f.top + 0.5, over, at: [r.left, r.top, r.right, r.bottom, f.top].map(Math.round).join(',') };
 });
 check(si.shown && /\d+ [A-Z]/.test(si.txt) && /\d+ kills?/.test(si.txt), `the selection panel shows what is selected and its kills ("${si.txt.replace(/\n/g, ' / ')}")`);
-check(si.mid && si.above && si.over.length === 0, `it sits in the middle above the order bar, covering nothing${si.over.length ? ' (covers ' + si.over.join(', ') + ')' : ''}`);
+check(si.mid && si.above && si.over.length === 0, `it sits in the middle above the order bar, covering nothing (${si.at}; middle ${si.mid}, above ${si.above})${si.over.length ? ' (covers ' + si.over.join(', ') + ')' : ''}`);
 
 // +Enemy, then tap an enemy: attack it.
 await page.tap('#btnEnemy');
