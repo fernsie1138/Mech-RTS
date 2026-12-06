@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 
 // Boxes of the visible HUD elements, and any pairs that overlap or stick out of the screen.
 const layout = page => page.evaluate(() => {
-  const ids = ['btnMobile', 'res', 'build', 'fire', 'minimap', 'topright', 'buildpanel', 'placebar', 'buildhint'];
+  const ids = ['btnMobile', 'res', 'build', 'fire', 'minimap', 'topright', 'buildpanel', 'placebar', 'buildhint', 'groups', 'selinfo'];
   const box = {};
   for (const id of ids) {
     const e = document.getElementById(id);
@@ -55,7 +55,7 @@ for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['port
   await page.waitForTimeout(400);
   const L = await layout(page);
   await page.screenshot({ path: join(out, `mobile-${name}.png`) });
-  check(L.shown.includes('buildpanel') && L.shown.includes('minimap') && L.shown.includes('build'), `${name}: HUD, build buttons, Builder panel and minimap all showing (${L.w}x${L.h})`);
+  check(L.shown.includes('buildpanel') && L.shown.includes('minimap') && L.shown.includes('build') && L.shown.includes('selinfo'), `${name}: HUD, build buttons, Builder panel, selection panel and minimap all showing (${L.w}x${L.h})`);
   check(L.bad.length === 0 && L.off.length === 0, `${name}: no controls overlap or run off the screen${L.bad.length ? ' (overlap: ' + L.bad.join(', ') + ')' : ''}${L.off.length ? ' (off screen: ' + L.off.join(', ') + ')' : ''}`);
   check(L.area < 0.38, `${name}: controls cover ${(L.area * 100).toFixed(0)}% of the screen`);
   // Planning a wall: the Turn / Build / Cancel bar and the hint fit too.
