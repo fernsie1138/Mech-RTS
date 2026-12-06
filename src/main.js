@@ -396,7 +396,7 @@ function placeSelInfo() {
   if (!selText) return;
   selInfo.style.bottom = '0px';
   const H = innerHeight, me = () => selInfo.getBoundingClientRect();
-  const boxes = SEL_AVOID.map(id => document.getElementById(id)).filter(e => e && e.offsetParent !== null && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden')
+  const boxes = SEL_AVOID.map(id => document.getElementById(id)).filter(e => { if (!e) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden'; })   // (HUD items are position:fixed: no offsetParent)
     .map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   let bottom = 6;
   for (let pass = 0; pass < 12; pass++) {       // (up past whatever it would cover, until it covers nothing)
