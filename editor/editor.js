@@ -168,6 +168,11 @@ function status(msg) { $('status').textContent = msg; }
 
 // ---------- undo / redo ----------
 function applyEntry(e, which) {
+  // (undo and redo put the ground back exactly: no sharpening of cliff edges on the way)
+  map.surface.sharpEdges = false;
+  try { applyEntry1(e, which); } finally { map.surface.sharpEdges = true; }
+}
+function applyEntry1(e, which) {
   if (e.kind === 'heights') {
     pasteRect(map.hf.h, map.hf.verts, e.rect, e[which]);
     map.hf.changed(e.rect.i0, e.rect.j0, e.rect.i1, e.rect.j1);
@@ -294,6 +299,17 @@ rts.onStrokeMove = (cx, cy) => {
 };
 rts.onStrokeEnd = () => { if (state.drag) endDrag(); else if (state.treeDrag) endTreeDrag(); else if (state.markerDrag) endMarkerDrag(); else endStroke(); };
 
+// The sample rectangle where two height grids differ (null if they don't).
+function diffRect(a, b, V) {
+  let r = null;
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) {
+    const i = k % V, j = (k - i) / V;
+    if (!r) r = { i0: i, j0: j, i1: i, j1: j };
+    else { if (i < r.i0) r.i0 = i; if (i > r.i1) r.i1 = i; if (j < r.j0) r.j0 = j; if (j > r.j1) r.j1 = j; }
+  }
+  return r;
+}
+
 function unionRect(a, b) {
   if (!b) return a;
   if (!a) return { ...b };
@@ -327,7 +343,7 @@ function endStroke() {
 }
 
 function commitStroke(s) {
-  const V = map.hf.verts, r = s.rect;
+  const V = map.hf.verts, r = unionRect(s.rect, diffRect(s.before, map.hf.h, V));   // (sharpened cliffs may reach past the brush)
   if (FEATURE_TOOLS.has(s.tool)) {
     map.trees = view.forest.snapshot();
     history.push({
@@ -875,6 +891,6 @@ window.__editor = {
   get map() { return map; },
   selectTool, openCat, toolCat, undo, redo, replaceMap, autosave, buildingTap, rotateSelected, get selected() { return selected; }, select, selectMarker, get selMarker() { return selMarker; },
   get selectedTree() { return selTree; }, selectTree, arrowTap, arrowPress, deleteTree,
-  paintStep, endStroke,
+  paintStep, endStroke, beginStroke, rts,
   ready: true,
 };
