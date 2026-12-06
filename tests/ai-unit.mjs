@@ -187,4 +187,43 @@ check(ECONOMY.baseIncome === 4 && ECONOMY.pointIncome === 2, `income ${ECONOMY.b
   const t = w.run(90, () => mech.hp >= mech.maxHp);
   check(mech.hp >= mech.maxHp && mech.aiRole !== 'retreat', `an Engineer repairs a damaged mech near the HQ (${t.toFixed(0)} s, ${Math.round(mech.hp / mech.maxHp * 100)}%)`);
 }
+{
+  // A big wave goes out as a formation: three groups, each forming up at its own staging point (head-on and both
+  // flanks), waiting for the others, then attacking together, each at its slowest unit's pace.
+  const w = world(), m = w.match, U = w.units, ai = w.ai;
+  m.teams[1].credits = 0;
+  m.points[0].owner = 1; m.points[0].control = -1;
+  const pt = m.points[1]; pt.owner = 0; pt.control = 1;                // the player's capture point at (60, 0)
+  const army = [];
+  for (let k = 0; k < 12; k++) army.push(U.spawn(['scout', 'medium', 'titan'][k % 3], 1, -12 + (k % 6) * 5, -70 + Math.floor(k / 6) * 5));
+  U.stop(army);
+  ai.waveSize = 12;
+  w.run(3);
+  const groups = ai.groups.slice();
+  const stages = groups.map(g => g.legs[0]);
+  const apart = Math.min(...stages.flatMap((a, i) => stages.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.z - b.z))));
+  check(groups.length === 3 && army.every(u => u.aiRole === 'wave'), `12 units attack in 3 groups (${groups.map(g => army.filter(u => u.waveG === g.id).length)})`);
+  check(apart > 20, `each group has its own staging point (at least ${apart.toFixed(0)} apart)`);
+  // Forming up: nobody goes on to the target until every group is ready.
+  let early = 0, t = 0, startT = [];
+  t = w.run(200, () => {
+    for (const g of ai.groups) if (g.leg === 1 && startT[g.id] == null) startT[g.id] = m.time;
+    if (ai.groups.every(g => g.leg === 0)) early = Math.max(early, ...army.filter(u => u.alive).map(u => 60 - Math.hypot(u.x - pt.x, u.z - pt.z)));
+    return groups.every(g => startT[g.id] != null);
+  });
+  const starts = groups.map(g => startT[g.id]);
+  check(starts.every(s => s != null) && Math.max(...starts) - Math.min(...starts) < 1.5, `the groups form up, then all set off together (${t.toFixed(0)} s)`);
+  // Marching: each group keeps to its slowest unit's pace, so it stays together.
+  w.run(6);
+  const paced = groups.every(g => { const us = army.filter(u => u.waveG === g.id && u.alive); const p = Math.min(...us.map(u => ai._speed(u))); return us.every(u => u.mover.pace == null || u.mover.pace <= p); });
+  const spread = Math.max(...groups.map(g => { const us = army.filter(u => u.waveG === g.id && u.alive); const cx = us.reduce((a, u) => a + u.x, 0) / us.length, cz = us.reduce((a, u) => a + u.z, 0) / us.length; return Math.max(...us.map(u => Math.hypot(u.x - cx, u.z - cz))); }));
+  check(paced && spread < 12, `each group marches no faster than its slowest unit (stragglers catch up) and stays together (spread ${spread.toFixed(1)})`);
+  // From different directions.
+  const ang = groups.map(g => { const us = army.filter(u => u.waveG === g.id && u.alive); return Math.atan2(us.reduce((a, u) => a + u.x, 0) / us.length - pt.x, us.reduce((a, u) => a + u.z, 0) / us.length - pt.z); });
+  let wide = 0;
+  for (const a of ang) for (const b of ang) wide = Math.max(wide, Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))));
+  check(wide > 1.0, `they close in from different directions (${(wide * 180 / Math.PI).toFixed(0)}° apart)`);
+  w.run(120, () => pt.owner === 1);
+  check(pt.owner === 1, 'and take the capture point');
+}
 done();
