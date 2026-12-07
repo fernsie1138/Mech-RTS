@@ -128,9 +128,26 @@ export const WEAPONS = {
   flamer: { name: 'Flamethrower', class: 'infantry', size: 3, dmg: 150, rof: 3, range: 10, minRange: 0, splash: 2, projSpeed: 10, indirect: false, proj: 'flame', icon: 'F' },
   atm:    { name: 'AT Missile', class: 'infantry', size: 3, dmg: 100, rof: 6, range: 35, minRange: 0, splash: 3, projSpeed: 30, indirect: false, proj: 'atm', icon: 'AT' },
   mortar: { name: 'Mortar', class: 'infantry', size: 4, dmg: 75, rof: 5, range: 50, minRange: 15, splash: 4, projSpeed: 25, indirect: true, proj: 'mortar', icon: 'M' },
+  // Equipment (v74): carried like a weapon (it takes weapon rating; an Infantry squad needs `size` soldiers to carry
+  // it), never fires. equip: what it does (units/weapons.js hasEquip; numbers in SENSORS).
+  //   etool:  the squad can dig foxholes and trenches like an Engineer.
+  //   sensor: sight x SENSORS.sight; and blips: every enemy unit within the carrier's stock sight is shown as a
+  //           blip, even without a line of sight (not a target).
+  //   ecm:    enemies see this unit with SENSORS.ecmSight of their sight, and their sensors don't work on it.
+  etool:   { name: 'Entrenching Tools', class: 'infantry', size: 1, equip: 'etool', icon: 'E', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
+  sensor:  { name: 'Sensor Unit', class: 'infantry', size: 4, equip: 'sensor', icon: 'S', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
+  vsensor: { name: 'Sensor Unit', class: 'vehicle', size: 3, equip: 'sensor', icon: 'S', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
+  ecm:     { name: 'ECM', class: 'vehicle', size: 3, equip: 'ecm', icon: 'ECM', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
   hqgun:  { name: 'HQ gun', class: 'vehicle', size: 0, dmg: 26, rof: 0.7, range: 26, minRange: 0, splash: 1.5, projSpeed: 60, indirect: false, proj: 'cannon', internal: true },
 };
-export const WEAPON_KEYS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].internal);
+export const WEAPON_KEYS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].internal && !WEAPONS[k].equip);
+export const EQUIP_KEYS = Object.keys(WEAPONS).filter(k => WEAPONS[k].equip);
+// Sensors and ECM (v74).
+export const SENSORS = {
+  sight: 1.5,                // a Sensor Unit: sight x this (stacks with rank, storeys, foxholes)
+  ecmSight: 0.6,             // an enemy looks at a unit with ECM with this much of its sight (and no sensor bonus)
+  blipTime: 1.0,             // a blip stays this long after the last sensor sweep that found it
+};
 
 // Variants (units/variants.js): a player (or the enemy AI) builds its own versions of the mechs in the Mech Lab and of
 // the Infantry squad in the Barracks: their own loadout, and for mechs up to maxArmour units of armour traded for

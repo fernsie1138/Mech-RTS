@@ -1,5 +1,13 @@
 # Changelog
 
+## v74 — Equipment: Entrenching Tools, Sensors, ECM
+- New equipment goes in a loadout in the Mech Lab or Barracks, like a weapon. It uses weapon rating but never fires and needs no weapon mount. Infantry need as many soldiers standing as its size to carry it.
+- **Entrenching Tools** (Infantry, rating 1, "E"): the squad can dig Trenches and Foxholes. With only such squads selected, the build panel says "Dig" and shows just those two. The squad stops digging if it loses the soldier carrying the tools.
+- **Sensor Unit** (Infantry rating 4, vehicles rating 3, "S"): sight × 1.5, on top of every other bonus. It also finds every enemy unit within the unit's normal sight, even out of line of sight. These show as pulsing red rings on the ground and hollow red circles on the minimap. They can't be targeted.
+- **ECM** (vehicles, rating 3, "ECM"): enemy Sensor Units don't work against this unit (no bonus, no blip), and every enemy sees it only at 60% of their sight range.
+- Vehicles now show their equipment letters next to the health bar, as Infantry do.
+- How combat works has a new Equipment section.
+
 ## v73 — Foxholes, sandbags, black map edge
 - Beyond the edge of the map is now black, in the game and in the editor.
 - Trenches get a row of small sandbags, two high, along their front edge (the side facing the enemy), laid as the Engineer digs.

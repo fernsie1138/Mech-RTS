@@ -55,7 +55,9 @@ export class Commander {
     return best;
   }
 
-  builders() { return [...this.selected].filter(u => u.alive && u.t.unarmed); }
+  // Selected units that can build: Engineers, and Infantry with Entrenching Tools (trenches and foxholes only, v74).
+  builders() { return [...this.selected].filter(u => u.alive && (u.t.unarmed || this.construction?.canDig(u))); }
+  engineers() { return [...this.selected].filter(u => u.alive && u.t.unarmed); }
 
   setPlacing(kind) { this.placing = kind; this.line = null; this.pending = null; this.mechView.preview = null; this.onPending?.(null); }
 
@@ -98,7 +100,7 @@ export class Commander {
       const t = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team, true) || this.bridgeTargetAt(cx, cy) || this.nearestOnScreen(cx, cy, this.team);
       const kind = this.placing;
       this.setPlacing(null);
-      const ok = !!t && this.construction.repair(this.builders(), t);
+      const ok = !!t && this.construction.repair(this.engineers(), t);
       if (ok) { const m = this.repairMark(t); this.effects.orderMarker(m.x, m.y, m.z, 'repair'); }
       this.onPlaced?.({ jobs: [], refused: ok ? null : t?.bridge ? 'whole' : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
       return;
@@ -117,7 +119,7 @@ export class Commander {
       // Demolish: tap one of your turrets or walls; the selected Engineers take it down.
       const t = this.demolishTargetAt(cx, cy), kind = this.placing;
       this.setPlacing(null);
-      const ok = !!t && this.construction.demolish(this.builders(), t);
+      const ok = !!t && this.construction.demolish(this.engineers(), t);
       this.onPlaced?.({ jobs: [], refused: ok ? null : 'none', demolish: ok ? t : null }, kind);
       return;
     }

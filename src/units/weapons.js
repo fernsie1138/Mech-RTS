@@ -9,6 +9,9 @@
 //   arm(u, ids, rng)      give a unit its weapons: u.weapons = [{ id, w (with its rank), cool, salvo }]
 // Each weapon fires on its own: its own cooldown, range and minimum range, so a unit may fire only the weapons that
 // can reach its target. Rank (RANK) makes each weapon better: damage and range up (rounded up), minimum range down.
+// Equipment (v74: WEAPONS with `equip`: entrenching tools, sensor, ECM) is carried the same way but never fires: it
+// is left out of reach, minimum range, DPS and range circles, takes no attach point, and comes after the weapons in
+// u.weapons (so weapon k still sits on attach point k). It works only while carried (Infantry: enough soldiers).
 import { WEAPONS, RANK } from '../config.js';
 
 export const weaponClass = t => (t.infantry ? 'infantry' : 'vehicle');
@@ -24,12 +27,15 @@ export function rankedWeapon(base, r = 0) {
 }
 
 export const loadoutSize = ids => ids.reduce((a, id) => a + (WEAPONS[id]?.size || 0), 0);
+// Weapons (not equipment) in a list of ids; and equipment last (weapons keep their attach points).
+const gunCount = ids => ids.filter(id => !WEAPONS[id]?.equip).length;
+export const equipLast = ids => [...ids.filter(id => !WEAPONS[id]?.equip), ...ids.filter(id => WEAPONS[id]?.equip)];
 
 // Can unit type t carry this weapon at all (leaving size and mounts aside)? The 30mm Autocannon is the turret's, the
 // 155mm Howitzer the Artillery's.
 export const offered = (w, t) => !w.internal && w.class === weaponClass(t) && (!w.turretOnly || !!t.isTurret) && (!w.artilleryOnly || !!t.vehicle);
 // Room for one more weapon of this size? (weapon rating left, and on a vehicle with weapon models a free attach point)
-export const fits = (t, ids, w) => w.size <= (t.weaponRating || 0) - loadoutSize(ids) && (t.mounts == null || ids.length < t.mounts);
+export const fits = (t, ids, w) => w.size <= (t.weaponRating || 0) - loadoutSize(ids) && (w.equip || t.mounts == null || gunCount(ids) < t.mounts);
 
 export function checkLoadout(t, ids) {
   const rating = t.weaponRating || 0, used = loadoutSize(ids);
@@ -42,19 +48,19 @@ export function checkLoadout(t, ids) {
   }
   if (t.unarmed && ids.length) return { ok: false, used, rating, why: `${t.name} can't carry weapons` };
   // A vehicle with weapon models: one weapon on each of its attach points (units/mounts.js).
-  if (t.mounts != null && ids.length > t.mounts) return { ok: false, used, rating, why: `${t.name} has ${t.mounts} weapon mounts` };
+  if (t.mounts != null && gunCount(ids) > t.mounts) return { ok: false, used, rating, why: `${t.name} has ${t.mounts} weapon mounts` };
   if (used > rating && !ids.every(id => WEAPONS[id].internal)) return { ok: false, used, rating, why: `too big: ${used} of ${rating}` };
   return { ok: true, used, rating, why: '' };
 }
 
 export function setLoadout(t, ids) {
   const c = checkLoadout(t, ids);
-  if (c.ok) t.loadout = [...ids];
+  if (c.ok) t.loadout = equipLast(ids);
   return c;
 }
 
 export function arm(u, ids = u.t.loadout || [], rng = Math.random) {
-  u.weapons = ids.filter(id => WEAPONS[id]).map(id => {
+  u.weapons = equipLast(ids.filter(id => WEAPONS[id])).map(id => {
     const w = rankedWeapon(WEAPONS[id], u.rank || 0);
     return { id, w, cool: rng() * w.rof, salvo: null };
   });
@@ -77,13 +83,16 @@ export function usable(u) {
 }
 // Summaries of what a unit (its weapons it can use) can do: the furthest any weapon reaches, the closest any can
 // fire, and whether any fires over cover.
-export const reach = u => usable(u).reduce((a, wi) => Math.max(a, wi.w.range), 0);
-export const minReach = u => { const ws = usable(u); return ws.length ? Math.min(...ws.map(wi => wi.w.minRange || 0)) : 0; };
-export const anyIndirect = u => usable(u).some(wi => wi.w.indirect);
+export const guns = u => usable(u).filter(wi => !wi.w.equip);
+export const reach = u => guns(u).reduce((a, wi) => Math.max(a, wi.w.range), 0);
+export const minReach = u => { const ws = guns(u); return ws.length ? Math.min(...ws.map(wi => wi.w.minRange || 0)) : 0; };
+export const anyIndirect = u => guns(u).some(wi => wi.w.indirect);
+// Does this unit carry (and, Infantry, still have the soldiers for) equipment of this kind ('etool', 'sensor', 'ecm')?
+export const hasEquip = (u, kind) => !!u?.weapons?.length && usable(u).some(wi => wi.w.equip === kind);
 
 // The same for a unit type's (stock or current) loadout, and its damage per second.
 export function loadoutStats(t, ids = t.loadout || []) {
-  const ws = ids.map(id => WEAPONS[id]).filter(Boolean);
+  const ws = ids.map(id => WEAPONS[id]).filter(w => w && !w.equip);
   return {
     range: ws.reduce((a, w) => Math.max(a, w.range), 0),
     minRange: ws.length ? Math.min(...ws.map(w => w.minRange || 0)) : 0,
@@ -91,7 +100,7 @@ export function loadoutStats(t, ids = t.loadout || []) {
     dps: ws.reduce((a, w) => a + w.dmg / w.rof, 0),
   };
 }
-export const weaponDps = w => w.dmg / w.rof;
+export const weaponDps = w => (w.equip ? 0 : w.dmg / w.rof);
 export const loadoutNames = ids => {
   const n = {};
   for (const id of ids) n[id] = (n[id] || 0) + 1;
