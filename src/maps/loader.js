@@ -66,9 +66,9 @@ export function proceduralMap() {
   return { name: 'Procedural test', hf, surface, markers: emptyMarkers(), trees: [], buildings: [], meta: {} };
 }
 
-// A flat empty map (new map in the editor).
-export function blankMap(name = 'New map') {
-  const hf = new Heightfield({ size: MAP_SIZE, cells: TERRAIN.cells, bedrock: TERRAIN.bedrock, maxSlope: TERRAIN.maxSlope });
+// A flat empty map (new map in the editor), `size` world units across (MAP_SIZES: 128, 256, 512; cells 0.5 apart).
+export function blankMap(name = 'New map', size = 256) {
+  const hf = new Heightfield({ size, cells: size * 2, bedrock: TERRAIN.bedrock, maxSlope: TERRAIN.maxSlope });
   return { name, hf, surface: new Surface(hf), markers: emptyMarkers(), trees: [], buildings: [], meta: {} };
 }
 

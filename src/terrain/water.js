@@ -2,7 +2,8 @@
 //
 // `level[k]` is the water surface height at sample k, or -Infinity where there is no water.
 // The level is worked out from the map's WATER feature bits: it sits a little below the height of the
-// nearby banks, smoothed along the river, so rivers follow the land downhill.
+// nearby banks, and each body of water (connected water samples: a river or a lake) is flat, at the level of its
+// low banks (v72), so water never slopes or steps.
 // Water is present where level > ground height; depth = level - ground.
 //
 // Flooding: after a crater, connected ground below an adjacent water level fills to that level (locally).
@@ -15,6 +16,7 @@ export const WATER = {
   floodReach: 16,        // samples (8 units): a flood spreads at most this far beyond the blast area
   fromRiver: 12,         // samples (6 units): flooding never reaches further than this from the map's own rivers,
                          // so craters flooding into craters can't creep across the map
+  bodyLevel: 0.1,       // a body of water's level: this low percentile of its bank-based levels (flat, v72)
   breach: 0.6,           // inside a fresh blast, water pours over lips up to this far above its level
 };
 
@@ -98,11 +100,24 @@ export class Water {
         if (next.length === frontier.length) break;
         frontier = next;
       }
-      // Smooth the level along the water so it has no steps.
-      const Lw = new Float32Array(N), Wv = new Float32Array(N);
-      for (let k = 0; k < N; k++) if (W[k] && !Number.isNaN(L[k])) { Lw[k] = L[k]; Wv[k] = 1; }
-      const sn = blurSep(Lw, V, 3), sd = blurSep(Wv, V, 3);
-      for (let k = 0; k < N; k++) if (Wv[k]) this.level[k] = sn[k] / sd[k];
+      // Each body of water (a river or lake: connected water samples) is flat (v72): one level for all of it,
+      // from its low banks (WATER.bodyLevel: a low percentile of the bank-based levels, so one dip in a bank
+      // doesn't drain it). Where the bed rises above that level the channel is dry.
+      const seen = new Uint8Array(N);
+      for (let k0 = 0; k0 < N; k0++) {
+        if (!W[k0] || seen[k0]) continue;
+        const body = [k0], vals = [];
+        seen[k0] = 1;
+        for (let b = 0; b < body.length; b++) {
+          const k = body[b], i = k % V, j = (k - i) / V;
+          if (!Number.isNaN(L[k])) vals.push(L[k]);
+          for (const q of [i > 0 ? k - 1 : -1, i < V - 1 ? k + 1 : -1, j > 0 ? k - V : -1, j < V - 1 ? k + V : -1]) if (q >= 0 && W[q] && !seen[q]) { seen[q] = 1; body.push(q); }
+        }
+        if (!vals.length) continue;
+        vals.sort((x, y) => x - y);
+        const lv = vals[Math.floor(WATER.bodyLevel * (vals.length - 1))];
+        for (const k of body) this.level[k] = lv;
+      }
     }
     this.changed(0, 0, V - 1, V - 1);
   }

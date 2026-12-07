@@ -163,7 +163,17 @@ function riverMap() {
   check(Math.abs(drop - RIVER_DEPTH) < 0.01, `river tool carves ${RIVER_DEPTH} below the original ground, following its slope, and repeat passes don't dig deeper (${drop.toFixed(3)})`);
   check(sf.features[k(hf, 0, 10)] & FEATURE.WATER, 'river tool marks water');
   const w = new Water(hf, sf);
-  check(w.depthAt(0, 10) > 1 && w.levelAt(0, -30) < w.levelAt(0, 30), `drawn river holds water that follows the slope (level ${w.levelAt(0, -30).toFixed(2)} -> ${w.levelAt(0, 30).toFixed(2)})`);
+  check(w.depthAt(0, -30) > 1 && w.levelAt(0, -30) === w.levelAt(0, 30), `drawn river holds water, one flat level along it (v72; level ${w.levelAt(0, -30).toFixed(2)} -> ${w.levelAt(0, 30).toFixed(2)})`);
+  {
+    // Two separate rivers on ground that rises to the east: each is flat, at its own level.
+    const { hf: h2, sf: s2 } = make((x, z) => x * 0.05);
+    const b2 = Float32Array.from(h2.h);
+    for (let z = -40; z <= 40; z += 1) { riverStamp(h2, s2, -40, z, 4, b2); riverStamp(h2, s2, 40, z, 4, b2); }
+    const w2 = new Water(h2, s2);
+    const flat = x => w2.levelAt(x, -30) === w2.levelAt(x, 30);
+    check(flat(-40) && flat(40) && w2.levelAt(40, 0) - w2.levelAt(-40, 0) > 3 && w2.depthAt(-40, 0) > 1 && w2.depthAt(40, 0) > 1,
+      `separate rivers are each flat at their own level (${w2.levelAt(-40, 0).toFixed(2)}, ${w2.levelAt(40, 0).toFixed(2)})`);
+  }
 
   const g = make((x, z) => Math.sin(x / 2) * 1.5 + Math.cos(z / 3));
   const f = new Forest([newTree(30, 0), newTree(30, 3), newTree(30, 9)], 256);

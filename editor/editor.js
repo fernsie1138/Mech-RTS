@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { VERSION } from '../src/version.js';
 import * as config from '../src/config.js';
+import { MAP_SIZES } from '../src/config.js';
 import { createView } from '../src/view.js';
 import { serializeMap } from '../src/maps/format.js';
 import { importImages, FEATURE_KEYS } from '../src/maps/imageimport.js';
@@ -81,7 +82,12 @@ const BIOME_TOOLS = { desert: SURFACE.DESERT, rocky: SURFACE.ROCKY, industrial: 
 const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase', ...Object.keys(BIOME_TOOLS)]);
 const BRUSH_TOOLS = new Set([...HEIGHT_TOOLS, ...FEATURE_TOOLS]);
 const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker', 'wall', 'bridge',
-  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA, ...SPACECRAFT]);
+  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA, ...SPACECRAFT, 'randbuilding', 'randinfra']);
+// Random (v72): each tap places a building (or piece of infrastructure) picked at random, at a random angle.
+const RANDOM_TOOLS = {
+  randbuilding: ['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker'],
+  randinfra: ['gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA],
+};
 const NO_SIZE = new Set(['tree', ...BUILD_TOOLS]);
 const HINTS = {
   raise: 'Drag one finger to raise ground · two fingers to move the view',
@@ -108,6 +114,8 @@ const HINTS = {
   ...Object.fromEntries(SPACECRAFT.map(t => [t, `Tap a landing pad to set the ${BUILDING_NAMES[t].toLowerCase()} down on it (or tap open ground) · tap a building to select it`])),
   ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA]
     .map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
+  randbuilding: 'Tap to place a random building (house, tower, factory or bunker) · tap again for another',
+  randinfra: 'Tap to place a random piece of infrastructure · tap again for another',
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
   arrow: 'Tap a building, bridge, wall, tree, HQ or capture point to select it, then drag it to move it or Delete it',
   markerSel: 'Selected: drag it to move it · Delete removes it',
@@ -470,7 +478,10 @@ function buildingTap(x, z) {
     return;
   }
   if (hit >= 0) { select(hit); return; }
-  let def = { type: state.tool, x, z, rot: state.rot || 0 };
+  const pick = RANDOM_TOOLS[state.tool];
+  let def = pick ? { type: pick[Math.floor(Math.random() * pick.length)], x, z, rot: Math.floor(Math.random() * 24) * Math.PI / 12 }
+    : { type: state.tool, x, z, rot: state.rot || 0 };
+  if (pick) status(`Random: ${BUILDING_NAMES[def.type]}`);
   if (state.tool === 'bridge') {
     def = fitBridge(map.hf, view.water, x, z);
     if (!def) { status('Tap on a river to place a bridge'); return; }
@@ -761,12 +772,26 @@ document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('point
 
 // New
 $('btnNew').addEventListener('pointerup', () => openDialog('dlgNew'));
-$('btnNewFlat').addEventListener('pointerup', () => { closeDialogs(); replaceMap(blankMap(), 'New map'); });
+// Map size (v72): Small is half the Medium map across, Large double (MAP_SIZES).
+let newSize = 'medium';
+const SIZE_NOTES = {
+  small: 'Small: 128 x 128. A quick fight.',
+  medium: 'Medium: 256 x 256, the usual size.',
+  large: 'Large: 512 x 512. Four times the ground of Medium: slower to load and heavier on the iPad.',
+};
+function pickSize(s) {
+  newSize = s;
+  document.querySelectorAll('#newSize [data-size]').forEach(b => b.classList.toggle('on', b.dataset.size === s));
+  $('newSizeNote').textContent = SIZE_NOTES[s];
+}
+document.querySelectorAll('#newSize [data-size]').forEach(b => b.addEventListener('pointerup', () => pickSize(b.dataset.size)));
+pickSize('medium');
+$('btnNewFlat').addEventListener('pointerup', () => { closeDialogs(); replaceMap(blankMap('New map', MAP_SIZES[newSize]), 'New map'); });
 $('btnNewRandom').addEventListener('pointerup', () => {
   closeDialogs();
   status('Making a random map…');
   setTimeout(() => {                                    // (let the message show first: it takes a moment)
-    const m = randomMap();
+    const m = randomMap(undefined, 'Random map', MAP_SIZES[newSize]);
     replaceMap(m, `Random map (seed ${m.meta.random})`);
   }, 30);
 });

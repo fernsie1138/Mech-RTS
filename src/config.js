@@ -1,6 +1,12 @@
 // Tunable numbers. Gameplay values (unit stats, damage, costs) will be added here as systems arrive.
 
-export const MAP_SIZE = 256;          // world units across. Mechs are ~3-6 units tall, ranges 18-32.
+// Map sizes (v72): New in the editor offers three. Cells are 0.5 units apart on every size.
+export const MAP_SIZES = { small: 128, medium: 256, large: 512 };
+// World units across: the size of the map being played or edited (setMapSize, when a map loads; an ES module
+// binding, so every module reading MAP_SIZE sees the new value).
+export let MAP_SIZE = 256;
+export function setMapSize(size) { MAP_SIZE = size; }
+// Mechs are ~3-6 units tall, ranges 18-32.
 
 export const TERRAIN = {
   cells: 512,                         // height grid cells per side -> 0.5 world units per cell
@@ -14,6 +20,7 @@ export const TERRAIN = {
 // Crater pictures baked into the ground (world/decals.js, assets/craters.png).
 export const DECALS = {
   pxPerUnit: 8,                       // ground decal texture resolution: 2048 x 2048 over the map
+  maxPx: 2048,                        // ... at most (a large map gets 4 texels per unit)
   scale: 3.4,                         // picture size = crater radius x this (the bowl fills about 60% of it)
   opacity: 0.95,
   minDepth: 0.2,                      // weapons that dig at least this deep leave a crater picture (not MG)
