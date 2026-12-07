@@ -19,7 +19,7 @@
 // (resupply). Ordered onto a building it goes in (u.garrison = the building's index): its mover is put away, it
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
 // A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
@@ -37,7 +37,7 @@ export function rankedType(base, r) {
 // The rank (0-3) for a number of kills.
 export const rankFor = kills => RANK.kills.filter(k => kills >= k).length;
 
-export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE, mechlab: MECHLAB_TYPE, barracks: BARRACKS_TYPE };
+export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE, mechlab: MECHLAB_TYPE, barracks: BARRACKS_TYPE, fob: FOB_TYPE };
 // A structure's obstacles in the world: its main building (radius) and any others round it (t.blockers, in its own
 // frame, turned by its yaw).
 export function structureBlockers(t, x, z, yaw) {
@@ -321,8 +321,9 @@ export class Units {
     u.x = p.x; u.z = p.z; u.y = m.y;
     u.guard = { x: p.x, z: p.z };
   }
-  // Resupply: send infantry to their HQ, where they get lost soldiers back.
-  supplyPoints(team) { return this.structures.filter(h => h.alive && h.isHQ && h.team === team); }
+  // Resupply: send infantry to their HQ or a finished FOB (v75; the nearest), where they get lost soldiers back.
+  supplyPoints(team) { return this.structures.filter(h => h.alive && h.team === team && (h.isHQ || (h.t.supply && h.built >= 1))); }
+  nearestSupply(u) { let best = null, bd = Infinity; for (const h of this.supplyPoints(u.team)) { const d = Math.hypot(h.x - u.x, h.z - u.z); if (d < bd) { bd = d; best = h; } } return best; }
   nearSupply(u) { return this.supplyPoints(u.team).some(h => Math.hypot(h.x - u.x, h.z - u.z) - h.radius - u.radius <= INFANTRY.resupplyRange); }
   resupply(units) {
     let sent = 0;

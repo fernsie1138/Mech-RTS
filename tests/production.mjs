@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const ctx = await browser.newContext({ ...devices['iPad Pro 11 landscape'] });
 const page = await ctx.newPage();
 const w = watchPage(page, server.url);
-await page.goto(server.url + '?map=sample&start=1&fog=0');
+await page.goto(server.url + '?map=sample&start=1&hq=0&fog=0');
 await page.waitForFunction(() => window.__game?.ready && window.__game.match, null, { timeout: 40000 });
 await page.waitForFunction(() => window.__game.view.markers.hqParts && window.__game.mechView.models.mechlab.ready && window.__game.view.buildingView.wallGeos, null, { timeout: 30000 });
 const look = (x, z, dist = 60, yaw = 0.6, pitch = 0.75) => page.evaluate(([x, z, dist, yaw, pitch]) => {

@@ -24,6 +24,7 @@ import { carveDitches } from '../src/terrain/roads.js';
 import { riverStamp, roadStamp, forestStamp, treeStamp, eraseStamp, biomeStamp } from './tools/features.js';
 import { SURFACE } from '../src/terrain/surface.js';
 import { randomMap } from '../src/maps/random.js';
+import { randomLayout } from '../src/maps/layout.js';
 import { blueprint, flattenFootprint, fitBridge, fillLots, BUILDING_NAMES } from '../src/world/buildings.js';
 import { SPACECRAFT, INFRA, PAD_TOP } from '../src/world/infrastructure.js';
 import { History, copyRect, pasteRect } from './history.js';
@@ -204,6 +205,7 @@ function applyEntry(e, which) {
     map.markers = e[which].markers;
     setName(e[which].name);
     view.markers.set(map.markers);
+    roadsAgain();
     view.terrain.rebuildAll();
     view.reloadTrees();
     view.rebuildWater();
@@ -226,6 +228,13 @@ window.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
 });
 
+// After a whole-map change: the roads' classes, markings and the fences along them worked out again.
+function roadsAgain() {
+  const n = map.hf.verts - 1;
+  view.roadsStale = { i0: 0, j0: 0, i1: n, j1: n, t: 0 };
+  view.refreshRoads(true);
+}
+
 // Whole-map changes (import / open / new) are undoable too.
 function replaceMap(next, label) {
   const before = { snap: snapshot(map), markers: map.markers, name: map.name };
@@ -240,6 +249,7 @@ function replaceMap(next, label) {
     map.markers = next.markers;
     map.meta = next.meta || {};
     view.markers.set(map.markers);
+    roadsAgain();
     view.terrain.rebuildAll();
     view.reloadTrees();
     view.rebuildWater();
@@ -793,6 +803,15 @@ $('btnNewRandom').addEventListener('pointerup', () => {
   setTimeout(() => {                                    // (let the message show first: it takes a moment)
     const m = randomMap(undefined, 'Random map', MAP_SIZES[newSize]);
     replaceMap(m, `Random map (seed ${m.meta.random})`);
+  }, 30);
+});
+
+$('btnNewLayout').addEventListener('pointerup', () => {
+  closeDialogs();
+  status('Making a random layout…');
+  setTimeout(() => {
+    const m = randomLayout(undefined, 'Random layout', MAP_SIZES[newSize]);
+    replaceMap(m, `Random layout (seed ${m.meta.random})`);
   }, 30);
 });
 

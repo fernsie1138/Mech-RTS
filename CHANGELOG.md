@@ -1,5 +1,13 @@
 # Changelog
 
+## v75 — Forward Operating Base, choose your HQ, Random layout
+- New Engineer building: the **Forward Operating Base (FOB)**, from David's model. ⚡1000, Battle Value 6, and it can go **anywhere** on the map (not only near the HQ). Refused, with nothing paid, if it would take you over your Battle Value limit.
+- Once a FOB is finished it is a **resupply point**: Infantry get lost soldiers back next to it, and the Resupply button sends each squad to whichever is nearer, the HQ or a FOB.
+- A turret built on the FOB's octagon pad costs no Battle Value, like the HQ's two pads. The pad only takes a turret once the FOB is finished.
+- **Choose your HQ**: after picking a map, New Game asks which of its two HQs is yours (named by where they are: North HQ, South HQ...). The camera starts behind your HQ looking toward the enemy. Saved games keep the choice.
+- **Random layout** in the editor's New dialog (all three sizes): random terrain plus everything on it. Rivers and lakes, a main road from HQ to HQ, country roads to the capture points and towns, dirt tracks to farms, bridges where roads cross water, ditches and fences. Towns of houses along the roads, each with a factory and sometimes a bunker. Farms, industrial yards, and a spaceport with a ship on its pad (always on Large maps, often on Medium). Bio-domes, desert and rocky patches, forests. Every map is checked so every unit can reach the enemy HQ and every capture point. Tap again for a different one; undo works as before.
+- In the editor, replacing the whole map (New, Open, undo) now redraws the road markings and roadside fences too.
+
 ## v74 — Equipment: Entrenching Tools, Sensors, ECM
 - New equipment goes in a loadout in the Mech Lab or Barracks, like a weapon. It uses weapon rating but never fires and needs no weapon mount. Infantry need as many soldiers standing as its size to carry it.
 - **Entrenching Tools** (Infantry, rating 1, "E"): the squad can dig Trenches and Foxholes. With only such squads selected, the build panel says "Dig" and shows just those two. The squad stops digging if it loses the soldier carrying the tools.

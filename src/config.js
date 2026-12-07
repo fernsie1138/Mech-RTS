@@ -241,6 +241,13 @@ export const MECHLAB_TYPE = { name: 'Mech Lab', cls: 2, detect: 100, hp: 3000, s
   scale: 1, turn: 0, accuracy: 0.5, radius: 4.6, height: 6, unarmed: true, blockers: [[-2.4, 5.3, 2.6], [2.6, -5.0, 2.2], [6.0, -0.4, 2.2]] };
 export const BARRACKS_TYPE = { name: 'Barracks', cls: 2, detect: 100, hp: 2000, sight: 24, weaponRating: 0, loadout: [],
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.8, height: 5, unarmed: true, blockers: [[-5.3, 0.35, 1.4], [-4.2, 4.2, 1.9]] };
+// Forward Operating Base (v75; David's model, assets/fob.gltf): put up by Engineers anywhere on the map. Infantry
+// resupply at it as at the HQ (whichever is nearer), and a turret on its octagon (turretPads, in its frame) costs no
+// Battle Value. The FOB itself counts `bv` against the side's Battle Value. Makes no units.
+export const FOB_TYPE = { name: 'FOB', cls: 2, detect: 100, bv: 6, hp: 4000, sight: 32, weaponRating: 0, loadout: [],
+  scale: 1, turn: 0, accuracy: 0.5, radius: 3.6, height: 7, unarmed: true, supply: true,
+  blockers: [[0, 3.6, 3.3], [0, -3.4, 3.3], [-4.2, 0.2, 1.1], [10.1, -3.0, 1.2], [12.8, 0.6, 1.2], [7.4, 5.1, 1.0], [-5.9, 4.7, 1.0], [4.85, 8.1, 1.0]],
+  turretPads: [[5.8, 0.2]], padTop: 1.05 };
 // Which building makes each unit type.
 export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
@@ -263,15 +270,18 @@ export const BUILD = {
   foxhole: { name: 'Foxhole', cost: 20, work: 5, radius: 1.4, depth: 1.1 },
   mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
   barracks: { name: 'Barracks', cost: 200, work: 15 },
+  fob:      { name: 'FOB', cost: 1000, work: 40 },   // anywhere on the map (FOB_TYPE)
   nearHQ: 100,               // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
   reach: 3,                  // a Engineer works from this close to the site
   demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Engineer-seconds)
   refund: 0.5,               // ... and gives back this much of its cost
 };
-export const BUILD_KEYS = ['wall', 'turret', 'trench', 'foxhole', 'mechlab', 'barracks'];
+export const BUILD_KEYS = ['wall', 'turret', 'trench', 'foxhole', 'mechlab', 'barracks', 'fob'];
 // Things placed with a single tap (not drawn as a line): the structures, and foxholes.
 // Things Engineers put up as a structure (a point site, not a line).
-export const SITE_KINDS = ['turret', 'mechlab', 'barracks'];
+export const SITE_KINDS = ['turret', 'mechlab', 'barracks', 'fob'];
+// Buildings Engineers put up (not turrets): placed facing the middle of the map, a marked-out square while planned.
+export const BUILDING_KINDS = ['mechlab', 'barracks', 'fob'];
 export const POINT_KINDS = [...SITE_KINDS, 'foxhole'];
 
 export const CAPTURE = {

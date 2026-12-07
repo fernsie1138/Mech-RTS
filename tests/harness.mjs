@@ -59,6 +59,9 @@ export async function newGame(page) {
   await page.tap('#btnStart');
   await page.waitForSelector('#mapChoices .btn.go', { state: 'visible', timeout: 40000 });
   await page.tap('#mapChoices .btn.go');
+  // Then which HQ (v75): the map's usual one.
+  await page.waitForSelector('#hqChoices .btn.go', { state: 'visible', timeout: 40000 });
+  await page.tap('#hqChoices .btn.go');
 }
 
 // The editor's tool menu (v57): tools sit in category submenus. Open the tool's category, then tap the tool.

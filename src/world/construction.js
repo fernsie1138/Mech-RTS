@@ -16,6 +16,8 @@
 //           for Infantry only (COMBAT.foxholeCover, los.js), and Infantry in it see further with rank.
 //   Sandbags (this.bags: { x, z, rot, k: layer }) are scenery drawn by sandbagview.js; a blast knocks down those
 //   within its reach (knockBags, from damage.js). They are kept in saved games.
+//   fob:    a Forward Operating Base (v75): a structure like a Mech Lab, but anywhere on the map; Infantry resupply
+//           at it, and a turret on its octagon pad costs no Battle Value (like the HQ's pads).
 //   mechlab, barracks: production buildings (structures, like a turret: they rise as they are built and start
 //           making units once finished). Their middle must be within BUILD.nearHQ of their side's HQ, and they
 //           can't stand where the HQ's units come out.
@@ -83,7 +85,7 @@ export class Construction {
     if (kind === 'turret') {
       // On one of the yellow octagons on the HQ's pad (HQ_TYPE.turretPads): it snaps onto it, and costs no Battle Value.
       const pad = this.turretPad(ax, az, team);
-      if (pad) { out.push({ kind, x: pad.x, z: pad.z, rot: 0, pad: true, ok: !this._padTaken(pad) }); return out; }
+      if (pad) { out.push({ kind, x: pad.x, z: pad.z, rot: 0, pad: true, lift: pad.lift, ok: !this._padTaken(pad) }); return out; }
       out.push({ kind, x: ax, z: az, rot: 0, ok: this._siteOk(kind, ax, az) });
       return out;
     }
@@ -134,16 +136,20 @@ export class Construction {
     return true;
   }
 
-  // The turret pad (a yellow octagon on the team's HQ pad) within HQ_TYPE.padSnap of (x, z), as { x, z }, or null.
-  turretPad(x, z, team) {
-    const hq = this.units?.structures.find(h => h.isHQ && h.team === team && h.alive);
-    if (!hq) return null;
-    const c = Math.cos(hq.yaw), s = Math.sin(hq.yaw);
-    for (const [lx, lz] of HQ_TYPE.turretPads) {
-      const px = hq.x + lx * c + lz * s, pz = hq.z - lx * s + lz * c;
-      if (Math.hypot(px - x, pz - z) < HQ_TYPE.padSnap) return { x: px, z: pz };
+  // Every free-turret pad of a side: the yellow octagons on its HQ's pad and on its finished FOBs (v75), as
+  // { x, z, lift (how high the octagon's top is) }.
+  turretPads(team) {
+    const out = [];
+    for (const h of this.units?.structures || []) {
+      if (!h.alive || h.team !== team || !h.t.turretPads || (!h.isHQ && h.built < 1)) continue;
+      const c = Math.cos(h.yaw), s = Math.sin(h.yaw);
+      for (const [lx, lz] of h.t.turretPads) out.push({ x: h.x + lx * c + lz * s, z: h.z - lx * s + lz * c, lift: h.t.padTop, on: h });
     }
-    return null;
+    return out;
+  }
+  // The turret pad within HQ_TYPE.padSnap of (x, z), or null.
+  turretPad(x, z, team) {
+    return this.turretPads(team).find(p => Math.hypot(p.x - x, p.z - z) < HQ_TYPE.padSnap) || null;
   }
   // Is a turret already standing, or ordered, on this pad?
   _padTaken(p) {
@@ -153,15 +159,22 @@ export class Construction {
 
   // A Mech Lab or Barracks at (x, z) facing `rot`: null if it can go there, else why not: 'far' (more than
   // BUILD.nearHQ from its HQ), 'nohq', or 'site' (water, steep ground, buildings, other structures in the way).
+  // (A FOB, v75: anywhere, HQ or not.)
   _buildingSite(kind, x, z, rot, team) {
     const hq = this.units?.structures.find(h => h.isHQ && h.team === team && h.alive);
-    if (!hq) return 'nohq';
-    if (Math.hypot(x - hq.x, z - hq.z) > BUILD.nearHQ) return 'far';
+    if (kind !== 'fob') {
+      if (!hq) return 'nohq';
+      if (Math.hypot(x - hq.x, z - hq.z) > BUILD.nearHQ) return 'far';
+    }
     const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3;
     const circles = structureBlockers(STRUCTURE_TYPES[kind], x, z, rot);
-    // Keep clear of where the HQ's units come out.
-    const fx = Math.sin(hq.yaw), fz = Math.cos(hq.yaw), out = hq.radius + 6;
-    const exit = [{ x: hq.x + fx * out, z: hq.z + fz * out, r: 4 }, { x: hq.x + fx * (out + 7), z: hq.z + fz * (out + 7), r: 4 }];
+    // Keep clear of where the HQ's units come out, and of the other structures.
+    const exit = [];
+    if (hq) {
+      const fx = Math.sin(hq.yaw), fz = Math.cos(hq.yaw), out = hq.radius + 6;
+      exit.push({ x: hq.x + fx * out, z: hq.z + fz * out, r: 4 }, { x: hq.x + fx * (out + 7), z: hq.z + fz * (out + 7), r: 4 });
+    }
+    for (const h of this.units?.structures || []) if (h.alive) exit.push(...h.blockers);
     for (const c of circles) {
       if (exit.some(e => Math.hypot(c.x - e.x, c.z - e.z) < c.r + e.r)) return 'site';
       const pts = [[c.x, c.z], ...[...Array(8)].map((_, k) => [c.x + Math.cos(k * Math.PI / 4) * c.r, c.z + Math.sin(k * Math.PI / 4) * c.r])];
@@ -444,7 +457,7 @@ export class Construction {
     if (SITE_KINDS.includes(j.kind)) {
       if (!j.structure) {
         j.structure = this.units.addStructure(j.kind, j.team, j.x, j.z, 0, j.kind === 'turret' ? null : j.rot);
-        if (j.pad) { j.structure.free = true; j.structure.lift = HQ_TYPE.padTop; }      // on an HQ pad: no BV, stands on the octagon
+        if (j.pad) { j.structure.free = true; j.structure.lift = j.lift ?? HQ_TYPE.padTop; }      // on an HQ or FOB pad: no BV, stands on the octagon
       }
       const s = j.structure;
       if (!s.alive) { j.done = true; return; }                      // shot down while being built
