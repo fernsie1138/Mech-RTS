@@ -56,7 +56,7 @@ src/
     watermesh.js      chunked water surface
   world/
     forest.js         tree data, placement, damage states, fire (no three.js)
-    trees.js          instanced tree rendering
+    trees.js          instanced tree rendering: six kinds (pine, spruce, fir, oak, birch, bush), canvas-drawn leaf / needle / bark textures
     markers.js        HQ (David's model, assets/hq.gltf) and capture-point markers
     hqview.js         the HQ's paint (shader: armour, windows, door, markings, pad) and extra parts (pipes, roof units)
     buildingpaint.js  the same paint for the Mech Lab and Barracks (instanced; layout in MODELS[..].paint)
@@ -170,6 +170,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 
 ### 6.1 Trees and forests
 - Drawn with **InstancedMesh** to allow thousands of trees.
+- **Look** (v68, `trees.js`): six kinds, `TREE_KINDS` (conifers: tall pine, spruce, young fir; broadleaf: oak, birch, bush), picked per tree from its position by `treeLook` (also size, height, spread, lean and shade), so map files keep only conifer / broadleaf (`t`). Foliage and wood are textured with tiling leaf, needle, bark and birch-bark pictures drawn on canvases at start-up (box-mapped in world units); each kind is one InstancedMesh with two groups (wood, foliage), so two draw calls. About 40-300 triangles a tree.
 - Damage states: standing → knocked flat → burning → stump/ash. About a third of trees (`FOREST.snagChance`, fixed per tree: `isSnag`) are left by blasts as a **snag**: a bare charred trunk still standing (a STUMP with `snag`, no obstacle or cover; a close hit breaks it down).
 - Large mechs (Titans) flatten trees by walking through them.
 - Forests give **cover** (concealment and/or reduced accuracy against units inside).

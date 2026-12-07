@@ -1,5 +1,11 @@
 # Changelog
 
+## v68 — Realistic trees
+- Six kinds of tree instead of two plain shapes: tall pines with bare trunks, dense spruces, small young firs, wide oaks with boughs, slim white birches, and low bushes. Forests mix them.
+- Leaves, needles and bark are now textured (leafy clumps, drooping needles, furrowed bark, birch bark with black marks), and the crowns are ragged instead of smooth.
+- Every tree is a little different: bigger or smaller, taller or wider, leaning a little, lighter or darker. The same tree always looks the same.
+- Nothing changes in play: trees give the same cover and burn, fall and splinter as before. Map files are unchanged.
+
 ## v67 — Enemy attacks in formations
 - The enemy no longer sends its units out in ones and twos. New units gather at a rally point beside its HQ, and a wave goes out only when enough have gathered: 5 at first, growing by one each wave up to 16. On the 45-second timer it still needs most of a full wave.
 - A big wave splits up to attack from several directions: 7 or more units in two groups, 12 or more in three, one head-on and the others round the flanks. Each group forms up at its own staging point near the target, the groups wait for each other, then all attack at the same moment.
