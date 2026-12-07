@@ -24,9 +24,10 @@ const g0 = await page.evaluate(() => {
            meshes: g.view.trees.meshes.map(m => m.count), dirty: g.view.waterMesh.dirty.size };
 });
 check(g0.tris > 3000 && g0.dirty === 0, `river water surface is drawn (${g0.tris} triangles)`);
-check(g0.trees === 475 && g0.meshes[0] + g0.meshes[1] === 475, `475 trees drawn with instancing (${g0.meshes[0]} conifers + ${g0.meshes[1]} broadleaf)`);
+check(g0.trees === 475 && g0.meshes.slice(0, 6).reduce((a, b) => a + b, 0) === 475 && g0.meshes.slice(0, 6).every(n => n > 0), `475 trees drawn with instancing, six kinds (${g0.meshes.slice(0, 6).join(' + ')})`);
 const calls = await page.evaluate(() => { const g = window.__game; g.rts.target.set(-80, 0, -45); g.rts.distance = 55; g.rts.update(0); return g.render().calls; });
-check(calls < 40, `forest view costs few draw calls (${calls} total)`);
+// (v68: six kinds of tree, each drawn in two parts, wood and foliage, and again for the shadows)
+check(calls < 60, `forest view costs few draw calls (${calls} total)`);
 await page.screenshot({ path: join(out, 'world-forest.png') });
 
 // Shells beside the river flood; the water mesh updates.
