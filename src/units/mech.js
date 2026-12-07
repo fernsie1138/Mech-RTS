@@ -391,6 +391,16 @@ export class MechView {
     const draw = (j, color, planned) => {
       const y = hf(j.x, j.z);
       if (j.kind === 'turret') { if (planned || !j.structure) box(j.x, y + 0.08, j.z, 0, 3, 0.16, 3, color); return; }
+      if (j.kind === 'foxhole') {
+        // A ring of marker pegs where the hole goes (until it is half dug and its sandbags are down).
+        if (!planned && j.progress >= 0.5) return;
+        const R = BUILD.foxhole.radius + 0.3;
+        for (let k = 0; k < 8; k++) {
+          const a = k / 8 * Math.PI * 2, px = j.x + Math.cos(a) * R, pz = j.z + Math.sin(a) * R;
+          box(px, hf(px, pz) + 0.15, pz, -a, 0.3, 0.3, 0.9, color);
+        }
+        return;
+      }
       if (j.kind === 'mechlab' || j.kind === 'barracks') {
         // A marked-out square the size of the building, with corner posts (until it starts going up).
         if (!planned && j.structure) return;

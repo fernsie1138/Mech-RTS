@@ -70,6 +70,7 @@ export async function captureSave(G) {
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
+    sandbags: construction.bags.map(b => [r2(b.x), r2(b.z), r3(b.rot), b.k]),
     jobs: [...jobIds.keys()].map(j => {
       const o = {};
       for (const [k, v] of Object.entries(j)) if (k !== 'structure' && k !== 'id') o[k] = typeof v === 'number' ? r3(v) : v;
@@ -200,6 +201,8 @@ export async function applySave(G, save) {
   // Engineers' unfinished jobs.
   const jobs = save.jobs.map(j => ({ ...j, id: newJobId(), structure: j.structure ? byId.get(j.structure) || null : null }));
   construction.jobs.push(...jobs);
+  construction.bags = (save.sandbags || []).map(([x, z, rot, k]) => ({ x, z, rot, k }));
+  construction.bagsVersion++;
   // A turret that was being taken down (built < 1 but no job building it) is whole again.
   for (const h of units.structures) if (h.type === 'turret' && h.built < 1 && !jobs.some(j => j.structure === h)) h.built = 1;
   // Orders again.

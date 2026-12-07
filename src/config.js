@@ -188,6 +188,9 @@ export const COMBAT = {
   defendHit: 0.55,           // Defend stance: incoming hit chance x this (on top of cover, e.g. a trench)
   defendSplash: 0.65,        // ... and splash damage (shells, cannon bursts) x this
   trenchSplash: 0.6,         // splash damage x this for a mech in a trench
+  foxholeCover: 0.7,         // Infantry in a foxhole (v73): heavy cover, hit chance x (1 - this). Other units get none
+  foxholeSplash: 0.45,       // ... splash damage x this (Infantry only); detection x trenchDetect as in a trench
+  foxholeSight: 0.08,        // ... and their sight +8% per rank (rank 0: none)
   infantryRough: 1,          // Infantry on ground worn this much (cratered, torn up) or on rubble: full cover (as a trench)
   goodCover: 0.4,            // icons over units: cover this good shows a green C (less: yellow)
   someHigh: 2,               // ... standing this much higher than its enemy: a yellow H
@@ -232,12 +235,15 @@ export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100
 //   turret: an auto turret (TURRET_TYPE).
 //   trench: a 10-unit length of trench, ~1.4 deep, with a spoil bank on the side facing the enemy. Mechs in it
 //   are harder to hit and partly hidden behind the bank. Longer lines are split into 10-unit pieces.
+//   foxhole (v73): a small round hole for a squad, ringed with sandbags. Heavy cover for Infantry only
+//   (COMBAT.foxholeCover); Infantry in it see further with rank (COMBAT.foxholeSight). Placed with a tap.
 //   mechlab / barracks: production buildings (MECHLAB_TYPE, BARRACKS_TYPE); their middle must be within `nearHQ`
 //   of their side's HQ.
 export const BUILD = {
   wall:   { name: 'Wall',   cost: 60,  work: 8,  len: 10 },
   turret: { name: 'Turret', cost: 180, work: 12 },
   trench: { name: 'Trench', cost: 30,  work: 7,  len: 10, depth: 1.4, halfWidth: 1.7, bank: 0.7 },
+  foxhole: { name: 'Foxhole', cost: 20, work: 5, radius: 1.4, depth: 1.1 },
   mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
   barracks: { name: 'Barracks', cost: 200, work: 15 },
   nearHQ: 100,               // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
@@ -245,9 +251,11 @@ export const BUILD = {
   demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Engineer-seconds)
   refund: 0.5,               // ... and gives back this much of its cost
 };
-export const BUILD_KEYS = ['wall', 'turret', 'trench', 'mechlab', 'barracks'];
+export const BUILD_KEYS = ['wall', 'turret', 'trench', 'foxhole', 'mechlab', 'barracks'];
+// Things placed with a single tap (not drawn as a line): the structures, and foxholes.
 // Things Engineers put up as a structure (a point site, not a line).
 export const SITE_KINDS = ['turret', 'mechlab', 'barracks'];
+export const POINT_KINDS = [...SITE_KINDS, 'foxhole'];
 
 export const CAPTURE = {
   radius: 8,                 // mechs inside this ring capture it

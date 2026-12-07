@@ -47,7 +47,7 @@ export function structureBlockers(t, x, z, yaw) {
 // Which way a building faces: toward the middle of the map (its front, where units come out).
 export function faceMiddle(x, z, team) { return Math.hypot(x, z) > 1 ? Math.atan2(-x, -z) : (team === 0 ? Math.PI : 0); }
 import { NAV_CLASSES } from '../nav/navgrid.js';
-import { lineOfSight, coverAt } from '../combat/los.js';
+import { lineOfSight, coverAt, inFoxhole } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
 import { arm, rerank, reach, minReach, anyIndirect, usable } from './weapons.js';
@@ -267,7 +267,11 @@ export class Units {
   // Window height on storey `floor` of building b (one storey: the ground floor's).
   windowY(b, floor = 0) { const s = b.storeys?.[Math.min(floor, b.storeys.length - 1)]; return b.y + (s ? s.y0 - 0.3 : 0) + INFANTRY.windowHeight; }
   // How far a unit sees: its sight, +INFANTRY.storeySight for each storey up a house it is in.
-  sightOf(u) { return (u.t.sight || COMBAT.sightRange) * (u.garrison != null ? 1 + INFANTRY.storeySight * (u.floor || 0) : 1); }
+  // Sight: Infantry see further from the upper storeys of a house, and with rank from a foxhole (+8% a rank, v73).
+  sightOf(u) {
+    const fox = u.t.infantry && u.garrison == null && u.rank && inFoxhole(this.world, u.x, u.z) ? 1 + COMBAT.foxholeSight * u.rank : 1;
+    return (u.t.sight || COMBAT.sightRange) * (u.garrison != null ? 1 + INFANTRY.storeySight * (u.floor || 0) : 1) * fox;
+  }
   // How many storeys of a house still stand (up to the first with no walls left; works on a loaded game too).
   storeysOf(b) {
     if (!b?.storeys) return 1;
@@ -408,7 +412,8 @@ export class Units {
     if (e.firedT > this.time) f *= 2;
     const own = f;
     const { hf, surface } = this.world;
-    if (surface && (surface.features[hf.index(Math.round(hf.gx(e.x)), Math.round(hf.gz(e.z)))] & FEATURE.TRENCH)) f *= COMBAT.trenchDetect;
+    const feat = surface ? surface.features[hf.index(Math.round(hf.gx(e.x)), Math.round(hf.gz(e.z)))] : 0;
+    if ((feat & FEATURE.TRENCH) || (e.t?.infantry && (feat & FEATURE.FOXHOLE))) f *= COMBAT.trenchDetect;
     return Math.max(Math.min(own, COMBAT.minDetect), f);     // (the floor never raises a unit above its own factor: Infantry 30%)
   }
 

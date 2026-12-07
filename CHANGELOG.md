@@ -1,5 +1,11 @@
 # Changelog
 
+## v73 — Foxholes, sandbags, black map edge
+- Beyond the edge of the map is now black, in the game and in the editor.
+- Trenches get a row of small sandbags, two high, along their front edge (the side facing the enemy), laid as the Engineer digs.
+- New Engineer job: **Foxhole** (⚡20), placed with a tap. A small round hole ringed with two layers of sandbags. Infantry inside get heavy cover (hit chance down 70%, less splash, harder to spot), and see 8% further for each rank they have. Mechs get no cover from a foxhole.
+- Shells knock sandbags down. The trench or hole still gives its cover. Sandbags are kept in saved games.
+
 ## v72 — Map sizes, random buildings, flat water
 - New map in the editor now asks for a size: Small (128 across, half of Medium), Medium (256, the size maps have always been) or Large (512, double). Flat map and Random terrain both use it. Random maps scale with the size: more hills and capture points on a Large map, fewer on a Small one.
 - Buildings and Infrastructure each have a Random button at the top: every tap places a different building (or piece of infrastructure) at a random angle.

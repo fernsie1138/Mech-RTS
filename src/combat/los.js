@@ -27,6 +27,13 @@ export function lineOfSight(world, ax, ay, az, bx, by, bz, skip = 1.5) {
 // How well covered is a unit at (x, z)? 0 = in the open, up to ~0.6 = deep in forest or among ruins.
 // Hit chance against it is multiplied by (1 - cover).
 // infantry: soldiers take full cover (as good as a trench) in cratered, torn-up ground and on rubble.
+// Is (x, z) in a foxhole dug by an Engineer (v73)?
+export function inFoxhole(world, x, z) {
+  const { hf, surface } = world;
+  if (!hf.inside(x, z)) return false;
+  return (surface.features[hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)))] & FEATURE.FOXHOLE) !== 0;
+}
+
 export function coverAt(world, x, z, infantry = false) {
   const { hf, surface, forest, buildings } = world;
   let cover = 0;
@@ -34,6 +41,7 @@ export function coverAt(world, x, z, infantry = false) {
   const k = hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)));
   if (surface.base[k] === SURFACE.RUBBLE) cover = Math.max(cover, COMBAT.rubbleCover);
   if (surface.features[k] & FEATURE.TRENCH) cover = Math.max(cover, COMBAT.trenchCover);
+  if (infantry && (surface.features[k] & FEATURE.FOXHOLE)) cover = Math.max(cover, COMBAT.foxholeCover);   // heavy cover, Infantry only
   if (infantry && (surface.base[k] === SURFACE.RUBBLE || surface.damage[k] >= COMBAT.infantryRough)) cover = Math.max(cover, COMBAT.trenchCover);
   if (buildings) {
     // Hugging a standing wall (within 3 units, but not inside it).

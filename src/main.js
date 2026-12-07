@@ -25,6 +25,7 @@ import { Workshop } from './ui/workshop.js';
 import { variantsOf, clearVariants } from './units/variants.js';
 import { MAP_SIZE, setMapSize, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
 import { Construction } from './world/construction.js';
+import { SandbagView } from './world/sandbagview.js';
 import { initMobileMode } from './ui/mobile.js';
 import { Vision } from './game/vision.js';
 import { StatsEditor } from './ui/stats.js';
@@ -120,7 +121,7 @@ const decals = new Decals(renderer, `assets/craters.png?${VERSION}`, `assets/rub
 decals.patch(view.terrain.material);
 hf.setFloor(TERRAIN.maxDig);
 const damage = new Damage({ hf, surface, effects, decals,
-  get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; }, get nav() { return nav; }, get units() { return units; } });
+  get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; }, get nav() { return nav; }, get units() { return units; }, get construction() { return construction; } });
 
 // ---------- nav grid and test units (milestone 6) ----------
 const nav = new NavGrid(world);
@@ -151,6 +152,7 @@ const construction = new Construction(world, {
   enemyDir: team => { const m = map.markers; return m.playerHQ && m.enemyHQ ? Math.sign((team === 0 ? m.enemyHQ.z - m.playerHQ.z : m.playerHQ.z - m.enemyHQ.z)) || -1 : (team === 0 ? -1 : 1); },
 });
 mechView.construction = construction;
+const sandbagView = new SandbagView(scene, heightAt);      // sandbags along trenches and round foxholes
 world.units = units;
 const selected = new Set();
 let groups = null;            // unit groups (ui/groups.js; set up with the HUD below)
@@ -430,6 +432,7 @@ function setPlacing(kind) {
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
   buildHint.style.display = kind ? 'block' : 'none';
   buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad by your HQ it costs no BV)'
+    : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
     : kind === 'mechlab' || kind === 'barracks' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }
@@ -802,6 +805,7 @@ function frame(now) {
   updateFogView(dt);
   decals.flush();
   mechView.update(units, selected, camera);
+  sandbagView.update(construction);
   updateMatchView(dt);
   updateBuildPanel();
   updateDefendBtn();
@@ -835,7 +839,7 @@ window.__game = {
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
   nav, movers, units, mechView, commander, selected, get groups() { return groups; }, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
-  vision, fogView, fog, setFog, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
+  vision, fogView, fog, setFog, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },
   setUserPause, get userPaused() { return userPaused; }, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.
@@ -845,7 +849,7 @@ window.__game = {
     return state.time;
   },
   // Rebuild dirty chunks (all, or up to `limit`) and render one frame immediately.
-  render(limit = Infinity) { view.update(0, limit); updateFogView(1); decals.flush(); mechView.update(units, selected, camera); updateMatchView(0.3); view.render(); return debug.stats(); },
+  render(limit = Infinity) { view.update(0, limit); updateFogView(1); decals.flush(); mechView.update(units, selected, camera); sandbagView.update(construction); updateMatchView(0.3); view.render(); return debug.stats(); },
   stats: () => debug.stats(),
   ready: true,
 };

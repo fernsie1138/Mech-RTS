@@ -57,16 +57,14 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
   const markers = new MarkerView(scene);
   markers.load().catch(e => console.warn('The HQ model did not load:', e.message));
 
-  // Ground beyond the map edge: a frame around the map, so it never shows through the terrain.
+  // Beyond the map edge: a black frame around the map (v73), so nothing shows past the edge of the battlefield.
   function makeOutside(size) {
-    const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: 0x5f7f38 });
-    patchGrass(mat, true);                    // the same grass photo tiles as the map's own grass
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
     const far = 1500, half = size / 2;
     for (const [x, z, w, d] of [[0, -(half + far) / 2, 2 * far, far - half], [0, (half + far) / 2, 2 * far, far - half],
                                 [-(half + far) / 2, 0, far - half, 2 * half], [(half + far) / 2, 0, far - half, 2 * half]]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat);
       m.position.set(x, -0.02, z);
-      m.receiveShadow = true;
       g.add(m);
     }
     return g;
