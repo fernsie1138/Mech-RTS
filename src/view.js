@@ -109,7 +109,7 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     view.rocks = new RockView(scene, m.hf, m.surface, { live: liveCliffs });
     // Fences and barriers along the roads.
     if (view.roadside) view.roadside.dispose();
-    view.roadside = new RoadsideView(scene, m.hf, m.surface, m.surface.roads, { live: liveCliffs });
+    view.roadside = new RoadsideView(scene, m.hf, m.surface, m.surface.roads, { live: liveCliffs, defs: m.buildings || [] });
     // When the ground changes, trees standing on it move with it.
     m.hf.onChange((i0, j0, i1, j1) => {
       if (m !== view.map) return;
@@ -147,6 +147,7 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
   function reloadBuildings() {
     view.buildings = new Buildings(view.map.buildings || [], view.map.hf);
     view.buildingView.setBuildings(view.buildings);
+    view.roadside?.setBuildings(view.map.buildings || []);     // (yards round the houses follow them in the editor)
   }
   // First building piece under a screen position: { point, piece } or null.
   function pickBuilding(clientX, clientY) { return view.buildingView.pick(rts.screenRay(clientX, clientY)); }

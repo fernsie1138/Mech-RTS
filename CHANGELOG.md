@@ -1,5 +1,12 @@
 # Changelog
 
+## v71 — Houses with yards
+- Every house now stands in its own fenced yard: a white picket fence, wooden rails, a hedge or a low stone wall, different from house to house.
+- Each yard has a gate on the side facing the nearest road, and most have a garden shed in a back corner (wooden, painted or metal).
+- Neighbours share a fence. Fences stop at roads, rivers, cliffs and other buildings. Factories get a wire fence round their works.
+- Like the roadside fences, yards are scenery: they don't block movement or give cover, and shells knock fences and sheds down.
+- Map files are unchanged. In the editor, yards follow houses as you place, move or delete them.
+
 ## v70 — Roads
 - Roads now look like roads, and their width decides what kind they are. Narrow ones are dirt tracks: bare earth with two wheel ruts and grass up the middle. Middling ones are country roads: asphalt with a dashed white centre line. Wide ones are main roads: dashed centre line plus solid white lines along both edges. The centre lines stop short of junctions.
 - Asphalt is mottled, with darker repair patches and cracks, and a gravel shoulder. Road edges are smoother and rounder. Blasts and fire wear all of it away.

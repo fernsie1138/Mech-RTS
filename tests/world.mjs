@@ -40,11 +40,13 @@ const rd = await page.evaluate(() => {
   g.fireAt((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, 'shell');
   g.render(); g.view.update(0.016); g.render();
   const meshes = Object.values(side.meshes).map(m => m.count);
-  return { cls, marks, lines: v.roadMarks.count, n0, n1: side.count, down: f.down, meshes };
+  const yard = new Set(side.sections.filter(s => ['picket', 'rails', 'hedge', 'stone'].includes(s.kind)).map(s => s.kind));
+  return { cls, marks, lines: v.roadMarks.count, n0, n1: side.count, down: f.down, meshes, yard: [...yard], sheds: side.shedCount };
 });
 check(rd.cls.every(n => n > 0), `the sample map's roads come out as dirt tracks, country roads and main roads (${rd.cls.join(' / ')} centrelines)`);
 check(rd.lines > 0 && rd.marks > 2000, `dashed centre lines drawn on the road markings texture (${rd.lines} lines, ${rd.marks} texels)`);
 check(rd.n0 > 100 && rd.meshes[0] > 0 && rd.meshes[1] > 0, `fences and barriers along the roads (${rd.n0} sections; posts / bars / blocks ${rd.meshes.join(" / ")})`);
+check(rd.yard.length >= 2 && rd.sheds > 0, `houses stand in fenced yards (${rd.yard.join(', ')}) with garden sheds (${rd.sheds})`);
 check(rd.down && rd.n1 < rd.n0, `a shell knocks down the fence it lands on (${rd.n0} -> ${rd.n1} standing)`);
 
 // Shells beside the river flood; the water mesh updates.
