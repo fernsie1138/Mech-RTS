@@ -4,6 +4,7 @@
 import { TERRAIN_DAMAGE, COMBAT, DECALS } from '../config.js';
 import { BUILDING_DAMAGE, addRubble } from '../world/buildings.js';
 import { FEATURE } from '../terrain/surface.js';
+import { inFoxhole } from './los.js';
 
 // Is (x, z) in a trench dug by a Engineer?
 function inTrench(world, x, z) {
@@ -52,6 +53,8 @@ export class Damage {
       }
     }
     if (buildings && onGround && p.depth > 0) buildings.clearChunks(x, z, p.radius * 1.1);
+    // Sandbags along trenches and round foxholes in its reach are knocked down.
+    if (onGround && p.depth > 0) this.world.construction?.knockBags(x, z, p.radius * 1.1);
     // Gas tanks destroyed by this blast go up a moment later: a big explosion that hurts everyone near it.
     if (buildings?.blown?.length) for (const i of buildings.blown.splice(0)) {
       const t = buildings.pieces[i], boom = () => {
@@ -84,6 +87,7 @@ export class Damage {
           let k = 1 - 0.6 * Math.max(0, d) / unitHit.splash;
           if (u.defend) k *= COMBAT.defendSplash;
           if (inTrench(this.world, u.x, u.z)) k *= COMBAT.trenchSplash;
+          else if (u.t?.infantry && inFoxhole(this.world, u.x, u.z)) k *= COMBAT.foxholeSplash;
           this.hitUnit(u, unitHit.dmg * k, unitHit.by);
           unitsHit++;
         }

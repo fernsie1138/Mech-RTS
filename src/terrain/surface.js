@@ -32,7 +32,8 @@ export const CLIFF_EDGE = { gentle: 0.35, wide: 2.5, face: 0.75, near: 32, minDr
 
 // Feature bits (from the map's feature layer). Trees, water and buildings are drawn from these in later
 // milestones; until then they tint the ground so imported maps show their layout.
-export const FEATURE = { WATER: 1, FOREST: 2, TREES: 4, BUILDING: 8, TRENCH: 16 };   // TRENCH: dug by Engineers in a match (cover)
+export const FEATURE = { WATER: 1, FOREST: 2, TREES: 4, BUILDING: 8, TRENCH: 16, FOXHOLE: 32 };   // FOXHOLE: v73, dug by Engineers (cover for Infantry)
+// TRENCH: dug by Engineers in a match (cover)
 
 // Linear RGB-ish colours (0..1). Tuned by eye; stylised low-poly palette.
 const COL = {

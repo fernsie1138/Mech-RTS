@@ -9,7 +9,7 @@ import { NavGrid } from '../src/nav/navgrid.js';
 import { Movers } from '../src/units/movers.js';
 import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
-import { Construction } from '../src/world/construction.js';
+import { Construction, SANDBAG } from '../src/world/construction.js';
 import { lineOfSight, coverAt } from '../src/combat/los.js';
 import { TERRAIN, MAP_SIZE, BUILD, TURRET_TYPE, COMBAT } from '../src/config.js';
 import { checker } from './harness.mjs';
@@ -25,6 +25,7 @@ function world({ credits = Infinity, fn = () => 0 } = {}) {
   hf.onChange((a, b, c, d) => w.nav.markSamples(a, b, c, d));
   w.movers = new Movers(w.nav);
   w.damage = new Damage(w);
+  Object.defineProperty(w, 'construction', { get: () => w.con });
   w.units = new Units(w, w.movers, w.damage, 5);
   w.credits = credits;
   w.built = 0;
@@ -151,6 +152,57 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const inT = w.units.spawn('assault', 0, 2, 0.2), shooter = w.units.spawn('assault', 1, 2, -22), open = w.units.spawn('assault', 0, 30, 0);
   check(w.units.hitChance(shooter, inT) < w.units.hitChance(shooter, open) * 0.6, `a mech in the trench is harder to hit (${(w.units.hitChance(shooter, inT) * 100).toFixed(0)}% vs ${(w.units.hitChance(shooter, open) * 100).toFixed(0)}%)`);
   check(inT.y < open.y - 1, `and stands lower (${inT.y.toFixed(2)} vs ${open.y.toFixed(2)})`);
+  // Sandbags (v73): two layers along the front (enemy, north) edge, all the way along.
+  const bags = w.con.bags, front = -(BUILD.trench.halfWidth + SANDBAG.lip);
+  const low = bags.filter(g => g.k === 0), high = bags.filter(g => g.k === 1);
+  check(low.length >= 30 && high.length >= 28 && bags.every(g => Math.abs(g.z - front) < 0.05 && Math.abs(g.x) < 10.1),
+    `sandbags along the front edge of the trench: ${low.length} below, ${high.length} on top, at z ${front}`);
+  const xs = low.map(g => g.x).sort((a, b) => a - b), gap = Math.max(...xs.slice(1).map((x, i) => x - xs[i]));
+  check(gap < SANDBAG.len + 0.01, `no gaps in the row (widest step ${gap.toFixed(2)})`);
+  const n0 = bags.length;
+  w.damage.explode(0, front, 'shell');
+  check(w.con.bags.length < n0 && w.con.bags.length > n0 - 25, `a shell knocks down the sandbags near it (${n0} -> ${w.con.bags.length})`);
+  check(finite(w), 'no NaN');
+}
+
+// ---------- foxhole (v73) ----------
+{
+  const w = world({ credits: 500 }), b = w.units.spawn('builder', 0, 0, 25);
+  const plan = w.con.plan('foxhole', 0, 0);
+  check(plan.length === 1 && plan[0].ok && plan[0].x === 0, 'a tap plans one foxhole there');
+  check(!w.con.plan('foxhole', MAP_SIZE / 2 - 1, 0)[0].ok, 'not at the map edge');
+  const r = w.con.order([b], plan);
+  check(w.credits === 500 - BUILD.foxhole.cost, `it costs ${BUILD.foxhole.cost}`);
+  check(!w.con.plan('foxhole', 1.5, 0)[0].ok, 'not on top of another foxhole');
+  const t = w.run(60, () => r.jobs[0].done);
+  check(r.jobs[0].done, `the Engineer digs it (${t.toFixed(1)} s, work ${BUILD.foxhole.work} s)`);
+  check(Math.abs(w.hf.heightAt(0, 0) + BUILD.foxhole.depth) < 0.1 && Math.abs(w.hf.heightAt(0, 3)) < 0.05, `a small hole ${(-w.hf.heightAt(0, 0)).toFixed(2)} deep, the ground round it untouched`);
+  let steep = 0;
+  for (let x = -2; x <= 2; x += 0.25) for (let z = -2; z <= 2; z += 0.25) steep = Math.max(steep, w.hf.slopeAt(x, z));
+  check(steep < 1.6, `its sides can be climbed out of (steepest ${steep.toFixed(2)})`);
+  const ring = w.con.bags, R = BUILD.foxhole.radius + SANDBAG.lip;
+  check(ring.filter(g => g.k === 0).length >= 14 && ring.filter(g => g.k === 1).length >= 14 && ring.every(g => Math.abs(Math.hypot(g.x, g.z) - R) < 0.01),
+    `a ring of sandbags round it, two high (${ring.length} bags at radius ${R})`);
+  check(Math.abs(coverAt(w, 0, 0, true) - COMBAT.foxholeCover) < 1e-9 && coverAt(w, 0, 0, false) === 0 && coverAt(w, 0, 6, true) < COMBAT.foxholeCover,
+    `heavy cover for Infantry in it (${coverAt(w, 0, 0, true)}), none for a mech (${coverAt(w, 0, 0, false)})`);
+  const inf = w.units.spawn('infantry', 0, 0, 0), out = w.units.spawn('infantry', 0, 20, 10), mech = w.units.spawn('scout', 0, 0.3, 0.3);
+  w.units.stop([inf, out, mech]);
+  const shooter = w.units.spawn('assault', 1, 0, -25);
+  check(w.units.hitChance(shooter, inf) < w.units.hitChance(shooter, out) * 0.45, `Infantry in the foxhole are much harder to hit (${(w.units.hitChance(shooter, inf) * 100).toFixed(0)}% vs ${(w.units.hitChance(shooter, out) * 100).toFixed(0)}% in the open)`);
+  check(w.units.detectOf(inf) < w.units.detectOf(out) || w.units.detectOf(inf) === COMBAT.minDetect || w.units.detectOf(out) <= COMBAT.minDetect, 'and no easier to spot');
+  check(Math.abs(w.units.sightOf(inf) - w.units.sightOf(out)) < 1e-9, `rank 0: no extra sight (${w.units.sightOf(inf)})`);
+  for (const rank of [1, 2, 3]) {
+    inf.rank = out.rank = mech.rank = rank;
+    const k = w.units.sightOf(inf) / w.units.sightOf(out);
+    check(Math.abs(k - (1 + COMBAT.foxholeSight * rank)) < 1e-9, `rank ${rank} in a foxhole: sight x ${k.toFixed(2)}`);
+  }
+  check(w.units.sightOf(mech) === (mech.t.sight || COMBAT.sightRange), 'a mech in a foxhole sees no further');
+  // Splash: Infantry in the hole take less.
+  const hp0 = inf.hp, hpOut0 = out.hp;
+  w.damage.explode(0, 2.5, 'shell', null, { dmg: 100, splash: 8, team: 1 });
+  w.damage.explode(20, 12.5, 'shell', null, { dmg: 100, splash: 8, team: 1 });
+  check(hp0 - inf.hp < (hpOut0 - out.hp) * 0.6, `less hurt by splash (${(hp0 - inf.hp).toFixed(0)} vs ${(hpOut0 - out.hp).toFixed(0)})`);
+  check(w.con.bags.length < ring.length, `the blast knocked sandbags off the ring (${w.con.bags.length} left)`);
   check(finite(w), 'no NaN');
 }
 

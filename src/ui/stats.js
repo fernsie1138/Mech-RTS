@@ -69,7 +69,7 @@ function fields() {
     const set = key === 'indirect' ? v => { w.indirect = !!v; } : v => { w[key] = v; };
     f.push({ id: `weapon.${k}.${key}`, k: 'weapon:' + k, key, label, get, set });
   }
-  for (const j of ['wall', 'trench']) {
+  for (const j of ['wall', 'trench', 'foxhole']) {
     f.push({ id: `build.${j}.cost`, k: j, key: 'cost', label: 'Cost (⚡)', get: () => BUILD[j].cost, set: v => { BUILD[j].cost = v; } });
     f.push({ id: `build.${j}.work`, k: j, key: 'work', label: 'Build time (s)', get: () => BUILD[j].work, set: v => { BUILD[j].work = v; } });
   }
@@ -197,7 +197,7 @@ export class StatsEditor {
       (key === 'rof' ? `<tr class="dps"><th title="damage / fire every">DPS</th>${WCOLS.map(k => `<td class="calc" data-wdps="${k}"></td>`).join('')}</tr>` : '')).join('');
     const wname = k => `${WEAPONS[k].name}<span class="cls">${WEAPONS[k].internal ? 'HQ only' : WEAPONS[k].class}</span>`;
     const jobRows = [['Cost (⚡)', 'cost'], ['Build time (s)', 'work']].map(([label, key]) =>
-      `<tr><th>${label}</th>${['wall', 'trench'].map(k => cell(k, key)).join('')}</tr>`).join('');
+      `<tr><th>${label}</th>${['wall', 'trench', 'foxhole'].map(k => cell(k, key)).join('')}</tr>`).join('');
     const rankRows = this.fields.filter(f => f.k === 'rank').map(f => `<tr><th>${f.label}</th><td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td></tr>`).join('');
     const ecoRows = this.fields.filter(f => f.k === 'economy').map(f => `<tr><th>${f.label}</th><td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td></tr>`).join('');
     el.innerHTML = `<div class="box panel stats">
@@ -207,7 +207,7 @@ export class StatsEditor {
       <h3>Weapons</h3><table class="grid weapons"><tr><th></th>${WCOLS.map(k => `<th>${wname(k)}</th>`).join('')}</tr>${weaponRows}</table>
       <h3>Loadouts</h3><p class="sub">The weapons each unit is built with. Their sizes add up to no more than its weapon rating (Infantry: the squad; a weapon of size n needs n soldiers); vehicle and infantry weapons don't mix. The turret's are fixed. Units already on the map are re-armed.</p>
       <table class="grid loadouts" id="statsLoadouts"></table>
-      <h3>Engineer jobs</h3><table class="grid"><tr><th></th><th>Wall</th><th>Trench (10 units)</th></tr>${jobRows}</table>
+      <h3>Engineer jobs</h3><table class="grid"><tr><th></th><th>Wall</th><th>Trench (10 units)</th><th>Foxhole</th></tr>${jobRows}</table>
       <h3>Rank</h3><table class="grid">${rankRows}</table>
       <h3>Economy</h3><table class="grid">${ecoRows}</table></div>
       <div class="actions"><div class="btn" id="statsReset">Reset to defaults</div><div class="btn" id="statsCopy">Copy</div><div class="btn go" id="statsDone">Done</div></div>

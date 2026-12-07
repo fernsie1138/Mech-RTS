@@ -11,6 +11,11 @@
 //   turret: a structure (units.structures) that rises out of the ground as it is built and starts shooting
 //           when finished. It can be shot at while being built.
 //   trench: dug progressively as the Engineer works along it. The spoil is heaped on the side facing the enemy.
+//           Small sandbags (v73) are laid two high along its front edge (the enemy side) as it is dug.
+//   foxhole: a small round hole for a squad (v73), dug with a tap, ringed with two layers of sandbags. Heavy cover
+//           for Infantry only (COMBAT.foxholeCover, los.js), and Infantry in it see further with rank.
+//   Sandbags (this.bags: { x, z, rot, k: layer }) are scenery drawn by sandbagview.js; a blast knocks down those
+//   within its reach (knockBags, from damage.js). They are kept in saved games.
 //   mechlab, barracks: production buildings (structures, like a turret: they rise as they are built and start
 //           making units once finished). Their middle must be within BUILD.nearHQ of their side's HQ, and they
 //           can't stand where the HQ's units come out.
@@ -27,10 +32,13 @@
 // Demolish: a Engineer ordered to take down one of its side's turrets or walls (ones Engineers made) walks over and
 // takes it apart (BUILD.demolish x its build time; several Engineers share the work). It is gone without rubble or
 // a wreck, and BUILD.refund of its cost comes back. An unfinished turret can be taken down too.
-import { BUILD, MAP_SIZE, SITE_KINDS, HQ_TYPE } from '../config.js';
+import { BUILD, MAP_SIZE, SITE_KINDS, POINT_KINDS, HQ_TYPE } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
 import { flattenFootprint, BRIDGE_REPAIR } from './buildings.js';
 import { STRUCTURE_TYPES, structureBlockers, faceMiddle } from '../units/units.js';
+
+// A small sandbag: length (along the line), depth, height.
+export const SANDBAG = { len: 0.62, wid: 0.34, h: 0.2, lip: 0.2 };   // lip: how far beyond the trench edge they sit
 
 let nextJob = 1;
 export const newJobId = () => nextJob++;
@@ -47,6 +55,8 @@ export class Construction {
     this.enemyDir = enemyDir;        // which way (z) the enemy is from a team: spoil banks face that way
     this.jobs = [];
     this.events = [];                // { type: 'built' | 'work', job, x, y, z } for the view and HUD
+    this.bags = [];                  // sandbags along trenches and round foxholes: { x, z, rot, k (layer 0 / 1) }
+    this.bagsVersion = 0;            // bumped when bags are laid or knocked down (the view redraws)
   }
 
   get units() { return this.world.units; }
@@ -60,6 +70,10 @@ export class Construction {
       // On one of the yellow octagons on the HQ's pad (HQ_TYPE.turretPads): it snaps onto it, and costs no Battle Value.
       const pad = this.turretPad(ax, az, team);
       if (pad) { out.push({ kind, x: pad.x, z: pad.z, rot: 0, pad: true, ok: !this._padTaken(pad) }); return out; }
+      out.push({ kind, x: ax, z: az, rot: 0, ok: this._siteOk(kind, ax, az) });
+      return out;
+    }
+    if (kind === 'foxhole') {
       out.push({ kind, x: ax, z: az, rot: 0, ok: this._siteOk(kind, ax, az) });
       return out;
     }
@@ -87,8 +101,10 @@ export class Construction {
   _siteOk(kind, x, z, ax = x, az = z, bx = x, bz = z) {
     const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3;
     const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
-    for (let k = 0; k <= n; k++) {
-      const px = ax + (bx - ax) * k / n, pz = az + (bz - az) * k / n;
+    // (A foxhole: its middle and points round its sandbag ring.)
+    const R = BUILD.foxhole.radius + 0.6, pts = kind === 'foxhole' ? [[x, z], ...[...Array(8)].map((_, k) => [x + Math.cos(k * Math.PI / 4) * R, z + Math.sin(k * Math.PI / 4) * R])]
+      : [...Array(n + 1)].map((_, k) => [ax + (bx - ax) * k / n, az + (bz - az) * k / n]);
+    for (const [px, pz] of pts) {
       if (Math.abs(px) > L || Math.abs(pz) > L) return false;
       if (water && water.depthAt(px, pz) > 0.05) return false;
       if (kind !== 'trench' && buildings && buildings.blockedAt(px, pz, 0.5)) return false;
@@ -97,7 +113,7 @@ export class Construction {
     }
     for (const j of this.jobs) {
       if (j.done) continue;
-      const d = j.kind === 'turret' || kind === 'turret' ? 3.5 : 1.5;
+      const d = j.kind === 'turret' || kind === 'turret' ? 3.5 : j.kind === 'foxhole' || kind === 'foxhole' ? 3.4 : 1.5;
       if (segDist(x, z, j) < d && (kind !== 'trench' || j.kind !== 'trench')) return false;
       if (j.kind !== 'turret' && SITE_KINDS.includes(j.kind) && segDist(x, z, j) < STRUCTURE_TYPES[j.kind].radius + 2) return false;
     }
@@ -163,8 +179,9 @@ export class Construction {
       if (!p.ok) { refused = refused || p.why || 'site'; continue; }
       const paid = this.pay(team, BUILD[p.kind].cost, p.kind, p);
       if (paid !== true) { refused = paid || 'poor'; break; }
-      const j = { id: nextJob++, ...p, team, progress: 0, done: false, structure: null, dug: 0 };
+      const j = { id: nextJob++, ...p, team, progress: 0, done: false, structure: null, dug: 0, bagT: 0 };
       if (j.kind === 'trench') this._trenchRef(j);
+      if (j.kind === 'foxhole') j.h0 = this.world.hf.heightAt(j.x, j.z);
       this.jobs.push(j);
       jobs.push(j);
     }
@@ -388,8 +405,8 @@ export class Construction {
   // Where a Engineer stands to work: beside the wall (on its side of it), by the turret, or along the trench
   // at the point being dug (on the side away from the spoil bank).
   _spot(j, u) {
-    if (SITE_KINDS.includes(j.kind)) {
-      const a = Math.atan2(u.x - j.x, u.z - j.z), r = j.kind === 'turret' ? 2.6 : STRUCTURE_TYPES[j.kind].radius + 1.6;
+    if (POINT_KINDS.includes(j.kind)) {
+      const a = Math.atan2(u.x - j.x, u.z - j.z), r = j.kind === 'turret' ? 2.6 : j.kind === 'foxhole' ? BUILD.foxhole.radius + 1.9 : STRUCTURE_TYPES[j.kind].radius + 1.6;
       return { x: j.x + Math.sin(a) * r, z: j.z + Math.cos(a) * r };
     }
     const dx = (j.bx - j.ax) / j.len, dz = (j.bz - j.az) / j.len;
@@ -419,6 +436,8 @@ export class Construction {
     } else if (j.kind === 'trench') {
       const to = j.progress * j.len;
       if (to > j.dug + 0.25 || j.progress >= 1) { this._dig(j, j.dug, to); j.dug = to; }
+    } else if (j.kind === 'foxhole') {
+      if (j.progress >= j.dug + 0.1 || j.progress >= 1) { j.dug = j.progress; this._digFoxhole(j); }
     }
     if (j.progress >= 1) this._finish(j);
   }
@@ -476,14 +495,60 @@ export class Construction {
     }
     hf.changed(r.i0, r.j0, r.i1, r.j1);
     surface.changed(r.i0, r.j0, r.i1, r.j1);
+    // Sandbags along the front edge (the enemy side) of what has been dug: a bottom row, and a top row over the
+    // joins between them (staggered like brickwork). j.bagT: how far along they have been laid.
+    const L = j.len / Math.max(1, Math.round(j.len / SANDBAG.len)), off = W + SANDBAG.lip, rot = Math.atan2(-dz, dx);   // (spaced to fit the section)
+    while (j.bagT + L <= Math.min(t1, j.len) + 1e-6) {
+      const t = j.bagT + L / 2;
+      this.bags.push({ x: j.ax + dx * t + ex * off, z: j.az + dz * t + ez * off, rot, k: 0 });
+      if (j.bagT + L * 1.5 <= j.len + 1e-6) { const t2 = j.bagT + L; this.bags.push({ x: j.ax + dx * t2 + ex * off, z: j.az + dz * t2 + ez * off, rot, k: 1 }); }
+      j.bagT += L;
+    }
+    this.bagsVersion++;
   }
 
-  clear() { this.jobs.length = 0; this.events.length = 0; }
+  // Dig a foxhole to its progress (a round bowl), and lay its ring of sandbags: the bottom ring once it is half
+  // dug, the top one when it is finished (j.bagT: rings laid).
+  _digFoxhole(j) {
+    const { hf, surface } = this.world, spec = BUILD.foxhole, R = spec.radius;
+    const r = hf.rect(j.x, j.z, R + 0.5);
+    for (let gj = r.j0; gj <= r.j1; gj++) for (let gi = r.i0; gi <= r.i1; gi++) {
+      const a = Math.hypot(hf.wx(gi) - j.x, hf.wz(gj) - j.z);
+      if (a >= R) continue;
+      const k = gj * hf.verts + gi, target = j.h0 - spec.depth * j.progress * 0.5 * (1 + Math.cos(Math.PI * a / R));
+      if (hf.h[k] > target) hf.h[k] = Math.max(hf.bedrock, target);
+      surface.features[k] |= FEATURE.FOXHOLE;
+      surface.damage[k] = Math.max(surface.damage[k], 0.9);
+    }
+    hf.changed(r.i0, r.j0, r.i1, r.j1);
+    surface.changed(r.i0, r.j0, r.i1, r.j1);
+    const ring = (k, shift) => {
+      const rr = R + SANDBAG.lip, n = Math.max(6, Math.round(2 * Math.PI * rr / SANDBAG.len));
+      for (let q = 0; q < n; q++) {
+        const a = (q + shift) / n * Math.PI * 2;
+        this.bags.push({ x: j.x + Math.cos(a) * rr, z: j.z + Math.sin(a) * rr, rot: -a + Math.PI / 2, k });
+      }
+    };
+    if (j.bagT < 1 && j.progress >= 0.5) { ring(0, 0); j.bagT = 1; }
+    if (j.bagT < 2 && j.progress >= 1) { ring(1, 0.5); j.bagT = 2; }
+    this.bagsVersion++;
+  }
+
+  // A blast at (x, z) knocks down the sandbags within r (called from damage.js). Returns how many fell.
+  knockBags(x, z, r) {
+    const before = this.bags.length;
+    this.bags = this.bags.filter(b => Math.hypot(b.x - x, b.z - z) > r);
+    const n = before - this.bags.length;
+    if (n) this.bagsVersion++;
+    return n;
+  }
+
+  clear() { this.jobs.length = 0; this.events.length = 0; this.bags.length = 0; this.bagsVersion++; }
 }
 
 // Distance from (x, z) to a job: its line, or its centre for a turret, Mech Lab or Barracks.
 function segDist(x, z, j) {
-  if (SITE_KINDS.includes(j.kind) || j.ax === undefined) return Math.hypot(x - j.x, z - j.z);
+  if (POINT_KINDS.includes(j.kind) || j.ax === undefined) return Math.hypot(x - j.x, z - j.z);
   const vx = j.bx - j.ax, vz = j.bz - j.az, L2 = vx * vx + vz * vz || 1;
   const t = Math.max(0, Math.min(1, ((x - j.ax) * vx + (z - j.az) * vz) / L2));
   return Math.hypot(x - (j.ax + vx * t), z - (j.az + vz * t));
