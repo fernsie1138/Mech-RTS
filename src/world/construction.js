@@ -182,6 +182,7 @@ export class Construction {
         if (Math.abs(px) > L || Math.abs(pz) > L) return 'site';
         if (water && water.depthAt(px, pz) > 0.05) return 'site';
         if (buildings && buildings.blockedAt(px, pz, 0.5)) return 'site';
+        if (buildings?.bridgeAt?.(px, pz, 2)) return 'site';
         if (nav?._blocker(px, pz)) return 'site';
         if (nav && ((nav.slope && nav.slope[nav.idx(px, pz)] > 1.0) || nav.cliff?.[nav.idx(px, pz)])) return 'site';
       }

@@ -765,6 +765,14 @@ export class Buildings {
   }
 
   // True if a standing wall / block / pillar stands at (x, z) (an obstacle for movement, milestone 6).
+  // Is (x, z) on a bridge (its deck), within pad? (Structures are not built on one: it would block the crossing.)
+  bridgeAt(x, z, pad = 0) {
+    for (const b of this.list) {
+      if (b.def.type !== 'bridge' || Math.hypot(b.def.x - x, b.def.z - z) > Math.hypot(b.footprint.hw, b.footprint.hd) + pad + 1) continue;
+      for (let i = b.first; i < b.first + b.count; i++) if (this.pieces[i].role === 'deck' && inBox(this.pieces[i], x, z, pad)) return true;
+    }
+    return false;
+  }
   blockedAt(x, z, pad = 0) {
     for (const b of this.list) {
       if (Math.hypot(b.def.x - x, b.def.z - z) > Math.hypot(b.footprint.hw, b.footprint.hd) + pad + 1) continue;

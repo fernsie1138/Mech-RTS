@@ -52,6 +52,13 @@ const spotAt = (from) => page.evaluate(from => {
   }
   return null;
 }, from);
+const onBridge = await page.evaluate(() => {
+  const G = window.__game, br = G.view.buildings.list.find(b => b.def.type === 'bridge');
+  if (!br) return null;
+  const c = Math.cos(br.def.rot), s = Math.sin(br.def.rot), end = br.def.len / 2;
+  return [0, end - 1, -end + 1].map(t => G.construction.plan('fob', br.def.x + c * t, br.def.z - s * t, null, null, 0, 0)[0].ok);
+});
+check(onBridge && onBridge.every(ok => !ok), `not on a bridge, nor its ends (${JSON.stringify(onBridge)})`);
 const spot = await spotAt(105);
 check(!!spot, `there is room for a FOB 105 out from the HQ (${spot?.x}, ${spot?.z})`);
 await page.evaluate(([sx, sy]) => { const G = window.__game; G.commander.tap(sx, sy); G.render(); }, [spot.sx, spot.sy]);
