@@ -13,7 +13,8 @@ const RUBBLE_PICKS = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 export class Decals {
   constructor(renderer, url = 'assets/craters.png?v=1', rubbleUrl = 'assets/rubble.png?v=1') {
     this.renderer = renderer;
-    this.N = Math.round(MAP_SIZE * DECALS.pxPerUnit);
+    this.N = Math.min(DECALS.maxPx, Math.round(MAP_SIZE * DECALS.pxPerUnit));
+    this.ppu = this.N / MAP_SIZE;            // (lower on a large map: the texture is capped)
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.canvas.height = this.N;
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
@@ -64,7 +65,7 @@ export class Decals {
     if (!this.sprites) { this.queue.push([x, z, r, pick, angle]); return; }
     this.log.push(['c', +x.toFixed(2), +z.toFixed(2), +r.toFixed(2), pick, +angle.toFixed(3)]);
     const cell = this.sprites.width / 3;
-    this._stamp(this.sprites, (pick % 3) * cell, Math.floor(pick / 3) * cell, cell, x, z, r * DECALS.scale * DECALS.pxPerUnit, angle, DECALS.opacity);
+    this._stamp(this.sprites, (pick % 3) * cell, Math.floor(pick / 3) * cell, cell, x, z, r * DECALS.scale * this.ppu, angle, DECALS.opacity);
     this.count++;
   }
 
@@ -74,7 +75,7 @@ export class Decals {
     if (!this.rubbleSheet) { this.rubbleQueue.push([x, z, size, pick, angle]); return; }
     this.log.push(['r', +x.toFixed(2), +z.toFixed(2), +size.toFixed(2), pick, +angle.toFixed(3)]);
     const cell = this.rubbleSheet.width / 4;
-    this._stamp(this.rubbleSheet, (pick % 4) * cell, Math.floor(pick / 4) * cell, cell, x, z, size * DECALS.pxPerUnit, angle, DECALS.rubbleOpacity);
+    this._stamp(this.rubbleSheet, (pick % 4) * cell, Math.floor(pick / 4) * cell, cell, x, z, size * this.ppu, angle, DECALS.rubbleOpacity);
     this.rubbleCount++;
   }
 

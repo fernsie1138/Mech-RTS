@@ -1,5 +1,11 @@
 # Changelog
 
+## v72 — Map sizes, random buildings, flat water
+- New map in the editor now asks for a size: Small (128 across, half of Medium), Medium (256, the size maps have always been) or Large (512, double). Flat map and Random terrain both use it. Random maps scale with the size: more hills and capture points on a Large map, fewer on a Small one.
+- Buildings and Infrastructure each have a Random button at the top: every tap places a different building (or piece of infrastructure) at a random angle.
+- Water always lies flat. Each river or lake has one level along its whole length (set by its lowest banks), so the surface never slopes or steps. Separate rivers and lakes can still sit at different heights.
+- Large maps are four times the ground of Medium: they take longer to load and are heavier on the iPad.
+
 ## v71 — Houses with yards
 - Every house now stands in its own fenced yard: a white picket fence, wooden rails, a hedge or a low stone wall, different from house to house.
 - Each yard has a gate on the side facing the nearest road, and most have a garden shed in a back corner (wooden, painted or metal).

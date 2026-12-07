@@ -7,7 +7,7 @@ import { Surface, FEATURE } from '../terrain/surface.js';
 import { generateTrees, FOREST } from '../world/forest.js';
 import { NavGrid } from '../nav/navgrid.js';
 import { emptyMarkers } from './format.js';
-import { TERRAIN, MAP_SIZE } from '../config.js';
+import { TERRAIN } from '../config.js';
 
 function rng(seed) {
   let s = (seed >>> 0) % 2147483647 || 1;
@@ -42,23 +42,27 @@ function segDist(px, pz, ax, az, bx, bz) {
 }
 
 // One attempt. Returns the map, or null if its HQs and capture points aren't all joined up.
-function attempt(seed, name, force = false) {
-  const R = rng(seed), noise = makeNoise(seed), half = MAP_SIZE / 2;
-  const hf = new Heightfield({ size: MAP_SIZE, cells: TERRAIN.cells, bedrock: TERRAIN.bedrock, maxSlope: TERRAIN.maxSlope });
+function attempt(seed, name, size, force = false) {
+  const R = rng(seed), noise = makeNoise(seed), half = size / 2;
+  // k: size against the medium map. Distances between HQs and points scale with it, how many hills and ridges with
+  // the area (k * k); their sizes stay the same.
+  const k = size / 256, many = (a, b) => Math.round((a + Math.floor(R() * b)) * k * k);
+  const hf = new Heightfield({ size, cells: size * 2, bedrock: TERRAIN.bedrock, maxSlope: TERRAIN.maxSlope });
   const surface = new Surface(hf);
   const rand = (a, b) => a + (b - a) * R();
 
   // HQs at opposite ends (north-south or east-west), capture points spread between them.
   const ns = R() < 0.5, flip = R() < 0.5 ? 1 : -1;
-  const end = half - 20, side = rand(-50, 50);
+  const end = half - 20, side = rand(-50, 50) * k;
   const P = ns ? { x: side, z: end * flip } : { x: end * flip, z: side };
-  const E = ns ? { x: -side * 0.6 + rand(-20, 20), z: -end * flip } : { x: -end * flip, z: -side * 0.6 + rand(-20, 20) };
+  const E = ns ? { x: -side * 0.6 + rand(-20, 20) * k, z: -end * flip } : { x: -end * flip, z: -side * 0.6 + rand(-20, 20) * k };
   const caps = [];
-  const nCaps = 3 + Math.floor(R() * 3);
+  const nCaps = k < 1 ? 2 + Math.floor(R() * 2) : k > 1 ? 5 + Math.floor(R() * 4) : 3 + Math.floor(R() * 3);
+  const edge = 30 * Math.min(1, k * 1.4);
   for (let n = 0, tries = 0; caps.length < nCaps && tries < 200; tries++) {
-    const c = { x: rand(-half + 30, half - 30), z: rand(-half + 30, half - 30) };
-    if (Math.hypot(c.x - P.x, c.z - P.z) < 55 || Math.hypot(c.x - E.x, c.z - E.z) < 55) continue;
-    if (caps.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 45)) continue;
+    const c = { x: rand(-half + edge, half - edge), z: rand(-half + edge, half - edge) };
+    if (Math.hypot(c.x - P.x, c.z - P.z) < 55 * k || Math.hypot(c.x - E.x, c.z - E.z) < 55 * k) continue;
+    if (caps.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 45 * k)) continue;
     caps.push(c); n++;
   }
   const keep = [{ ...P, r: 22 }, { ...E, r: 22 }, ...caps.map(c => ({ ...c, r: 12 }))];   // kept flat and open
@@ -66,16 +70,16 @@ function attempt(seed, name, force = false) {
   // Mountains, ridges and mesas, away from the kept spots.
   const clearOf = (x, z, r) => keep.every(k => Math.hypot(k.x - x, k.z - z) > k.r + r);
   const mountains = [], ridges = [], mesas = [];
-  for (let tries = 0; mountains.length < 2 + Math.floor(R() * 3) && tries < 100; tries++) {
+  for (let tries = 0; mountains.length < many(2, 3) && tries < 100 * k * k; tries++) {
     const m = { x: rand(-half + 20, half - 20), z: rand(-half + 20, half - 20), r: rand(22, 45), h: rand(14, 32), s: rand(0, 100) };
     if (clearOf(m.x, m.z, m.r * 0.8)) mountains.push(m);
   }
-  for (let tries = 0; ridges.length < 1 + Math.floor(R() * 3) && tries < 100; tries++) {
+  for (let tries = 0; ridges.length < many(1, 3) && tries < 100 * k * k; tries++) {
     const a = rand(0, Math.PI * 2), len = rand(40, 90), x = rand(-half + 30, half - 30), z = rand(-half + 30, half - 30);
     const g = { ax: x - Math.cos(a) * len / 2, az: z - Math.sin(a) * len / 2, bx: x + Math.cos(a) * len / 2, bz: z + Math.sin(a) * len / 2, w: rand(7, 13), h: rand(8, 16) };
     if (keep.every(k => segDist(k.x, k.z, g.ax, g.az, g.bx, g.bz).d > k.r + g.w)) ridges.push(g);
   }
-  for (let tries = 0; mesas.length < Math.floor(R() * 3) && tries < 100; tries++) {
+  for (let tries = 0; mesas.length < many(0, 3) && tries < 100 * k * k; tries++) {
     const m = { x: rand(-half + 25, half - 25), z: rand(-half + 25, half - 25), r: rand(9, 18), h: rand(5, 9) };
     if (clearOf(m.x, m.z, m.r + 6)) mesas.push(m);
   }
@@ -137,10 +141,11 @@ function attempt(seed, name, force = false) {
 }
 
 // A random map. `seed` picks it (the same seed gives the same map).
-export function randomMap(seed = Math.floor(Math.random() * 1e9), name = 'Random map') {
+// `size`: world units across (MAP_SIZES: 128, 256, 512).
+export function randomMap(seed = Math.floor(Math.random() * 1e9), name = 'Random map', size = 256) {
   for (let k = 0; k < 8; k++) {
-    const m = attempt(seed + k * 7919, name);
+    const m = attempt(seed + k * 7919, name, size);
     if (m) return m;
   }
-  return attempt(seed, name, true);          // (very unlikely: the first layout, unchecked)
+  return attempt(seed, name, size, true);          // (very unlikely: the first layout, unchecked)
 }

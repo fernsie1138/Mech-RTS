@@ -109,7 +109,7 @@ function components(cls, W, H, id, minPixels) {
 }
 
 // heightImg / featureImg: { width, height, data } or null. Returns { hf, surface, markers, report }.
-export function importImages({ heightImg = null, featureImg = null, size = MAP_SIZE, cells = TERRAIN.cells, ...opts } = {}) {
+export function importImages({ heightImg = null, featureImg = null, size = MAP_SIZE, cells = size * 2, ...opts } = {}) {
   const o = { ...IMPORT_DEFAULTS, ...opts };
   const hf = new Heightfield({ size, cells, bedrock: TERRAIN.bedrock, maxSlope: TERRAIN.maxSlope });
   const surface = new Surface(hf);

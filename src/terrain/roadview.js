@@ -8,6 +8,7 @@ import { ROAD_CLASS } from './roads.js';
 
 export const ROAD_MARKS = {
   pxPerUnit: 8,
+  maxPx: 2048,                                 // texture at most this wide (a large map gets 4 px per unit)
   road: { width: 0.16, dash: [1.6, 2.4] },     // country road: short dashes
   main: { width: 0.2, dash: [3.2, 2.6] },      // main road: longer dashes
   junction: 1.4,                               // dashes stop this many half widths short of a junction
@@ -16,7 +17,8 @@ export const ROAD_MARKS = {
 export class RoadMarks {
   constructor(size) {
     this.size = size;
-    this.N = Math.round(size * ROAD_MARKS.pxPerUnit);
+    this.N = Math.min(ROAD_MARKS.maxPx, Math.round(size * ROAD_MARKS.pxPerUnit));
+    this.ppu = this.N / size;
     this.data = new Uint8Array(this.N * this.N);
     this.tex = new THREE.DataTexture(this.data, this.N, this.N, THREE.RedFormat, THREE.UnsignedByteType);
     this.tex.magFilter = THREE.LinearFilter;
@@ -29,7 +31,7 @@ export class RoadMarks {
   }
 
   draw(lines) {
-    const N = this.N, ppu = ROAD_MARKS.pxPerUnit, half = this.size / 2;
+    const N = this.N, ppu = this.ppu, half = this.size / 2;
     const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
     const g = cv.getContext('2d');
     g.setTransform(ppu, 0, 0, ppu, half * ppu, half * ppu);

@@ -169,6 +169,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 
 ### 5.4 Water and rivers
 - Rivers are carved channels with a water surface at a set level.
+- **Water is flat** (v72, `Water.rebuild`): each body of water (connected water samples: a river or a lake) has one level, a low percentile (`WATER.bodyLevel`, 0.1) of its bank-based levels minus `freeboard`; different bodies can sit at different heights. Where a carved bed rises above its body's level, that stretch is dry.
 - **Craters next to water flood**: if a crater connects to water and sits below the water level, it fills. Floods never reach more than `WATER.fromRiver` (6 units) from the map's own water, so they can't creep across the map.
 - Water affects movement: shallow water is slow and deep water is impassable for mechs.
 
@@ -234,11 +235,11 @@ The importer turns these into a map file, which is then refined in the editor.
 ### 7.2 Map editor (detail)
 A separate page (`editor.html`), designed for **touch on iPad**:
 - **Terrain brushes:** raise, lower, flatten, smooth, with adjustable size and strength.
-- **New:** a flat map, or **Random terrain** (`maps/random.js`).
+- **New:** a flat map, or **Random terrain** (`maps/random.js`), in three sizes (v72, `MAP_SIZES` in config.js): Small 128, Medium 256 (the usual), Large 512 units across, cells always 0.5 apart (`blankMap(name, size)`, `randomMap(seed, name, size)`: point spacing scales with the size, the number of hills with the area). `MAP_SIZE` is a live binding set by `setMapSize` when a map is shown (`view.setMap`, main.js), so every module reads the current map's size; the crater and road-mark textures are capped at 2048 px (`DECALS.maxPx`, `ROAD_MARKS.maxPx`).
 - **Biomes:** desert, rocky and industrial brushes, and Grass to paint them back.
 - **Rivers and roads:** drawn as paths with a finger. Rivers carve their channel and roads flatten and paint the ground.
 - **Forests:** density spray brush, single-tree placement and an eraser.
-- **Buildings:** place from a palette, rotate and scale.
+- **Buildings:** place from a palette, rotate and scale. **Random** at the top of Buildings and of Infrastructure (tools `randbuilding`, `randinfra`; `RANDOM_TOOLS` in editor.js): each tap places a different one at a random angle.
 - **Spacecraft:** set down on landing pads (or anywhere on the ground).
 - **Gameplay layer:** HQ positions, capture points, start positions.
 - **Tool menu:** Select plus one button per category (`#tools .cat`); a category opens its tools in a submenu beside it (`#sub .grp`, `openCat` in editor.js); picking a tool or touching the map closes it. Tests pick tools with `tapTool(page, id)` (tests/harness.mjs).
@@ -358,7 +359,7 @@ Each milestone should end with something David can test on the iPad.
 ## 13. Open decisions
 
 - Final game name.
-- Map size in world units and the height-grid resolution. Currently 256 × 256 units with 512 × 512 cells (0.5 units each), drawn as 64 chunks; to be confirmed on the iPad.
+- Map size in world units and the height-grid resolution. Three sizes since v72: 128, 256 (default, 512 × 512 cells, 64 chunks) and 512 (1024 × 1024 cells, 256 chunks), 0.5 units per cell; Large to be confirmed on the iPad.
 - Art direction: realistic, stylised, or the low-poly look of the prototype.
 - Whether terrain damage should cost the attacker anything, or be purely a side effect.
 - Multiplayer (assumed out of scope for now).

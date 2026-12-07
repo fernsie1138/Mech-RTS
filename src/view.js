@@ -1,6 +1,6 @@
 // Shared 3D view used by the game and the editor: renderer, scene, lights, camera, terrain and markers.
 import * as THREE from 'three';
-import { TERRAIN, RENDER, CAMERA } from './config.js';
+import { TERRAIN, RENDER, CAMERA, setMapSize } from './config.js';
 import { TerrainMesh, patchGrass, allowGrass } from './terrain/chunks.js';
 import { RTSCamera } from './ui/camera.js';
 import { MarkerView } from './world/markers.js';
@@ -78,12 +78,13 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     if (view.waterMesh) { scene.remove(view.waterMesh.group); view.waterMesh.dispose(); }
     if (view.outside) scene.remove(view.outside);
     view.map = m;
+    setMapSize(m.hf.size);                  // (v72: maps come in three sizes; MAP_SIZE follows the map shown)
     m.surface.cliffsLocked = !liveCliffs;   // the editor: cliffs follow the brushes; a match: fixed (only worn away)
     m.surface.findCliffs();                 // grey rock cliffs from the map's ground
     // Roads: their classes, edges and centrelines from the painted road (roads.js), and the centre markings. In the
     // editor they are worked out again after road edits (update); in a match they are fixed.
     m.surface.roads = new RoadField(m.hf, m.surface);
-    if (!view.roadMarks) view.roadMarks = new RoadMarks(m.hf.size);
+    if (view.roadMarks?.size !== m.hf.size) { view.roadMarks?.dispose(); view.roadMarks = new RoadMarks(m.hf.size); }
     view.roadMarks.draw(m.surface.roads.lines);
     view.roadsStale = null;
     if (liveCliffs) m.surface.onChange((i0, j0, i1, j1) => {
