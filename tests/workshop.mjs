@@ -66,7 +66,7 @@ for (let k = 0; k < 5; k++) await page.tap('#workshop [data-act="rm"][data-i="0"
 await page.selectOption('#workshop select[data-act="addw"]', 'mortar');
 const sq1 = await g(() => [...document.querySelectorAll('#workshop .sol')].map(e => e.textContent));
 const opts2 = await g(() => [...document.querySelector('#workshop select[data-act="addw"]').options].map(o => o.value).filter(Boolean));
-check(sq1.join() === 'Mortar,unarmed' && opts2.join() === 'rifle', `a Mortar takes 4 soldiers, one is left unarmed (only a rifle fits now: ${opts2})`);
+check(sq1.join() === 'Mortar,unarmed' && opts2.join() === 'rifle,etool', `a Mortar takes 4 soldiers, one is left unarmed (only a rifle or Entrenching Tools fit now: ${opts2})`);
 await page.screenshot({ path: join(out, 'workshop-barracks.png') });
 await page.tap('#workshop [data-act="add"]');
 await page.tap('#workshop [data-act="close"]');
