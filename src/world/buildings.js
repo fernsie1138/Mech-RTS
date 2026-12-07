@@ -268,9 +268,9 @@ const BLUEPRINTS = {
     return { pieces: out, footprint: { hw: len / 2, hd: WALLSEG.depth / 2 } };
   },
   // Bridge along local x, `len` long, deck top at local y = 0 (the building's base is the deck height).
-  // Pillars go down `drop` units (to the riverbed).
-  bridge(rng, { len = 20, drop = 4 } = {}) {
-    const out = [], width = 5, seg = 4, n = Math.max(2, Math.round(len / seg)), L = len / n;
+  // Pillars go down `drop` units (to the riverbed). `width`: the deck's width (5; wider for a main road, v70).
+  bridge(rng, { len = 20, drop = 4, width = 5 } = {}) {
+    const out = [], seg = 4, n = Math.max(2, Math.round(len / seg)), L = len / n;
     const pillars = [];
     for (let k = 1; k < n; k++) {
       pillars[k] = out.push(piece({ role: 'pillar', x: -len / 2 + L * k, y: -drop / 2 - 0.3, z: 0, sx: 1.2, sy: drop, sz: 3.2,
@@ -905,7 +905,11 @@ export function autoBridges(hf, surface, water) {
     }
     const rot = m ? -0.5 * Math.atan2(2 * mxz, mxx - mzz) : null;      // angle of the major axis (our rot convention)
     const def = fitBridge(hf, water, cx, cz, rot) || fitBridge(hf, water, cx, cz);
-    if (def) out.push(def);
+    if (!def) continue;
+    // As wide as the road (road area in the 28-unit disc round the crossing over its diameter), at least the standard 5.
+    const w = (m + n) * hf.spacing * hf.spacing / 28;
+    if (w > 5.4) def.width = Math.round(Math.min(9, w + 0.6) * 10) / 10;
+    out.push(def);
   }
   return out;
 }

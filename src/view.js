@@ -8,6 +8,10 @@ import { Water } from './terrain/water.js';
 import { WaterMesh } from './terrain/watermesh.js';
 import { Forest } from './world/forest.js';
 import { TreeView } from './world/trees.js';
+import { RockView } from './world/rockview.js';
+import { RoadField } from './terrain/roads.js';
+import { RoadMarks } from './terrain/roadview.js';
+import { RoadsideView } from './world/roadsideview.js';
 import { Buildings } from './world/buildings.js';
 import { BuildingView } from './world/buildingview.js';
 
@@ -76,6 +80,17 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     view.map = m;
     m.surface.cliffsLocked = !liveCliffs;   // the editor: cliffs follow the brushes; a match: fixed (only worn away)
     m.surface.findCliffs();                 // grey rock cliffs from the map's ground
+    // Roads: their classes, edges and centrelines from the painted road (roads.js), and the centre markings. In the
+    // editor they are worked out again after road edits (update); in a match they are fixed.
+    m.surface.roads = new RoadField(m.hf, m.surface);
+    if (!view.roadMarks) view.roadMarks = new RoadMarks(m.hf.size);
+    view.roadMarks.draw(m.surface.roads.lines);
+    view.roadsStale = null;
+    if (liveCliffs) m.surface.onChange((i0, j0, i1, j1) => {
+      if (m !== view.map || !m.surface.roads.differs(i0, j0, i1, j1)) return;
+      const r = view.roadsStale;
+      view.roadsStale = r ? { i0: Math.min(r.i0, i0), j0: Math.min(r.j0, j0), i1: Math.max(r.i1, i1), j1: Math.max(r.j1, j1), t: r.t } : { i0, j0, i1, j1, t: performance.now() };
+    });
     view.terrain = new TerrainMesh(m.hf, m.surface, { ...TERRAIN, maxRebuildsPerFrame });
     scene.add(view.terrain.group);
     view.water = new Water(m.hf, m.surface);
@@ -89,6 +104,12 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
       view.buildingView.load().catch(e => console.warn('The wall model did not load:', e.message));
     }
     reloadBuildings();
+    // Boulders (from the ground: outcrops, scree under cliffs). The editor places them again as the ground is edited.
+    if (view.rocks) view.rocks.dispose();
+    view.rocks = new RockView(scene, m.hf, m.surface, { live: liveCliffs });
+    // Fences and barriers along the roads.
+    if (view.roadside) view.roadside.dispose();
+    view.roadside = new RoadsideView(scene, m.hf, m.surface, m.surface.roads, { live: liveCliffs });
     // When the ground changes, trees standing on it move with it.
     m.hf.onChange((i0, j0, i1, j1) => {
       if (m !== view.map) return;
@@ -131,10 +152,27 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
   function pickBuilding(clientX, clientY) { return view.buildingView.pick(rts.screenRay(clientX, clientY)); }
 
   // Per-frame: rebuild a few dirty chunks, move camera and sun, update markers. limit = chunk rebuild budget.
+  // Road paint changed (editor): work the roads out again, at most every ROAD_REFRESH ms while a stroke goes on,
+  // and redraw the ground round the change (the road look reaches a few units past the paint).
+  const ROAD_REFRESH = 400;
+  function refreshRoads(force) {
+    const r = view.roadsStale;
+    if (!r || (!force && performance.now() - r.t < ROAD_REFRESH)) return;
+    view.roadsStale = null;
+    const sf = view.map.surface, pad = 24;
+    sf.roads.compute();
+    view.roadMarks.draw(sf.roads.lines);
+    view.terrain.markDirty(r.i0 - pad, r.j0 - pad, r.i1 + pad, r.j1 + pad);
+    view.roadside.dirty = true;
+  }
+
   function update(dt, limit) {
+    refreshRoads(false);
     view.terrain.update(limit);
     view.waterMesh.update(limit);
     view.trees.update(dt);
+    view.rocks.update();
+    view.roadside.update();
     view.buildingView.update(dt);
     rts.update(dt);
     updateSun();
@@ -143,6 +181,6 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
   function render() { renderer.render(scene, camera); }
 
   setMap(map);
-  Object.assign(view, { camera, rts, sun, markers, setMap, update, render, resize, pickGround, pickBuilding, heightAt, reloadTrees, rebuildWater, reloadBuildings });
+  Object.assign(view, { refreshRoads, camera, rts, sun, markers, setMap, update, render, resize, pickGround, pickBuilding, heightAt, reloadTrees, rebuildWater, reloadBuildings });
   return view;
 }

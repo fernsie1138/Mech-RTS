@@ -9,6 +9,7 @@ import { emptyMarkers } from './format.js';
 import { generateTrees } from '../world/forest.js';
 import { autoBridges } from '../world/buildings.js';
 import { Water } from '../terrain/water.js';
+import { RoadField, carveDitches } from '../terrain/roads.js';
 
 // Feature-map key colours. Each class accepts a few common shades; a pixel snaps to the nearest key
 // colour within MATCH_DISTANCE, anything further away (or transparent) is open ground.
@@ -221,6 +222,8 @@ export function importImages({ heightImg = null, featureImg = null, size = MAP_S
   // Clamp to bedrock.
   for (let k = 0; k < N; k++) h[k] = Math.max(hf.bedrock, h[k]);
   hf.h.set(h);
+  // Ditches beside the paved roads (v70; the editor's road tool digs them too).
+  carveDitches(hf, surface, new RoadField(hf, surface));
   report.markers = { playerHQ: !!markers.playerHQ, enemyHQ: !!markers.enemyHQ, capturePoints: markers.capturePoints.length };
   const trees = generateTrees(hf, surface).map(t => ({ x: t.x, z: t.z, s: t.s, t: t.t }));
   report.trees = trees.length;

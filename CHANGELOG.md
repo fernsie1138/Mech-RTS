@@ -1,5 +1,21 @@
 # Changelog
 
+## v70 — Roads
+- Roads now look like roads, and their width decides what kind they are. Narrow ones are dirt tracks: bare earth with two wheel ruts and grass up the middle. Middling ones are country roads: asphalt with a dashed white centre line. Wide ones are main roads: dashed centre line plus solid white lines along both edges. The centre lines stop short of junctions.
+- Asphalt is mottled, with darker repair patches and cracks, and a gravel shoulder. Road edges are smoother and rounder. Blasts and fire wear all of it away.
+- Shallow ditches run beside country and main roads.
+- Fences and barriers line the roads: steel crash barriers on main roads (where the ground drops away, near rivers and on bends), wooden fences along country roads, wire fences along dirt tracks, and concrete barriers through industrial ground. Shells knock them down. They are scenery and don't block anything.
+- In the editor the road tool's brush size sets the kind: 2 to 4 makes a dirt track, 5 to 9 a country road, 10 and up a main road (10 is the default). Ditches are dug when you lift your finger, and Undo removes them.
+- Sample map: the east-west highway is now a wide main road with a wider bridge to match, the roads to the HQs are country roads, and dirt tracks lead to the farm and out to three capture points.
+
+## v69 — More natural ground and mountains
+- Hillsides turn rocky as they steepen: warm brown rock shows through the grass on steep slopes, so a hill blends gradually into its cliff face instead of jumping from grass to grey. You can still walk on the brown rock; grey is still cliff.
+- Rocky outcrops break through the grass here and there, with boulders lying on them.
+- Bare patches of earth and mud in the grass, so open fields are no longer one even green.
+- Scree: piles of small stones at the foot of cliffs. Now and then a lone boulder sits in a field.
+- Snow patches on the highest peaks.
+- Boulders are scenery: they don't block movement or give cover. Map files are unchanged; in the editor the rocks follow your edits.
+
 ## v68 — Realistic trees
 - Six kinds of tree instead of two plain shapes: tall pines with bare trunks, dense spruces, small young firs, wide oaks with boughs, slim white birches, and low bushes. Forests mix them.
 - Leaves, needles and bark are now textured (leafy clumps, drooping needles, furrowed bark, birch bark with black marks), and the crowns are ragged instead of smooth.

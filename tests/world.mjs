@@ -24,11 +24,28 @@ const g0 = await page.evaluate(() => {
            meshes: g.view.trees.meshes.map(m => m.count), dirty: g.view.waterMesh.dirty.size };
 });
 check(g0.tris > 3000 && g0.dirty === 0, `river water surface is drawn (${g0.tris} triangles)`);
-check(g0.trees === 475 && g0.meshes.slice(0, 6).reduce((a, b) => a + b, 0) === 475 && g0.meshes.slice(0, 6).every(n => n > 0), `475 trees drawn with instancing, six kinds (${g0.meshes.slice(0, 6).join(' + ')})`);
+check(g0.trees === 469 && g0.meshes.slice(0, 6).reduce((a, b) => a + b, 0) === 469 && g0.meshes.slice(0, 6).every(n => n > 0), `469 trees drawn with instancing, six kinds (${g0.meshes.slice(0, 6).join(' + ')})`);
 const calls = await page.evaluate(() => { const g = window.__game; g.rts.target.set(-80, 0, -45); g.rts.distance = 55; g.rts.update(0); return g.render().calls; });
 // (v68: six kinds of tree, each drawn in two parts, wood and foliage, and again for the shadows)
 check(calls < 60, `forest view costs few draw calls (${calls} total)`);
 await page.screenshot({ path: join(out, 'world-forest.png') });
+
+// Roads (v70): classes worked out, centre markings drawn, fences and barriers placed along them; a shell knocks
+// down the fence it hits.
+const rd = await page.evaluate(() => {
+  const g = window.__game, v = g.view, R = g.surface.roads, side = v.roadside;
+  const cls = [0, 1, 2].map(c => R.lines.filter(l => l.cls === c).length);
+  const marks = v.roadMarks.data.reduce((n, x) => n + (x > 128 ? 1 : 0), 0);
+  const f = side.sections.find(s => s.kind === 'fence' && !s.down), n0 = side.count;
+  g.fireAt((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, 'shell');
+  g.render(); g.view.update(0.016); g.render();
+  const meshes = Object.values(side.meshes).map(m => m.count);
+  return { cls, marks, lines: v.roadMarks.count, n0, n1: side.count, down: f.down, meshes };
+});
+check(rd.cls.every(n => n > 0), `the sample map's roads come out as dirt tracks, country roads and main roads (${rd.cls.join(' / ')} centrelines)`);
+check(rd.lines > 0 && rd.marks > 2000, `dashed centre lines drawn on the road markings texture (${rd.lines} lines, ${rd.marks} texels)`);
+check(rd.n0 > 100 && rd.meshes[0] > 0 && rd.meshes[1] > 0, `fences and barriers along the roads (${rd.n0} sections; posts / bars / blocks ${rd.meshes.join(" / ")})`);
+check(rd.down && rd.n1 < rd.n0, `a shell knocks down the fence it lands on (${rd.n0} -> ${rd.n1} standing)`);
 
 // Shells beside the river flood; the water mesh updates.
 const flood = await page.evaluate(() => {
@@ -73,7 +90,7 @@ await page.screenshot({ path: join(out, 'world-after-fire.png') });
 // Reset restores trees and water.
 await page.tap('#btnReset');
 const reset = await page.evaluate(() => { const g = window.__game; g.render(); return { c: g.forest.counts(), wet: g.water.wetCount() }; });
-check(reset.c.standing === 475 && reset.c.burning === 0, `Reset restores all trees (${reset.c.standing})`);
+check(reset.c.standing === 469 && reset.c.burning === 0, `Reset restores all trees (${reset.c.standing})`);
 check(reset.wet === g0.wet, `Reset restores the water (${reset.wet} wet samples)`);
 
 // ================= editor =================

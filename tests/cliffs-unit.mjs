@@ -60,7 +60,7 @@ function joined(nav, c, ax, az, points) {
     else if (s > 0.55 && s < CLIFF.slope) { steepGrey += grey(sf.colorAt(i, j, s, hf.h[k], c)); steepN++; }
   }
   check(cliffN && cliffGrey / cliffN < 0.05, `cliffs are grey rock (colour spread ${(cliffGrey / cliffN).toFixed(3)})`);
-  check(steepN && steepGrey / steepN > 0.12, `steep ground short of a cliff is bare earth, not grey (colour spread ${(steepGrey / steepN).toFixed(3)})`);
+  check(steepN && steepGrey / steepN > 0.12, `steep ground short of a cliff is earth or warm rock, not grey (colour spread ${(steepGrey / steepN).toFixed(3)})`);
   // Nothing crosses it: a path from one side to the other goes round.
   const nav = new NavGrid({ hf, surface: sf }), pf = new PathFinder(nav);
   const blocked = NAV_CLASSES.every((_, c) => nav.costAt(c, 0, 5) === Infinity || nav.costAt(c, 5, 0) === Infinity);

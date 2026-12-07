@@ -10,6 +10,7 @@
 // says whether it is cliff (aCliff), and the shader projects the tiles onto the ground from the side it faces most
 // (from above on the flatter bits), CLIFF_TEX.w x CLIFF_TEX.h-unit cells, a random tile per cell, blended the same way.
 import * as THREE from 'three';
+import { ROADS } from './roads.js';
 
 export const CLIFF_TEX = { url: 'assets/cliff.jpg', w: 9, h: 6, tiles: 4, cols: 2, rows: 2, tint: 0.95 };
 export const GRASS = { url: 'assets/grass.jpg', cell: 10, tiles: 10, cols: 4, rows: 3, sharp: 3.0, tint: 0.92 };
@@ -17,6 +18,10 @@ export const GRASS = { url: 'assets/grass.jpg', cell: 10, tiles: 10, cols: 4, ro
 // The grass tiles (loaded once; drawn once they arrive). Off on a software renderer (no graphics chip, e.g. the
 // headless test browser), where they would halve the frame rate; ?grass=1 turns them on regardless.
 const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 }, cliffMap: { value: null }, cliffOn: { value: 0 } };
+// Road centre markings (roadview.js fills them in: one channel over the whole map).
+const blankMarks = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+blankMarks.needsUpdate = true;
+export const roadUniforms = { roadMarks: { value: blankMarks }, roadSize: { value: 256 } };
 let grassAllowed = true;
 export function allowGrass(renderer) {
   try {
@@ -44,15 +49,22 @@ export function patchGrass(material, everywhere = false) {
   loadGrass();
   const G = GRASS;
   material.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, grassUniforms);
+    Object.assign(sh.uniforms, grassUniforms, roadUniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\n${everywhere ? '' : 'attribute float aGrass; attribute float aCliff;'} varying float vGrass; varying vec2 vGrassXZ; varying float vCliff; varying vec3 vCliffP;`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\nvGrass = ${everywhere ? '1.0' : 'aGrass'}; vCliffP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vGrassXZ = vCliffP.xz; vCliff = ${everywhere ? '0.0' : 'aCliff'};`);
+      .replace('#include <common>', `#include <common>\n${everywhere ? '' : 'attribute float aGrass; attribute float aCliff; attribute float aRock; attribute vec3 aRoad;'} varying vec3 vRoad; varying float vGrass; varying vec2 vGrassXZ; varying float vCliff; varying float vRock; varying vec3 vCliffP;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvGrass = ${everywhere ? '1.0' : 'aGrass'}; vCliffP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vGrassXZ = vCliffP.xz; vCliff = ${everywhere ? '0.0' : 'aCliff'}; vRock = ${everywhere ? '0.0' : 'aRock'}; vRoad = ${everywhere ? 'vec3(-9.0, 0.0, 0.0)' : 'aRoad'};`);
     const C = CLIFF_TEX;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D grassMap; uniform float grassOn; varying float vGrass; varying vec2 vGrassXZ;
-        uniform sampler2D cliffMap; uniform float cliffOn; varying float vCliff; varying vec3 vCliffP;
+        uniform sampler2D cliffMap; uniform float cliffOn; varying float vCliff; varying float vRock; varying vec3 vCliffP;
+        uniform sampler2D roadMarks; uniform float roadSize; varying vec3 vRoad;
+        // Smooth value noise (for the grain of bare ground).
+        float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float gNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), u.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
         // Rock tiles on a plane (p: across, up, in world units), a random tile per cell, cells blended at their edges.
         vec3 cliffTiles(vec2 p, float seed) {
           vec2 q = p / vec2(${C.w.toFixed(1)}, ${C.h.toFixed(1)}), dx = dFdx(q), dy = dFdy(q), sc = vec2(${(0.96 / C.cols).toFixed(5)}, ${(0.96 / C.rows).toFixed(5)});
@@ -100,7 +112,46 @@ export function patchGrass(material, everywhere = false) {
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (grassOn > 0.5 && vGrass > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, grassTiles(vGrassXZ) * ${G.tint.toFixed(2)}, vGrass);
-        if (cliffOn > 0.5 && vCliff > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, cliffRock(vCliffP) * ${C.tint.toFixed(2)}, vCliff);`);
+        // Bare ground (not grass, not rock): a fine grain of clods and pebbles.
+        { float bare = (1.0 - vGrass) * (1.0 - vCliff) * (1.0 - vRock);
+          if (grassOn > 0.5 && bare > 0.05) diffuseColor.rgb *= 1.0 + bare * ((gNoise(vGrassXZ * 2.7) - 0.5) * 0.28 + (gNoise(vGrassXZ * 9.0) - 0.5) * 0.18); }
+        // Walkable rock (slopes, outcrops): the rock photos, warmer and lighter than a cliff's.
+        if (cliffOn > 0.5 && vRock > 0.01 && vCliff < 0.99) diffuseColor.rgb = mix(diffuseColor.rgb, cliffRock(vCliffP) * vec3(${(C.tint * 1.18).toFixed(3)}, ${(C.tint * 1.04).toFixed(3)}, ${(C.tint * 0.82).toFixed(3)}), smoothstep(0.0, 0.8, vRock) * (1.0 - vCliff));
+        if (cliffOn > 0.5 && vCliff > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, cliffRock(vCliffP) * ${C.tint.toFixed(2)}, vCliff);
+        // Roads (roads.js): vRoad = (distance inside the edge, half width, how intact). Dirt tracks: earth with two
+        // wheel ruts and grass up the middle. Paved roads: mottled asphalt with a gravel shoulder; centre markings
+        // from the marks texture (roadview.js); main roads also have edge lines. Worn away where the ground is.
+        if (vRoad.y > ${ROADS.thin.toFixed(2)} && vRoad.x > -0.8 && vRoad.z > 0.02) {
+          float s = vRoad.x, w = vRoad.y, fw = max(fwidth(s), 0.01);
+          vec2 P = vGrassXZ;
+          float n1 = gNoise(P * 1.4), n2 = gNoise(P * 6.0), n3 = gNoise(P * 0.33);
+          float edge = s + (n1 - 0.5) * 0.14 + (n2 - 0.5) * 0.06;
+          vec3 col; float cover;
+          if (w < ${ROADS.track.toFixed(2)}) {
+            vec3 dirt = vec3(0.47, 0.39, 0.28) * (0.82 + 0.3 * n2 + 0.12 * (n3 - 0.5));
+            float ru = 1.0 - smoothstep(0.08, 0.26 + fw, abs(s - w * 0.36));
+            dirt *= 1.0 - 0.3 * ru;
+            vec3 grassC = grassOn > 0.5 ? grassTiles(P) * ${G.tint.toFixed(2)} : vec3(0.33, 0.42, 0.19);
+            float mid = smoothstep(w * 0.62, w * 0.86, s + (n2 - 0.5) * 0.35);
+            col = mix(dirt, grassC, mid * 0.85);
+            cover = smoothstep(-0.05, 0.25, edge + (n2 - 0.5) * 0.3);
+          } else {
+            vec3 asph = vec3(0.25, 0.25, 0.26) * (0.84 + 0.24 * n3 + 0.12 * (n2 - 0.5));
+            asph *= 1.0 - 0.13 * smoothstep(0.74, 0.8, gNoise(P * 0.5 + 17.0));          // darker repair patches
+            asph = mix(asph, vec3(0.13), (1.0 - smoothstep(0.0, 0.04, abs(gNoise(P * 0.8 + 3.0) - 0.5))) * 0.5 * smoothstep(0.55, 0.7, n2));   // cracks
+            vec3 shoulder = vec3(0.42, 0.40, 0.36) * (0.8 + 0.35 * n2);
+            col = mix(shoulder, asph, smoothstep(-0.02, 0.06, edge));
+            float wear = smoothstep(0.15, 0.55, gNoise(P * 0.7 + 9.0)) * 0.6 + 0.35;
+            if (w >= ${ROADS.main.toFixed(2)}) {
+              float el = 1.0 - smoothstep(0.07, 0.07 + fw, abs(s - 0.45));
+              col = mix(col, vec3(0.86, 0.86, 0.82), el * wear * min(1.0, 0.14 / fw));
+            }
+            float cm = texture2D(roadMarks, P / roadSize + 0.5).r;
+            col = mix(col, vec3(0.9, 0.88, 0.8), cm * wear);
+            cover = smoothstep(-0.42, -0.28, edge) * mix(0.7, 1.0, smoothstep(-0.12, 0.0, edge));
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, col, cover * vRoad.z);
+        }`);
   };
   material.customProgramCacheKey = () => everywhere ? 'grass-all' : 'grass';
 }
@@ -157,6 +208,8 @@ export class TerrainMesh {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('aGrass', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('aCliff', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(w * d * 3), 3).setUsage(THREE.DynamicDrawUsage));
     geo.setIndex(w * d > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
     geo.boundingBox = new THREE.Box3();
     geo.boundingSphere = new THREE.Sphere();
@@ -245,8 +298,9 @@ export class TerrainMesh {
   _rebuild(c) {
     const hf = this.hf, sf = this.surface, H = hf.h, V = hf.verts, e2 = 2 * hf.spacing;
     const pos = c.geo.attributes.position.array, nrm = c.geo.attributes.normal.array, col = c.geo.attributes.color.array;
-    const grass = c.geo.attributes.aGrass.array, cliff = c.geo.attributes.aCliff.array;
-    const rgb = [0, 0, 0, 0];
+    const grass = c.geo.attributes.aGrass.array, cliff = c.geo.attributes.aCliff.array, rock = c.geo.attributes.aRock.array;
+    const road = c.geo.attributes.aRoad.array, RF = sf.roads;
+    const rgb = [0, 0, 0, 0, 0];
     let minY = Infinity, maxY = -Infinity;
     for (let j = 0; j < c.d; j++) {
       const gj = c.j0 + j;
@@ -269,9 +323,14 @@ export class TerrainMesh {
         sf.colorAt(gi, gj, slope, y, rgb);
         grass[j * c.w + i] = rgb[3];
         cliff[j * c.w + i] = sf.cliff[gj * V + gi];
+        rock[j * c.w + i] = rgb[4];
+        if (RF) {
+          const q = gj * V + gi, r3 = (j * c.w + i) * 3;
+          road[r3] = RF.s[q]; road[r3 + 1] = RF.w[q]; road[r3 + 2] = RF.w[q] > 0 ? sf.roadLook(q) : 0;
+        }
         if (this.overlay) {                                // debug tint (e.g. the nav grid): no photos where tinted
           const r0 = rgb[0]; this.overlay(gi, gj, rgb);
-          if (rgb[0] !== r0) grass[j * c.w + i] = cliff[j * c.w + i] = 0;
+          if (rgb[0] !== r0) grass[j * c.w + i] = cliff[j * c.w + i] = rock[j * c.w + i] = road[(j * c.w + i) * 3 + 2] = 0;
         }
         // Palette is authored in sRGB; vertex colours are linear in three.js.
         col[k] = rgb[0] ** 2.2; col[k + 1] = rgb[1] ** 2.2; col[k + 2] = rgb[2] ** 2.2;
@@ -283,6 +342,8 @@ export class TerrainMesh {
     g.attributes.color.needsUpdate = true;
     g.attributes.aGrass.needsUpdate = true;
     g.attributes.aCliff.needsUpdate = true;
+    g.attributes.aRock.needsUpdate = true;
+    g.attributes.aRoad.needsUpdate = true;
     g.boundingBox.min.set(hf.wx(c.i0), minY, hf.wz(c.j0));
     g.boundingBox.max.set(hf.wx(c.i1), maxY, hf.wz(c.j1));
     g.boundingBox.getBoundingSphere(g.boundingSphere);
