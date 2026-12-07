@@ -2,6 +2,8 @@
 // grey cliffs), a mesa or two with cliff walls, forests and scattered trees, an HQ for each side on open ground
 // and capture points between them. Every map can be crossed: the generator checks with the nav grid that the
 // HQs and capture points are joined, and tries another layout if not. Pure (no three.js, no DOM).
+// Random layout (v75, maps/layout.js) runs on top of it through `hook`: rivers, lakes, roads, bridges, towns,
+// farms, industry, a spaceport and biomes, before the forests (which keep clear of them).
 import { Heightfield } from '../terrain/heightfield.js';
 import { Surface, FEATURE } from '../terrain/surface.js';
 import { generateTrees, FOREST } from '../world/forest.js';
@@ -9,13 +11,13 @@ import { NavGrid } from '../nav/navgrid.js';
 import { emptyMarkers } from './format.js';
 import { TERRAIN } from '../config.js';
 
-function rng(seed) {
+export function rng(seed) {
   let s = (seed >>> 0) % 2147483647 || 1;
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 }
 
 // Value noise with octaves, -1..1.
-function makeNoise(seed) {
+export function makeNoise(seed) {
   const hash = (i, j) => {
     let h = (i * 374761393 + j * 668265263 + seed * 1442695041) | 0;
     h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -34,15 +36,16 @@ function makeNoise(seed) {
   };
 }
 
-const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function segDist(px, pz, ax, az, bx, bz) {
+export const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
   return { d: Math.hypot(px - (ax + dx * t), pz - (az + dz * t)), t };
 }
 
 // One attempt. Returns the map, or null if its HQs and capture points aren't all joined up.
-function attempt(seed, name, size, force = false) {
+// hook(ctx): more on top of the terrain (maps/layout.js); returns { buildings, clear (per sample: 1 = no trees), meta }.
+function attempt(seed, name, size, force = false, hook = null) {
   const R = rng(seed), noise = makeNoise(seed), half = size / 2;
   // k: size against the medium map. Distances between HQs and points scale with it, how many hills and ridges with
   // the area (k * k); their sizes stay the same.
@@ -105,23 +108,33 @@ function attempt(seed, name, size, force = false) {
     for (const k of keep) h *= 0.25 + 0.75 * smoothstep(k.r * 0.5, k.r * 1.3, Math.hypot(x - k.x, z - k.z));
     return h * smoothstep(0, 14, half - Math.max(Math.abs(x), Math.abs(z)));
   });
+  // (Random layout: rivers, roads, buildings... on the terrain, before the cliffs are found and the forests grown.)
+  const extra = hook ? hook({ hf, surface, R, rand, noise, P, E, caps, keep, half, k, size, seed }) : null;
+  if (extra === false) return null;
+  const clear = extra?.clear;
   surface.findCliffs();
 
   // Forests where a slow noise field is high, scattered trees round them; none on kept spots or steep ground.
   const V = hf.verts;
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
     const x = hf.wx(i), z = hf.wz(j), k = j * V + i;
-    if (keep.some(o => Math.hypot(o.x - x, o.z - z) < o.r)) continue;
+    if (keep.some(o => Math.hypot(o.x - x, o.z - z) < o.r) || clear?.[k]) continue;
     const f = noise((x + 300) / 32, (z - 200) / 32, 3) + noise(x / 9, z / 9, 1) * 0.12;
     if (f > 0.3) surface.features[k] |= FEATURE.FOREST;
     else if (f > 0.14) surface.features[k] |= FEATURE.TREES;
   }
-  const trees = generateTrees(hf, surface, seed & 0xffff).filter(t => !surface.cliffAt(t.x, t.z) && hf.slopeAt(t.x, t.z) <= FOREST.maxSlope)
+  const trees = generateTrees(hf, surface, seed & 0xffff).filter(t => !surface.cliffAt(t.x, t.z) && hf.slopeAt(t.x, t.z) <= FOREST.maxSlope && !clear?.[hf.index(Math.round(hf.gx(t.x)), Math.round(hf.gz(t.z)))])
     .map(t => ({ x: t.x, z: t.z, s: t.s, t: t.t }));
 
   // Joined up? Flood the nav grid (largest mechs, ignoring trees, which they push through) from the player HQ.
   const nav = new NavGrid({ hf, surface });
-  const n = nav.n, cost = nav.cost[2], seen = new Uint8Array(n * n), stack = [nav.idx(P.x, P.z)];
+  const n = nav.n, cost = nav.cost[2].slice(), seen = new Uint8Array(n * n), stack = [nav.idx(P.x, P.z)];
+  // (Bridges: the deck is a way across.)
+  for (const b of extra?.buildings || []) {
+    if (b.type !== 'bridge') continue;
+    const dx = Math.cos(b.rot), dz = -Math.sin(b.rot);
+    for (let t = -b.len / 2; t <= b.len / 2; t += 0.5) for (const o of [-1.5, 0, 1.5]) cost[nav.idx(b.x + dx * t - dz * o, b.z + dz * t + dx * o)] = 1;
+  }
   seen[stack[0]] = 1;
   while (stack.length) {
     const k = stack.pop(), i = k % n, j = (k - i) / n;
@@ -137,15 +150,16 @@ function attempt(seed, name, size, force = false) {
   markers.playerHQ = { x: Math.round(P.x), z: Math.round(P.z) };
   markers.enemyHQ = { x: Math.round(E.x), z: Math.round(E.z) };
   markers.capturePoints = caps.map(c => ({ x: Math.round(c.x), z: Math.round(c.z) }));
-  return { name, hf, surface, markers, trees, buildings: [], meta: { random: seed } };
+  return { name, hf, surface, markers, trees, buildings: extra?.buildings || [], meta: { random: seed, ...(extra?.meta || {}) } };
 }
 
 // A random map. `seed` picks it (the same seed gives the same map).
 // `size`: world units across (MAP_SIZES: 128, 256, 512).
-export function randomMap(seed = Math.floor(Math.random() * 1e9), name = 'Random map', size = 256) {
+// hook: see attempt (maps/layout.js: randomLayout).
+export function randomMap(seed = Math.floor(Math.random() * 1e9), name = 'Random map', size = 256, hook = null) {
   for (let k = 0; k < 8; k++) {
-    const m = attempt(seed + k * 7919, name, size);
+    const m = attempt(seed + k * 7919, name, size, false, hook);
     if (m) return m;
   }
-  return attempt(seed, name, size, true);          // (very unlikely: the first layout, unchecked)
+  return attempt(seed, name, size, true, hook);          // (very unlikely: the first layout, unchecked)
 }

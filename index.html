@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="Mech RTS">
 <meta name="theme-color" content="#0b1015">
 <!-- Must match VERSION in src/version.js. If they differ, the HUD warns that Safari served stale code. -->
-<meta name="build" content="v74">
+<meta name="build" content="v75">
 <title>Mech RTS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=74">
+<link rel="stylesheet" href="style.css?v=75">
 <style>
   #topright { position:fixed; top:calc(env(safe-area-inset-top) + 10px); right:calc(env(safe-area-inset-right) + 12px);
               display:flex; gap:8px; z-index:35; }
@@ -74,6 +74,8 @@
   #startScreen .menu .btn { margin:0; width:240px; height:52px; font-size:18px; }
   #startScreen .msg { color:#ffb09a; font-size:14px; min-height:0; }
   #mapChoices { max-height:min(46vh, 360px); overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+  #startScreen #hqChoices .btn { flex-direction:column; height:auto; min-height:44px; padding:5px 0; line-height:1.15; }
+  #hqChoices .sub { display:block; font-size:11px; color:#9ec9ff; font-weight:400; }
   #mapChoices .row { display:flex; gap:6px; align-items:center; } #mapChoices .row .btn { margin:0; }
   #startScreen #mapChoices .row .btn.del { width:44px; min-width:44px; flex:0 0 44px; } #mapChoices .row { justify-content:center; } #mapChoices .sub { font-size:11px; color:#9ec9ff; margin-left:6px; font-weight:400; }
   #instructions .help { max-height:min(56vh, 420px); overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
@@ -249,80 +251,81 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.js?v=74",
-    "./editor/editor.js": "./editor/editor.js?v=74",
-    "./editor/history.js": "./editor/history.js?v=74",
-    "./editor/tools/features.js": "./editor/tools/features.js?v=74",
-    "./editor/tools/markers.js": "./editor/tools/markers.js?v=74",
-    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=74",
-    "./src/ai/enemy.js": "./src/ai/enemy.js?v=74",
-    "./src/combat/damage.js": "./src/combat/damage.js?v=74",
-    "./src/combat/effects.js": "./src/combat/effects.js?v=74",
-    "./src/combat/los.js": "./src/combat/los.js?v=74",
-    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=74",
-    "./src/combat/smoke.js": "./src/combat/smoke.js?v=74",
-    "./src/config.js": "./src/config.js?v=74",
-    "./src/game/match.js": "./src/game/match.js?v=74",
-    "./src/game/savegame.js": "./src/game/savegame.js?v=74",
-    "./src/game/vision.js": "./src/game/vision.js?v=74",
-    "./src/main.js": "./src/main.js?v=74",
-    "./src/maps/format.js": "./src/maps/format.js?v=74",
-    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=74",
-    "./src/maps/library.js": "./src/maps/library.js?v=74",
-    "./src/maps/loader.js": "./src/maps/loader.js?v=74",
-    "./src/maps/random.js": "./src/maps/random.js?v=74",
-    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=74",
-    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=74",
-    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=74",
-    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=74",
-    "./src/terrain/roads.js": "./src/terrain/roads.js?v=74",
-    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=74",
-    "./src/terrain/surface.js": "./src/terrain/surface.js?v=74",
-    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=74",
-    "./src/terrain/water.js": "./src/terrain/water.js?v=74",
-    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=74",
-    "./src/ui/camera.js": "./src/ui/camera.js?v=74",
-    "./src/ui/command.js": "./src/ui/command.js?v=74",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=74",
-    "./src/ui/groups.js": "./src/ui/groups.js?v=74",
-    "./src/ui/help.js": "./src/ui/help.js?v=74",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=74",
-    "./src/ui/minimap.js": "./src/ui/minimap.js?v=74",
-    "./src/ui/mobile.js": "./src/ui/mobile.js?v=74",
-    "./src/ui/stats.js": "./src/ui/stats.js?v=74",
-    "./src/ui/workshop.js": "./src/ui/workshop.js?v=74",
-    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=74",
-    "./src/units/infantry.js": "./src/units/infantry.js?v=74",
-    "./src/units/infantryview.js": "./src/units/infantryview.js?v=74",
-    "./src/units/mech.js": "./src/units/mech.js?v=74",
-    "./src/units/mediummech.js": "./src/units/mediummech.js?v=74",
-    "./src/units/modelview.js": "./src/units/modelview.js?v=74",
-    "./src/units/mounts.js": "./src/units/mounts.js?v=74",
-    "./src/units/movers.js": "./src/units/movers.js?v=74",
-    "./src/units/units.js": "./src/units/units.js?v=74",
-    "./src/units/variants.js": "./src/units/variants.js?v=74",
-    "./src/units/weapons.js": "./src/units/weapons.js?v=74",
-    "./src/units/weaponview.js": "./src/units/weaponview.js?v=74",
-    "./src/version.js": "./src/version.js?v=74",
-    "./src/view.js": "./src/view.js?v=74",
-    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=74",
-    "./src/world/buildings.js": "./src/world/buildings.js?v=74",
-    "./src/world/buildingview.js": "./src/world/buildingview.js?v=74",
-    "./src/world/construction.js": "./src/world/construction.js?v=74",
-    "./src/world/decals.js": "./src/world/decals.js?v=74",
-    "./src/world/fogview.js": "./src/world/fogview.js?v=74",
-    "./src/world/forest.js": "./src/world/forest.js?v=74",
-    "./src/world/hqview.js": "./src/world/hqview.js?v=74",
-    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=74",
-    "./src/world/markers.js": "./src/world/markers.js?v=74",
-    "./src/world/roadside.js": "./src/world/roadside.js?v=74",
-    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=74",
-    "./src/world/rocks.js": "./src/world/rocks.js?v=74",
-    "./src/world/rockview.js": "./src/world/rockview.js?v=74",
-    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=74",
-    "./src/world/shapes.js": "./src/world/shapes.js?v=74",
-    "./src/world/trees.js": "./src/world/trees.js?v=74",
-    "./src/world/yards.js": "./src/world/yards.js?v=74"
+    "three": "./lib/three.module.js?v=75",
+    "./editor/editor.js": "./editor/editor.js?v=75",
+    "./editor/history.js": "./editor/history.js?v=75",
+    "./editor/tools/features.js": "./editor/tools/features.js?v=75",
+    "./editor/tools/markers.js": "./editor/tools/markers.js?v=75",
+    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=75",
+    "./src/ai/enemy.js": "./src/ai/enemy.js?v=75",
+    "./src/combat/damage.js": "./src/combat/damage.js?v=75",
+    "./src/combat/effects.js": "./src/combat/effects.js?v=75",
+    "./src/combat/los.js": "./src/combat/los.js?v=75",
+    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=75",
+    "./src/combat/smoke.js": "./src/combat/smoke.js?v=75",
+    "./src/config.js": "./src/config.js?v=75",
+    "./src/game/match.js": "./src/game/match.js?v=75",
+    "./src/game/savegame.js": "./src/game/savegame.js?v=75",
+    "./src/game/vision.js": "./src/game/vision.js?v=75",
+    "./src/main.js": "./src/main.js?v=75",
+    "./src/maps/format.js": "./src/maps/format.js?v=75",
+    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=75",
+    "./src/maps/layout.js": "./src/maps/layout.js?v=75",
+    "./src/maps/library.js": "./src/maps/library.js?v=75",
+    "./src/maps/loader.js": "./src/maps/loader.js?v=75",
+    "./src/maps/random.js": "./src/maps/random.js?v=75",
+    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=75",
+    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=75",
+    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=75",
+    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=75",
+    "./src/terrain/roads.js": "./src/terrain/roads.js?v=75",
+    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=75",
+    "./src/terrain/surface.js": "./src/terrain/surface.js?v=75",
+    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=75",
+    "./src/terrain/water.js": "./src/terrain/water.js?v=75",
+    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=75",
+    "./src/ui/camera.js": "./src/ui/camera.js?v=75",
+    "./src/ui/command.js": "./src/ui/command.js?v=75",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=75",
+    "./src/ui/groups.js": "./src/ui/groups.js?v=75",
+    "./src/ui/help.js": "./src/ui/help.js?v=75",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=75",
+    "./src/ui/minimap.js": "./src/ui/minimap.js?v=75",
+    "./src/ui/mobile.js": "./src/ui/mobile.js?v=75",
+    "./src/ui/stats.js": "./src/ui/stats.js?v=75",
+    "./src/ui/workshop.js": "./src/ui/workshop.js?v=75",
+    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=75",
+    "./src/units/infantry.js": "./src/units/infantry.js?v=75",
+    "./src/units/infantryview.js": "./src/units/infantryview.js?v=75",
+    "./src/units/mech.js": "./src/units/mech.js?v=75",
+    "./src/units/mediummech.js": "./src/units/mediummech.js?v=75",
+    "./src/units/modelview.js": "./src/units/modelview.js?v=75",
+    "./src/units/mounts.js": "./src/units/mounts.js?v=75",
+    "./src/units/movers.js": "./src/units/movers.js?v=75",
+    "./src/units/units.js": "./src/units/units.js?v=75",
+    "./src/units/variants.js": "./src/units/variants.js?v=75",
+    "./src/units/weapons.js": "./src/units/weapons.js?v=75",
+    "./src/units/weaponview.js": "./src/units/weaponview.js?v=75",
+    "./src/version.js": "./src/version.js?v=75",
+    "./src/view.js": "./src/view.js?v=75",
+    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=75",
+    "./src/world/buildings.js": "./src/world/buildings.js?v=75",
+    "./src/world/buildingview.js": "./src/world/buildingview.js?v=75",
+    "./src/world/construction.js": "./src/world/construction.js?v=75",
+    "./src/world/decals.js": "./src/world/decals.js?v=75",
+    "./src/world/fogview.js": "./src/world/fogview.js?v=75",
+    "./src/world/forest.js": "./src/world/forest.js?v=75",
+    "./src/world/hqview.js": "./src/world/hqview.js?v=75",
+    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=75",
+    "./src/world/markers.js": "./src/world/markers.js?v=75",
+    "./src/world/roadside.js": "./src/world/roadside.js?v=75",
+    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=75",
+    "./src/world/rocks.js": "./src/world/rocks.js?v=75",
+    "./src/world/rockview.js": "./src/world/rockview.js?v=75",
+    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=75",
+    "./src/world/shapes.js": "./src/world/shapes.js?v=75",
+    "./src/world/trees.js": "./src/world/trees.js?v=75",
+    "./src/world/yards.js": "./src/world/yards.js?v=75"
   }
 }
 </script>
@@ -351,7 +354,7 @@
   <div class="btn" id="btnUp" title="Infantry in a tall house: up a storey (they see further from higher up)" style="display:none">▲ Up</div>
   <div class="btn" id="btnDown" title="Infantry in a tall house: down a storey" style="display:none">▼ Down</div>
   <div class="btn" id="btnAmbush" title="Infantry: Ambush. Can't be spotted further away than 15, and hold fire until shot at" style="display:none">Ambush</div>
-  <div class="btn" id="btnResupply" title="Infantry: go back to the HQ to get lost soldiers back" style="display:none">Resupply</div>
+  <div class="btn" id="btnResupply" title="Infantry: go back to the HQ or a FOB (the nearer) to get lost soldiers back" style="display:none">Resupply</div>
   <div class="btn" id="btnDev" title="Test tools">Dev</div>
   <div class="btn dev" id="btnSpawn">+Squad</div>
   <div class="btn dev" id="btnEnemy">+Enemy</div>
@@ -373,6 +376,7 @@
   <div class="btn" data-build="foxhole" title="A small hole ringed with sandbags: heavy cover for Infantry, who see further from it with rank">Foxhole<span class="c"></span></div>
   <div class="btn" data-build="mechlab" title="Makes mechs and Artillery. Within 100 of your HQ">Mech Lab<span class="c"></span></div>
   <div class="btn" data-build="barracks" title="Trains Infantry. Within 100 of your HQ">Barracks<span class="c"></span></div>
+  <div class="btn" data-build="fob" title="Forward Operating Base: anywhere on the map. Infantry resupply at it; a turret on its octagon costs no BV. BV 6">FOB<span class="c"></span></div>
   <div class="btn" id="btnRepair" title="Tap one of your mechs to repair it">Repair</div>
   <div class="btn" id="btnDemolish" title="Tap one of your turrets or walls to take it down (half its cost back)">Demolish</div>
 </div>
@@ -409,16 +413,22 @@
     <label class="btn" id="btnMapFile" title="A map file you downloaded from the editor">Load Map<input type="file" id="fileMapStart" accept=".json,application/json"></label>
     <div class="btn" id="btnMapBack">Back</div>
   </div>
+  <!-- New Game: which of the map's two HQs is yours (v75) -->
+  <div id="hqMenu" style="display:none">
+    <p>Choose your HQ</p>
+    <div class="menu" id="hqChoices"></div>
+    <p class="tip2">You play blue; the enemy takes the other HQ.</p>
+  </div>
   <!-- Instructions (from the title menu) -->
   <div id="instructions" style="display:none">
-    <p><b>Destroy the enemy HQ</b> (red, north). Hold the yellow capture points for more income.</p>
+    <p><b>Destroy the enemy HQ</b> (red). Hold the yellow capture points for more income.</p>
     <div class="help scroll">
     <b>Build</b><span>tap a unit on the left (mechs, Artillery, Engineer, Infantry). Hold to cancel one.</span>
     <b>Select</b><span>tap a mech; double-tap for all of that type; drag one finger to box-select.</span>
     <b>Orders</b><span>tap the ground to go there (they shoot on the way, then hold); <b>A-Move</b> makes them stop to fight; tap an enemy or its HQ to attack.</span>
-    <b>Engineers</b><span>select one, pick Wall, Turret or Trench, then tap the ground (or drag a line); turn walls and trenches with ⟲ ⟳, then Build.</span>
+    <b>Engineers</b><span>select one, pick Wall, Turret or Trench, then tap the ground (or drag a line); turn walls and trenches with ⟲ ⟳, then Build. A <b>FOB</b> (⚡1000) goes anywhere: Infantry resupply there and its octagon takes a turret free of BV.</span>
     <b>Repair</b><span>select Engineers, tap Repair, then the damaged mech, turret or HQ. <b>Demolish</b> takes down your own turret or wall (half its cost back).</span>
-    <b>Infantry</b><span>a squad of 5: tap a building to go in (safe until it falls); in a tall house <b>▲ Up</b> / <b>▼ Down</b> (7% more sight per storey); <b>Resupply</b> at the HQ for lost soldiers.</span>
+    <b>Infantry</b><span>a squad of 5: tap a building to go in (safe until it falls); in a tall house <b>▲ Up</b> / <b>▼ Down</b> (7% more sight per storey); <b>Resupply</b> at the HQ or a FOB for lost soldiers.</span>
     <b>Artillery</b><span>tap <b>Deploy</b> to fire (it can't move), <b>Travel</b> to move (it can't fire). Others must spot for it.</span>
     <b>Ambush</b><span>select Infantry, tap <b>Ambush</b>: hidden until the enemy is within 15, holding fire until shot at.</span>
     <b>Hold Fire</b><span>selected units stop shooting (stay hidden); tap again, or order an attack, to fire again.</span>
@@ -450,10 +460,10 @@
 <div id="boxsel"></div>
 </div>
 <div id="selinfo" class="panel"></div>
-<div id="ver">v74</div>
+<div id="ver">v75</div>
 <div id="loading">Loading map…</div>
 <div id="fatal"></div>
-<script src="src/ui/page.js?v=74"></script>
-<script type="module" src="src/main.js?v=74"></script>
+<script src="src/ui/page.js?v=75"></script>
+<script type="module" src="src/main.js?v=75"></script>
 </body>
 </html>

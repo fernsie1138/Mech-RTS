@@ -110,8 +110,16 @@ const view = createView(canvas, map);
 const { renderer, scene, camera, rts } = view;
 const { hf, surface } = map;
 const heightAt = view.heightAt;
-// Start looking at the player HQ if the map has one.
-if (map.markers.playerHQ) { rts.target.set(map.markers.playerHQ.x, heightAt(map.markers.playerHQ.x, map.markers.playerHQ.z), map.markers.playerHQ.z - 30); rts.update(0); }
+// Start looking at the player HQ if the map has one (from behind it, toward the enemy's).
+function lookFromHQ() {
+  const P = map.markers.playerHQ, E = map.markers.enemyHQ;
+  if (!P) return;
+  const dx = E ? E.x - P.x : 0, dz = E ? E.z - P.z : -1, d = Math.hypot(dx, dz) || 1;
+  rts.target.set(P.x + dx / d * 30, heightAt(P.x + dx / d * 30, P.z + dz / d * 30), P.z + dz / d * 30);
+  rts.yaw = Math.atan2(-dx / d, -dz / d);
+  rts.update(0);
+}
+lookFromHQ();
 
 // ---------- effects and damage ----------
 const effects = new Effects(scene, (x, z) => hf.heightAt(x, z));
@@ -142,7 +150,8 @@ const construction = new Construction(world, {
   pay: (team, cost, kind, plan) => {
     if (!match) return true;
     const T = match.teams[team];
-    if (kind === 'turret' && !plan?.pad && match.bvLeft(team) < TURRET_TYPE.bv) return 'bv';     // (on an HQ pad: no BV)
+    if (kind === 'turret' && !plan?.pad && match.bvLeft(team) < TURRET_TYPE.bv) return 'bv';     // (on an HQ or FOB pad: no BV)
+    if (kind === 'fob' && match.bvLeft(team) < config.FOB_TYPE.bv) return 'bv';
     if (T.credits < cost) return false;
     T.credits -= cost;
     return true;
@@ -199,7 +208,8 @@ function clearUnits() {
 function newMatch() {
   match = new Match(units, map.markers, { size: MAP_SIZE });
   // Turrets ordered but not started yet count against the Battle Value limit too.
-  match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
+  match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv
+    + construction.jobs.filter(j => j.kind === 'fob' && j.team === team && !j.done && !j.structure).length * config.FOB_TYPE.bv;
   ai = new EnemyAI(match, 1, { construction });
   return match;
 }
@@ -432,7 +442,8 @@ function setPlacing(kind) {
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
   buildHint.style.display = kind ? 'block' : 'none';
-  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad by your HQ it costs no BV)'
+  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad at your HQ or a FOB it costs no BV)'
+    : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground'
     : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
     : kind === 'mechlab' || kind === 'barracks' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
@@ -544,7 +555,12 @@ const selectedInfantry = () => [...selected].filter(u => u.alive && u.t.infantry
 btnResupply.addEventListener('pointerup', () => {
   const inf = selectedInfantry();
   if (!inf.length) return;
-  if (units.resupply(inf)) { hud.banner(inf.every(u => u.hp >= u.maxHp) ? 'Going back to the HQ (at full strength)' : 'Resupplying at the HQ', '#7cb8ff', 1.5); const h = units.supplyPoints(0)[0]; if (h) effects.orderMarker(h.x, h.y, h.z, 'move'); }
+  if (units.resupply(inf)) {
+    // (Each squad goes to its nearest HQ or FOB, v75.)
+    const hs = [...new Set(inf.filter(u => u.alive).map(u => units.nearestSupply(u)).filter(Boolean))], at = hs.length === 1 && hs[0].type === 'fob' ? 'the FOB' : hs.length > 1 ? 'the HQ and FOB' : 'the HQ';
+    hud.banner(inf.every(u => u.hp >= u.maxHp) ? `Going back to ${at} (at full strength)` : `Resupplying at ${at}`, '#7cb8ff', 1.5);
+    for (const h of hs) effects.orderMarker(h.x, h.y, h.z, 'move');
+  }
   else hud.banner('No HQ to resupply at', '#ffd25a', 1.8);
 });
 // Target Ground: tap a spot; the selected armed units fire at it. Smoke (Artillery): the same, with a smoke shell.
@@ -644,7 +660,42 @@ const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
 });
 const minimap = new Minimap(document.getElementById('minimap'), { world, rts, units, size: MAP_SIZE, getMatch: () => match, selected, fog: { vision, on: () => fog.on } });
 // The title screen (or straight into the match when New Game picked this map: ?start).
-if (!sandbox && !resumeSave) { if (params.has('start') || fromEditor) hud.startNow(); else hud.showStart(); }   // (Test from the editor: straight into the match)
+// Which HQ (v75): after choosing a map, the player picks one of its two HQs (the map's own player HQ, or the other:
+// the markers are swapped, so the match, the save and Play Again all follow). ?hq=0 / ?hq=1 picks it without asking.
+const hqMenu = document.getElementById('hqMenu');
+const compass = (p, o) => { const dx = p.x - o.x, dz = p.z - o.z; return Math.abs(dz) >= Math.abs(dx) * 0.6 ? (dz < 0 ? 'North' : 'South') + (Math.abs(dx) > Math.abs(dz) * 0.6 ? (dx < 0 ? '-West' : '-East') : '') : dx < 0 ? 'West' : 'East'; };
+function swapHQs() {
+  const m = map.markers;
+  [m.playerHQ, m.enemyHQ] = [m.enemyHQ, m.playerHQ];
+  view.markers.set(m);
+  startUnits();
+  lookFromHQ();
+}
+function chooseHQ(k) {
+  if (k === 1) swapHQs();
+  hqMenu.style.display = 'none';
+  hud.startNow();
+}
+function askHQ() {
+  const P = map.markers.playerHQ, E = map.markers.enemyHQ;
+  if (!P || !E) { hud.startNow(); return; }
+  if (params.get('hq') === '0' || params.get('hq') === '1') { chooseHQ(+params.get('hq')); return; }
+  hud.showStart();
+  for (const id of ['titleMenu', 'mapMenu', 'instructions']) document.getElementById(id).style.display = 'none';
+  hqMenu.style.display = '';
+  const mid = { x: (P.x + E.x) / 2, z: (P.z + E.z) / 2 };
+  const box = document.getElementById('hqChoices');
+  box.textContent = '';
+  [P, E].forEach((p, k) => {
+    const b = document.createElement('div');
+    b.className = 'btn' + (k === 0 ? ' go' : '');
+    b.dataset.hq = k;
+    b.innerHTML = `${compass(p, mid)} HQ<span class="sub">${k === 0 ? 'the map\'s usual start' : 'the other side'}</span>`;
+    b.addEventListener('pointerup', () => chooseHQ(k));
+    box.appendChild(b);
+  });
+}
+if (!sandbox && !resumeSave) { if (fromEditor) hud.startNow(); else if (params.has('start')) askHQ(); else hud.showStart(); }   // (Test from the editor: straight into the match)
 // Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
 // (The editor first asks which map to open: ?pick.)
 document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = 'editor.html?pick'; });
@@ -671,7 +722,7 @@ async function fillMapMenu() {
     const b = document.createElement('div'); b.className = 'btn' + (isLoaded(m) ? ' go' : '');
     b.innerHTML = `${m.name.replace(/</g, '&lt;')}${m.saved ? '<span class="sub">saved</span>' : ''}`;
     b.dataset.map = m.saved ? '@saved:' + m.id : m.id;
-    b.addEventListener('pointerup', () => { if (isLoaded(m)) { showMapMenu(false); hud.startNow(); } else location.href = playUrl(m); });
+    b.addEventListener('pointerup', () => { if (isLoaded(m)) { showMapMenu(false); askHQ(); } else location.href = playUrl(m); });
     row.appendChild(b);
     if (m.saved) {
       const d = document.createElement('div'); d.className = 'btn del'; d.textContent = '✕'; d.title = 'Delete this saved map';

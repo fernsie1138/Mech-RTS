@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, FOB_TYPE, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS } from '../config.js';
 import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
 const pct = v => `${Math.round(v * 100)}%`;
@@ -50,6 +50,7 @@ export function helpHTML() {
 
   <h3>Making units</h3>
   <p>Your HQ only makes <b>Engineers</b>. A Engineer can put up a <b>Mech Lab</b> (⚡${BUILD.mechlab.cost}; it makes mechs and Artillery) and <b>Barracks</b> (⚡${BUILD.barracks.cost}; they train Infantry), each within ${BUILD.nearHQ} of your HQ (a yellow ring shows how far). A turret on one of the two yellow pads by your HQ costs power but no Battle Value. Until you have one, those buttons are locked. Each building makes its units one at a time; with two Mech Labs you make two mechs at once. If one is destroyed, what was waiting in its queue is refunded.</p>
+  <p>An Engineer can also put up a <b>Forward Operating Base</b> (FOB, ⚡${BUILD.fob.cost}, ${FOB_TYPE.bv} Battle Value) <b>anywhere</b> on the map. Once it is finished, your Infantry resupply at it as at the HQ (they go to whichever is nearer), and a turret on its octagon pad costs no Battle Value, like the HQ's pads.</p>
   <p><b>Repair</b> (Engineers): tap one of your mechs, turrets or the HQ, or a bridge, to send the selected Engineers to mend it (${UNIT_TYPES.builder.repair} strength a second each; free). A broken bridge is rebuilt section by section from the banks, so units can cross it again.</p>
 
   <h3>Walls</h3>
@@ -83,7 +84,7 @@ export function helpHTML() {
   <p class="eg">A Heavy Mech (sight ${heavy.sight}) spots a Light Mech (${light.detect}%) within ${num(heavy.sight * light.detect / 100)}; in a trench within ${num(heavy.sight * lightTrench)}; for ${C.fireReveal} s after it fires within ${num(heavy.sight * light.detect / 100 * 2)}.</p>
 
   <h3>Infantry</h3>
-  <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier carries a share of the squad's weapons (stock: an ${rifle.name} each, ${rifle.dmg} damage a shot), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them there) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
+  <p>A squad of ${inf.squad} soldiers, ordered as one unit. Each soldier carries a share of the squad's weapons (stock: an ${rifle.name} each, ${rifle.dmg} damage a shot), so a squad does less as it loses men: one falls for every ${num(inf.hp / inf.squad)} damage (each 20% of its bar). Infantry can't be repaired: near their HQ or a finished FOB (within ${INFANTRY.resupplyRange} of it; the <b>Resupply</b> button sends them to the nearer one) they get a soldier back every ${INFANTRY.resupplyTime} s.</p>
   <p><b>Ambush</b> (button): the squad can't be spotted further away than ${C.ambushSpot}, even after firing, and holds its fire until it is shot at (or you order an attack). A green boxed A shows by its health bar.</p>
   <p><b>Cover:</b> in cratered, torn-up ground or on rubble Infantry get full cover (${num(C.trenchCover)}, as in a trench).</p>
   <p><b>In a building</b> (tap it with Infantry selected; a house or bunker holds ${INFANTRY.capacity.house}, a factory ${INFANTRY.capacity.factory} squads): they fire from the windows and can't be hurt: shots and blasts hit the building instead. Yours show as green outlines, enemies you can see as red. When the building is reduced to rubble they are out in the open again. A move order brings them out.</p>

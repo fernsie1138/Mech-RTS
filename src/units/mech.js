@@ -11,7 +11,7 @@ import { ModelView, MODELS } from './modelview.js';
 import { ArtilleryView } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
-import { COMBAT, UNIT_TYPES, BUILD, WEAPONS } from '../config.js';
+import { COMBAT, UNIT_TYPES, BUILD, WEAPONS, BUILDING_KINDS } from '../config.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const ROLE = { metal: 0x8a949c, dark: 0x2e3338, glass: 0x9fe8ff, hazard: 0xe8b02a };
@@ -84,7 +84,7 @@ export class MechView {
     this.artillery = new ArtilleryView(this.group);    // the Artillery (Travel / Deployed)
     this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
     this.models = { scout: new ModelView(this.group, MODELS.light), assault: new ModelView(this.group, MODELS.heavy), titan: new ModelView(this.group, MODELS.assault), turret: new ModelView(this.group, MODELS.turret, 120),
-      mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24) };
+      mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24), fob: new ModelView(this.group, MODELS.fob, 24) };
     this.group.name = 'mechs';
     scene.add(this.group);
     this.parts = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), MAX_PARTS);
@@ -262,7 +262,7 @@ export class MechView {
       const ws = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, torsoYaw: w.torsoYaw, phase: w.phase, amp: 0.3,
         tiltX: 0.35 * fall, tiltZ: w.tilt * 1.1 * fall, wreck: true, sink: (w.sink0 || 0) + Math.max(0, w.t - COMBAT.wreckTime) * 1.5 };
       ws.weapons = w.weapons || UNIT_TYPES[w.type]?.loadout;   // (wrecks from saves before v62 had none)
-      if (w.type === 'mechlab' || w.type === 'barracks') {
+      if (BUILDING_KINDS.includes(w.type)) {
         // A building doesn't topple: it slumps a little, burnt out, and stays as long as a wreck does.
         ws.tiltX = 0.04 * fall; ws.tiltZ = w.tilt * 0.05 * fall; ws.sink += 0.8 * fall; ws.amp = 0;
         if (this._model(w.type)) this.models[w.type].pose(w.team, ws);
@@ -423,7 +423,7 @@ export class MechView {
         }
         return;
       }
-      if (j.kind === 'mechlab' || j.kind === 'barracks') {
+      if (BUILDING_KINDS.includes(j.kind)) {
         // A marked-out square the size of the building, with corner posts (until it starts going up).
         if (!planned && j.structure) return;
         const r = STRUCTURE_TYPES[j.kind].radius + 0.6, c = Math.cos(j.rot), s = Math.sin(j.rot);

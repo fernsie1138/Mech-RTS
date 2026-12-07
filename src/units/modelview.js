@@ -103,6 +103,21 @@ export const MODELS = {
       label: null, plinth: 0.6, windows: [3.0, 3.8], band: [4.6, 5.1], roof: 5.4, door: [-0.25, 1.25, 2.6], name: [-0.25, 0.4, 5.5, 1.6], tankBand: 1.5,
     },
   },
+  // The FOB (v75, assets/fob.gltf): an arched hut (its open end the front, +z) with a dish mast, an octagon turret pad
+  // on its right (FOB_TYPE.turretPads), crates and two tanks. Drawn at 11 world units per model unit, so its octagon
+  // is about the size of the HQ's.
+  fob: {
+    url: 'assets/fob.gltf', scale: 11, origin: [0, -0.03, 0.275], yaw: 0,
+    parts: {
+      main: [2, 'root', 'team'], dish: [1, 'root', 0x9aa3ab], pad: [6, 'root', 0x59616a],
+      crate0: [3, 'root', 0x6f6a58], crate1: [4, 'root', 0x6f6a58], crate2: [5, 'root', 0x6f6a58],
+      tank0: [7, 'root', 0x9aa3ab], tank1: [8, 'root', 0x9aa3ab],
+    },
+    paint: {
+      parts: { main: 'main', dish: 'plain', pad: 'pad', crate0: 'crate', crate1: 'crate', crate2: 'crate', tank0: 'tank', tank1: 'tank' },
+      label: 'FOB', plinth: 0.45, windows: [2.0, 2.7], band: [3.6, 4.1], roof: 5.6, door: [0, 2.2, 3.4], name: [0, -0.5, 4.5, 4.5], tankBand: 1.6,
+    },
+  },
   barracks: {
     url: 'assets/barracks.gltf', scale: 5.8, origin: [0.1, -0.55, -0.06], yaw: 0,
     parts: {
