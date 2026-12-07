@@ -23,6 +23,13 @@ const out = await page.evaluate(async () => {
     [[256, 455], [262, 380], [250, 300], [255, 262]],                                       // player HQ north to the highway
     [[256, 62], [240, 120], [262, 170], [250, 252]],                                        // enemy HQ south to the highway (crosses river)
   ];
+  // Dirt tracks (narrower: the game draws them as earth tracks): to the farm, and out to three capture points.
+  const tracks = [
+    [[372, 402], [330, 396], [292, 386], [263, 384]],                                       // farm west to the player road
+    [[100, 296], [70, 300], [42, 292], [10, 286]],                                         // west town out to the west edge
+    [[400, 290], [432, 318], [470, 332]],                                                   // village capture point east
+    [[150, 120], [124, 152], [112, 196]],                                                   // north-west capture point
+  ];
   const path = (g, pts) => { g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i], [nx, ny] = pts[i + 1]; g.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2); } g.lineTo(...pts[pts.length - 1]); };
 
   // ---------- height map ----------
@@ -64,8 +71,12 @@ const out = await page.evaluate(async () => {
   f.fillStyle = 'rgb(255,0,0)';
   for (const [x, y, w, hh] of [[95, 226, 40, 24], [100, 268, 50, 26], [150, 228, 22, 18], [355, 222, 36, 20], [380, 262, 28, 22], [372, 392, 26, 20]]) f.fillRect(x, y, w, hh);
   // Roads (drawn after the river: the importer keeps the river flowing under the crossings).
-  f.strokeStyle = 'rgb(128,128,128)'; f.lineWidth = 6; f.lineJoin = 'round';
-  for (const r of roads) { path(f, r); f.stroke(); }
+  // The highway is a wide main road (lines down its edges), the HQ roads country roads, the tracks narrow.
+  f.strokeStyle = 'rgb(128,128,128)'; f.lineJoin = 'round';
+  roads.forEach((r, i) => { f.lineWidth = i === 0 ? 11 : 6; path(f, r); f.stroke(); });
+  f.lineWidth = 4; f.lineCap = 'round';
+  for (const r of tracks) { path(f, r); f.stroke(); }
+  f.lineCap = 'butt';
   // Capture points.
   f.fillStyle = 'rgb(255,255,0)';
   for (const [x, y] of [[256, 230], [120, 300], [400, 290], [150, 120], [360, 420]]) { f.beginPath(); f.arc(x, y, 6, 0, 6.28); f.fill(); }

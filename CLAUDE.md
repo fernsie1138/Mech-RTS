@@ -52,6 +52,8 @@ src/
     heightfield.js    height grid data, sampling, deformation
     chunks.js         chunked terrain meshes, rebuild of dirty chunks; grass photo tiles in the shader (assets/grass.jpg, tools/make-grass.mjs); cliff rock photo tiles on cliff faces (assets/cliff.jpg, tools/make-cliff.mjs)
     surface.js        surface paint layers (grass/dirt/scorch/road)
+    roads.js          road classes, edge distance, centrelines and ditches from the painted road (no three.js)
+    roadview.js       road centre markings: dashed lines drawn on a map-wide texture the terrain shader reads
     water.js          rivers, water level, flooding
     watermesh.js      chunked water surface
   world/
@@ -68,6 +70,10 @@ src/
     fogview.js        fog of war drawing: a fog texture every material samples
     decals.js         crater and rubble pictures (assets/craters.png, assets/rubble.png; tools/make-craters.mjs, make-rubble.mjs) baked into a ground texture; every stamp logged for saves
     props.js          rocks, debris, wrecks
+    rocks.js          boulders placed from the ground: outcrops, scree under cliffs, lone field boulders (no three.js)
+    rockview.js       instanced boulders (one InstancedMesh, canvas rock texture)
+    roadside.js       fences and barriers along the roads: guardrails, wooden and wire fences, concrete blocks (no three.js)
+    roadsideview.js   instanced roadside posts, rails and blocks; knocked down by blasts
   nav/
     navgrid.js        walkability/cost grid, updated as terrain changes
     pathfinding.js    A* and/or flow fields
@@ -151,9 +157,10 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - Road edges blend into the land (`Surface.roadWeight`): a ragged fade with a dusty verge.
 - **Grass** is drawn from David's photo tiles (`assets/grass.jpg`, 10 tiles): a random tile per `GRASS.cell` (10) unit cell, four half-cell-offset grids blended so tiles fade into each other. `Surface.colorAt` gives each vertex how much plain grass shows (`out[3]`, the `aGrass` attribute); roads, biomes, wear, scorch, cliffs etc. reduce it. Decals draw over it.
 - **Biomes** painted over the grass in the editor: desert, rocky, industrial (`SURFACE.DESERT/ROCKY/INDUSTRIAL`, edges blended by `Surface.biomeWeights`). For now they only change the look.
+- **Natural ground** (v69, `GROUND` in surface.js): bare earth patches with mud spots in the grass (noise, `bareFrom`); walkable rock on steep slopes (0.4 to 0.85) and in noise-placed outcrop patches (`Surface.rockWeight`, `out[4]`, the `aRock` attribute, drawn with the cliff photos tinted warm); patchy snow on high ground (`snowFrom` 27). Boulders (`world/rocks.js`, `rockview.js`) lie on the outcrops, as scree at the foot of cliffs and now and then alone in a field; they follow from the ground alone (nothing new in map files), are scenery only (no obstacle or cover), and are placed again after edits in the editor.
 
 ### 5.5 Cliffs
-- Ground steeper than `CLIFF.slope` (0.85) is a **cliff** (`surface.cliff`). It is drawn as grey rock and is impassable for every unit (nav grid). Grey means cliff and nothing else: steep ground short of a cliff is drawn as bare earth.
+- Ground steeper than `CLIFF.slope` (0.85) is a **cliff** (`surface.cliff`). It is drawn as grey rock and is impassable for every unit (nav grid). Grey means cliff and nothing else: steep ground short of a cliff is drawn as bare earth or warm brown rock (walkable).
 - River banks and road sides never become cliffs (`CLIFF.clearWater`, `clearRoad`).
 - In the editor, cliffs follow every edit (`createView(..., {liveCliffs: true})`). In a match they are found once at the start and then locked: craters make no new ones, and a cliff blasted below `CLIFF.keep` stops being one. They are saved with the game.
 - **Sharp edges** (v64, `CLIFF_EDGE`, `Surface.sharpen` / `sharpenCliffs`): in the editor, when a Raise or Lower stroke ends (`commitStroke`), the steep bands round the cliffs it touched (slope >= `gentle`, a band holding a cliff) are squeezed into a face about `face` (0.75) units wide, with a level top and a level foot: a raised mound becomes a flat-topped mesa with sheer sides (as near vertical as the 0.5-unit grid allows). Distance fields from each band's top edge (or its highest point) and foot, smoothed, keep neighbouring samples in step, and a final pass removes lone spikes. Idempotent (sharp bands are skipped). Loading a map (`findCliffs`) never reshapes it, a match never does, and the stroke's undo record covers everything that changed. Water banks and roads are left alone.
@@ -189,6 +196,11 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 ### 6.3 Roads
 - Painted into the surface layer and slightly flattened into the terrain.
 - Faster movement on intact road. Craters break the road and remove the bonus at that spot.
+- **Classes** (v70, `terrain/roads.js`, `RoadField`, on `surface.roads`): worked out from the painted road alone (map files hold nothing new). `s` = signed distance to the road edge per sample (smoothed, so edges are rounder than the paint), `w` = the road's half width nearby; below `ROADS.track` (1.45) a **dirt track**, from `ROADS.main` (2.6) a **main road**, between them a **country road** (the editor's road tool at size 10 makes a main road; specks below `thin` are ignored). Centrelines (`lines`) come from a thinned road mask, spurs pruned, smoothed. In a match the field is fixed; in the editor it is worked out again after road edits (`view.refreshRoads`).
+- **Look** (terrain shader, per-vertex `aRoad` = s, w, `Surface.roadLook`): tracks are earth with wheel ruts and grass up the middle; paved roads mottled asphalt with patches and cracks and a gravel shoulder; main roads have white edge lines; country and main roads dashed centre lines (`terrain/roadview.js`: drawn along the centrelines on a map-wide one-channel texture, stopping short of junctions). Damage and scorch wear all of it away.
+- **Ditches** (`carveDitches`): shallow (0.35) ditches beside country and main roads, dug by the editor's road tool when a stroke ends (in the undo record) and by the image importer; never by water, on a hillside cutting or cliff-steep.
+- **Fences and barriers** (`world/roadside.js`, drawn by `roadsideview.js` as three InstancedMeshes): steel crash barriers on main roads where the ground drops away, near water, on bends and in the odd run; wooden post-and-rail fences beyond the ditches of country roads, in runs; wire fences along tracks; concrete blocks through industrial ground. Not on roads, water, building lots, forest or cliffs. Scenery (no obstacle or cover); a blast that moves or churns the ground under a section knocks it down, and placing skips churned ground, so a loaded game shows the same gaps.
+- Bridges placed by the importer are as wide as their road (`width` in the bridge def, at least 5; kept in map files and when moved in the editor).
 
 ---
 

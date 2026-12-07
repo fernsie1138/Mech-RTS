@@ -14,7 +14,7 @@
 //   "trees":    { "encoding": "trees6-gzip-b64", "count": n, "data": "..." }   (v2+) x, z (int16, 1/100 unit),
 //                                                                             scale (uint8, 1/100), type (uint8)
 //   "buildings": [{ "type": one of BUILDING_TYPES (houses, factory, bunker, wall, bridge, infrastructure), "x", "z", "rot",
-//                   bridges also "len", "drop", "y" (deck height) }]          (v3+)
+//                   bridges also "len", "drop", "y" (deck height), optional "width" }]   (v3+)
 //   "meta":     { ... free-form: import settings, editor info }
 // }
 // Heights are stored as 16-bit integers (step `scale` = 0.005 units, range about +/-163), each row
@@ -152,7 +152,7 @@ function cleanBuildings(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(b => b && BUILDING_TYPES.includes(b.type) && Number.isFinite(b.x) && Number.isFinite(b.z)).map(b => {
     const o = { type: b.type, x: +b.x, z: +b.z, rot: +b.rot || 0 };
-    for (const k of ['len', 'drop', 'y']) if (Number.isFinite(b[k])) o[k] = +b[k];
+    for (const k of ['len', 'drop', 'y', 'width']) if (Number.isFinite(b[k])) o[k] = +b[k];
     return o;
   });
 }

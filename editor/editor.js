@@ -19,6 +19,7 @@ import { deserializeMap } from '../src/maps/format.js';
 import { initMobileMode } from '../src/ui/mobile.js';
 import { applyBrush } from './tools/terrain.js';
 import { placeMarker } from './tools/markers.js';
+import { carveDitches } from '../src/terrain/roads.js';
 import { riverStamp, roadStamp, forestStamp, treeStamp, eraseStamp, biomeStamp } from './tools/features.js';
 import { SURFACE } from '../src/terrain/surface.js';
 import { randomMap } from '../src/maps/random.js';
@@ -341,6 +342,13 @@ function commitStroke(s) {
   // Ground raised or lowered into a cliff gets sharp edges when the finger lifts (CLAUDE.md §5.5); they may reach
   // past the brush, so the undo record covers everything that changed.
   if (s.tool === 'raise' || s.tool === 'lower') map.surface.sharpen(s.rect.i0, s.rect.j0, s.rect.i1, s.rect.j1);
+  // A road stroke: ditches beside it if it is a paved road (roads.js), inside the same undo record.
+  if (s.tool === 'road' && s.rect) {
+    map.surface.roads.compute();
+    const d = carveDitches(map.hf, map.surface, map.surface.roads, s.rect.i0, s.rect.j0, s.rect.i1, s.rect.j1);
+    if (d) map.hf.changed(d.i0, d.j0, d.i1, d.j1);
+    view.refreshRoads(true);
+  }
   const V = map.hf.verts, r = unionRect(s.rect, diffRect(s.before, map.hf.h, V));
   if (FEATURE_TOOLS.has(s.tool)) {
     map.trees = view.forest.snapshot();
@@ -378,6 +386,8 @@ rts.onTap = (cx, cy) => {
 };
 
 // ---------- buildings ----------
+// A bridge moved or turned keeps its deck width (a wide one carries a main road).
+const keepWidth = (def, old) => def ? (old.width ? { ...def, width: old.width } : def) : old;
 let selected = -1;
 let selMarker = null;            // a selected HQ or capture point: { kind, index } (Select tool)
 const outline = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd23a, depthTest: false }));
@@ -474,7 +484,7 @@ function rotateSelected(dir) {
   if (selected < 0) { select(-1); return; }
   const old = map.buildings[selected];
   let def = { ...old, rot: (old.rot || 0) + dir * Math.PI / 12 };
-  if (def.type === 'bridge') def = fitBridge(map.hf, view.water, old.x, old.z, def.rot) || old;
+  if (def.type === 'bridge') def = keepWidth(fitBridge(map.hf, view.water, old.x, old.z, def.rot), old);
   const i = selected;
   editBuildings(() => { map.buildings[i] = def; return settle(def); });
   select(i);
@@ -490,7 +500,7 @@ function dragBuilding(cx, cy) {
   if (!p) return;
   const old = map.buildings[g.i];
   let def = { ...old, x: p.x + g.dx, z: p.z + g.dz };
-  if (def.type === 'bridge') def = fitBridge(map.hf, view.water, def.x, def.z, old.rot) || old;
+  if (def.type === 'bridge') def = keepWidth(fitBridge(map.hf, view.water, def.x, def.z, old.rot), old);
   preview(g.i, def);
 }
 function endDrag() {
@@ -697,7 +707,7 @@ $('bangle').addEventListener('input', () => {
   angleBefore ||= buildingSnapshot();
   const old = map.buildings[selected];
   let def = { ...old, rot: r };
-  if (def.type === 'bridge') def = fitBridge(map.hf, view.water, old.x, old.z, r) || old;
+  if (def.type === 'bridge') def = keepWidth(fitBridge(map.hf, view.water, old.x, old.z, r), old);
   preview(selected, def);
 });
 $('bangle').addEventListener('change', () => {

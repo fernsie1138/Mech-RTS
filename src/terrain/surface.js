@@ -13,6 +13,8 @@
 //
 // The visible surface is derived from these: grass -> dirt -> scorched/cratered.
 
+import { ROADS } from './roads.js';   // (they import each other; each uses the other's values only inside functions)
+
 export const SURFACE = { GRASS: 0, DIRT: 1, MUD: 2, ROAD: 3, RUBBLE: 4, DESERT: 5, ROCKY: 6, INDUSTRIAL: 7 };
 // Biomes the editor paints over the grass (the ground's base type).
 export const BIOMES = [SURFACE.DESERT, SURFACE.ROCKY, SURFACE.INDUSTRIAL];
@@ -39,6 +41,7 @@ const COL = {
   dirt:   [0.47, 0.38, 0.25],
   mud:    [0.30, 0.25, 0.17],
   road:   [0.42, 0.42, 0.40],
+  track:  [0.47, 0.39, 0.28],
   rubble: [0.50, 0.47, 0.43],
   torn:   [0.30, 0.24, 0.17],   // heavily cratered earth
   scorch: [0.17, 0.15, 0.13],
@@ -55,6 +58,8 @@ const COL = {
   stain:  [0.22, 0.21, 0.20],   // oil stains
   snow:   [0.88, 0.90, 0.92],
   forest: [0.20, 0.33, 0.14],   // forest floor
+  bare:   [0.50, 0.42, 0.30],   // bare earth patches
+  outcrop:[0.60, 0.51, 0.39],   // rock that isn't a cliff (walkable): warm, never a cliff's grey
   bed:    [0.36, 0.33, 0.26],   // riverbed
   lot:    [0.55, 0.50, 0.40],   // building lot (packed earth)
 };
@@ -67,6 +72,26 @@ function hash(i, j) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
+// Smooth value noise over a grid of `scale` samples (0..1), two octaves; `salt` picks an unrelated pattern.
+function vnoise(x, z) {
+  const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+  return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+}
+export function fbm(i, j, scale, salt = 0) {
+  return 0.65 * vnoise(i / scale + salt * 31.7, j / scale - salt * 17.3) + 0.35 * vnoise(i / scale * 2.3 - salt * 9.1, j / scale * 2.3 + salt * 5.9);
+}
+const smooth01 = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+
+// The natural look of open ground (v69): bare patches of earth, rock on steep slopes (more and more of it toward a
+// cliff, so a hillside turns gradually into a cliff face) and scattered rocky outcrops, and snow only on high ground.
+// Rock that isn't a cliff can be walked on: it is drawn with the same rock photos as cliffs, but warmer and lighter.
+export const GROUND = {
+  bareScale: 22, bareFrom: 0.6, bareWidth: 0.14, bareMax: 0.8,          // bare earth patches (scale in samples)
+  rockSlope: [0.4, 0.85], rockScale: 10,                                // rock on slopes: from, to (a cliff)
+  outcropScale: 30, outcropFrom: 0.72, outcropWidth: 0.1,               // rocky outcrops on the flat
+  snowFrom: 27, snowWidth: 5,                                           // snow: height where it starts, fade
+};
 
 export class Surface {
   constructor(hf) {
@@ -80,6 +105,7 @@ export class Surface {
     this.cliff = new Uint8Array(n);
     this.cliffsLocked = true;              // false in the editor: cliffs follow every edit (view setMap)
     this.listeners = [];
+    this.roads = null;                     // RoadField (roads.js), set when the map is shown (view setMap)
     // Cliffs follow the ground: they come first among the height grid's listeners, so the terrain and the nav
     // grid see them up to date.
     hf.onChange((i0, j0, i1, j1) => this.updateCliffs(i0 - 1, j0 - 1, i1 + 1, j1 + 1));
@@ -336,6 +362,13 @@ export class Surface {
     return this.base[k] === SURFACE.ROAD && this.damage[k] < 0.5;
   }
 
+  // How much of a road's own look (roads.js, the terrain shader) survives at sample k (0..1): worn by damage and
+  // scorch, none under water, on rubble or on a cliff.
+  roadLook(k) {
+    if ((this.features[k] & FEATURE.WATER) || this.base[k] === SURFACE.RUBBLE || this.cliff[k]) return 0;
+    return Math.max(0, 1 - this.damage[k] * 1.3) * (1 - this.scorch[k] * 0.7);
+  }
+
   // Colour of sample k. `slope` (rise/run) and `height` let steep ground show rock and peaks show snow.
   // How much road is round sample (i, j): 0..1, weighted toward the middle of a 7 x 7 patch. 1 deep in a road,
   // about 0.5 on its edge, fading to 0 three samples (1.5 units) off it.
@@ -402,7 +435,22 @@ export class Surface {
     return out;
   }
 
+  // How much walkable rock shows at sample (i, j) (0..1; 0 on a cliff, which is drawn as cliff): on steep slopes,
+  // patchy, more of it the steeper; and outcrops on open ground. Only on grass, plain dirt and the rocky biome, not
+  // on roads, water or building lots.
+  rockWeight(i, j, slope = this.slopeAt(i, j)) {
+    const k = this.hf.index(i, j), base = this.base[k], f = this.features[k];
+    if (this.cliff[k]) return 0;
+    const plain = base === SURFACE.GRASS && !(f & (FEATURE.WATER | FEATURE.BUILDING));
+    if (!(plain || (base === SURFACE.DIRT && !f) || base === SURFACE.ROCKY)) return 0;
+    const rn = fbm(i, j, GROUND.rockScale, 2), [s0, s1] = GROUND.rockSlope;
+    const rk = Math.min(1, smooth01((slope - s0) / (s1 - s0)) * (0.45 + 0.9 * rn));
+    const crop = smooth01((fbm(i, j, GROUND.outcropScale, 3) - GROUND.outcropFrom) / GROUND.outcropWidth) * smooth01((rn - 0.3) / 0.3);
+    return Math.max(rk, crop * 0.95) * (1 - this.roadWeight(i, j));
+  }
+
   // out[3]: how much of it is plain grass (0..1), where the terrain draws the grass photo tiles (chunks.js) instead.
+  // out[4]: how much walkable rock shows (0..1; the rock photos, warmer than a cliff's).
   colorAt(i, j, slope, height, out) {
     const k = this.hf.index(i, j);
     const n = hash(i, j);
@@ -433,16 +481,31 @@ export class Surface {
         gw *= 1 - s;
       }
     }
+    // Bare patches of earth on open grass.
+    const plain = base === SURFACE.GRASS && !(this.features[k] & (FEATURE.WATER | FEATURE.BUILDING));
+    if (plain) {
+      // (ragged edges: a finer noise breaks the outline, and grass shows through in tufts)
+      const bn = fbm(i, j, GROUND.bareScale, 1) + (fbm(i, j, 4, 5) - 0.5) * 0.22;
+      const bare = smooth01((bn - GROUND.bareFrom) / GROUND.bareWidth) * GROUND.bareMax * (0.7 + 0.45 * n);
+      if (bare > 0) {
+        const dk = fbm(i, j, 7, 6) * 0.6;                   // darker, damper earth here and there
+        const cr = COL.bare[0] + (COL.mud[0] - COL.bare[0]) * dk, cg = COL.bare[1] + (COL.mud[1] - COL.bare[1]) * dk, cb = COL.bare[2] + (COL.mud[2] - COL.bare[2]) * dk;
+        r += (cr - r) * bare; g += (cg - g) * bare; b += (cb - b) * bare; gw *= 1 - bare;
+      }
+    }
     // Roads blend into the land at their edges: a ragged fade over a unit or so, with a dusty verge.
     const rw = base === SURFACE.ROAD || base === SURFACE.GRASS || base === SURFACE.DIRT || biome ? this.roadWeight(i, j) : 0;
     if (rw > 0) {
       const verge = 4 * rw * (1 - rw) * (0.45 + 0.35 * hash(i * 3 + 1, j * 5 + 2));
       r += (COL.dirt[0] - r) * verge; g += (COL.dirt[1] - g) * verge; b += (COL.dirt[2] - b) * verge;
       const x = Math.min(1, Math.max(0, (rw - 0.3 + (n - 0.5) * 0.3) / 0.45)), t = x * x * (3 - 2 * x);
-      r += (COL.road[0] - r) * t; g += (COL.road[1] - g) * t; b += (COL.road[2] - b) * t;
+      // (a dirt track is earth, not grey; roads.js says which roads are tracks)
+      const rw2 = this.roads ? this.roads.w[k] : ROADS.track, rc = rw2 < ROADS.track ? COL.track : COL.road;
+      r += (rc[0] - r) * t; g += (rc[1] - g) * t; b += (rc[2] - b) * t;
       gw *= (1 - verge) * (1 - t);
     }
     const f = this.features[k];
+    let rock = 0;
     if (f) {
       const blend = (c, t) => { r += (c[0] - r) * t; g += (c[1] - g) * t; b += (c[2] - b) * t; gw *= 1 - t; };
       if (f & FEATURE.FOREST) blend(COL.forest, 0.75);
@@ -460,8 +523,13 @@ export class Surface {
     } else {
       const st = Math.min(1, Math.max(0, (slope - 0.45) / 0.4)) * 0.55;
       if (st > 0) { r += (COL.steep[0] - r) * st; g += (COL.steep[1] - g) * st; b += (COL.steep[2] - b) * st; gw *= 1 - st; }
+      // Rock: on steep slopes, patchy, more of it the steeper (all rock at a cliff's slope); and outcrops on open
+      // ground. Not on roads, water or building lots.
+      const rk = this.rockWeight(i, j, slope);
+      if (rk > 0) { r += (COL.outcrop[0] - r) * rk; g += (COL.outcrop[1] - g) * rk; b += (COL.outcrop[2] - b) * rk; gw *= 1 - rk; rock = rk; }
     }
-    const snow = Math.min(1, Math.max(0, (height - 24) / 4)) * (this.cliff[k] ? 0.3 : 1);
+    const snow = smooth01((height - GROUND.snowFrom - 4 * fbm(i, j, 14, 4)) / GROUND.snowWidth) * (this.cliff[k] ? 0.3 : 1) * (1 - smooth01((slope - 0.6) / 0.4) * 0.6);
+    rock *= 1 - snow;
     if (snow > 0) { r += (COL.snow[0] - r) * snow; g += (COL.snow[1] - g) * snow; b += (COL.snow[2] - b) * snow; gw *= 1 - snow; }
 
     // Wear: toward dirt, then torn earth.
@@ -488,7 +556,7 @@ export class Surface {
       gw *= 1 - t;
     }
     const v = 0.93 + n * 0.14;                                // per-sample brightness noise
-    out[0] = r * v; out[1] = g * v; out[2] = b * v; out[3] = gw;
+    out[0] = r * v; out[1] = g * v; out[2] = b * v; out[3] = gw; out[4] = rock * (1 - Math.min(1, d)) * (1 - Math.min(1, s * 1.5));
     return out;
   }
 }
