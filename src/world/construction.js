@@ -168,13 +168,12 @@ export class Construction {
     }
     const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3;
     const circles = structureBlockers(STRUCTURE_TYPES[kind], x, z, rot);
-    // Keep clear of where the HQ's units come out, and of the other structures.
+    // Keep clear of where the HQ's units come out. (Other structures: their nav blockers, below.)
     const exit = [];
     if (hq) {
       const fx = Math.sin(hq.yaw), fz = Math.cos(hq.yaw), out = hq.radius + 6;
       exit.push({ x: hq.x + fx * out, z: hq.z + fz * out, r: 4 }, { x: hq.x + fx * (out + 7), z: hq.z + fz * (out + 7), r: 4 });
     }
-    for (const h of this.units?.structures || []) if (h.alive) exit.push(...h.blockers);
     for (const c of circles) {
       if (exit.some(e => Math.hypot(c.x - e.x, c.z - e.z) < c.r + e.r)) return 'site';
       const pts = [[c.x, c.z], ...[...Array(8)].map((_, k) => [c.x + Math.cos(k * Math.PI / 4) * c.r, c.z + Math.sin(k * Math.PI / 4) * c.r])];
