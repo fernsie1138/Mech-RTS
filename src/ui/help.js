@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS } from '../config.js';
 import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
 const pct = v => `${Math.round(v * 100)}%`;
@@ -61,6 +61,13 @@ export function helpHTML() {
   <h3>Foxholes</h3>
   <p>Dug by Engineers with a tap (⚡${BUILD.foxhole.cost}): a small round hole ringed with sandbags, for a squad. <b>Infantry only</b>: in a foxhole they get heavy cover ${num(C.foxholeCover)}, splash &times; ${num(C.foxholeSplash)} and detection &times; ${num(C.trenchDetect)}, and see further the more experienced they are: sight +${pct(C.foxholeSight)} per rank. Mechs get nothing from one. Blasts knock the sandbags down (trenches have them too, along the front edge); the hole still gives its cover.</p>
 
+  <h3>Equipment</h3>
+  <p>Equipment goes in a loadout like a weapon and takes weapon rating, but never fires and needs no mount (an Infantry squad needs as many soldiers standing as its size to carry it). The letter shows right of the health bar.</p>
+  <ul>
+    <li><b>Entrenching Tools</b> (Infantry, rating ${WEAPONS.etool.size}, E): the squad can dig Trenches and Foxholes like an Engineer.</li>
+    <li><b>Sensor Unit</b> (Infantry rating ${WEAPONS.sensor.size}, vehicles ${WEAPONS.vsensor.size}; S): sight &times; ${num(SENSORS.sight)}, on top of every other bonus. It also finds every enemy unit within the unit's normal (unranked, unmodified) sight, even without a line of sight: those show as red blips on the ground and the minimap, and can't be targeted.</li>
+    <li><b>ECM</b> (vehicles, rating ${WEAPONS.ecm.size}): enemy Sensor Units do nothing against this unit (no bonus, no blip), and every enemy sees it only at ${pct(SENSORS.ecmSight)} of their sight.</li>
+  </ul>
   <h3>Sight and line of sight</h3>
   <p>A unit sees enemies within its sight range, if nothing is in the way. Lines of sight run from its "eyes" (${pct(C.eyeHeight)} of its height): hills, walls and buildings block them, trees don't. Taller mechs see over more.</p>
 

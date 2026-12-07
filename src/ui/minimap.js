@@ -99,7 +99,16 @@ export class Minimap {
       c.strokeStyle = '#000'; c.lineWidth = 1.5 * s; c.strokeRect(x - r, y - r, 2 * r, 2 * r);
     }
     for (const u of this.units.list) {
-      if (!u.alive || (fogOn && u.team !== 0 && !this.fog.vision.sees(0, u))) continue;
+      if (!u.alive) continue;
+      if (fogOn && u.team !== 0 && !this.fog.vision.sees(0, u)) {
+        // A sensor blip (v74): a hollow red circle, no more.
+        if (u.blipBy?.[0] > this.units.time) {
+          const [x, y] = this.toMap(u.x, u.z);
+          c.strokeStyle = '#ff3b2f'; c.lineWidth = 1.5 * s;
+          c.beginPath(); c.arc(x, y, 3.2 * s, 0, Math.PI * 2); c.stroke();
+        }
+        continue;
+      }
       const [x, y] = this.toMap(u.x, u.z), r = (1.6 + u.t.scale * 1.2) * s;
       c.fillStyle = this.selected?.has(u) ? '#b8ffc8' : TEAM[u.team];
       c.fillRect(x - r, y - r, 2 * r, 2 * r);

@@ -62,7 +62,7 @@ export class EnemyAI {
       if (rng() > AI.variantChance) continue;
       const armour = VARIANT.mechs.includes(base) ? Math.floor(rng() * 3) - 1 : 0;
       const T = variantType(base, '?', this.team, { loadout: [], armour });
-      const pool = Object.keys(WEAPONS).filter(id => offered(WEAPONS[id], T));
+      const pool = Object.keys(WEAPONS).filter(id => !WEAPONS[id].equip && offered(WEAPONS[id], T));   // (no equipment: v74)
       const loadout = [];
       for (let tries = 0; tries < 30; tries++) {
         const fit = pool.filter(id => fits(T, loadout, WEAPONS[id]));

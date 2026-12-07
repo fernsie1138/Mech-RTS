@@ -3,6 +3,7 @@
 // Used by ModelView (Light, Heavy, Assault Mechs) and MediumMechView.
 import * as THREE from 'three';
 import { WEAPON_MODELS, mountPlace } from './mounts.js';
+import { WEAPONS } from '../config.js';
 
 const WEAPON_FILE = 'assets/weapons.gltf';
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -67,7 +68,9 @@ export class WeaponMounts {
   add(weapons, torso, wreck = false, flash = 0) {
     if (!weapons || !this.geos) return;
     for (let k = 0; k < weapons.length; k++) {
-      const wm = this.mesh(weapons[k]?.id ?? weapons[k], k);
+      const id = weapons[k]?.id ?? weapons[k];
+      if (WEAPONS[id]?.equip) continue;                 // (equipment has no model: v74)
+      const wm = this.mesh(id, k);
       if (!wm || wm.n >= this.max) continue;
       const j = wm.n++;
       wm.mesh.setMatrixAt(j, torso);

@@ -171,6 +171,7 @@ const fog = { on: !sandbox && params.get('fog') !== '0' };
 fogView.enabled = fog.on;
 const seesEnemy = u => !fog.on || u.team === 0 || vision.sees(0, u);
 mechView.shown = u => seesEnemy(u) || (u.isStructure && u.known);
+mechView.blipped = u => fog.on && u.team !== 0 && !u.isStructure && units.blip(0, u);   // (sensor blips: v74)
 mechView.inView = (x, z, explored) => !fog.on || vision.isVisible(0, x, z) || (explored && vision.isExplored(0, x, z));
 const game = { started: sandbox, endAt: null, hqWarnT: -99 };
 function resetFog() {
@@ -483,8 +484,14 @@ commander.onPlaced = (r, kind) => {
   else if (r.jobs.length) hud.banner(`${r.jobs.length > 1 ? r.jobs.length + ' ' : ''}${BUILD[kind].name}${r.jobs.length > 1 ? (kind === 'trench' ? ' sections' : 's') : ''} ordered`, '#e8b02a', 1.5);
 };
 function updateBuildPanel() {
-  const any = commander.builders().length > 0;
+  const any = commander.builders().length > 0, eng = commander.engineers().length > 0;
   buildPanel.style.display = any ? 'flex' : 'none';
+  // Only Infantry with Entrenching Tools selected (v74): just Trench and Foxhole.
+  if (any && buildPanel.classList.contains('dig') === eng) {
+    buildPanel.classList.toggle('dig', !eng);
+    buildPanel.querySelector('.lbl').textContent = eng ? 'Engineer' : 'Dig';
+    if (!eng && commander.placing && !['trench', 'foxhole'].includes(commander.placing)) setPlacing(null);
+  }
   if (!any && commander.placing && (BUILD[commander.placing] || commander.placing === 'repair' || commander.placing === 'demolish')) setPlacing(null);
 }
 const weaponBtns = document.querySelectorAll('[data-weapon]');

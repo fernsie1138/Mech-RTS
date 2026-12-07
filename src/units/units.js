@@ -19,7 +19,7 @@
 // (resupply). Ordered onto a building it goes in (u.garrison = the building's index): its mover is put away, it
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, INFANTRY, SMOKE, RANK } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
 // A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
@@ -50,7 +50,7 @@ import { NAV_CLASSES } from '../nav/navgrid.js';
 import { lineOfSight, coverAt, inFoxhole } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
-import { arm, rerank, reach, minReach, anyIndirect, usable } from './weapons.js';
+import { arm, rerank, reach, minReach, anyIndirect, usable, hasEquip } from './weapons.js';
 import { mountMuzzle, mountCount } from './mounts.js';
 
 // The mover already finished a path to this goal (arrived, or stopped as close as it could get), and is still
@@ -267,11 +267,18 @@ export class Units {
   // Window height on storey `floor` of building b (one storey: the ground floor's).
   windowY(b, floor = 0) { const s = b.storeys?.[Math.min(floor, b.storeys.length - 1)]; return b.y + (s ? s.y0 - 0.3 : 0) + INFANTRY.windowHeight; }
   // How far a unit sees: its sight, +INFANTRY.storeySight for each storey up a house it is in.
-  // Sight: Infantry see further from the upper storeys of a house, and with rank from a foxhole (+8% a rank, v73).
-  sightOf(u) {
+  // Sight: Infantry see further from the upper storeys of a house, and with rank from a foxhole (+8% a rank, v73); a
+  // Sensor Unit x SENSORS.sight (v74). Looking at a unit with ECM (e): SENSORS.ecmSight of it, without the sensor.
+  sightOf(u, e = null) {
     const fox = u.t.infantry && u.garrison == null && u.rank && inFoxhole(this.world, u.x, u.z) ? 1 + COMBAT.foxholeSight * u.rank : 1;
-    return (u.t.sight || COMBAT.sightRange) * (u.garrison != null ? 1 + INFANTRY.storeySight * (u.floor || 0) : 1) * fox;
+    const ecm = !!e && hasEquip(e, 'ecm');
+    const sensor = !ecm && hasEquip(u, 'sensor') ? SENSORS.sight : 1;
+    return (u.t.sight || COMBAT.sightRange) * (u.garrison != null ? 1 + INFANTRY.storeySight * (u.floor || 0) : 1) * fox * sensor * (ecm ? SENSORS.ecmSight : 1);
   }
+  // A unit's stock sight: its type's, without rank or any other bonus (a sensor's blips reach this far).
+  stockSight(u) { return ((u.rank ? Object.getPrototypeOf(u.t) : u.t).sight) || COMBAT.sightRange; }
+  // Is this enemy unit a sensor blip for `team` right now (known to be there, not seen, not a target)?
+  blip(team, e) { return !!e.blipBy && e.blipBy[team] > this.time; }
   // How many storeys of a house still stand (up to the first with no walls left; works on a loaded game too).
   storeysOf(b) {
     if (!b?.storeys) return 1;
@@ -421,11 +428,14 @@ export class Units {
     // Nearest shootable enemy in range, and nearest visible enemy within chase distance.
     let best = null, bd = Infinity, near = null, nd = Infinity;
     const range = reach(u), minR = minReach(u), indirect = anyIndirect(u), far = range + COMBAT.chaseRange;
+    const sight0 = this.sightOf(u), sensor = hasEquip(u, 'sensor'), blipR = sensor ? this.stockSight(u) : 0;
     for (let li = 0; li < 2; li++) for (const e of li ? this.structures : this.list) {
       if (!e.alive || e.team === u.team) continue;
       const d = Math.hypot(e.x - u.x, e.z - u.z) - e.radius;
-      const sight = this.sightOf(u);
-      if (d > Math.max(far, sight)) continue;
+      if (d > Math.max(far, sight0)) continue;
+      const ecm = hasEquip(e, 'ecm'), sight = ecm ? this.sightOf(u, e) : sight0;
+      // A sensor finds every enemy unit within its carrier's stock sight, seen or not (ECM hides it): a blip.
+      if (sensor && !li && !ecm && d <= blipR) (e.blipBy ||= [0, 0])[u.team] = this.time + SENSORS.blipTime;
       // Spotted only within sight x the target's detection factor (stealthy units must be closer to be seen).
       // (Infantry in Ambush: only within COMBAT.ambushSpot, whatever their detection.)
       const spot = sight * this.detectOf(e), sees = d <= (e.ambush ? Math.min(spot, COMBAT.ambushSpot) : spot) && this.canSeeDirect(u, e);
@@ -617,7 +627,7 @@ export class Units {
     for (const wi of u.weapons) wi.cool -= dt;
     if (!target) return;
     for (const wi of usable(u)) {                   // (Infantry: only the weapons that still have soldiers to carry them)
-      if (wi.cool > 0 || wi.salvo || !this.weaponReaches(u, wi.w, target)) continue;
+      if (wi.w.equip || wi.cool > 0 || wi.salvo || !this.weaponReaches(u, wi.w, target)) continue;     // (equipment never fires)
       wi.cool = wi.w.rof * (0.9 + this.rng() * 0.2);
       if (u.smokeShot && target === u.attackTarget && wi.w.indirect) {
         this._shootSmoke(u, target, wi.w);

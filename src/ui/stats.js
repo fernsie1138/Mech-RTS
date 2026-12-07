@@ -6,7 +6,7 @@ import { MOVE } from '../units/movers.js';
 import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponDps, offered, fits } from '../units/weapons.js';
 
 const KEY = 'mechrts.stats', LOADOUT_KEY = 'mechrts.loadouts';
-const WCOLS = Object.keys(WEAPONS);                    // (the HQ's own gun too, so it can be tuned)
+const WCOLS = Object.keys(WEAPONS).filter(id => !WEAPONS[id].equip);                    // (the HQ's own gun too, so it can be tuned)
 const LOADOUT_UNITS = UNIT_KEYS.filter(k => !UNIT_TYPES[k].unarmed);     // (the turret's loadout is fixed)
 const TYPES = { ...Object.fromEntries(UNIT_KEYS.map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
 const COLS = [...UNIT_KEYS, 'turret', 'hq'];

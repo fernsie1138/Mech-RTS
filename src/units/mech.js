@@ -76,6 +76,7 @@ export class MechView {
     this.preview = null;
     // Fog of war: which enemy mechs/structures to draw, and whether a spot is in view (wrecks, tracers).
     this.shown = () => true;
+    this.blipped = () => false;                          // (the game: an enemy known only by a sensor blip, v74)
     this.inView = () => true;
     this.group = new THREE.Group();
     this.medium = new MediumMechView(this.group);     // Medium Mechs use David's model (loaded by the game: loadModels)
@@ -105,6 +106,13 @@ export class MechView {
     // Range circles (the Ranges button: showRanges): a thin ring on the ground per weapon range round each of your
     // units (the selected ones, or all of them when none is), and a faint red one for a minimum range.
     this.showRanges = false;
+    // Sensor blips (v74): enemies a friendly Sensor Unit has found but nobody sees, a pulsing red ring and dot on the
+    // ground where they are (not their type, not a target).
+    this.blips = new THREE.InstancedMesh(mergeFlat(new THREE.RingGeometry(0.72, 1, 28, 1), new THREE.CircleGeometry(0.26, 14)).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), MAX_UNITS);
+    this.blips.material.userData.fogPatched = true;
+    this.blips.renderOrder = 101; this.blips.frustumCulled = false; this.blips.count = 0;
+    this.blipCount = 0;
     this.rangeRings = new THREE.InstancedMesh(new THREE.RingGeometry(1, 2, 96, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), MAX_UNITS * 4);
     this.rangeRings.material.userData.fogPatched = true;
@@ -117,7 +125,7 @@ export class MechView {
     };
     this.rangeRings.renderOrder = 14;
     this.rangeRings.setColorAt(0, new THREE.Color());
-    for (const m of [this.rings, this.barBg, this.barFg, this.tracers, this.rangeRings]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
+    for (const m of [this.rings, this.barBg, this.barFg, this.tracers, this.rangeRings, this.blips]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
     // Status icons over the health bar: D (Defend), C (in cover), H (high ground). Each a white letter on a dark
     // tile, tinted per unit: green (good) or yellow (moderate).
     // Rank: R1-R3, one to three chevrons (like army stripes) in gold, left of the health bar.
@@ -147,7 +155,7 @@ export class MechView {
       }
     } else if (L[0] === 'W') {               // a squad's special weapon: orange letters (AT smaller, to fit)
       const t = L.slice(1);
-      k.fillStyle = '#ff9a4a'; k.font = `bold ${t.length > 1 ? 30 : 42}px sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(t, 32, 35);
+      k.fillStyle = '#ff9a4a'; k.font = `bold ${t.length > 2 ? 21 : t.length > 1 ? 30 : 42}px sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(t, 32, 35);
     } else if (L === 'AMB') { k.strokeStyle = '#7cff9a'; k.lineWidth = 4; k.strokeRect(8, 8, 48, 48); k.fillStyle = '#7cff9a'; k.font = 'bold 40px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('A', 32, 35); }
     else { k.fillStyle = L[0] === 'V' ? '#ffd25a' : '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L[0] === 'V' ? L.slice(1) : L, 32, 35); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
@@ -169,7 +177,7 @@ export class MechView {
       const mine = units.list.filter(u => u.alive && u.team === 0 && u.weapons?.length && this.shown(u));
       const sel = mine.filter(u => selected.has(u)), list = sel.length ? sel : mine;
       for (const u of list) {
-        const ws = usable(u), seen = new Set();
+        const ws = usable(u).filter(wi => !wi.w.equip), seen = new Set();
         let c = 0;
         for (const wi of [...ws].sort((a, b) => b.w.range - a.w.range)) {
           for (const [r, min] of [[wi.w.range, false], [wi.w.minRange || 0, true]]) {
@@ -329,7 +337,10 @@ export class MechView {
         // machine gun, AT missile: WEAPONS[..].icon), or another unit's variant letter; then a green "A" in Ambush.
         const right = [];
         if (u.t.infantry) { for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.icon; if (c && !right.includes('W' + c)) right.push('W' + c); } }
-        else if (u.variant) right.push('V' + u.variant);
+        else {
+          if (u.variant) right.push('V' + u.variant);
+          for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.equip && WEAPONS[wi.id].icon; if (c && !right.includes('W' + c)) right.push('W' + c); }   // (a vehicle's sensor / ECM, v74)
+        }
         if (u.ambush) right.push('AMB');
         right.forEach((IK, n) => {
           if (!this.icons[IK]) { this._makeIcon(IK); this.iconKeys.push(IK); ic[IK] = 0; }
@@ -344,6 +355,17 @@ export class MechView {
     }
     this.rings.count = r; this.barBg.count = this.barFg.count = b;
     this._ranges(units, selected);
+    // Sensor blips.
+    let nb = 0;
+    const pulse = 1 + 0.18 * Math.sin((units.time || 0) * 5);
+    for (const u of units.list) {
+      if (!u.alive || nb >= MAX_UNITS || this.shown(u) || !this.blipped(u)) continue;
+      const s = Math.max(1.4, u.radius * 1.4) * pulse;
+      this._m.compose(this._p.set(u.x, u.y + 0.3, u.z), this._q.identity(), this._s.set(s, 1, s));
+      this.blips.setMatrixAt(nb++, this._m);
+    }
+    this.blips.count = this.blipCount = nb;
+    this.blips.instanceMatrix.needsUpdate = true;
     for (const L of this.iconKeys) { const m = this.icons[L]; m.count = ic[L]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     for (const m of [this.rings, this.barBg, this.barFg]) m.instanceMatrix.needsUpdate = true;
     if (this.barFg.instanceColor) this.barFg.instanceColor.needsUpdate = true;
@@ -456,4 +478,13 @@ export class MechView {
     }
     return best;
   }
+}
+
+// Two flat geometries as one (positions only).
+function mergeFlat(...geos) {
+  const pos = [];
+  for (const g of geos) { const n = g.toNonIndexed().attributes.position.array; for (let k = 0; k < n.length; k++) pos.push(n[k]); }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return out;
 }

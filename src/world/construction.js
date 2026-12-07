@@ -36,6 +36,10 @@ import { BUILD, MAP_SIZE, SITE_KINDS, POINT_KINDS, HQ_TYPE } from '../config.js'
 import { FEATURE } from '../terrain/surface.js';
 import { flattenFootprint, BRIDGE_REPAIR } from './buildings.js';
 import { STRUCTURE_TYPES, structureBlockers, faceMiddle } from '../units/units.js';
+import { hasEquip } from '../units/weapons.js';
+
+// What Infantry with Entrenching Tools (v74) can dig, like an Engineer.
+export const DIG_KINDS = ['trench', 'foxhole'];
 
 // A small sandbag: length (along the line), depth, height.
 export const SANDBAG = { len: 0.62, wid: 0.34, h: 0.2, lip: 0.2 };   // lip: how far beyond the trench edge they sit
@@ -60,6 +64,16 @@ export class Construction {
   }
 
   get units() { return this.world.units; }
+
+  // Can unit u work on this kind of job? Engineers: anything. Infantry squads carrying Entrenching Tools (with
+  // the soldier to use them, and not inside a building): trenches and foxholes.
+  canBuild(u, kind) {
+    if (!u?.alive) return false;
+    if (u.t.unarmed) return true;
+    return DIG_KINDS.includes(kind) && !!u.t.infantry && u.garrison == null && hasEquip(u, 'etool');
+  }
+  // Can it dig at all (the panel shows for it)?
+  canDig(u) { return this.canBuild(u, 'trench'); }
 
   // Plan jobs for a line from a to b (or a single piece at a when b is null / too close). Returns
   // [{ kind, x, z, rot, ax, az, bx, bz, len, ok }]: ok = false where it can't be built.
@@ -171,7 +185,8 @@ export class Construction {
   // Returns { jobs, refused: 'poor' | 'bv' | 'site' | null }. pay(team, cost, kind) returns true, false (too poor)
   // or a reason ('bv': over the Battle Value limit).
   order(builders, plan) {
-    builders = builders.filter(u => u.alive && u.jobs);
+    const kind = plan[0]?.kind;
+    builders = builders.filter(u => this.canBuild(u, kind));
     if (!builders.length) return { jobs: [], refused: null };
     const team = builders[0].team, jobs = [];
     let refused = null;
@@ -193,9 +208,10 @@ export class Construction {
   // otherwise these first (a tapped site), then the rest of their list.
   assign(builders, jobs, append = false) {
     for (const u of builders) {
-      if (!u.alive || !u.jobs) continue;
-      const had = u.order === 'build' ? u.jobs.filter(j => !j.done && !jobs.includes(j)) : [];
-      u.jobs = append ? [...had, ...jobs.filter(j => !j.done)] : [...jobs.filter(j => !j.done), ...had];
+      const mine = jobs.filter(j => !j.done && this.canBuild(u, j.kind));
+      if (!u.alive || !mine.length) continue;
+      const had = u.order === 'build' && u.jobs ? u.jobs.filter(j => !j.done && !jobs.includes(j)) : [];
+      u.jobs = append ? [...had, ...mine] : [...mine, ...had];      // (a digging squad gets a job list here)
       u.order = 'build'; u.goal = null; u.attackTarget = null;
       u.workT = 0;
     }
@@ -224,6 +240,8 @@ export class Construction {
         continue;
       }
       while (u.jobs.length && u.jobs[0].done) u.jobs.shift();
+      // A squad that lost its entrenching tools (or went into a building) stops digging.
+      if (u.jobs.length && !this.canBuild(u, u.jobs[0].kind)) { u.jobs = []; u.working = false; if (u.garrison == null) units.stop([u]); continue; }
       const j = u.jobs[0];
       u.working = false;
       if (!j) { units.stop([u]); continue; }
