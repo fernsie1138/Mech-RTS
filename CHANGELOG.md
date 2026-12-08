@@ -1,5 +1,13 @@
 # Changelog
 
+## v77 — Testing Area, military Assault Mech
+- **Testing Area** on the title screen: the same game on a generic map, the same every time, for trying new things before they go into the real game. The version label says "Testing Area" while you're in it. Save, Continue Game and Main Menu work as normal.
+- In the Testing Area the **Assault Mech** has a military paint job:
+  - camouflage (khaki, olive, grey and brown) on its armour, a gunmetal frame and dark joints;
+  - panel lines, paint chipped off the edges down to bare steel, scratches, dirt streaks, and mud toward the feet;
+  - team markings in blue or red: chipped stripes round the shoulder pads and shins, a roundel with a star on top of each shoulder pad, and a stripe down the top of the head, so you can tell the side from above.
+- The real game keeps the old look for now.
+
 ## v76 — No more units stuck on a FOB, farms
 - Fixed units getting stuck next to a FOB (and, more rarely, against other small obstacles). A unit that reached a corner of its path used to cut it short and head straight for the next point, even when that line ran into a FOB's crates, tanks or dish. It would then slide against them and give up. Now it cuts a corner only when the way on is clear, and otherwise walks right up to the corner first.
 - **Farms** have their own menu in the editor, with a **Random** button (a different farm each tap) and eleven kinds:

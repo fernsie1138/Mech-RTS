@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 import { buildingMaterial } from '../world/buildingpaint.js';
 import { WeaponMounts } from './weaponview.js';
+import { militaryMaterial, milMarks, edgeData, MIL } from './milpaint.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -59,6 +60,13 @@ export const MODELS = {
     mounts: 'titan',
     walk: { bob: 0.2, hip: 0.4, knee: 0.65 }, crouch: { drop: 1.0, hip: 0.75, knee: 1.4 },
     torsoPivot: 'body',
+    // The Testing Area's military paint (v77, units/milpaint.js): each part's kind (camo armour, gunmetal frame,
+    // dark) and its team markings (rings round it, a roundel or a stripe on top, seen from above).
+    military: {
+      kind: { body: 'CAMO', sh0: 'CAMO', sh1: 'CAMO', calf0: 'CAMO', calf1: 'CAMO', head: 'FRAME', arm0: 'FRAME', arm1: 'FRAME',
+        thigh0: 'FRAME', thigh1: 'FRAME', sh0v: 'DARK', sh1v: 'DARK', hips: 'DARK', foot0: 'DARK', foot1: 'DARK' },
+      marks: { sh0: [['ring', 'roundel'], 0.45], sh1: [['ring', 'roundel'], 0.45], calf0: [['ring'], 0.62], calf1: [['ring'], 0.62], head: [['spine']] },
+    },
   },
   // The Heavy Mech, v02: attach points on top of the right and left arms and on top of the body. Its body's two
   // back vents are primitives 1 and 2.
@@ -186,9 +194,11 @@ export async function modelGeometries(spec, base = '') {
 
 
 export class ModelView {
-  constructor(group, spec, max = 200) {
+  // opts.military: draw it with the military paint (spec.military; the Testing Area).
+  constructor(group, spec, max = 200, opts = {}) {
     this.group = group;
     this.spec = spec;
+    this.mil = !!(opts.military && spec.military);
     this.max = max;
     this.ready = false;
     this.meshes = {};
@@ -207,7 +217,9 @@ export class ModelView {
     // Weapon models on the attach points (units/weaponview.js), for a vehicle built that way (spec.mounts: its type).
     this.weapons = null;
     if (S.mounts) {
-      this.weapons = new WeaponMounts(this.group, this.material, S.mounts, new THREE.Matrix4().makeScale(K, K, K).multiply(place), this.max);
+      const wmat = this.mil ? militaryMaterial(MIL.GUN, null, { instanced: false }) : this.material;
+      this.weapons = new WeaponMounts(this.group, wmat, S.mounts, new THREE.Matrix4().makeScale(K, K, K).multiply(place), this.max);
+      if (this.mil) this.weapons.prep = edgeData;
       await this.weapons.load(base, loadGltf);
     }
     this.joints = {};
@@ -221,8 +233,14 @@ export class ModelView {
       let flat = geo.toNonIndexed();
       flat.computeVertexNormals();
       // A painted building: its own material per part, and per instance its team / wreck / flash (aState).
-      const mat = S.paint ? buildingMaterial(S.paint.parts[key] || 'plain', S.paint) : this.material;
-      if (S.paint) flat.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      let mat = S.paint ? buildingMaterial(S.paint.parts[key] || 'plain', S.paint) : this.material;
+      if (this.mil) {
+        const M = S.military, mk = M.marks[key];
+        edgeData(flat);
+        flat.computeBoundingBox();
+        mat = militaryMaterial(MIL[M.kind[key] || 'FRAME'], mk ? milMarks(flat.boundingBox, mk[0], mk[1]) : null);
+      }
+      if (S.paint || this.mil) flat.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3).setUsage(THREE.DynamicDrawUsage));
       const mesh = new THREE.InstancedMesh(flat, mat, this.max);
       mesh.count = 0;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -269,7 +287,7 @@ export class ModelView {
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
       mesh.setColorAt(i, this._c);
-      if (S.paint) mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
+      if (S.paint || this.mil) mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
     }
     // Its weapons, on its attach points in order (they turn with the torso).
     if (s.weapons) this.weapons?.add(s.weapons, g.torso, s.wreck, flash);

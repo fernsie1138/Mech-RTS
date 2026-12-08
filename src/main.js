@@ -36,7 +36,8 @@ import { downloadJSON } from './maps/loader.js';
 import { HelpPage } from './ui/help.js';
 import { Smoke } from './combat/smoke.js';
 import { listLibrary, loadFromLibrary, saveToLibrary, deleteFromLibrary } from './maps/library.js';
-import { deserializeMap } from './maps/format.js';
+import { deserializeMap, serializeMap } from './maps/format.js';
+import { randomMap } from './maps/random.js';
 import { listMaps, loadMapFile } from './maps/loader.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
@@ -66,11 +67,17 @@ if (params.has('resume') || params.has('continue')) {
 }
 const mapParam = resumeSave ? resumeSave.mapId || 'sample' : params.get('map') || 'sample';
 const fromEditor = mapParam === '@test';
+// The Testing Area (v77, title screen): the same game on a generic map (a random map from a fixed seed, the same every
+// time), where new things are tried before they go into the real game. Now: the Assault Mech in military paint.
+const testArea = mapParam === '@testarea';
+const TEST_AREA_SEED = 7700;
+if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); }
 const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 
 async function loadChosenMap() {
   if (resumeSave) return saveMap(resumeSave);
   if (mapParam === '@procedural') return proceduralMap();
+  if (testArea) return deserializeMap(await serializeMap(randomMap(TEST_AREA_SEED, 'Testing Area', 256)));
   if (mapParam.startsWith('@saved:')) return deserializeMap(await loadFromLibrary(mapParam.slice(7)));   // saved from the editor
   if (fromEditor) {
     const m = await loadMapStorage(TEST_KEY);
@@ -143,7 +150,7 @@ const units = new Units(world, movers, damage, 7);
 // Dev: unit stats editor. Saved changes are applied now, before anything is built or spawned.
 let costsReady = false;           // the HUD and Engineer panel exist (set further down)
 const stats = new StatsEditor({ units, onChange: () => refreshCosts() });
-const mechView = new MechView(scene, heightAt);
+const mechView = new MechView(scene, heightAt, { military: testArea });
 mechView.loadModels().catch(e => console.warn('A unit model did not load:', e.message));
 // Engineers' construction: walls, turrets, trenches. Paid from the match's credits (free in the sandbox).
 const construction = new Construction(world, {
@@ -698,6 +705,7 @@ function askHQ() {
 if (!sandbox && !resumeSave) { if (fromEditor) hud.startNow(); else if (params.has('start')) askHQ(); else hud.showStart(); }   // (Test from the editor: straight into the match)
 // Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
 // (The editor first asks which map to open: ?pick.)
+document.getElementById('btnTestArea').addEventListener('pointerup', () => { location.href = `${location.pathname}?map=@testarea&start=1`; });
 document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = 'editor.html?pick'; });
 // Continue Game: the game left with Main Menu, if there is one.
 const btnContinue = document.getElementById('btnContinue');
