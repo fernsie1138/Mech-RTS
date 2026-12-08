@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 import { buildingMaterial } from '../world/buildingpaint.js';
 import { WeaponMounts } from './weaponview.js';
-import { militaryMaterial, milMarks, edgeData, MIL } from './milpaint.js';
+import { militaryMaterial, milMesh, edgeData, MIL } from './milpaint.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -41,6 +41,11 @@ export const MODELS = {
       thigh1: ['Right_thigh', 'leg', 0x59616a], calf1: ['Right_calf', 'leg', 'team'], foot1: ['Right_foot', 'leg', 0x2e3338],
     },
     attach: ['Attach_Point_1', 'Attach_Point_2'], mounts: 'scout',
+    // (A gun sits on top of the body: from above the side shows on the hip pods' team-coloured tops.)
+    military: {
+      kind: { body: 'CAMO', calf0: 'CAMO', calf1: 'CAMO', thigh0: 'FRAME', thigh1: 'FRAME', foot0: 'DARK', foot1: 'DARK' },
+      marks: { body: { ring: 0.35 }, thigh0: { cap: true }, thigh1: { cap: true }, calf0: { ring: 0.6 }, calf1: { ring: 0.6 } },
+    },
     walk: { bob: 0.12, hip: 0.45, knee: 0.7 }, crouch: { drop: 0.5, hip: 0.6, knee: 1.1 },
     torsoPivot: 'body',
   },
@@ -65,7 +70,8 @@ export const MODELS = {
     military: {
       kind: { body: 'CAMO', sh0: 'CAMO', sh1: 'CAMO', calf0: 'CAMO', calf1: 'CAMO', head: 'FRAME', arm0: 'FRAME', arm1: 'FRAME',
         thigh0: 'FRAME', thigh1: 'FRAME', sh0v: 'DARK', sh1v: 'DARK', hips: 'DARK', foot0: 'DARK', foot1: 'DARK' },
-      marks: { sh0: [['ring', 'roundel'], 0.45], sh1: [['ring', 'roundel'], 0.45], calf0: [['ring'], 0.62], calf1: [['ring'], 0.62], head: [['spine']] },
+      marks: { sh0: { ring: 0.45, roundel: {} }, sh1: { ring: 0.45, roundel: {} }, calf0: { ring: 0.62 }, calf1: { ring: 0.62 }, head: { spine: true },
+        body: { ring: 0.3 } },
     },
   },
   // The Heavy Mech, v02: attach points on top of the right and left arms and on top of the body. Its body's two
@@ -81,6 +87,11 @@ export const MODELS = {
     },
     walk: { bob: 0.16, hip: 0.5, knee: 0.75 }, crouch: { drop: 0.8, hip: 0.8, knee: 1.5 },
     attach: ['Attach_Point_1', 'Attach_Point_2', 'Attach_Point_3'], mounts: 'assault',
+    // (Guns on the arm tops and the middle of the body top: stripes down the arms and the body.)
+    military: {
+      kind: { body: 'CAMO', thigh0: 'CAMO', thigh1: 'CAMO', arm0: 'FRAME', arm1: 'FRAME', calf0: 'FRAME', calf1: 'FRAME', vent0: 'DARK', vent1: 'DARK', hips: 'DARK', foot0: 'DARK', foot1: 'DARK' },
+      marks: { body: { ring: 0.4, spine: true }, arm0: { ring: 0.55, twin: { off: 0.55, w: 0.1 } }, arm1: { ring: 0.55, twin: { off: 0.55, w: 0.1 } }, thigh0: { ring: 0.55 }, thigh1: { ring: 0.55 } },
+    },
     torsoPivot: 'body',
   },
   turret: {
@@ -88,6 +99,7 @@ export const MODELS = {
     parts: {
       tower: ['Tower', 'root', 0x8a949c], head: ['Turret', 'torso', 'team'], gun0: ['Barrel_1', 'torso', 0x2e3338], gun1: ['Barrel_2', 'torso', 0x2e3338],
     },
+    military: { kind: { tower: 'FRAME', head: 'CAMO', gun0: 'DARK', gun1: 'DARK' }, marks: { head: { roundel: { dz: -0.15 } }, tower: { ring: 0.8 } } },
     torsoPivot: 'head',
   },
   // Buildings: every part stays put. Their front (+z) faces the middle of the map (units come out that way).
@@ -233,15 +245,14 @@ export class ModelView {
       let flat = geo.toNonIndexed();
       flat.computeVertexNormals();
       // A painted building: its own material per part, and per instance its team / wreck / flash (aState).
-      let mat = S.paint ? buildingMaterial(S.paint.parts[key] || 'plain', S.paint) : this.material;
-      if (this.mil) {
-        const M = S.military, mk = M.marks[key];
-        edgeData(flat);
-        flat.computeBoundingBox();
-        mat = militaryMaterial(MIL[M.kind[key] || 'FRAME'], mk ? milMarks(flat.boundingBox, mk[0], mk[1]) : null);
+      // Military paint (the Testing Area): its own material per part (kind, team marks), aState per instance too.
+      let mesh;
+      if (this.mil) mesh = milMesh(flat, MIL[S.military.kind[key] || 'FRAME'], S.military.marks[key], this.max);
+      else {
+        const mat = S.paint ? buildingMaterial(S.paint.parts[key] || 'plain', S.paint) : this.material;
+        if (S.paint) flat.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3).setUsage(THREE.DynamicDrawUsage));
+        mesh = new THREE.InstancedMesh(flat, mat, this.max);
       }
-      if (S.paint || this.mil) flat.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3).setUsage(THREE.DynamicDrawUsage));
-      const mesh = new THREE.InstancedMesh(flat, mat, this.max);
       mesh.count = 0;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;

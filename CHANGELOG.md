@@ -1,5 +1,17 @@
 # Changelog
 
+## v78 — Military paint on every vehicle (Testing Area)
+- Team colours are brighter and bolder: bright blue or red, wider stripes, bigger roundels, much less chipped.
+- In the Testing Area every vehicle now has the military paint (camo, worn edges, grime), each with team markings you can see from above:
+  - Light Mech: the tops of its hip pods in the team colour, stripes round the body and shins.
+  - Medium Mech: a roundel with a star on top of the body, team-coloured hip-pod tops, stripes round the body and shins.
+  - Heavy Mech: stripes down the top of the body and both arms, rings round the body, arms and thighs.
+  - Assault Mech: as before, brighter, plus a ring round the body.
+  - Artillery: two stripes along the turret top either side of the barrel, a ring round the hull.
+  - Auto turret: a roundel on top of the gun head, a ring round the tower.
+  - Engineer: khaki, with its top and work arm in the team colour.
+- The real game keeps the old look for now.
+
 ## v77 — Testing Area, military Assault Mech
 - **Testing Area** on the title screen: the same game on a generic map, the same every time, for trying new things before they go into the real game. The version label says "Testing Area" while you're in it. Save, Continue Game and Main Menu work as normal.
 - In the Testing Area the **Assault Mech** has a military paint job:

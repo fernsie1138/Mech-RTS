@@ -1,7 +1,7 @@
-// Military paint for a mech (v77, the Testing Area's Assault Mech): khaki / olive / grey / brown camo on the armour,
+// Military paint for the vehicles (v77-78, the Testing Area): khaki / olive / grey / brown camo on the armour,
 // gunmetal frame, dark joints, panel lines, paint chipped off the model's real edges down to bare steel, scratches,
-// streaks and mud toward the feet, and team markings: chipped stripes round the shoulder pads and shins, a roundel
-// with a star on top of each shoulder pad and a stripe down the head, so the side shows from above too.
+// streaks and mud toward the feet, and team markings in bright blue or red: stripes round parts, roundels with a
+// star, stripes and whole team-coloured tops, placed so every vehicle shows its side from above too.
 // All worked out in the shader from the part's own coordinates (no texture files). Instanced: per instance the
 // aState attribute (team, wreck, flash), as the painted buildings (world/buildingpaint.js).
 import * as THREE from 'three';
@@ -54,14 +54,32 @@ export function edgeData(geo) {
   return geo;
 }
 
-// Team markings for one part, from its bounding box (world units, the unit's frame): what = list of
-// 'ring' (a stripe round it, `at` of its height), 'roundel' (on its top), 'spine' (a stripe front to back on top).
-export function milMarks(box, what = [], at = 0.5) {
-  const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, w = box.max.x - box.min.x, d = box.max.z - box.min.z;
-  return {
-    ring: what.includes('ring') ? new THREE.Vector3(box.min.y + (box.max.y - box.min.y) * at, Math.max(0.04, (box.max.y - box.min.y) * 0.055), 1) : new THREE.Vector3(),
-    top: what.includes('roundel') ? new THREE.Vector4(cx, cz, Math.min(w, d) * 0.36, 1) : what.includes('spine') ? new THREE.Vector4(cx, cz, Math.max(0.05, w * 0.07), 2) : new THREE.Vector4(),
-  };
+// Team markings for one part, from its bounding box (world units, the unit's frame). spec:
+//   ring: a stripe round it at that share of its height     roundel: { dx, dz, r } a roundel with a star on its top
+//   spine: a stripe front to back down its top              twin: { off, w } two stripes front to back, off to each side
+//   cap: its whole top in the team colour
+export function milMarks(box, spec = {}) {
+  const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, w = box.max.x - box.min.x, d = box.max.z - box.min.z, h = box.max.y - box.min.y;
+  const m = { ring: new THREE.Vector3(), top: new THREE.Vector4(), top2: new THREE.Vector4(), cap: spec.cap ? 1 : 0 };
+  if (spec.ring != null) m.ring.set(box.min.y + h * spec.ring, Math.max(0.055, h * 0.085), 1);
+  if (spec.roundel) { const r = spec.roundel; m.top.set(cx + (r.dx || 0), cz + (r.dz || 0), r.r || Math.min(w, d) * 0.42, 1); }
+  else if (spec.spine) m.top.set(cx, cz, Math.max(0.07, w * 0.09), 2);
+  else if (spec.twin) { m.top.set(cx, cz, spec.twin.off, 3); m.top2.set(spec.twin.w, 0, 0, 0); }
+  return m;
+}
+
+// One instanced part in military paint: geo (non-indexed, world units) gets the edge data and a per-instance aState
+// (team, wreck, flash: milState). spec: milMarks spec; opts: militaryMaterial options.
+export function milMesh(geo, kind, spec, max, opts = {}) {
+  edgeData(geo);
+  geo.computeBoundingBox();
+  geo.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  return new THREE.InstancedMesh(geo, militaryMaterial(kind, spec ? milMarks(geo.boundingBox, spec) : null, opts), max);
+}
+export function milState(mesh, i, team, wreck, flash) {
+  const a = mesh.geometry.attributes.aState;
+  a.setXYZ(i, team, wreck ? 1 : 0, Math.max(0, flash || 0));
+  a.needsUpdate = true;
 }
 
 const NOISE = `
@@ -83,23 +101,27 @@ const NOISE = `
 `;
 
 // The material for one kind of part. marks: milMarks(...) (or none). instanced: per-instance aState.
-export function militaryMaterial(kind, marks = null, { instanced = true } = {}) {
+// opts: instanced (per-instance aState; else team 0, no wreck or flash), deploy (the Artillery's aDelta x aDeploy).
+export function militaryMaterial(kind, marks = null, { instanced = true, deploy = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.8, metalness: 0.1 });
   const mk = marks || milMarks(new THREE.Box3(new THREE.Vector3(), new THREE.Vector3()));
+  const key = 'mil-paint-' + (instanced ? 'i' : 'n') + (deploy ? 'd' : '');
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, {
       uKind: { value: kind }, uTeams: { value: MIL_TEAM.map(c => new THREE.Color(c)) },
-      uRing: { value: mk.ring }, uTop: { value: mk.top },
+      uRing: { value: mk.ring }, uTop: { value: mk.top }, uTop2: { value: mk.top2 }, uCap: { value: mk.cap },
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 aBary; attribute vec3 aHt; attribute vec3 aSharp; ${instanced ? 'attribute vec3 aState;' : ''}
+        ${deploy ? 'attribute vec3 aDelta; attribute float aDeploy;' : ''}
         varying vec3 vBary; varying vec3 vHt; varying vec3 vSharp; varying vec3 vMP; varying vec3 vMN; varying vec3 vState;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vBary = aBary; vHt = aHt; vSharp = aSharp; vMP = position; vMN = normal; vState = ${instanced ? 'aState' : 'vec3(0.0)'};`);
+        vBary = aBary; vHt = aHt; vSharp = aSharp; vMP = position; vMN = normal; vState = ${instanced ? 'aState' : 'vec3(0.0)'};
+        ${deploy ? 'transformed += aDelta * aDeploy;' : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uKind; uniform vec3 uTeams[2]; uniform vec3 uRing; uniform vec4 uTop;
+        uniform float uKind; uniform vec3 uTeams[2]; uniform vec3 uRing; uniform vec4 uTop; uniform vec4 uTop2; uniform float uCap;
         varying vec3 vBary; varying vec3 vHt; varying vec3 vSharp; varying vec3 vMP; varying vec3 vMN; varying vec3 vState;
         float gRough; float gMetal;
         ${NOISE}`)
@@ -127,7 +149,7 @@ export function militaryMaterial(kind, marks = null, { instanced = true } = {}) 
           float sx = aN.x > max(aN.y, aN.z) ? max(q.y, q.z) : aN.y > aN.z ? max(q.x, q.z) : max(q.x, q.y);
           float seam = uKind < 1.5 ? smoothstep(0.475, 0.492, sx) : 0.0;
           // team markings, chipped
-          float chipM = smoothstep(0.25, 0.45, mfbm(vMP * 7.0 + 40.0));
+          float chipM = smoothstep(0.14, 0.3, mfbm(vMP * 7.0 + 40.0));
           float mark = 0.0, dark = 0.0;
           if (uRing.z > 0.5) mark = 1.0 - smoothstep(uRing.y - 0.012, uRing.y, abs(vMP.y - uRing.x));
           if (uTop.w > 0.5 && N.y > 0.55) {
@@ -138,10 +160,12 @@ export function militaryMaterial(kind, marks = null, { instanced = true } = {}) 
               float ring = dark * smoothstep(uTop.z * 0.8 - 0.015, uTop.z * 0.8, r);
               float star = 1.0 - smoothstep(-0.012, 0.0, mstar(vec2(c.x, c.y), uTop.z * 0.62));
               mark = max(mark, max(ring, star));
-            } else mark = max(mark, 1.0 - smoothstep(uTop.z - 0.012, uTop.z, abs(c.x)));
+            } else if (uTop.w < 2.5) mark = max(mark, 1.0 - smoothstep(uTop.z - 0.012, uTop.z, abs(c.x)));
+            else mark = max(mark, 1.0 - smoothstep(uTop2.x - 0.012, uTop2.x, abs(abs(c.x) - uTop.z)));
           }
+          if (uCap > 0.5) mark = max(mark, smoothstep(0.5, 0.6, N.y));
           base = mix(base, vec3(0.08, 0.085, 0.08), dark * chipM * 0.85);
-          base = mix(base, team * 0.72 + 0.02, mark * chipM);
+          base = mix(base, team * 1.05 + 0.04, mark * chipM);
           // metal grain, grime streaks running down, mud toward the feet, darker seams
           float fine = mvn(p * vec3(40.0, 8.0, 40.0));
           base *= 0.92 + 0.16 * mfbm(p * 3.0) + 0.05 * fine;
@@ -166,6 +190,6 @@ export function militaryMaterial(kind, marks = null, { instanced = true } = {}) 
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gMetal;');
   };
-  m.customProgramCacheKey = () => 'mil-paint-' + (instanced ? 'i' : 'n');
+  m.customProgramCacheKey = () => key;
   return m;
 }

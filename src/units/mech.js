@@ -80,11 +80,13 @@ export class MechView {
     this.blipped = () => false;                          // (the game: an enemy known only by a sensor blip, v74)
     this.inView = () => true;
     this.group = new THREE.Group();
-    this.medium = new MediumMechView(this.group);     // Medium Mechs use David's model (loaded by the game: loadModels)
+    this.military = !!opts.military;
+    this.medium = new MediumMechView(this.group, 200, opts);     // Medium Mechs use David's model (loaded by the game: loadModels)
     // Light, Heavy and Assault Mechs and turrets too (until their models are loaded they are drawn from boxes).
-    this.artillery = new ArtilleryView(this.group);    // the Artillery (Travel / Deployed)
+    this.artillery = new ArtilleryView(this.group, 60, opts);    // the Artillery (Travel / Deployed)
     this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
-    this.models = { scout: new ModelView(this.group, MODELS.light), assault: new ModelView(this.group, MODELS.heavy), titan: new ModelView(this.group, MODELS.assault, 200, { military: opts.military }), turret: new ModelView(this.group, MODELS.turret, 120),
+    const mo = { military: opts.military };
+    this.models = { scout: new ModelView(this.group, MODELS.light, 200, mo), assault: new ModelView(this.group, MODELS.heavy, 200, mo), titan: new ModelView(this.group, MODELS.assault, 200, mo), turret: new ModelView(this.group, MODELS.turret, 120, mo),
       mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24), fob: new ModelView(this.group, MODELS.fob, 24) };
     this.group.name = 'mechs';
     scene.add(this.group);
@@ -217,7 +219,9 @@ export class MechView {
       if (n >= MAX_PARTS) break;
       this._m.multiplyMatrices(g[grp], this._t.makeTranslation(x, y, z)).multiply(this._t.makeScale(w, h, d));
       this.parts.setMatrixAt(n, this._m);
-      const base = role === 'team' ? TEAM[team] : ROLE[role];
+      // (The Engineer in military paint, the Testing Area: khaki, its hazard-yellow top and arm in the team colour.)
+      const mil = this.military && type === 'builder';
+      const base = mil ? (role === 'team' ? 0x5d5841 : role === 'hazard' ? TEAM[team] : role === 'metal' ? 0x5a5d5a : ROLE[role]) : role === 'team' ? TEAM[team] : ROLE[role];
       this._c.setHex(base);
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(new THREE.Color(1, 0.95, 0.8), Math.min(1, flash * 6));
