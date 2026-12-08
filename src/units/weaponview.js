@@ -51,6 +51,7 @@ export class WeaponMounts {
     geo.applyMatrix4(this.place);
     const flat = geo.toNonIndexed();
     flat.computeVertexNormals();
+    this.prep?.(flat);            // (extra per-vertex data its material needs: the military paint's edges)
     flat.computeBoundingBox();
     const mesh = new THREE.InstancedMesh(flat, this.material, this.max);
     mesh.count = 0;

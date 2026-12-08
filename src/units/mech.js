@@ -69,7 +69,8 @@ const TRACER = {
 
 export class MechView {
   // heightAt: ground height (for construction sites). construction / preview are set by the game.
-  constructor(scene, heightAt = () => 0) {
+  // opts.military: the Testing Area's look (v77): the Assault Mech in military paint (units/milpaint.js).
+  constructor(scene, heightAt = () => 0, opts = {}) {
     this.heightAt = heightAt;
     this._up = new THREE.Vector3();
     this.construction = null;
@@ -83,7 +84,7 @@ export class MechView {
     // Light, Heavy and Assault Mechs and turrets too (until their models are loaded they are drawn from boxes).
     this.artillery = new ArtilleryView(this.group);    // the Artillery (Travel / Deployed)
     this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
-    this.models = { scout: new ModelView(this.group, MODELS.light), assault: new ModelView(this.group, MODELS.heavy), titan: new ModelView(this.group, MODELS.assault), turret: new ModelView(this.group, MODELS.turret, 120),
+    this.models = { scout: new ModelView(this.group, MODELS.light), assault: new ModelView(this.group, MODELS.heavy), titan: new ModelView(this.group, MODELS.assault, 200, { military: opts.military }), turret: new ModelView(this.group, MODELS.turret, 120),
       mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24), fob: new ModelView(this.group, MODELS.fob, 24) };
     this.group.name = 'mechs';
     scene.add(this.group);
