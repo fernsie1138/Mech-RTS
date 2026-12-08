@@ -1,5 +1,13 @@
 # Changelog
 
+## v80 — New command console (Testing Area)
+- In the Testing Area the controls now sit in one long panel along the bottom of the screen, in worn olive metal with rivets, like a classic RTS:
+  - the minimap on the left, with Pause, Ranges, Nav and FPS on tabs above it;
+  - a grid of command buttons beside it (3 across, 4 down). It shows only the commands the selected units can use: Move, Stop, All, Defend, Hold Fire, Target Ground, plus Deploy and Smoke for Artillery, Ambush and Resupply for Infantry, Up and Down in tall houses. A small lamp lights on a button that is switched on;
+  - a big context area, empty for now.
+- Dev and its test tools sit just above the console, beside the tabs.
+- The normal game keeps its old controls until the console is finished.
+
 ## v79 — Military paint in every game
 - The new military paint is now the game's look, not just the Testing Area's: camo, worn edges and grime on every vehicle (Light, Medium, Heavy and Assault Mechs, Artillery, auto turrets, Engineers), with bright blue or red team markings you can see from above.
 - The Testing Area stays on the title screen, ready for the next thing to try out.
