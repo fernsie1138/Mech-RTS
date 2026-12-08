@@ -91,4 +91,29 @@ check(BUILD.fob.cost === 1000 && FOB_TYPE.bv === 6 && FOB_TYPE.supply, 'a FOB co
   w.run(1);
   check(!w.units.supplyPoints(0).some(h => h.type === 'fob') && w.units.nearestSupply(near) === hq, 'a destroyed FOB supplies no one: back to the HQ');
 }
+
+// ---------- nobody gets stuck on a FOB (v76) ----------
+// Squads standing on the site when it goes up walk off it; squads sent onto it (its hut, crates, tanks) and
+// then away get out; from every side.
+{
+  let bad = [], n = 0;
+  for (let k = 0; k < 18; k++) {
+    const w = world(), fx = 20, fz = 0, yaw = k * 0.37, c = Math.cos(yaw), s = Math.sin(yaw);
+    const b = FOB_TYPE.blockers[k % FOB_TYPE.blockers.length], u = w.units.spawn('infantry', 0, fx + b[0] * c + b[1] * s + (k % 3 - 1) * 0.6, fz - b[0] * s + b[1] * c);
+    w.run(0.5);
+    w.units.addStructure('fob', 0, fx, fz, 1, yaw); w.nav.flush();
+    w.units.order([u], 'move', fx - 30, fz + 10); n++;
+    if (w.run(40, () => Math.hypot(u.x - (fx - 30), u.z - (fz + 10)) < 3) >= 40) bad.push(`on the site ${k}: at ${u.x.toFixed(1)}, ${u.z.toFixed(1)}`);
+  }
+  for (let k = 0; k < 18; k++) {
+    const w = world(), fx = 20, fz = 0, yaw = k * 0.5, a = k * 1.3;
+    const f = w.units.addStructure('fob', 0, fx, fz, 1, yaw); w.nav.flush();
+    const u = w.units.spawn('infantry', 0, fx + Math.cos(a) * 25, fz + Math.sin(a) * 25), o = f.blockers[k % f.blockers.length];
+    w.units.order([u], 'move', o.x, o.z); w.run(30);
+    const gx = fx + Math.cos(a + 3) * 25, gz = fz + Math.sin(a + 3) * 25;
+    w.units.order([u], 'move', gx, gz); n++;
+    if (w.run(40, () => Math.hypot(u.x - gx, u.z - gz) < 3) >= 40) bad.push(`sent onto it ${k}: at ${u.x.toFixed(1)}, ${u.z.toFixed(1)}`);
+  }
+  check(!bad.length, `Infantry never get stuck on a FOB (${n - bad.length}/${n} got where they were sent${bad.length ? ': ' + bad.join('; ') : ''})`);
+}
 done();

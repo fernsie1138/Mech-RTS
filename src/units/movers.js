@@ -140,7 +140,9 @@ export class Movers {
       while (budget > 0 && m.state === 'moving') {
         const w = pts[m.wp], d = Math.hypot(w.x - m.x, w.z - m.z);
         const last = m.wp === pts.length - 1;
-        if (d <= (last ? 0.05 : MOVE.waypointDist) || d <= budget) {
+        // (A corner is passed early only if the straight line on to the next point is clear: cutting it short
+        // past a small obstacle, e.g. a FOB's crates, would leave the unit sliding against it for good.)
+        if (d <= (last ? 0.05 : this._cut(m, pts, d)) || d <= budget) {
           const ok = this._moveToward(m, w.x, w.z, Math.min(d, budget));
           if (!ok) { this._request(m); break; }
           budget -= d;
@@ -159,6 +161,15 @@ export class Movers {
     }
     this._separate(dt);
     for (const m of this.list) m.y = G.standHeight(m.x, m.z);
+  }
+
+  // How close to waypoint m.wp counts as reached: MOVE.waypointDist, or right at it when the line from here to the
+  // next waypoint crosses impassable ground.
+  _cut(m, pts, d) {
+    if (d > MOVE.waypointDist || d < 0.05) return MOVE.waypointDist;
+    const n = pts[m.wp + 1], L = Math.hypot(n.x - m.x, n.z - m.z), G = this.grid;
+    for (let t = 0.25; t < L; t += 0.25) if (!G.passable(m.cls, m.x + (n.x - m.x) * t / L, m.z + (n.z - m.z) * t / L)) return 0.05;
+    return MOVE.waypointDist;
   }
 
   // Unit direction toward (dx, dz), bent sideways round units just ahead (so fast units overtake slow ones

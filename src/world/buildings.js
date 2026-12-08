@@ -11,6 +11,7 @@
 // cover and an obstacle and can itself be shelled.
 import { FEATURE, SURFACE } from '../terrain/surface.js';
 import { infraBlueprints, INFRA_NAMES } from './infrastructure.js';
+import { farmBlueprints, FARM_NAMES } from './farms.js';
 
 export const BUILDING = {
   ruinFrac: 0.5,       // structural pieces left below this: the building counts as a ruin
@@ -437,6 +438,9 @@ export const BUILDING_NAMES = {
 
 // Spaceport infrastructure and spacecraft (world/infrastructure.js).
 Object.assign(BLUEPRINTS, infraBlueprints({ piece, C, pick }));
+// Farms (world/farms.js, v76): fields, orchards, barns, silos...
+Object.assign(BLUEPRINTS, farmBlueprints({ piece, C, pick }));
+Object.assign(BUILDING_NAMES, FARM_NAMES);
 export const BUILDING_TYPES = Object.keys(BLUEPRINTS);
 // Volume of a cosine mound of height h and radius r is h * pi * r^2 * MOUND_SHAPE.
 const MOUND_SHAPE = 0.5 - 2 / (Math.PI * Math.PI);
