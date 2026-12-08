@@ -52,6 +52,9 @@ check(names.some(n => /Sample/.test(n)) && names.some(n => /Hill Fort/.test(n)),
 await page.screenshot({ path: join(out, 'library-menu.png') });
 await Promise.all([page.waitForURL(/map=%40saved%3Ahill-fort|map=@saved:hill-fort/, { timeout: 30000 }), page.tap('#mapChoices [data-map="@saved:hill-fort"]')]);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
+// Then which HQ (v75).
+await page.waitForSelector('#hqChoices .btn.go', { state: 'visible', timeout: 40000 });
+await page.tap('#hqChoices .btn.go');
 await page.waitForTimeout(500);
 const g = await page.evaluate(() => ({ name: window.__game.map.name, started: window.__game.game.started, title: getComputedStyle(document.getElementById('startScreen')).display, h: window.__game.hf.h[window.__game.hf.index(256, 256)], match: !!window.__game.match }));
 check(g.name === 'Hill Fort' && g.started && g.title === 'none' && g.match, `picking it starts a match on that map ("${g.name}")`);
