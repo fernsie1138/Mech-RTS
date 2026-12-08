@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { WeaponMounts } from './weaponview.js';
 import { loadGltf } from './modelview.js';
+import { militaryMaterial, milMesh, milState, edgeData, MIL } from './milpaint.js';
 
 // Where the model's parts are (node names in the file) and how it maps to game units.
 const NODES = {
@@ -27,10 +28,17 @@ const toWorld = (x, y, z) => new THREE.Vector3((x - ORIGIN[0]) * K, (y - ORIGIN[
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const PART_COLOR = { thigh: 0x59616a, calf: 0x8a949c, foot: 0x2e3338 };
+// The Testing Area's military paint (milpaint.js): part kinds and team marks (a gun sits on the body's top left).
+const MILITARY = {
+  kind: { body: 'CAMO', thigh0: 'FRAME', thigh1: 'FRAME', calf0: 'CAMO', calf1: 'CAMO', foot0: 'DARK', foot1: 'DARK' },
+  marks: { body: { ring: 0.3, roundel: { dx: -0.4, dz: -0.45, r: 0.42 } }, thigh0: { cap: true }, thigh1: { cap: true }, calf0: { ring: 0.55 }, calf1: { ring: 0.55 } },
+};
 
 export class MediumMechView {
-  constructor(group, max = 200) {
+  // opts.military: military paint (the Testing Area).
+  constructor(group, max = 200, opts = {}) {
     this.group = group;
+    this.mil = !!opts.military;
     this.max = max;
     this.ready = false;
     this.meshes = {};
@@ -45,7 +53,8 @@ export class MediumMechView {
     this.torsoPivot = toWorld(TORSO_PIVOT[0], 0, TORSO_PIVOT[1]);
     this.material = paintedMaterial();
     // Its weapons: model units -> the unit's frame in world units, as the parts are.
-    this.weapons = new WeaponMounts(group, this.material, 'medium', new THREE.Matrix4().makeScale(K, K, K).multiply(new THREE.Matrix4().makeTranslation(-ORIGIN[0], -ORIGIN[1], -ORIGIN[2])), max);
+    this.weapons = new WeaponMounts(group, this.mil ? militaryMaterial(MIL.GUN, null, { instanced: false }) : this.material, 'medium', new THREE.Matrix4().makeScale(K, K, K).multiply(new THREE.Matrix4().makeTranslation(-ORIGIN[0], -ORIGIN[1], -ORIGIN[2])), max);
+    if (this.mil) this.weapons.prep = edgeData;
   }
 
   // Load the model file (glTF with an embedded buffer).
@@ -71,7 +80,7 @@ export class MediumMechView {
       geo.applyMatrix4(new THREE.Matrix4().makeScale(K, K, K));
       geo = geo.toNonIndexed();                           // flat faces
       geo.computeVertexNormals();
-      const mesh = new THREE.InstancedMesh(geo, this.material, this.max);
+      const mesh = this.mil ? milMesh(geo, MIL[MILITARY.kind[part]], MILITARY.marks[part], this.max) : new THREE.InstancedMesh(geo, this.material, this.max);
       mesh.count = 0;
       mesh.castShadow = true; mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -115,6 +124,7 @@ export class MediumMechView {
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
       mesh.setColorAt(i, this._c);
+      if (this.mil) milState(mesh, i, team, s.wreck, flash);
     };
     set('body', g.torso, TEAM[team]);
     if (s.weapons) this.weapons.add(s.weapons, g.torso, s.wreck, flash);

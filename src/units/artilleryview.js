@@ -7,6 +7,7 @@
 // The turret and barrel turn with the unit's torso (aim); the rest with the hull.
 import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
+import { milMesh, milState, MIL } from './milpaint.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -23,6 +24,12 @@ export const ARTILLERY = {
     cyl0: [8, 16, false, 0x59616a], cyl1: [9, 18, false, 0x59616a],          // the two rear cylinders
     turret: [2, 13, true, 'team'],
     barrel: [3, 14, true, 0x3a3f45],
+  },
+  // The Testing Area's military paint (milpaint.js): part kinds and team marks (stripes down the turret's top,
+  // either side of the barrel, and round the hull).
+  military: {
+    kind: { chassis: 'CAMO', turret: 'CAMO', barrel: 'FRAME', cyl0: 'FRAME', cyl1: 'FRAME', pad0: 'DARK', pad1: 'DARK', pad2: 'DARK', pad3: 'DARK' },
+    marks: { turret: { twin: { off: 1.18, w: 0.13 } }, chassis: { ring: 0.7 } },
   },
 };
 
@@ -52,8 +59,10 @@ function rigidFit(A, B) {
 }
 
 export class ArtilleryView {
-  constructor(group, max = 60) {
+  // opts.military: military paint (the Testing Area).
+  constructor(group, max = 60, opts = {}) {
     this.group = group;
+    this.mil = !!opts.military;
     this.max = max;
     this.ready = false;
     this.meshes = {};
@@ -107,7 +116,7 @@ export class ArtilleryView {
       geo.computeVertexNormals();
       if (key === 'turret') { geo.computeBoundingBox(); geo.boundingBox.getCenter(turretPivot); }
       geo.setAttribute('aDeploy', new THREE.InstancedBufferAttribute(new Float32Array(this.max), 1).setUsage(THREE.DynamicDrawUsage));
-      const mesh = new THREE.InstancedMesh(geo, this.material, this.max);
+      const mesh = this.mil ? milMesh(geo, MIL[ARTILLERY.military.kind[key]], ARTILLERY.military.marks[key], this.max, { deploy: true }) : new THREE.InstancedMesh(geo, this.material, this.max);
       mesh.count = 0;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -151,6 +160,7 @@ export class ArtilleryView {
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
       mesh.setColorAt(i, this._c);
+      if (this.mil) milState(mesh, i, team, s.wreck, flash);
     }
   }
 
