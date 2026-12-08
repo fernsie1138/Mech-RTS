@@ -70,6 +70,57 @@ async function run(name, device, mobile) {
   check(['Ambush', 'Resupply'].every(t => I.cmds.some(c => c.t === t)) && I.cmds.length <= 12, `${tag} Infantry: ${I.cmds.map(c => c.t).join(', ')}`);
   await page.screenshot({ path: join(out, `console-${name}-infantry.png`) });
 
+  // v81: the context area. A panel for each selected unit, two high, with its picture, type, rank (kills).
+  await page.evaluate(({ x, z }) => { const G = window.__game; for (const [t, k] of [['scout', 0], ['scout', 1], ['assault', 2], ['builder', 3], ['infantry', 4], ['medium', 5], ['titan', 6]]) G.units.spawn(t, 0, x - 10 + k * 3.5, z + 9); }, spot);
+  await sel(['medium', 'titan', 'artillery', 'infantry', 'scout', 'assault', 'builder']);
+  await page.waitForFunction(() => [...document.querySelectorAll('#ctxUnits img')].every(i => i.complete && i.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
+  const P = await page.evaluate(() => {
+    const G = window.__game, ctx = document.getElementById('ctxArea').getBoundingClientRect();
+    const ps = [...document.querySelectorAll('#ctxUnits .upanel')].map(p => { const b = p.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, ty: p.querySelector('.ty').textContent, rk: p.querySelector('.rk').textContent, img: p.querySelector('img').naturalWidth, port: !!p.querySelector('.portrait') }; });
+    const u = document.getElementById('ctxUnits');
+    return { n: G.selected.size, ps, ctx: { x: ctx.left, y: ctx.top, r: ctx.right, b: ctx.bottom }, scroll: u.scrollWidth > u.clientWidth };
+  });
+  const rows = new Set(P.ps.map(p => Math.round(p.y)));
+  check(P.ps.length === P.n && P.n >= 10, `${tag} a panel for each of the ${P.n} selected units`);
+  check(rows.size === 2 && P.ps.every(p => p.y >= P.ctx.y - 0.5 && p.b <= P.ctx.b + 0.5), `${tag} the panels stack two high inside the context area (${P.scroll ? 'scrolling sideways' : 'all in view'})`);
+  check(P.ps.every(p => p.img > 0 && p.port), `${tag} every panel has a portrait box and its unit's picture`);
+  check(P.ps.some(p => p.ty === 'Infantry') && P.ps.some(p => p.ty === 'Assault Mech') && P.ps.every(p => /^(Recruit|Private First Class|Corporal|Sergeant) \(\d+ kills?\)$/.test(p.rk)), `${tag} type and rank (kills): ${P.ps.slice(0, 3).map(p => p.ty + ' / ' + p.rk).join('; ')}`);
+  await page.screenshot({ path: join(out, `console-${name}-panels.png`) });
+  const pp = P.ps[1]; await page.mouse.click((pp.x + pp.r) / 2, (pp.y + pp.b) / 2);
+  check(await page.evaluate(() => window.__game.selected.size) === 1, `${tag} tapping a panel selects just that unit`);
+  // A Mech Lab, Barracks and HQ: tap one for its build buttons (no longer on the left).
+  const labs = await page.evaluate(({ x, z }) => { const G = window.__game; const m = G.units.addStructure('mechlab', 0, x + 12, z - 12); const b = G.units.addStructure('barracks', 0, x - 12, z - 12);
+    for (const u of G.units.list) if (u.team === 0 && Math.hypot(u.x - G.match.teams[0].hq.x, u.z - G.match.teams[0].hq.z) < 12) { u.x += 25; u.mover && (u.mover.x = u.x); }   // (nothing in front of the HQ)
+    G.rts.target.set(x, G.heightAt(x, z), z - 10); G.rts.distance = 85; G.rts.update(0); G.render();
+    const s = h => G.commander.screen(h); return { m: s(m), b: s(b), hq: s(G.match.teams[0].hq), left: getComputedStyle(document.getElementById('build')).display }; }, spot);
+  check(labs.left === 'none', `${tag} no build buttons down the left any more`);
+  const prodView = async () => page.evaluate(() => ({ mode: document.getElementById('ctxArea').className, ttl: document.querySelector('#ctxProd .ttl').textContent, lab: getComputedStyle(document.getElementById('btnLab')).display !== 'none',
+    cards: [...document.querySelectorAll('#ctxCards .card')].filter(c => getComputedStyle(c).display !== 'none').map(c => ({ k: c.dataset.type, img: c.querySelector('img.pic')?.naturalWidth || 0 })) }));
+  await page.mouse.click(labs.m.x, labs.m.y); await page.waitForTimeout(300);
+  await page.waitForFunction(() => [...document.querySelectorAll('#ctxCards .card')].filter(c => getComputedStyle(c).display !== 'none').every(c => c.querySelector('img.pic')?.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
+  let V = await prodView();
+  check(/mode-prod/.test(V.mode) && V.ttl === 'Mech Lab' && V.lab && V.cards.map(c => c.k).join() === 'scout,medium,assault,titan,artillery' && V.cards.every(c => c.img > 0),
+    `${tag} tap the Mech Lab: its build buttons with pictures, and a Lab button (${V.cards.map(c => c.k)})`);
+  await page.screenshot({ path: join(out, `console-${name}-mechlab.png`) });
+  const q0 = await page.evaluate(() => window.__game.match.teams[0].queue.length);
+  await page.evaluate(() => { const c = document.querySelector('#ctxCards [data-type="scout"]'); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+  const q1 = await page.evaluate(() => ({ n: window.__game.match.teams[0].queue.length, b: document.getElementById('banner').textContent }));
+  check(q1.n === q0 + 1 || /Battle Value/.test(q1.b), `${tag} a build button there orders a unit (${q1.n === q0 + 1 ? 'queued' : 'refused: ' + q1.b})`);
+  await page.evaluate(() => document.getElementById('btnLab').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  const ws = await page.evaluate(() => { const w = document.getElementById('workshop'); const on = w && getComputedStyle(w).display !== 'none'; w?.querySelector('[data-act=close]')?.click(); return on; });
+  check(ws, `${tag} the Lab button opens the variant designer`);
+  await page.mouse.click(labs.b.x, labs.b.y); await page.waitForTimeout(300);
+  V = await prodView();
+  check(V.ttl === 'Barracks' && V.lab && V.cards.length >= 1 && V.cards.every(c => c.k.split(':')[0] === 'infantry'), `${tag} tap the Barracks: Infantry (${V.cards.map(c => c.k)})`);
+  labs.hq = await page.evaluate(() => { const G = window.__game, h = G.match.teams[0].hq; G.rts.target.set(h.x, h.y, h.z); G.rts.distance = 60; G.rts.update(0); G.render(); return G.commander.screen(h); });
+  if (labs.hq) { await page.mouse.click(labs.hq.x, labs.hq.y); await page.waitForTimeout(300); V = await prodView(); }
+  const hqDbg = await page.evaluate(() => [...window.__game.selected].map(u => u.type).join());
+  check(V.ttl === 'HQ' && !V.lab && V.cards.map(c => c.k).join() === 'builder', `${tag} tap the HQ: the Engineer, no Lab button (${V.ttl}: ${V.cards.map(c => c.k)}; selected ${hqDbg}; at ${JSON.stringify(labs.hq)})`);
+  await page.screenshot({ path: join(out, `console-${name}-hq.png`) });
+  await page.mouse.click(L.W * 0.72, L.H * 0.22); await page.waitForTimeout(200);
+  V = await prodView();
+  check(!/mode-prod|mode-units/.test(V.mode), `${tag} a tap on the ground clears it (${V.mode})`);
+  await sel(['infantry']);
   // The buttons still work where they are now.
   const act = await page.evaluate(async () => {
     const G = window.__game, up = id => document.getElementById(id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
