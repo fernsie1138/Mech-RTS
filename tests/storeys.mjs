@@ -22,7 +22,7 @@ const vis = sel => page.evaluate(s => [...document.querySelectorAll(s)].filter(e
 await page.goto(server.url + 'editor.html');
 await ready('__editor');
 const menu = await vis('#tools > .btn');
-check(menu.join() === 'arrow,terrain,water,biomes,buildings,infra,ships,gameplay', `the tool menu: Select and seven categories (${menu})`);
+check(menu.join() === 'arrow,terrain,water,biomes,buildings,infra,farms,ships,gameplay', `the tool menu: Select and eight categories (${menu})`);
 check(!(await page.isVisible('#sub')) && !(await page.isVisible('[data-tool="house"]')), 'no submenu open at first: the building tools are hidden');
 await page.tap('#tools .cat[data-cat="buildings"]');
 const sub = await page.evaluate(() => {

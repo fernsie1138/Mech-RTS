@@ -1,7 +1,7 @@
 // Milestone 8 browser test: a whole match through the UI. Start screen, HUD, building mechs, capture points,
 // minimap, the Dev tools, attacking the enemy HQ, victory and defeat screens, Play again; no errors.
 // Run: node tests/match.mjs
-import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame, tapCard, showBuild } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -38,7 +38,7 @@ await g(() => { window.__game.pause(); window.__game.setFog(false); });   // fog
 // ---------- HUD and building ----------
 await g(() => window.__game.render());
 await page.waitForTimeout(300);
-const hud = await g(() => ({ c: document.getElementById('credits').textContent, p: document.getElementById('points').textContent, cards: document.querySelectorAll('#build .card').length, keys: window.__game.config.UNIT_KEYS.length }));
+const hud = await g(() => ({ c: document.getElementById('credits').textContent, p: document.getElementById('points').textContent, cards: document.querySelectorAll('#ctxCards .card').length, keys: window.__game.config.UNIT_KEYS.length }));
 check(/⚡ \d+/.test(hud.c) && /0\/5/.test(hud.p) && hud.cards === hud.keys, `HUD: credits "${hud.c}", points "${hud.p}", ${hud.cards} build buttons`);
 check(!(await visible('#btnSpawn')) && (await visible('#btnDev')), 'test tools are tucked away behind Dev');
 await page.tap('#btnDev');
@@ -54,15 +54,15 @@ check(await g(() => {
   return false;
 }), 'a Mech Lab beside the HQ');
 const cr0 = await g(() => window.__game.match.teams[0].credits);
-await page.tap('.card[data-type="scout"]');
+await tapCard(page, 'scout');
 const q1 = await g(() => ({ c: window.__game.match.teams[0].credits, q: [...window.__game.match.teams[0].queue] }));
 check(q1.q.join() === 'scout' && Math.abs(cr0 - q1.c - 100) < 1e-6, `tapping Scout queues one and pays 100 (${q1.q})`);
-await page.tap('.card[data-type="titan"]');
+await tapCard(page, 'titan');
 const q2 = await g(() => window.__game.match.teams[0].queue.length);
 await page.waitForTimeout(300);
 check(q2 === 1 && /power/.test(await page.textContent('#banner')), 'a Titan with too little power is refused with a message');
 await g(() => window.__game.match.teams[0].credits = 2000);
-await page.tap('.card[data-type="assault"]');
+await tapCard(page, 'assault');
 // Press and hold to take it back.
 const card = await page.locator('.card[data-type="assault"]').boundingBox();
 await touch("touchStart", card.x + card.width / 2, card.y + card.height / 2); await page.waitForTimeout(800); await touch('touchEnd'); await page.waitForTimeout(150);

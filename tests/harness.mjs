@@ -70,3 +70,15 @@ export async function tapTool(page, tool) {
   if (cat && !(await page.isVisible(`#sub [data-tool="${tool}"]`))) await page.tap(`#tools .cat[data-cat="${cat}"]`);
   await page.tap(`[data-tool="${tool}"]`);
 }
+
+// The build buttons live in the console's context area (v82): shown for the building that makes the unit (a tap on
+// your Mech Lab / Barracks / HQ). Show them for unit type k's building (a stand-in if you have none yet).
+export async function showBuild(page, k) {
+  await page.evaluate(k => {
+    const G = window.__game, prod = G.config.PRODUCER[k];
+    const h = G.units.structures.find(s => s.alive && s.team === 0 && s.type === prod && s.built >= 1);
+    G.console.showProducer(h || { type: prod, alive: true, queue: [] });
+  }, k);
+}
+// Tap unit type k's build button.
+export async function tapCard(page, k) { await showBuild(page, k); await page.tap(`.card[data-type="${k}"]`); }
