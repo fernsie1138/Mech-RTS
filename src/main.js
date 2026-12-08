@@ -74,8 +74,10 @@ const fromEditor = mapParam === '@test';
 // time), where new things are tried before they go into the real game.
 const testArea = mapParam === '@testarea';
 const TEST_AREA_SEED = 7700;
-if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); buildConsole(); }
-let consoleCtx = null;            // (v81, Testing Area: the console's context area, ui/context.js)   // (v80: the new bottom console, tried here first)
+if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); }
+// The command console along the bottom (v80-81 in the Testing Area, every game since v82): body.cui.
+document.body.classList.add('cui'); buildConsole();
+let consoleCtx = null;            // (the console's context area, ui/context.js)   // (v80: the new bottom console, tried here first)
 const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 
 async function loadChosenMap() {
@@ -663,9 +665,9 @@ refreshCosts();
 for (const k of variantsOf(0)) hud.addCard(k);
 const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k) });
 commander.onWorkshop = h => workshop.open(h.type);
-// The Testing Area's console (v81): selected units' panels, and a tapped Mech Lab / Barracks / HQ's build buttons
-// (moved from the left of the screen), with pictures of the units; its Lab button opens the variant designer.
-if (testArea) {
+// The console's context area (v81; every game since v82): selected units' panels, and a tapped Mech Lab / Barracks /
+// HQ's build buttons (moved from the left of the screen), with pictures of the units; its Lab button opens the designer.
+{
   consoleCtx = new ContextArea({ el: document.getElementById('ctxArea'), hud, thumbs: new Thumbs(renderer, { fog: fogView }), selected,
     openLab: h => workshop.open(h.type), select: list => commander.setSelection(list) });
   commander.prodTypes = ['mechlab', 'barracks', 'hq'];

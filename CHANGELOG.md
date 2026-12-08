@@ -1,5 +1,9 @@
 # Changelog
 
+## v82 — The new console in every game
+- The military-metal console along the bottom is now the game's controls, not just the Testing Area's: minimap with Pause / Ranges / Nav / FPS tabs, the command grid, and the context area (unit panels; tap your Mech Lab, Barracks or HQ for its build buttons and the Lab).
+- The old bottom order bar, the build buttons down the left, the Pause / Ranges / Nav / FPS buttons top right and the floating minimap are gone from the game.
+
 ## v81 — Context area: unit panels and build buttons (Testing Area)
 - Select units and the context area shows a panel for each one, two high, running on to the right (swipe sideways when there are more than fit). Each panel has a portrait box (blank for now), a picture of the unit drawn from its real model, its type, its rank with kills in brackets, and a line for its name (blank for now). Tap a panel to select just that unit.
 - Tap your Mech Lab, Barracks or HQ to see its build buttons in the context area, each with a picture of the unit. The Mech Lab and Barracks also get a **Lab** button for designing variants (tapping the building no longer opens the designer straight away). The HQ builds Engineers.

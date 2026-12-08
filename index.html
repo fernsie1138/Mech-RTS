@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="Mech RTS">
 <meta name="theme-color" content="#0b1015">
 <!-- Must match VERSION in src/version.js. If they differ, the HUD warns that Safari served stale code. -->
-<meta name="build" content="v81">
+<meta name="build" content="v82">
 <title>Mech RTS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=81">
+<link rel="stylesheet" href="style.css?v=82">
 <style>
   #topright { position:fixed; top:calc(env(safe-area-inset-top) + 10px); right:calc(env(safe-area-inset-right) + 12px);
               display:flex; gap:8px; z-index:35; }
@@ -248,16 +248,16 @@
     body.mobile #banner { top:calc(env(safe-area-inset-top) + 80px); }
   }
 
-  /* The command console (v80, Testing Area: body.testarea; src/ui/console.js): one military-metal panel along the bottom.
+  /* The command console (v80; every game since v82: body.cui; src/ui/console.js): one military-metal panel along the bottom.
      Minimap | 3 x 4 command grid | context area; Pause / Ranges / Nav / FPS on tabs above the minimap. */
   #console { display:none; }
-  body.testarea #console { --pad:8px; --gap:8px; --map:150px; --cell:32px; --cellw:88px; --cgap:4px;
+  body.cui #console { --pad:8px; --gap:8px; --map:150px; --cell:32px; --cellw:88px; --cgap:4px;
     position:fixed; left:0; right:0; bottom:0; z-index:8; box-sizing:border-box;
     padding:var(--pad) calc(env(safe-area-inset-right) + var(--pad)) calc(env(safe-area-inset-bottom) + var(--pad)) calc(env(safe-area-inset-left) + var(--pad));
     display:grid; grid-template-columns:auto auto 1fr; gap:var(--gap);
     background:linear-gradient(180deg, rgba(255,255,230,.10), rgba(0,0,0,0) 30%, rgba(0,0,0,.28)), var(--metal) #464a3d;
     border-top:2px solid #7a7e68; box-shadow:0 -1px 0 #1c1e17, 0 -6px 14px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,230,.12); }
-  body.title #console, body:not(.match) #console { display:none !important; }
+  body.title #console { display:none !important; }
   /* A plate: a raised, riveted frame round each bay. */
   #console .plate { position:relative; padding:5px; border-radius:5px;
     background:radial-gradient(circle at 5px 5px, #9a9c86 0 1px, #3a3c31 1.6px 2.2px, transparent 2.6px),
@@ -270,7 +270,7 @@
   #console .bay { position:relative; box-sizing:border-box; height:100%; border-radius:3px; background:#15170f;
     border:1px solid #0b0c08; box-shadow:inset 0 2px 5px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,230,.14); }
   #console #conMap { width:var(--map); height:var(--map); padding:3px; }
-  body.testarea #console #minimap { position:static; display:block; width:100%; height:100%; border:0; border-radius:2px; }
+  body.cui #console #minimap { position:static; display:block; width:100%; height:100%; border:0; border-radius:2px; }
   #conCmds { padding:4px; }
   #conCmds .slots, #conCmds .grid { display:grid; grid-template-columns:repeat(3, var(--cellw)); grid-template-rows:repeat(4, var(--cell)); gap:var(--cgap); }
   #conCmds .slots { position:absolute; inset:4px; }
@@ -301,18 +301,22 @@
     background:linear-gradient(180deg, rgba(255,255,230,.14), rgba(0,0,0,.05)), var(--metal) #4c5042; }
   #console #conTabs .btn { flex:1 0 auto; min-width:calc((var(--map) - 4px) / 4 - 2px); padding:0 5px 0 9px; white-space:nowrap; height:24px; font-size:10px; }
   /* The rest of the HUD keeps clear of it. */
-  body.testarea #fire { left:calc(var(--tabsR, 220px) + 8px) !important; right:auto !important; transform:none !important; bottom:calc(var(--conH, 170px) + 4px) !important; max-width:calc(100vw - var(--tabsR, 220px) - 70px) !important; justify-content:flex-start; }   /* (Dev and its tools: beside the tabs) */
-  body.testarea #placebar { bottom:calc(var(--conH, 170px) + 8px) !important; }
-  body.testarea #buildhint { bottom:calc(var(--conH, 170px) + 8px) !important; }
-  body.testarea.pending #buildhint { bottom:calc(var(--conH, 170px) + 56px) !important; }
-  body.testarea #build { max-height:calc(100% - var(--conH, 170px) - 80px - env(safe-area-inset-top)); }
-  body.testarea #groups { top:calc((100% - var(--conH, 170px)) / 2); }
-  body.testarea.mobile #console { --pad:5px; --gap:5px; --map:84px; --cell:18px; --cellw:60px; --cgap:3px; }
-  body.testarea.mobile #console .btn { font-size:8px; line-height:1; letter-spacing:.03em; padding:0 2px; }
-  body.testarea.mobile #console #conTabs .btn { padding:0 3px 0 7px;  height:18px; font-size:7.5px; }
+  body.cui #fire { left:calc(var(--tabsR, 220px) + 8px) !important; right:auto !important; transform:none !important; bottom:calc(var(--conH, 170px) + 4px) !important; max-width:calc(100vw - var(--tabsR, 220px) - 260px) !important; justify-content:flex-start; }   /* (Dev and its tools: beside the tabs, clear of the panels on the right) */
+  body.cui.mobile #fire { max-width:calc(100vw - var(--tabsR, 220px) - 200px) !important; }
+  @media (orientation: portrait) { body.cui #fire { left:calc(env(safe-area-inset-left) + 6px) !important; bottom:calc(var(--conH, 170px) + 34px) !important; max-width:calc(100vw - 70px) !important; }
+    body.cui.cui #placebar { bottom:calc(var(--conH, 170px) + 82px) !important; } body.cui.cui.mobile.pending #buildhint, body.cui.cui.cui.pending #buildhint { bottom:calc(var(--conH, 170px) + 128px) !important; } }   /* (portrait: no room beside the tabs: above them; the planning bar above that) */
+  body.cui #placebar { bottom:calc(var(--conH, 170px) + 36px) !important; }   /* (above the tabs) */
+  body.cui #buildhint { bottom:calc(var(--conH, 170px) + 36px) !important; }
+  body.cui.pending #buildhint { bottom:calc(var(--conH, 170px) + 90px) !important; }
+  body.cui.mobile.pending #buildhint { bottom:calc(var(--conH, 170px) + 72px) !important; }
+  body.cui #build { max-height:calc(100% - var(--conH, 170px) - 80px - env(safe-area-inset-top)); }
+  body.cui #groups { top:calc((100% - var(--conH, 170px)) / 2); }
+  body.cui.mobile #console { --pad:5px; --gap:5px; --map:84px; --cell:18px; --cellw:60px; --cgap:3px; }
+  body.cui.mobile #console .btn { font-size:8px; line-height:1; letter-spacing:.03em; padding:0 2px; }
+  body.cui.mobile #console #conTabs .btn { padding:0 3px 0 7px;  height:18px; font-size:7.5px; }
   /* The context area (v81, ui/context.js): selected units' panels, or a building's build buttons. */
-  body.testarea #build { display:none !important; }       /* (the build buttons are in the context area now) */
-  body.testarea #selinfo { display:none !important; }     /* (the unit panels say it now) */
+  body.cui #build { display:none !important; }       /* (the build buttons are in the context area now) */
+  body.cui #selinfo { display:none !important; }     /* (the unit panels say it now) */
   #console .ctxplate { min-width:0; }                       /* (so a long row of panels scrolls instead of widening it) */
   #console #ctxArea { --row:calc((var(--map) - 14px) / 2); padding:4px; display:flex; min-width:0; overflow:hidden; height:var(--map); min-height:0; }
   #ctxArea > div { display:none; }
@@ -351,100 +355,100 @@
   #ctxArea .card .bv { right:6px; bottom:4px; font-size:10px; }
   #ctxArea .card .q { right:6px; top:4px; font-size:12px; }
   #ctxArea .card .pb { background:#9dff5a; height:3px; }
-  body.testarea.mobile #console #ctxArea { --row:calc((var(--map) - 12px) / 2); padding:3px; }
-  body.testarea.mobile #ctxArea .txt { font-size:7.5px; gap:0; }
-  body.testarea.mobile #ctxArea .upanel { padding:2px 5px 2px 2px; gap:3px; }
-  body.testarea.mobile #ctxArea .head { height:13px; font-size:8px; }
-  body.testarea.mobile #console #ctxArea #btnLab { height:13px; padding:0 8px; font-size:7.5px; }
-  body.testarea.mobile #ctxArea .cards { --row:calc((var(--map) - 30px) / 2); }
-  body.testarea.mobile #ctxArea .card .nm { font-size:8px; } body.testarea.mobile #ctxArea .card .cost { font-size:7.5px; }
-  body.testarea.mobile #ctxArea .card .bv, body.testarea.mobile #ctxArea .card .q { font-size:7px; right:3px; }
-  body.testarea.mobile #console #ctxArea .card { padding-right:20px; }
-  @media (orientation: portrait) { body.testarea.mobile #console { --cellw:52px; } }
+  body.cui.mobile #console #ctxArea { --row:calc((var(--map) - 12px) / 2); padding:3px; }
+  body.cui.mobile #ctxArea .txt { font-size:7.5px; gap:0; }
+  body.cui.mobile #ctxArea .upanel { padding:2px 5px 2px 2px; gap:3px; }
+  body.cui.mobile #ctxArea .head { height:13px; font-size:8px; }
+  body.cui.mobile #console #ctxArea #btnLab { height:13px; padding:0 8px; font-size:7.5px; }
+  body.cui.mobile #ctxArea .cards { --row:calc((var(--map) - 30px) / 2); }
+  body.cui.mobile #ctxArea .card .nm { font-size:8px; } body.cui.mobile #ctxArea .card .cost { font-size:7.5px; }
+  body.cui.mobile #ctxArea .card .bv, body.cui.mobile #ctxArea .card .q { font-size:7px; right:3px; }
+  body.cui.mobile #console #ctxArea .card { padding-right:20px; }
+  @media (orientation: portrait) { body.cui.mobile #console { --cellw:52px; } }
 </style>
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.js?v=81",
-    "./editor/editor.js": "./editor/editor.js?v=81",
-    "./editor/history.js": "./editor/history.js?v=81",
-    "./editor/tools/features.js": "./editor/tools/features.js?v=81",
-    "./editor/tools/markers.js": "./editor/tools/markers.js?v=81",
-    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=81",
-    "./src/ai/enemy.js": "./src/ai/enemy.js?v=81",
-    "./src/combat/damage.js": "./src/combat/damage.js?v=81",
-    "./src/combat/effects.js": "./src/combat/effects.js?v=81",
-    "./src/combat/los.js": "./src/combat/los.js?v=81",
-    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=81",
-    "./src/combat/smoke.js": "./src/combat/smoke.js?v=81",
-    "./src/config.js": "./src/config.js?v=81",
-    "./src/game/match.js": "./src/game/match.js?v=81",
-    "./src/game/savegame.js": "./src/game/savegame.js?v=81",
-    "./src/game/vision.js": "./src/game/vision.js?v=81",
-    "./src/main.js": "./src/main.js?v=81",
-    "./src/maps/format.js": "./src/maps/format.js?v=81",
-    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=81",
-    "./src/maps/layout.js": "./src/maps/layout.js?v=81",
-    "./src/maps/library.js": "./src/maps/library.js?v=81",
-    "./src/maps/loader.js": "./src/maps/loader.js?v=81",
-    "./src/maps/random.js": "./src/maps/random.js?v=81",
-    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=81",
-    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=81",
-    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=81",
-    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=81",
-    "./src/terrain/roads.js": "./src/terrain/roads.js?v=81",
-    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=81",
-    "./src/terrain/surface.js": "./src/terrain/surface.js?v=81",
-    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=81",
-    "./src/terrain/water.js": "./src/terrain/water.js?v=81",
-    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=81",
-    "./src/ui/camera.js": "./src/ui/camera.js?v=81",
-    "./src/ui/command.js": "./src/ui/command.js?v=81",
-    "./src/ui/console.js": "./src/ui/console.js?v=81",
-    "./src/ui/context.js": "./src/ui/context.js?v=81",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=81",
-    "./src/ui/groups.js": "./src/ui/groups.js?v=81",
-    "./src/ui/help.js": "./src/ui/help.js?v=81",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=81",
-    "./src/ui/minimap.js": "./src/ui/minimap.js?v=81",
-    "./src/ui/mobile.js": "./src/ui/mobile.js?v=81",
-    "./src/ui/stats.js": "./src/ui/stats.js?v=81",
-    "./src/ui/thumbs.js": "./src/ui/thumbs.js?v=81",
-    "./src/ui/workshop.js": "./src/ui/workshop.js?v=81",
-    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=81",
-    "./src/units/infantry.js": "./src/units/infantry.js?v=81",
-    "./src/units/infantryview.js": "./src/units/infantryview.js?v=81",
-    "./src/units/mech.js": "./src/units/mech.js?v=81",
-    "./src/units/mediummech.js": "./src/units/mediummech.js?v=81",
-    "./src/units/milpaint.js": "./src/units/milpaint.js?v=81",
-    "./src/units/modelview.js": "./src/units/modelview.js?v=81",
-    "./src/units/mounts.js": "./src/units/mounts.js?v=81",
-    "./src/units/movers.js": "./src/units/movers.js?v=81",
-    "./src/units/units.js": "./src/units/units.js?v=81",
-    "./src/units/variants.js": "./src/units/variants.js?v=81",
-    "./src/units/weapons.js": "./src/units/weapons.js?v=81",
-    "./src/units/weaponview.js": "./src/units/weaponview.js?v=81",
-    "./src/version.js": "./src/version.js?v=81",
-    "./src/view.js": "./src/view.js?v=81",
-    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=81",
-    "./src/world/buildings.js": "./src/world/buildings.js?v=81",
-    "./src/world/buildingview.js": "./src/world/buildingview.js?v=81",
-    "./src/world/construction.js": "./src/world/construction.js?v=81",
-    "./src/world/decals.js": "./src/world/decals.js?v=81",
-    "./src/world/farms.js": "./src/world/farms.js?v=81",
-    "./src/world/fogview.js": "./src/world/fogview.js?v=81",
-    "./src/world/forest.js": "./src/world/forest.js?v=81",
-    "./src/world/hqview.js": "./src/world/hqview.js?v=81",
-    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=81",
-    "./src/world/markers.js": "./src/world/markers.js?v=81",
-    "./src/world/roadside.js": "./src/world/roadside.js?v=81",
-    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=81",
-    "./src/world/rocks.js": "./src/world/rocks.js?v=81",
-    "./src/world/rockview.js": "./src/world/rockview.js?v=81",
-    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=81",
-    "./src/world/shapes.js": "./src/world/shapes.js?v=81",
-    "./src/world/trees.js": "./src/world/trees.js?v=81",
-    "./src/world/yards.js": "./src/world/yards.js?v=81"
+    "three": "./lib/three.module.js?v=82",
+    "./editor/editor.js": "./editor/editor.js?v=82",
+    "./editor/history.js": "./editor/history.js?v=82",
+    "./editor/tools/features.js": "./editor/tools/features.js?v=82",
+    "./editor/tools/markers.js": "./editor/tools/markers.js?v=82",
+    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=82",
+    "./src/ai/enemy.js": "./src/ai/enemy.js?v=82",
+    "./src/combat/damage.js": "./src/combat/damage.js?v=82",
+    "./src/combat/effects.js": "./src/combat/effects.js?v=82",
+    "./src/combat/los.js": "./src/combat/los.js?v=82",
+    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=82",
+    "./src/combat/smoke.js": "./src/combat/smoke.js?v=82",
+    "./src/config.js": "./src/config.js?v=82",
+    "./src/game/match.js": "./src/game/match.js?v=82",
+    "./src/game/savegame.js": "./src/game/savegame.js?v=82",
+    "./src/game/vision.js": "./src/game/vision.js?v=82",
+    "./src/main.js": "./src/main.js?v=82",
+    "./src/maps/format.js": "./src/maps/format.js?v=82",
+    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=82",
+    "./src/maps/layout.js": "./src/maps/layout.js?v=82",
+    "./src/maps/library.js": "./src/maps/library.js?v=82",
+    "./src/maps/loader.js": "./src/maps/loader.js?v=82",
+    "./src/maps/random.js": "./src/maps/random.js?v=82",
+    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=82",
+    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=82",
+    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=82",
+    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=82",
+    "./src/terrain/roads.js": "./src/terrain/roads.js?v=82",
+    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=82",
+    "./src/terrain/surface.js": "./src/terrain/surface.js?v=82",
+    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=82",
+    "./src/terrain/water.js": "./src/terrain/water.js?v=82",
+    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=82",
+    "./src/ui/camera.js": "./src/ui/camera.js?v=82",
+    "./src/ui/command.js": "./src/ui/command.js?v=82",
+    "./src/ui/console.js": "./src/ui/console.js?v=82",
+    "./src/ui/context.js": "./src/ui/context.js?v=82",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=82",
+    "./src/ui/groups.js": "./src/ui/groups.js?v=82",
+    "./src/ui/help.js": "./src/ui/help.js?v=82",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=82",
+    "./src/ui/minimap.js": "./src/ui/minimap.js?v=82",
+    "./src/ui/mobile.js": "./src/ui/mobile.js?v=82",
+    "./src/ui/stats.js": "./src/ui/stats.js?v=82",
+    "./src/ui/thumbs.js": "./src/ui/thumbs.js?v=82",
+    "./src/ui/workshop.js": "./src/ui/workshop.js?v=82",
+    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=82",
+    "./src/units/infantry.js": "./src/units/infantry.js?v=82",
+    "./src/units/infantryview.js": "./src/units/infantryview.js?v=82",
+    "./src/units/mech.js": "./src/units/mech.js?v=82",
+    "./src/units/mediummech.js": "./src/units/mediummech.js?v=82",
+    "./src/units/milpaint.js": "./src/units/milpaint.js?v=82",
+    "./src/units/modelview.js": "./src/units/modelview.js?v=82",
+    "./src/units/mounts.js": "./src/units/mounts.js?v=82",
+    "./src/units/movers.js": "./src/units/movers.js?v=82",
+    "./src/units/units.js": "./src/units/units.js?v=82",
+    "./src/units/variants.js": "./src/units/variants.js?v=82",
+    "./src/units/weapons.js": "./src/units/weapons.js?v=82",
+    "./src/units/weaponview.js": "./src/units/weaponview.js?v=82",
+    "./src/version.js": "./src/version.js?v=82",
+    "./src/view.js": "./src/view.js?v=82",
+    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=82",
+    "./src/world/buildings.js": "./src/world/buildings.js?v=82",
+    "./src/world/buildingview.js": "./src/world/buildingview.js?v=82",
+    "./src/world/construction.js": "./src/world/construction.js?v=82",
+    "./src/world/decals.js": "./src/world/decals.js?v=82",
+    "./src/world/farms.js": "./src/world/farms.js?v=82",
+    "./src/world/fogview.js": "./src/world/fogview.js?v=82",
+    "./src/world/forest.js": "./src/world/forest.js?v=82",
+    "./src/world/hqview.js": "./src/world/hqview.js?v=82",
+    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=82",
+    "./src/world/markers.js": "./src/world/markers.js?v=82",
+    "./src/world/roadside.js": "./src/world/roadside.js?v=82",
+    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=82",
+    "./src/world/rocks.js": "./src/world/rocks.js?v=82",
+    "./src/world/rockview.js": "./src/world/rockview.js?v=82",
+    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=82",
+    "./src/world/shapes.js": "./src/world/shapes.js?v=82",
+    "./src/world/trees.js": "./src/world/trees.js?v=82",
+    "./src/world/yards.js": "./src/world/yards.js?v=82"
   }
 }
 </script>
@@ -580,10 +584,10 @@
 <div id="boxsel"></div>
 </div>
 <div id="selinfo" class="panel"></div>
-<div id="ver">v81</div>
+<div id="ver">v82</div>
 <div id="loading">Loading map…</div>
 <div id="fatal"></div>
-<script src="src/ui/page.js?v=81"></script>
-<script type="module" src="src/main.js?v=81"></script>
+<script src="src/ui/page.js?v=82"></script>
+<script type="module" src="src/main.js?v=82"></script>
 </body>
 </html>

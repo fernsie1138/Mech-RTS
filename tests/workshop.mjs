@@ -32,7 +32,11 @@ const pt = await g(() => {
 });
 await page.touchscreen.tap(pt.x, pt.y);
 await page.waitForTimeout(400);
-check(await page.isVisible('#workshop') && /Mech Lab/.test(await page.textContent('#workshop h2')), 'tapping your Mech Lab opens its menu');
+// (v82: the tap shows its build buttons in the console; its Lab button opens the designer.)
+check(await page.isVisible('#btnLab'), 'tapping your Mech Lab shows its build buttons and a Lab button');
+await page.tap('#btnLab');
+await page.waitForTimeout(300);
+check(await page.isVisible('#workshop') && /Mech Lab/.test(await page.textContent('#workshop h2')), 'the Lab button opens its menu');
 const bases = await g(() => [...document.querySelectorAll('#workshop [data-act="base"]')].map(b => b.textContent));
 check(bases.join() === 'Light Mech,Medium Mech,Heavy Mech,Assault Mech', `with the four mechs only (${bases})`);
 // Light Mech: off with the two 20mm, armour -1 (rating 5), a Pulse Laser (3) and a 20mm (2).
@@ -48,7 +52,7 @@ const txt = await g(() => document.querySelector('#workshop .wedit').innerText);
 check(/strength 65/.test(txt) && /weapon rating 5/.test(txt) && /used: 5 \/ 5/.test(txt), 'armour -1: strength 140 -> 65, weapon rating 4 -> 5, all used');
 await page.screenshot({ path: join(out, 'workshop.png') });
 await page.tap('#workshop [data-act="add"]');
-const v = await g(() => { const G = window.__game, T = G.config.UNIT_TYPES['scout:A:0']; return { name: T?.name, lo: T?.loadout.join(), hp: T?.hp, card: document.querySelector('#build .card[data-type="scout:A:0"] .nm')?.textContent, msg: document.querySelector('#workshop .msg').textContent }; });
+const v = await g(() => { const G = window.__game, T = G.config.UNIT_TYPES['scout:A:0']; return { name: T?.name, lo: T?.loadout.join(), hp: T?.hp, card: document.querySelector('.card[data-type="scout:A:0"] .nm')?.textContent, msg: document.querySelector('#workshop .msg').textContent }; });
 check(v.name === 'Light Mech A' && v.lo === 'laser,ac20' && v.hp === 65 && v.card === 'Light A', `Add Variant: "${v.name}" (${v.lo}, ${v.hp} strength) and a build button "${v.card}"`);
 await page.tap('#workshop [data-act="close"]');
 
@@ -70,7 +74,7 @@ check(sq1.join() === 'Mortar,unarmed' && opts2.join() === 'rifle,etool', `a Mort
 await page.screenshot({ path: join(out, 'workshop-barracks.png') });
 await page.tap('#workshop [data-act="add"]');
 await page.tap('#workshop [data-act="close"]');
-const icard = await g(() => document.querySelector('#build .card[data-type="infantry:A:0"] .nm')?.textContent);
+const icard = await g(() => document.querySelector('.card[data-type="infantry:A:0"] .nm')?.textContent);
 check(icard === 'Infantry M', `the Mortar squad gets a build button named by its weapon, not a letter ("${icard}")`);
 
 // Ambush: select a squad of Infantry A, tap Ambush: an "A" icon next to its variant letter.
@@ -85,11 +89,11 @@ await g(() => { const G = window.__game, u = [...G.selected][0]; G.rts.target.se
 await page.screenshot({ path: join(out, 'ambush.png') });
 
 // Kept in a saved game, and on the device.
-const back = await g(async () => { const G = window.__game, s = JSON.parse(JSON.stringify(await G.captureSave())); await G.applySave(s); return { amb: G.units.list.some(u => u.vkey === 'infantry:A:0' && u.ambush), v: s.variants[0].map(x => x.base + x.letter).join(), u: G.units.list.filter(u => u.vkey === 'scout:A:0').length, card: !!document.querySelector('#build .card[data-type="scout:A:0"]') }; });
+const back = await g(async () => { const G = window.__game, s = JSON.parse(JSON.stringify(await G.captureSave())); await G.applySave(s); return { amb: G.units.list.some(u => u.vkey === 'infantry:A:0' && u.ambush), v: s.variants[0].map(x => x.base + x.letter).join(), u: G.units.list.filter(u => u.vkey === 'scout:A:0').length, card: !!document.querySelector('.card[data-type="scout:A:0"]') }; });
 check(back.v === 'scoutA,infantryA' && back.u === 1 && back.card && back.amb, `a saved game keeps the variants and units of them (${back.v})`);
 await page.reload();
 await ready();
-const fresh = await g(() => ({ cards: [...document.querySelectorAll('#build .card')].map(c => c.dataset.type).filter(t => t.includes(':')).length, types: Object.keys(window.__game.config.UNIT_TYPES).filter(k => k.endsWith(':0')).length }));
+const fresh = await g(() => ({ cards: [...document.querySelectorAll('.card')].map(c => c.dataset.type).filter(t => t.includes(':')).length, types: Object.keys(window.__game.config.UNIT_TYPES).filter(k => k.endsWith(':0')).length }));
 check(fresh.cards === 0 && fresh.types === 0, `a new game starts with the stock units only: no variant build buttons (${fresh.cards}, ${fresh.types} variant types)`);
 check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
 await browser.close();

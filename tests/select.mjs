@@ -65,16 +65,16 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 
 // ---------- scrolling on a phone ----------
 const scrollBy = async (page, cdp, sel) => {
-  const r = await page.locator(sel).boundingBox();
+  const r = await page.locator(sel + ' >> visible=true').first().boundingBox();
   const x = r.x + r.width / 2, y0 = r.y + r.height * 0.8, y1 = r.y + r.height * 0.2;
-  const before = await page.evaluate(s => document.querySelector(s).scrollTop, sel);
+  const before = await page.evaluate(s => [...document.querySelectorAll(s)].sort((a, b) => !!b.offsetParent - !!a.offsetParent)[0].scrollTop, sel);
   // A finger drag up the list (touch events, as on the iPad).
   const t = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   await t('touchStart', [{ x: Math.round(x), y: Math.round(y0) }]);
   for (let k = 1; k <= 10; k++) await t('touchMove', [{ x: Math.round(x), y: Math.round(y0 - (y0 - y1) * k / 10) }]);
   await t('touchEnd', []);
   await page.waitForTimeout(400);
-  return { before, after: await page.evaluate(s => document.querySelector(s).scrollTop, sel), room: await page.evaluate(s => { const e = document.querySelector(s); return e.scrollHeight - e.clientHeight; }, sel) };
+  return { before, after: await page.evaluate(s => [...document.querySelectorAll(s)].sort((a, b) => !!b.offsetParent - !!a.offsetParent)[0].scrollTop, sel), room: await page.evaluate(s => { const e = [...document.querySelectorAll(s)].sort((a, b) => !!b.offsetParent - !!a.offsetParent)[0]; return e.scrollHeight - e.clientHeight; }, sel) };
 };
 {
   const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });

@@ -1,7 +1,7 @@
 // Mobile Mode test: phone-sized screens (landscape and portrait). The compact UI turns itself on, every control
 // is on screen and nothing overlaps; the toggle works and is remembered; tapping beside a small mech selects it.
 // Run: node tests/mobile.mjs
-import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame, tapCard, showBuild } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 
 // Boxes of the visible HUD elements, and any pairs that overlap or stick out of the screen.
 const layout = page => page.evaluate(() => {
-  const ids = ['btnMobile', 'res', 'build', 'fire', 'minimap', 'topright', 'buildpanel', 'placebar', 'buildhint', 'groups', 'selinfo'];
+  const ids = ['btnMobile', 'res', 'build', 'fire', 'console', 'conTabs', 'topright', 'buildpanel', 'placebar', 'buildhint', 'groups', 'selinfo'];   // (v82: the console holds the minimap, orders and build buttons)
   const box = {};
   for (const id of ids) {
     const e = document.getElementById(id);
@@ -27,6 +27,7 @@ const layout = page => page.evaluate(() => {
     if (A.left < 0 || A.top < 0 || A.right > innerWidth + 0.5 || A.bottom > innerHeight + 0.5) off.push(k[a]);
     for (let b = a + 1; b < k.length; b++) {
       const B = box[k[b]];
+      if (k[a] === 'console' && k[b] === 'conTabs') continue;   // (the tabs sit on the console)
       if (A.left < B.right && B.left < A.right && A.top < B.bottom && B.top < A.bottom) bad.push(`${k[a]}/${k[b]}`);
     }
   }
@@ -50,14 +51,15 @@ for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['port
   await newGame(page);
   await page.evaluate(() => { const G = window.__game; G.pause(); G.ai.step = () => {}; G.match.teams[0].credits = 1000; });
   // Select a Builder so its panel shows too.
-  await page.tap('.card[data-type="builder"]');
+  await tapCard(page, 'builder');
   await page.evaluate(() => { const G = window.__game; G.step(10); G.commander.setSelection(G.units.list.filter(u => u.team === 0)); G.render(); });
   await page.waitForTimeout(400);
   const L = await layout(page);
   await page.screenshot({ path: join(out, `mobile-${name}.png`) });
-  check(L.shown.includes('buildpanel') && L.shown.includes('minimap') && L.shown.includes('build') && L.shown.includes('selinfo'), `${name}: HUD, build buttons, Builder panel, selection panel and minimap all showing (${L.w}x${L.h})`);
+  check(L.shown.includes('buildpanel') && L.shown.includes('console') && L.shown.includes('conTabs') && L.shown.includes('res'), `${name}: HUD, console (minimap, orders, unit panels) and Builder panel all showing (${L.w}x${L.h})`);
   check(L.bad.length === 0 && L.off.length === 0, `${name}: no controls overlap or run off the screen${L.bad.length ? ' (overlap: ' + L.bad.join(', ') + ')' : ''}${L.off.length ? ' (off screen: ' + L.off.join(', ') + ')' : ''}`);
-  check(L.area < 0.38, `${name}: controls cover ${(L.area * 100).toFixed(0)}% of the screen`);
+  check(L.area < (name === 'landscape' ? 0.5 : 0.38),   // (v82: the console along the bottom takes about a third of a phone held sideways)
+   `${name}: controls cover ${(L.area * 100).toFixed(0)}% of the screen`);
   // Planning a wall: the Turn / Build / Cancel bar and the hint fit too.
   await page.evaluate(() => { const G = window.__game, h = G.map.markers.playerHQ; G.setPlacing('wall'); G.commander._setPending({ kind: 'wall', cx: h.x, cz: h.z - 40, len: 10, rot: 0 }); });
   await page.waitForTimeout(300);

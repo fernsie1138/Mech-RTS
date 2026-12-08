@@ -1,7 +1,7 @@
 // In the game (v39): the new HQ model, a Builder putting up a Mech Lab and Barracks with the Builder panel, the locked
 // build buttons, mechs coming out of the Mech Lab, and walls in their three damage stages. Screenshots. No errors.
 // Run: node tests/production.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, tapCard, showBuild } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -34,7 +34,7 @@ const st = await page.evaluate(() => {
 });
 check(st.scout && st.infantry && !st.builder, 'mech and Infantry buttons are locked at first; Builder is not');
 check(st.builders === 1, 'each side starts with a Builder');
-await page.tap('.card[data-type="scout"]');
+await tapCard(page, 'scout');
 check(/Mech Lab/.test(await page.textContent('#banner')), `tapping a locked mech says why ("${await page.textContent('#banner')}")`);
 
 // ---- the Builder panel: Mech Lab ----

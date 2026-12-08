@@ -1,7 +1,7 @@
 // The command console (v80, Testing Area only): one military-metal panel along the bottom of the screen. Minimap on
 // the left with Pause / Ranges / Nav / FPS on tabs above it, a 3 x 4 grid of command buttons (only those the selection
 // can use), and an empty context area. Checks the layout, that nothing overlaps it, that the buttons still work,
-// on an iPad and on a phone (Mobile Mode), and that the normal game is unchanged. Screenshots. No errors.
+// on an iPad and on a phone (Mobile Mode), and that the normal game has it too (v82). Screenshots. No errors.
 // Run: node tests/console.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
 import { join } from 'node:path';
@@ -151,14 +151,16 @@ async function run(name, device, mobile) {
 await run('ipad', 'iPad Pro 11 landscape', false);
 await run('phone', 'iPhone 13 landscape', true);
 
-// The normal game is unchanged: no console, the old bottom bar and minimap.
+// The normal game has the console too (v82).
 {
   const ctx = await browser.newContext({ ...devices['iPad Pro 11 landscape'] });
   const page = await ctx.newPage();
   await page.goto(server.url + '?map=sample&start=1&hq=0&fog=0');
   await page.waitForFunction(() => window.__game?.ready && window.__game.match, null, { timeout: 60000 });
-  const n = await page.evaluate(() => ({ con: !!document.getElementById('console'), mm: document.getElementById('minimap').parentElement === document.body, pause: document.getElementById('btnPause').parentElement.id }));
-  check(!n.con && n.mm && n.pause === 'topright', `the real game keeps its old HUD (${JSON.stringify(n)})`);
+  const n = await page.evaluate(() => ({ con: getComputedStyle(document.getElementById('console')).display !== 'none', mm: document.getElementById('minimap').parentElement.id, pause: document.getElementById('btnPause').parentElement.id,
+    left: getComputedStyle(document.getElementById('build')).display, ctx: !!window.__game.console }));
+  check(n.con && n.mm === 'conMap' && n.pause === 'conTabs' && n.left === 'none' && n.ctx, `the real game has the console too, since v82 (${JSON.stringify(n)})`);
+  await page.screenshot({ path: join(out, 'console-game.png') });
   await ctx.close();
 }
 await browser.close(); await server.close();

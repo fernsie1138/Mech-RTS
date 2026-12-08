@@ -1,7 +1,7 @@
 // Builder browser test: build a Builder in a match, select it, and order a wall line, a turret and a trench by
 // touch. Checks the panel, the preview, costs, the finished work, and that there are no errors. Screenshots.
 // Run: node tests/builder.mjs
-import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame, tapCard, showBuild } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -28,7 +28,7 @@ const visible = sel => page.evaluate(s => { const e = document.querySelector(s);
 // Build a Builder from the HQ.
 check(await page.locator('.card[data-type="builder"]').count() === 1, 'the build buttons include the Builder');
 await g(() => { window.__game.match.teams[0].credits = 2000; });
-await page.tap('.card[data-type="builder"]');
+await tapCard(page, 'builder');
 const b = await g(() => { const G = window.__game; G.step(14); const b = G.units.list.find(u => u.type === 'builder'); return b && { id: b.id, x: b.x, z: b.z }; });
 check(!!b, 'a Builder is built and walks out of the HQ');
 // Camera over open ground in front of the HQ; select the Builder by tapping it.
