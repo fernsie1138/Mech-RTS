@@ -39,6 +39,7 @@ import { listLibrary, loadFromLibrary, saveToLibrary, deleteFromLibrary } from '
 import { deserializeMap, serializeMap } from './maps/format.js';
 import { randomMap } from './maps/random.js';
 import { listMaps, loadMapFile } from './maps/loader.js';
+import { buildConsole } from './ui/console.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -71,7 +72,7 @@ const fromEditor = mapParam === '@test';
 // time), where new things are tried before they go into the real game.
 const testArea = mapParam === '@testarea';
 const TEST_AREA_SEED = 7700;
-if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); }
+if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); buildConsole(); }   // (v80: the new bottom console, tried here first)
 const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 
 async function loadChosenMap() {
@@ -397,7 +398,7 @@ commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); group
 // The selection panel (bottom middle, above the order bar): how many of each unit are selected, and their kills
 // (one unit: its rank too). It moves up out of the way of any other HUD item it would cover.
 const selInfo = document.getElementById('selinfo');
-const SEL_AVOID = ['fire', 'placebar', 'buildhint', 'build', 'buildpanel', 'minimap', 'groups', 'res', 'topright', 'btnMobile', 'debug'];
+const SEL_AVOID = ['fire', 'placebar', 'buildhint', 'build', 'buildpanel', 'minimap', 'groups', 'res', 'topright', 'btnMobile', 'debug', 'console', 'conTabs'];
 let selText = null;
 // (re-placed at once whenever any of them changes size, e.g. the order bar gaining buttons for the selection)
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeSelInfo()); for (const id of SEL_AVOID) { const e = document.getElementById(id); if (e) ro.observe(e); } }
