@@ -1,5 +1,9 @@
 # Changelog
 
+## v79 — Military paint in every game
+- The new military paint is now the game's look, not just the Testing Area's: camo, worn edges and grime on every vehicle (Light, Medium, Heavy and Assault Mechs, Artillery, auto turrets, Engineers), with bright blue or red team markings you can see from above.
+- The Testing Area stays on the title screen, ready for the next thing to try out.
+
 ## v78 — Military paint on every vehicle (Testing Area)
 - Team colours are brighter and bolder: bright blue or red, wider stripes, bigger roundels, much less chipped.
 - In the Testing Area every vehicle now has the military paint (camo, worn edges, grime), each with team markings you can see from above:

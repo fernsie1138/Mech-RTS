@@ -52,10 +52,27 @@ for (const [name, d, p, yaw] of shots) {
 // A wreck and a hit flash draw without errors.
 await page.evaluate(() => { const G = window.__game, t = G.units.list.filter(u => u.type === 'titan'); G.damage.hitUnit(t[0], 50, t[1]); G.damage.hitUnit(t[1], 99999, t[0]); G.step(0.05); G.render(); });
 
-// The real game keeps the old look.
-await page.goto(server.url + '?map=sample&hq=0&fog=0');
-await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
-check(await page.evaluate(() => !window.__game.mechView.models.titan.mil && !window.__game.mechView.medium.mil && !/Testing/.test(document.getElementById('ver').textContent)), 'a normal game: the old paint, no Testing Area label');
+// The real game: the same paint (v79).
+await page.goto(server.url + '?map=sample&start=1&hq=0&fog=0');
+await page.waitForFunction(() => window.__game?.ready && window.__game.match, null, { timeout: 60000 });
+const normal = await page.evaluate(async () => {
+  const G = window.__game, V = G.mechView;
+  for (let k = 0; k < 300 && !(V.medium.ready && V.artillery.ready && Object.values(V.models).every(m => m.ready)); k++) await new Promise(r => setTimeout(r, 100));
+  return { mil: [V.medium.mil, V.artillery.mil, V.military, ...['scout', 'assault', 'titan', 'turret'].map(k => V.models[k].mil)], label: document.getElementById('ver').textContent };
+});
+check(normal.mil.every(Boolean) && !/Testing/.test(normal.label), `a normal game: every vehicle in the military paint too (v79), no Testing Area label (${normal.mil})`);
+// A normal match on the sample map: both sides' vehicles, from above and from the side.
+const s2 = await page.evaluate(() => {
+  const G = window.__game; G.ai.step = () => {}; G.pause(); G.setFog(false);
+  const hq = G.match.teams[0].hq, x = hq.x, z = hq.z * 0.55;
+  ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder'].forEach((t, k) => { for (const team of [0, 1]) { const u = G.units.spawn(t, team, x - 15 + k * 6, z + (team ? -7 : 0)); u.yaw = 0.3; u.torsoYaw = 0; } });
+  return { x, z };
+});
+for (const [name, d, p] of [['game-paint', 40, 0.55], ['game-paint-above', 40, 1.4]]) {
+  await page.evaluate(([x, z, d, p]) => { const G = window.__game; G.rts.target.set(x + 3, G.heightAt(x, z) + 2, z - 3); G.rts.distance = d; G.rts.pitch = p; G.rts.yaw = 0.25; G.rts.update(0); G.render(); }, [s2.x, s2.z, d, p]);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(out, name + '.png') });
+}
 check(!w.errors.length, `no errors${w.errors.length ? ': ' + w.errors.join(' | ') : ''}`);
 await browser.close(); await server.close();
 done();

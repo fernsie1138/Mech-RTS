@@ -68,7 +68,7 @@ if (params.has('resume') || params.has('continue')) {
 const mapParam = resumeSave ? resumeSave.mapId || 'sample' : params.get('map') || 'sample';
 const fromEditor = mapParam === '@test';
 // The Testing Area (v77, title screen): the same game on a generic map (a random map from a fixed seed, the same every
-// time), where new things are tried before they go into the real game. Now: the Assault Mech in military paint.
+// time), where new things are tried before they go into the real game.
 const testArea = mapParam === '@testarea';
 const TEST_AREA_SEED = 7700;
 if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); }
@@ -150,7 +150,8 @@ const units = new Units(world, movers, damage, 7);
 // Dev: unit stats editor. Saved changes are applied now, before anything is built or spawned.
 let costsReady = false;           // the HUD and Engineer panel exist (set further down)
 const stats = new StatsEditor({ units, onChange: () => refreshCosts() });
-const mechView = new MechView(scene, heightAt, { military: testArea });
+// Every vehicle in military paint (v79: tried in the Testing Area in v77-78, now the game's look).
+const mechView = new MechView(scene, heightAt, { military: true });
 mechView.loadModels().catch(e => console.warn('A unit model did not load:', e.message));
 // Engineers' construction: walls, turrets, trenches. Paid from the match's credits (free in the sandbox).
 const construction = new Construction(world, {
