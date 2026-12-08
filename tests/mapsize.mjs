@@ -31,7 +31,7 @@ await page.waitForFunction(() => window.__editor.map.hf.size === 128 && /Random 
 const sm = await page.evaluate(() => { const E = window.__editor, m = E.map; return { size: m.hf.size, cells: m.hf.cells, cfg: E.config.MAP_SIZE, cam: E.view.rts.mapSize, marks: E.view.roadMarks.size, caps: m.markers.capturePoints.length }; });
 check(sm.size === 128 && sm.cells === 256 && sm.cfg === 128 && sm.cam === 128 && sm.marks === 128, `Small random map: ${sm.size} across, ${sm.cells} cells; MAP_SIZE, camera and road marks follow (${sm.cfg}, ${sm.cam}, ${sm.marks}); ${sm.caps} points`);
 
-// ---- Buildings -> Random, Infrastructure -> Random ----
+// ---- Buildings -> Random, Infrastructure -> Random, Farms -> Random ----
 const placeRandom = (tool, n) => page.evaluate(([tool, n]) => {
   const E = window.__editor, types = [];
   E.selectTool(tool);
@@ -56,6 +56,19 @@ check(it.length === 8 && it.every(t => !BUILD.includes(t) && t !== 'wall' && t !
 await page.evaluate(() => { const v = window.__editor.view; v.rts.target.set(-5, 0, -25); v.rts.distance = 90; v.rts.yaw = 0.4; v.rts.pitch = 0.9; v.rts.update(0); v.update(0, Infinity); v.render(); });
 await page.waitForTimeout(500);
 await page.screenshot({ path: join(out, 'mapsize-random-infra.png') });
+// Farms (v76): their own menu, with a Random button: a different farm each tap.
+await page.evaluate(() => { const E = window.__editor; E.map.buildings.length = 0; E.view.reloadBuildings(); });
+await tapTool(page, 'randfarm');
+check(await page.evaluate(() => window.__editor.state.tool) === 'randfarm' && await page.evaluate(() => window.__editor.toolCat('farmorchard')) === 'farms', 'Farms has its own menu with a Random button');
+const ft = await page.evaluate(() => {
+  const E = window.__editor, types = [];
+  for (let k = 0; k < 8; k++) { const before = E.map.buildings.length; E.buildingTap(-60 + (k % 4) * 40, -45 + Math.floor(k / 4) * 40); if (E.map.buildings.length > before) types.push(E.map.buildings.at(-1).type); E.select(-1); }
+  return types;
+});
+check(ft.length === 8 && ft.every(t => /^farm/.test(t)) && new Set(ft).size >= 4, `Random places farms: ${ft.join(', ')}`);
+await page.evaluate(() => { const v = window.__editor.view; v.rts.target.set(0, 0, -25); v.rts.distance = 130; v.rts.yaw = 0.4; v.rts.pitch = 0.9; v.rts.update(0); v.update(0, Infinity); v.render(); });
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(out, 'mapsize-random-farms.png') });
 
 // ---- The Small map in a match ----
 const inGame = async (label) => {

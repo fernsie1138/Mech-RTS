@@ -6,7 +6,8 @@
 //             industry and the spaceport; routed round steep ground (A* on a coarse grid), bridges where they
 //             cross water (world/buildings.js autoBridges), ditches beside the paved ones;
 //   towns     houses and towers along the roads (each gets a yard, world/yards.js), a factory, now and then a bunker;
-//   farms     farmland with a farmhouse, out in the open;
+//   farms     a field (wheat, corn, vegetables, orchard, vineyard, greenhouses...), a farmyard (barn, silos or a
+//             paddock) and a farmhouse, out in the open (world/farms.js);
 //   industry  a yard of gas tanks, a crane, crates and a factory on industrial ground;
 //   spaceport a large landing pad with a ship on it, and a gantry, fuel depot, radar and the like round it;
 //   biomes    desert and rocky patches;
@@ -17,6 +18,7 @@ import { RoadField, carveDitches } from '../terrain/roads.js';
 import { Water } from '../terrain/water.js';
 import { blueprint, flattenFootprint, autoBridges } from '../world/buildings.js';
 import { PAD_TOP, INFRA, SPACECRAFT } from '../world/infrastructure.js';
+import { FARM_FIELDS, FARM_YARDS } from '../world/farms.js';
 import { randomMap, smoothstep } from './random.js';
 
 export const LAYOUT = {
@@ -234,7 +236,7 @@ function layout(ctx) {
   const spaceport = size >= 512 || (size >= 256 && R() < 0.6) ? (size >= 512 ? open(30, 60) : open(22, 12)) : null;
   if (spaceport) sites.push({ ...spaceport, r: 30, kind: 'spaceport' });
   for (let m = 0, want = size <= 128 ? 0 : size >= 512 ? 2 : (R() < 0.6 ? 1 : 0); m < want; m++) { const s = open(20); if (s) sites.push({ ...s, r: 20, kind: 'industry' }); }
-  for (let m = 0, want = Math.round((2 + R() * 3) * k); m < want; m++) { const s = open(11, 20); if (s) sites.push({ ...s, r: 11, kind: 'farm' }); }
+  for (let m = 0, want = Math.round((2 + R() * 3) * k); m < want; m++) { const s = open(14, 20); if (s) sites.push({ ...s, r: 14, kind: 'farm' }); }
   for (const s of sites) {
     // A track to the roads, ending at the site's edge.
     const r = s.kind === 'farm' ? LAYOUT.road.track : LAYOUT.road.country, rd = addRoad(route(s, toNetwork()), r, null, null);
@@ -327,8 +329,16 @@ function layout(ctx) {
   };
   for (const s of sites) {
     if (s.kind === 'farm') {
-      const f = near(s, 'farm', 0, 4, Math.round(rand(0, 4)) * Math.PI / 2);
-      if (f) { meta.layout.farms++; near(s, weighted(R, [['house', 3], ['house3', 2], ['house5', 2]]), 13, 18); if (R() < 0.5) near(s, 'farm', 15, 19); }
+      // A field in the middle (wheat, corn, vegetables, an orchard, a vineyard...), its farmyard (barn, silos or a
+      // paddock) and farmhouse beside it, now and then a second, different field (world/farms.js).
+      const field = FARM_FIELDS[Math.floor(R() * FARM_FIELDS.length)];
+      const f = near(s, field, 0, 4, Math.round(rand(0, 4)) * Math.PI / 2);
+      if (f) {
+        meta.layout.farms++;
+        near(s, FARM_YARDS[Math.floor(R() * FARM_YARDS.length)], 15, 21, f.rot);
+        near(s, weighted(R, [['house', 3], ['house3', 2], ['house5', 2]]), 15, 22);
+        if (R() < 0.5) { const other = FARM_FIELDS.filter(t => t !== field); near(s, other[Math.floor(R() * other.length)], 18, 24, f.rot); }
+      }
     } else if (s.kind === 'industry') {
       paint(s, s.r, SURFACE.INDUSTRIAL);
       near(s, 'factory', 0, 6);

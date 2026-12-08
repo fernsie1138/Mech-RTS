@@ -64,6 +64,7 @@ src/
     buildingpaint.js  the same paint for the Mech Lab and Barracks (instanced; layout in MODELS[..].paint)
     buildings.js      modular destructible buildings, bridges and rubble (no three.js)
     infrastructure.js spaceport blueprints: large pad, gantry, fuel depot, cargo, mast, radar, generator; spacecraft (no three.js)
+    farms.js          farm blueprints: fields (wheat, corn, vegetables, orchard, vineyard, greenhouses, hydroponics, farmland) and farmyards (barn, silos, paddock) (no three.js)
     buildingview.js   instanced building rendering (blast marks, holes and framework in its shader)
     shapes.js         unit shapes for building pieces and the HQ (sloped panel, roof slab, buttress, ...)
     construction.js   Builders' jobs: walls, auto turrets, trenches, foxholes, Mech Labs, Barracks; sandbags (no three.js)
@@ -196,7 +197,8 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - Walls: five segments of David's model (`assets/wall-segment.gltf`, kind `wallseg`), each in three damage stages (`wallStage`: intact, battered below 2/3, half height below 1/3; at half height it can be seen and shot over, `WALLSEG.lowTop`). `buildingview.js` keeps one mesh per stage.
 - **Yards** (v71, `world/yards.js`, drawn with the roadside fences by `roadsideview.js`): every house on the map (`YARDS.houses`) gets a fenced yard (white picket, wooden rails, hedge or low stone wall, per house), deeper behind, with a gate on the side facing the nearest road (the front pulled back off the road verge) and usually a garden shed in a back corner; factories get a wire fence. From the map's building list alone (nothing new in map files), the same every time; fences are cut by roads, water, cliffs, buildings and a neighbour's yard (neighbours share one fence). Scenery: no obstacle or cover; blasts knock fences and sheds down (as roadside fences). In the editor they follow the houses.
 - **Multi-storey houses** (`storey2`–`storey5`, `storeyHouse` in buildings.js): the House carried up 2–5 storeys, walls battered (widest at the base). Pieces carry `storey`; `b.storeys` [{y0, h}]. When every structural wall of a storey is gone, `_settle` sets `b.collapsedAt` and destroys that storey and all above it; garrisoned Infantry on `u.floor >= collapsedAt` are killed (`crushed` event). Infantry climb with Up / Down (`Units.climb`, `u.floor`, saved), fire from that storey's windows (`windowY`) and see `INFANTRY.storeySight` (7%) further per storey (`sightOf`).
-- Types: six houses (house, house2–6), factory, bunker, walls, bridges, and infrastructure: gas tanks (explode when destroyed: `explosive` pieces), crane, storage crates, wire fence, bio-dome, landing pad, farmland (`BUILDING_NAMES`). Bridges can be destroyed, which cuts the river crossing. High or see-through parts (crane jib, fence, crops) are `detail` pieces: they block neither sight nor movement.
+- Types: six houses (house, house2–6), factory, bunker, walls, bridges, and infrastructure: gas tanks (explode when destroyed: `explosive` pieces), crane, storage crates, wire fence, bio-dome, landing pad, farmland (`BUILDING_NAMES`). Bridges can be destroyed, which cuts the river crossing. High or see-through parts (crane jib, fence, crops) are `detail` pieces: they block neither sight nor movement. Farms: see below.
+- **Farms** (`world/farms.js`, v76; `FARMS`, `FARM_FIELDS`, `FARM_YARDS`, `FARM_NAMES`): eleven kinds, each varied per spot by the building's rng (crop colours, bales, cows). Crops, fruit trees, fences, animals are `detail` (walked through, seen over, flattened by blasts); barns, sheds, silos, tanks and greenhouses are `structural`. The editor has a Farms menu with Random (`randfarm`). Random layout puts a field, a farmyard and a farmhouse (sometimes a second field) at each farm site. tests/farms-unit.mjs.
 - **Spaceport** (`world/infrastructure.js`, v59): large landing pad, cargo gantry, refuelling depot, cargo terminal, servicing mast, radar station, power generator; and spacecraft (`SPACECRAFT`: shuttle, lander, freighter, rocket; nose at +x). A spacecraft tool on an empty pad (`landingpad`, `bigpad`) sets the ship on its deck (`def.y` = pad y + `PAD_TOP`; editor `padSpot`). Fuel tanks, the reactor core and ships' fuel sections are `explosive`. Pieces can be tilted (`rx`, `rz`, in the piece's frame) for braces and fins.
 
 ### 6.3 Roads
@@ -242,7 +244,7 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - **Biomes:** desert, rocky and industrial brushes, and Grass to paint them back.
 - **Rivers and roads:** drawn as paths with a finger. Rivers carve their channel and roads flatten and paint the ground.
 - **Forests:** density spray brush, single-tree placement and an eraser.
-- **Buildings:** place from a palette, rotate and scale. **Random** at the top of Buildings and of Infrastructure (tools `randbuilding`, `randinfra`; `RANDOM_TOOLS` in editor.js): each tap places a different one at a random angle.
+- **Buildings:** place from a palette, rotate and scale. **Random** at the top of Buildings, Infrastructure and Farms (tools `randbuilding`, `randinfra`, `randfarm`; `RANDOM_TOOLS` in editor.js): each tap places a different one at a random angle.
 - **Spacecraft:** set down on landing pads (or anywhere on the ground).
 - **Gameplay layer:** HQ positions, capture points, start positions.
 - **Tool menu:** Select plus one button per category (`#tools .cat`); a category opens its tools in a submenu beside it (`#sub .grp`, `openCat` in editor.js); picking a tool or touching the map closes it. Tests pick tools with `tapTool(page, id)` (tests/harness.mjs).
@@ -267,6 +269,7 @@ A separate page (`editor.html`), designed for **touch on iPad**:
 - Paths use A* (or flow fields for large groups). Paths are recomputed when the cells they cross change.
 - Unit size matters: Scouts can squeeze through gaps that Titans can't, and Titans can push through light forest.
 - Slope limits per class are soft (a slow scramble). Cliffs (§5.5) and anything steeper than 1.9 block everyone. Crater walls never exceed 1.6, so craters can never trap a unit.
+- A mover cuts a path corner short (`MOVE.waypointDist`) only if the straight line on to the next waypoint is passable (`Movers._cut`, v76); otherwise it walks right up to the corner (cutting it put units against a FOB's crates for good). tests/fob-unit.mjs checks Infantry never stick on a FOB.
 - Units must never get stuck in new craters or rubble. This needs automated tests (§11). A mover that hasn't moved 1 unit in `MOVE.giveUpTime` (15 s) gives up (`m.gaveUp`), so orders built on it (`doneWith` in units.js) don't loop forever.
 
 ---

@@ -27,6 +27,7 @@ import { randomMap } from '../src/maps/random.js';
 import { randomLayout } from '../src/maps/layout.js';
 import { blueprint, flattenFootprint, fitBridge, fillLots, BUILDING_NAMES } from '../src/world/buildings.js';
 import { SPACECRAFT, INFRA, PAD_TOP } from '../src/world/infrastructure.js';
+import { FARMS } from '../src/world/farms.js';
 import { History, copyRect, pasteRect } from './history.js';
 
 const $ = id => document.getElementById(id);
@@ -83,11 +84,12 @@ const BIOME_TOOLS = { desert: SURFACE.DESERT, rocky: SURFACE.ROCKY, industrial: 
 const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase', ...Object.keys(BIOME_TOOLS)]);
 const BRUSH_TOOLS = new Set([...HEIGHT_TOOLS, ...FEATURE_TOOLS]);
 const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker', 'wall', 'bridge',
-  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA, ...SPACECRAFT, 'randbuilding', 'randinfra']);
+  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', ...FARMS, ...INFRA, ...SPACECRAFT, 'randbuilding', 'randinfra', 'randfarm']);
 // Random (v72): each tap places a building (or piece of infrastructure) picked at random, at a random angle.
 const RANDOM_TOOLS = {
   randbuilding: ['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker'],
-  randinfra: ['gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA],
+  randinfra: ['gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', ...INFRA],
+  randfarm: FARMS,                       // (v76: farms have their own menu)
 };
 const NO_SIZE = new Set(['tree', ...BUILD_TOOLS]);
 const HINTS = {
@@ -113,10 +115,11 @@ const HINTS = {
   wall: 'Tap to place a wall section · tap a building to select it',
   bridge: 'Tap on a river to bridge it (fits itself) · tap a building to select it',
   ...Object.fromEntries(SPACECRAFT.map(t => [t, `Tap a landing pad to set the ${BUILDING_NAMES[t].toLowerCase()} down on it (or tap open ground) · tap a building to select it`])),
-  ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', 'farm', ...INFRA]
+  ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', ...FARMS, ...INFRA]
     .map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
   randbuilding: 'Tap to place a random building (house, tower, factory or bunker) · tap again for another',
   randinfra: 'Tap to place a random piece of infrastructure · tap again for another',
+  randfarm: 'Tap to place a random farm (field, orchard, barn, silos...) · tap again for another',
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
   arrow: 'Tap a building, bridge, wall, tree, HQ or capture point to select it, then drag it to move it or Delete it',
   markerSel: 'Selected: drag it to move it · Delete removes it',

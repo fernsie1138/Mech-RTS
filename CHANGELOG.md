@@ -1,5 +1,14 @@
 # Changelog
 
+## v76 — No more units stuck on a FOB, farms
+- Fixed units getting stuck next to a FOB (and, more rarely, against other small obstacles). A unit that reached a corner of its path used to cut it short and head straight for the next point, even when that line ran into a FOB's crates, tanks or dish. It would then slide against them and give up. Now it cuts a corner only when the way on is clear, and otherwise walks right up to the corner first.
+- **Farms** have their own menu in the editor, with a **Random** button (a different farm each tap) and eleven kinds:
+  - Fields: Wheat field (two blocks, a cart track, round bales, a grain bin), Corn field (tall stalks, tassels, a scarecrow), Vegetable plots (six beds: cabbages, pumpkins, carrots, lettuce, red cabbage, beans on poles; tool shed, water tank), Orchard (rows of fruit trees: apples, oranges or pears; fruit crates), Vineyard (trellis rows, leafy vines, grapes, a press house and barrels), Greenhouses (three glass tunnels), Hydroponic farm (growing houses with glowing racks, nutrient tanks, solar panels), and the old Farmland.
+  - Farmyards: Barn and yard (barn with a lean-to, stacked and round bales, a tractor, a trough), Grain silos (three silos, a conveyor, a hopper house), Paddock (fenced field, open shelter, trough, windpump, a few cows).
+  - Crop colours, bales, cows and the like differ from farm to farm.
+  - Crops, trees, fences and animals don't block movement or sight (blasts flatten them). Barns, sheds, silos, tanks and greenhouses are obstacles and cover.
+- Random layout farms are now a field with a farmyard and a farmhouse beside it, often with a second, different field.
+
 ## v75 — Forward Operating Base, choose your HQ, Random layout
 - New Engineer building: the **Forward Operating Base (FOB)**, from David's model. ⚡1000, Battle Value 6, and it can go **anywhere** on the map (not only near the HQ). Refused, with nothing paid, if it would take you over your Battle Value limit.
 - Once a FOB is finished it is a **resupply point**: Infantry get lost soldiers back next to it, and the Resupply button sends each squad to whichever is nearer, the HQ or a FOB.
