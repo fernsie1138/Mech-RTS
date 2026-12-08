@@ -40,6 +40,8 @@ import { deserializeMap, serializeMap } from './maps/format.js';
 import { randomMap } from './maps/random.js';
 import { listMaps, loadMapFile } from './maps/loader.js';
 import { buildConsole } from './ui/console.js';
+import { ContextArea } from './ui/context.js';
+import { Thumbs } from './ui/thumbs.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -72,7 +74,8 @@ const fromEditor = mapParam === '@test';
 // time), where new things are tried before they go into the real game.
 const testArea = mapParam === '@testarea';
 const TEST_AREA_SEED = 7700;
-if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); buildConsole(); }   // (v80: the new bottom console, tried here first)
+if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); buildConsole(); }
+let consoleCtx = null;            // (v81, Testing Area: the console's context area, ui/context.js)   // (v80: the new bottom console, tried here first)
 const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 
 async function loadChosenMap() {
@@ -393,7 +396,7 @@ function resetTerrain() {
 const commander = new Commander({ units, mechView, view, rts, effects, damage, selected, state, boxEl: document.getElementById('boxsel'), construction });
 commander.canSee = u => seesEnemy(u) || (u.isStructure && u.known);
 document.getElementById('btnFog').classList.toggle('on', fog.on);
-commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); groups.update(); updateSelInfo(); };
+commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); groups.update(); updateSelInfo(); consoleCtx?.onSelect(); };
 
 // The selection panel (bottom middle, above the order bar): how many of each unit are selected, and their kills
 // (one unit: its rank too). It moves up out of the way of any other HUD item it would cover.
@@ -660,6 +663,15 @@ refreshCosts();
 for (const k of variantsOf(0)) hud.addCard(k);
 const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k) });
 commander.onWorkshop = h => workshop.open(h.type);
+// The Testing Area's console (v81): selected units' panels, and a tapped Mech Lab / Barracks / HQ's build buttons
+// (moved from the left of the screen), with pictures of the units; its Lab button opens the variant designer.
+if (testArea) {
+  consoleCtx = new ContextArea({ el: document.getElementById('ctxArea'), hud, thumbs: new Thumbs(renderer, { fog: fogView }), selected,
+    openLab: h => workshop.open(h.type), select: list => commander.setSelection(list) });
+  commander.prodTypes = ['mechlab', 'barracks', 'hq'];
+  commander.onWorkshop = h => consoleCtx.showProducer(h);
+  commander.onEmpty = () => consoleCtx.clearProducer();
+}
 // Mobile Mode: compact UI for phones; the camera starts a little closer so mechs are big enough to tap.
 let mobileFirst = true;
 const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
@@ -780,6 +792,7 @@ function updateMatchView(dt) {
   for (const h of units.structures) view.markers.setHQ(h.team, h.yaw + h.torsoYaw, h.alive);
   for (const p of match.points) view.markers.setCapture(p.index, p.control);
   hud.update(dt);
+  consoleCtx?.update(dt);
   minimap.update(dt);
 }
 
@@ -905,7 +918,7 @@ window.__game = {
   hf, surface, terrain: view.terrain, effects, damage,
   get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; },
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
-  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
+  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, get console() { return consoleCtx; }, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },

@@ -160,7 +160,7 @@ export class Commander {
       if (held.length && !inf.length) { this.setSelection(held); this.lastTap = { t: now, unit: null }; return; }
     }
     // Your finished Mech Lab or Barracks: its menu (design variants: ui/workshop.js).
-    const lab = !own && !enemy && this.onWorkshop ? this.mechView.pick(ray, { list: [], structures: this.units.structures.filter(h => (h.type === 'mechlab' || h.type === 'barracks') && h.built >= 1) }, this.team, true) : null;
+    const lab = !own && !enemy && this.onWorkshop ? this.mechView.pick(ray, { list: [], structures: this.units.structures.filter(h => (this.prodTypes || ['mechlab', 'barracks']).includes(h.type) && h.alive && h.built >= 1) }, this.team, true) : null;
     if (lab) {
       this.onWorkshop(lab);
       this.lastTap = { t: now, unit: null };
@@ -176,7 +176,7 @@ export class Commander {
     }
     this.lastTap = { t: now, unit: null };
     const sel = [...this.selected].filter(u => u.alive);
-    if (!sel.length) return;
+    if (!sel.length) { this.onEmpty?.(); return; }     // (a tap on nothing: the console's context area clears)
     if (enemy) { this.units.attack(sel.filter(u => !u.t.unarmed), enemy); this.effects.orderMarker(enemy.x, enemy.y + enemy.height, enemy.z, 'attack'); return; }
     const g = this.view.pickGround(cx, cy);
     if (!g) return;

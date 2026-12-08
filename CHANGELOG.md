@@ -1,5 +1,11 @@
 # Changelog
 
+## v81 — Context area: unit panels and build buttons (Testing Area)
+- Select units and the context area shows a panel for each one, two high, running on to the right (swipe sideways when there are more than fit). Each panel has a portrait box (blank for now), a picture of the unit drawn from its real model, its type, its rank with kills in brackets, and a line for its name (blank for now). Tap a panel to select just that unit.
+- Tap your Mech Lab, Barracks or HQ to see its build buttons in the context area, each with a picture of the unit. The Mech Lab and Barracks also get a **Lab** button for designing variants (tapping the building no longer opens the designer straight away). The HQ builds Engineers.
+- The build buttons have gone from the left side of the screen, and the old floating "selected units" text is gone (the panels show it).
+- Tap empty ground with nothing selected to clear the context area.
+
 ## v80 — New command console (Testing Area)
 - In the Testing Area the controls now sit in one long panel along the bottom of the screen, in worn olive metal with rivets, like a classic RTS:
   - the minimap on the left, with Pause, Ranges, Nav and FPS on tabs above it;
