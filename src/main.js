@@ -2,6 +2,7 @@
 // Loads a map (?map=<name> from maps/, ?map=@test from the editor, ?map=@procedural), then plays a match on it:
 // both HQs, an economy, capture points and the enemy AI (CLAUDE.md §9). With ?sandbox (or a map without both
 // HQs) it is the combat sandbox instead: your squad, test enemy squads and the test weapons, no AI.
+import * as NAMES from './units/names.js';
 import * as THREE from 'three';
 import { VERSION } from './version.js';
 import * as config from './config.js';
@@ -920,7 +921,7 @@ window.__game = {
   hf, surface, terrain: view.terrain, effects, damage,
   get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; },
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
-  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, get console() { return consoleCtx; }, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
+  nav, movers, units, mechView, commander, selected, get groups() { return groups; }, get console() { return consoleCtx; }, names: NAMES, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },

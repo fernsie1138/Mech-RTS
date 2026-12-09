@@ -66,7 +66,7 @@ export async function captureSave(G) {
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
-      selected: G.selected.has(u), kills: u.kills || 0, weapons: u.weapons.map(wi => wi.id),
+      selected: G.selected.has(u), kills: u.kills || 0, name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
@@ -185,6 +185,7 @@ export async function applySave(G, save) {
   for (const s of save.units) {
     const u = units.spawn(s.type, s.team, s.x, s.z, s.yaw);
     if (s.kills) units.setKills(u, s.kills, false);               // (rank and its stats)
+    if (s.name) { units.usedPortraits[u.team]?.delete(u.portrait); u.name = s.name; u.portrait = s.portrait; units.usedPortraits[u.team]?.add(u.portrait); }
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;
     if (s.deploy !== undefined && u.t.deploy) { u.deploy = s.deploy; u.deployWant = !!s.deployWant; }
     u.holdFire = !!s.holdFire; u.ambush = !!s.ambush;
