@@ -1,5 +1,11 @@
 # Changelog
 
+## v92 — Scorch marks
+- David's ten scorch-mark pictures are now burned into the ground by explosions. Every crater gets a scorch mark under it, a little wider than the crater, picked at random and turned at random, so the burn spreads out round the hole.
+- A Flamethrower hit leaves a scorch mark on its own (it digs no crater).
+- Rifles and machine guns leave none.
+- Scorch marks are kept in saved games, like the craters.
+
 ## v91 — Flamethrower stream and fires
 - When a Flamethrower fires, a stream of fire now runs from the muzzle all the way out to its full range (past the target if it is closer), sinking to the ground at the far end, with black smoke curling off. It lasts until the fire reaches the target.
 - Where it hits, a fire is left burning on the ground for 9 seconds (it used to flicker for 2.5 s).
