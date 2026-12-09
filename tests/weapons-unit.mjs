@@ -159,8 +159,8 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   check(k === 'assault:A:0' && T.name === 'Heavy Mech 75' && T.hp === 450 - 75 && T.weaponRating === 9, `armour traded for weapon rating: ${T.name} has ${T.hp} strength, rating ${T.weaponRating}`);
   const k2 = addVariant(0, 'assault', { loadout: ['c120'], armour: 1 });
   check(k2 === 'assault:B:0' && UNIT_TYPES[k2].hp === 525 && UNIT_TYPES[k2].weaponRating === 7, `and back: ${UNIT_TYPES[k2].name} has 525 strength, rating 7`);
-  const dup = addVariant(0, 'assault', { loadout: ['c120', 'c120'], armour: 0 });
-  check(dup.error && dup.dup === 'Heavy Mech 120' && addVariant(0, 'assault', { loadout: ['mlrs75'], armour: 1 }).error, `no duplicates: the same marks aren't saved ("${dup.error}"), whatever the count or armour`);
+  const dup = addVariant(0, 'assault', { loadout: ['c120'], armour: 0 });
+  check(dup.error && dup.dup === 'Heavy Mech 120' && addVariant(0, 'assault', { loadout: ['mlrs75'], armour: 0 }).dup === 'Heavy Mech 75' && addVariant(0, 'medium', { loadout: ['c40'] }) === 'medium:A:0', `no duplicates: the same marks aren't saved ("${dup.error}"), whatever the armour; another unit's are its own`);
   check(addVariant(0, 'infantry', { loadout: ['rifle', 'rifle'] }).dup === 'Infantry', 'a squad with no special weapons would look like the stock squad: not saved');
   check(addVariant(0, 'assault', { loadout: [], armour: 2 }).error && addVariant(0, 'artillery', { loadout: ['how155'] }).error, 'only one unit of armour either way; only mechs and Infantry have variants');
   const ki = addVariant(0, 'infantry', { loadout: ['atm', 'lmg'] });
@@ -171,7 +171,7 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   clearVariants(0);
   check(!UNIT_TYPES[k] && !variantsOf(0).length, 'variants can be cleared');
   loadVariants(0, saved);
-  check(variantsOf(0).join() === 'assault:A:0,assault:B:0,infantry:A:0' && UNIT_TYPES[k].hp === 375, 'and loaded back (saved games, kept on the device)');
+  check(variantsOf(0).join() === 'assault:A:0,assault:B:0,medium:A:0,infantry:A:0' && UNIT_TYPES[k].hp === 375, 'and loaded back (saved games, kept on the device)');
   check(!variantsOf(1).length, "each side's variants are its own");
   clearVariants(0);
 }

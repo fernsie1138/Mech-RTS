@@ -62,7 +62,9 @@ check(icon.n === 1 && icon.n2 === 1 && !icon.a && icon.w === 'laser,ac20', 'a Li
 // The same weapons again (only the armour different): not saved (v88).
 await g(() => window.__game.workshop.open('mechlab'));
 await page.tap('#workshop [data-act="base"][data-base="scout"]');
+await page.tap('#workshop [data-act="stock"]');
 await page.tap('#workshop [data-act="rm"][data-i="0"]');
+await page.tap('#workshop [data-act="armour"][data-d="-1"]');
 await page.selectOption('#workshop select[data-act="addw"]', 'laser');
 await page.tap('#workshop [data-act="add"]');
 const dup = await g(() => ({ msg: document.querySelector('#workshop .msg').textContent, n: window.__game.config.UNIT_TYPES['scout:B:0'] ? 2 : 1 }));

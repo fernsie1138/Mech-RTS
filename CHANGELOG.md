@@ -10,6 +10,7 @@
   - Tap one, then tap the ground to put it down at once, finished. Keep tapping to put down more.
   - The menu also turns the enemy AI and the fog on and off, and fills your power.
 - **Buildings and turrets are planned first.** Tap where one goes and it shows as a green (or red) outline. Tap somewhere else to move it, then tap **Build**, as with trenches and walls. If it can't go there, it stays planned so you can move it. Foxholes still go down with one tap.
+- Fix: a unit coming out of a building whose exit is hemmed in (a Mech Lab right beside the HQ) now comes out where it has room to move. Before, it could get stuck on the spot and block an Engineer behind it.
 
 ## v87 — Status bar on each unit panel
 - Each unit's panel in the console now has the same status bar that floats over the unit on screen. Health shows green above 60%, yellow above 30% and red below.

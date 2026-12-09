@@ -47,7 +47,7 @@ await page.tap('#spawner [data-act="unit"][data-key="medium"]');
 { const p = await scr(25, 25); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
 await page.tap('#spawner [data-act="side"][data-side="0"]');
 await page.tap('#spawner [data-act="building"][data-key="mechlab"]');
-{ const p = await scr(-25, 50); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
+{ const p = await scr(35, 55); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
 const sp = await page.evaluate(n0 => { const G = window.__game, nw = G.units.list.slice(n0); return { mine: nw.filter(u => u.team === 0 && u.type === 'titan').length, foe: nw.filter(u => u.team === 1 && u.type === 'medium').length,
   lab: G.units.structures.filter(h => h.type === 'mechlab' && h.team === 0 && h.built >= 1).length, sel: G.selected.size }; }, n0);
 check(sp.mine === 2 && sp.foe === 1 && sp.lab === 1 && !sp.sel, `taps put them down at once: ${sp.mine} Assault Mechs, ${sp.foe} enemy Medium Mech, ${sp.lab} finished Mech Lab (nothing selected by the taps)`);
