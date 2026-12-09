@@ -1,5 +1,9 @@
 # Changelog
 
+## v91 — Flamethrower stream and fires
+- When a Flamethrower fires, a stream of fire now runs from the muzzle all the way out to its full range (past the target if it is closer), sinking to the ground at the far end, with black smoke curling off. It lasts until the fire reaches the target.
+- Where it hits, a fire is left burning on the ground for 9 seconds (it used to flicker for 2.5 s).
+
 ## v90 — Infantry carry their own weapons
 - Infantry use David's new soldier model, with each weapon a separate model fixed to the soldier's attach point (as on the mechs).
 - Each soldier carries the weapon the squad's loadout gives them: Assault Rifle, Light or Heavy Machine Gun, AT Missile launcher (with its missile), or Mortar. The biggest weapons go out first. The crew members a bigger weapon needs, and soldiers with equipment, carry nothing.
