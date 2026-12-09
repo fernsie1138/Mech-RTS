@@ -332,6 +332,7 @@ function simStep(dt) {
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
+    else if (e.type === 'squadUp' && e.unit.team === 0) hud.banner(`Squad of ${e.unit.t.squad}: resupplying the new soldier`, '#9dffb0', 1.8);
     else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); updateSelInfo(); }
     else if (e.type === 'crushed' && e.unit.team === 0) hud.banner('The storeys came down: your Infantry inside were killed', '#ff8a70', 2.2);
     else if (e.type === 'ambushSprung' && e.unit.team === 0) hud.banner('Ambush sprung: your Infantry open fire', '#ffd25a', 1.6);
@@ -342,6 +343,7 @@ function simStep(dt) {
     for (const e of match.events) {
       if (e.type === 'captured') hud.banner(e.team === 0 ? 'Capture point secured' : 'The enemy took a capture point', e.team === 0 ? '#7cb8ff' : '#ff8a70');
       else if (e.type === 'lost' && e.team === 0) hud.banner('Capture point lost', '#ff8a70');
+      else if (e.type === 'researched' && e.team === 0) hud.banner(`Research done: ${config.RESEARCH[e.id].name}`, '#9dffb0', 2.5);
       else if (e.type === 'end') { game.endAt = state.time + 3; hud.banner(e.winner === 0 ? 'Enemy HQ destroyed!' : 'Your HQ has fallen', e.winner === 0 ? '#7cb8ff' : '#ff8a70', 3); }
     }
     match.events.length = 0;
@@ -460,7 +462,7 @@ function setPlacing(kind) {
   buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad at your HQ or a FOB it costs no BV)'
     : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground'
     : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
-    : kind === 'mechlab' || kind === 'barracks' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ`
+    : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }
 // A planned wall / trench: Turn (15° steps), Build, Cancel.
@@ -507,6 +509,7 @@ commander.onPlaced = (r, kind) => {
   else if (r.refused === 'site' && !r.jobs.length) hud.banner("Can't build there", '#ffd25a', 1.8);
   else if (r.refused === 'far') hud.banner(`Too far from your HQ: a ${BUILD[kind].name} must be within ${BUILD.nearHQ} of it`, '#ffd25a', 2.2);
   else if (r.refused === 'nohq') hud.banner('No HQ to build next to', '#ffd25a', 1.8);
+  else if (r.refused === 'needs') hud.banner(`A ${BUILD[kind].name} needs a finished ${construction.missing(kind, 0).map(k => BUILD[k].name).join(' and ')} first`, '#ffd25a', 2.5);
   else if (r.jobs.length) hud.banner(`${r.jobs.length > 1 ? r.jobs.length + ' ' : ''}${BUILD[kind].name}${r.jobs.length > 1 ? (kind === 'trench' ? ' sections' : 's') : ''} ordered`, '#e8b02a', 1.5);
 };
 function updateBuildPanel() {
@@ -519,6 +522,8 @@ function updateBuildPanel() {
     buildPanel.querySelector('.lbl').textContent = eng ? 'Engineer' : 'Dig';
     if (!eng && commander.placing && !['trench', 'foxhole'].includes(commander.placing)) setPlacing(null);
   }
+  // (A Research Lab: locked until a Mech Lab and Barracks stand.)
+  if (any) buildBtns.forEach(b => b.classList.toggle('nobuilding', construction.missing(b.dataset.build, 0).length > 0));
   if (!any && commander.placing && (BUILD[commander.placing] || commander.placing === 'repair' || commander.placing === 'demolish')) setPlacing(null);
 }
 const weaponBtns = document.querySelectorAll('[data-weapon]');
@@ -671,9 +676,11 @@ commander.onWorkshop = h => workshop.open(h.type);
 // HQ's build buttons (moved from the left of the screen), with pictures of the units; its Lab button opens the designer.
 {
   consoleCtx = new ContextArea({ el: document.getElementById('ctxArea'), hud, thumbs: new Thumbs(renderer, { fog: fogView }), selected,
-    openLab: h => workshop.open(h.type), select: list => commander.setSelection(list),
+    openLab: h => workshop.open(h.type), select: list => commander.setSelection(list), getMatch: () => match,
+    onResearch: id => { if (!match) return; const r = match.research(0, id); if (r === true) hud.banner(`Researching ${config.RESEARCH[id].name}`, '#9dffb0', 1.5); else hud.refused(r); },
+    onUnresearch: id => { if (match?.dequeue(0, id)) hud.banner(`${config.RESEARCH[id].name}: cancelled, ⚡${config.RESEARCH[id].cost} back`, '#ffd25a', 1.8); },
   builds: [...buildPanel.querySelectorAll('[data-build]'), btnRepair, btnDemolish] });
-  commander.prodTypes = ['mechlab', 'barracks', 'hq'];
+  commander.prodTypes = ['mechlab', 'barracks', 'reslab', 'hq'];
   commander.onWorkshop = h => consoleCtx.showProducer(h);
   commander.onEmpty = () => consoleCtx.clearProducer();
 }

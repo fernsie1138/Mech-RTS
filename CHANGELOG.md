@@ -1,5 +1,16 @@
 # Changelog
 
+## v86 — New Engineer model and the Research Lab
+- The Engineer is drawn with David's new model: a squat walker with a crane arm and claw in front. Its legs walk, and it wears the military paint.
+- New building: the **Research Lab** (David's model, painted like the other buildings, "R&D" on the roof). An Engineer builds it near the HQ for ⚡1200 in 50 s. It is locked (🔒) until a Mech Lab and Barracks are finished.
+- Tap your Research Lab and its upgrades appear in the console. Tap one to research it, or press and hold to cancel it and get the power back. One is researched at a time, and the card shows its progress and then a tick.
+  - **Infantry Squad Size** (⚡750, 40 s): squads of 6 soldiers with strength 600, and a rifle for the sixth soldier. New squads get it; squads already in the field get it when they next resupply.
+  - **Weapon Upgrade** for each mech (⚡1200, 60 s): weapon rating +1 for that mech, for designing its variants in the Mech Lab.
+  - **Engine Upgrade** for each mech (⚡1000, 60 s): speed +1 for that mech, at once.
+- Losing the Research Lab keeps everything already researched, and refunds anything waiting in its queue. Nothing more can be researched until another one is built.
+- The enemy AI builds a Research Lab once its army is going, and researches when it has power to spare.
+- Research is kept in saved games.
+
 ## v85 — Units snap into foxholes and trenches
 - Order units to move onto or next to a foxhole or trench and they take places in it instead of standing in a ring round the spot. Infantry squads take the foxholes first (one squad each); everyone else (and Infantry left over) spreads out along the trench, nearest first. Places already held by your other units are skipped; units with no place left move as usual.
 

@@ -19,8 +19,9 @@
 //   and every third wave goes for the player's HQ. Waves grow by one each time.
 //   Ranks up: a nearly dead enemy is finished off by the unit nearest its next rank; ranked units pull back early to
 //   be mended. Engineers mend any hurt unit, turret or building near the base, and rebuild fallen bridges.
-import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE } from '../config.js';
+import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, RESEARCH, RESEARCH_KEYS } from '../config.js';
 import { MOVE } from '../units/movers.js';
+import { researched } from '../game/research.js';
 import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
 import { offered, fits } from '../units/weapons.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
@@ -376,7 +377,17 @@ export class EnemyAI {
   }
 
   // ---------- the base: Engineers, buildings, defences, repairs ----------
+  // Research (v86): with a Research Lab and power to spare (AI.researchSpare over the price), one upgrade at a time,
+  // picked at random among those not done: Infantry squad size, a mech's weapons or engine.
+  _research() {
+    const m = this.match, T = m.teams[this.team];
+    if (m.queued(this.team, true).some(k => RESEARCH[k]) || !m.producersOf(this.team, 'reslab').length) return;
+    const left = RESEARCH_KEYS.filter(id => !researched(this.team, id) && T.credits >= RESEARCH[id].cost + AI.researchSpare);
+    if (left.length) m.research(this.team, left[Math.floor(this.units.rng() * left.length)]);
+  }
+
   _base() {
+    this._research();
     const m = this.match, T = m.teams[this.team], C = this.construction, me = T.hq;
     if (!C) return;
     const builders = this.units.list.filter(u => u.alive && u.team === this.team && u.jobs);
@@ -399,6 +410,12 @@ export class EnemyAI {
       const who = free.length ? free : builders;
       const r = C.order(who.slice(0, 1), [site]);
       if (r.jobs.length) return;
+    }
+    // A Research Lab (v86) once both stand and its army is going, with power to spare.
+    const army = this.units.list.filter(u => u.alive && u.team === this.team && !u.t.unarmed).length;
+    if (!saving && free.length && !has('reslab') && !C.missing('reslab', this.team).length && army >= AI.researchArmy && T.credits >= BUILD.reslab.cost + AI.saveFor) {
+      const site = this._site('reslab');
+      if (site && C.order(free.slice(0, 1), [site]).jobs.length) return;
     }
     // Then always a turret on each yellow pad by the HQ (power is kept back for them: _reserve).
     if (free.length && !saving) {

@@ -94,6 +94,23 @@ export const MODELS = {
     },
     torsoPivot: 'body',
   },
+  // The Engineer, v02 (assets/engineer.gltf; v86): a squat walker with a crane arm and claw reaching out in front, a
+  // box on its right and a tower on top. (Its leg parts carry the Heavy Mech's names, two of them wrong: by number.)
+  engineer: {
+    url: 'assets/engineer.gltf', height: 3.06, origin: [0, -1.6518, 0], yaw: 0,
+    parts: {
+      body: [7, 'torso', 'team'], box: [8, 'torso', 0x8a949c], tower: [9, 'torso', 0x59616a], claw: [10, 'torso', 0x2e3338], arm: [11, 'torso', 0xe8b02a],
+      thigh0: [1, 'leg', 0x59616a], calf0: [5, 'leg', 'team'], foot0: [6, 'leg', 0x2e3338],
+      thigh1: [4, 'leg', 0x59616a], calf1: [2, 'leg', 'team'], foot1: [3, 'leg', 0x2e3338],
+    },
+    // (In military paint: khaki armour, the tower's and box's tops and the crane arm's in the team colour.)
+    military: {
+      kind: { body: 'CAMO', calf0: 'CAMO', calf1: 'CAMO', tower: 'CAMO', box: 'FRAME', arm: 'FRAME', thigh0: 'FRAME', thigh1: 'FRAME', claw: 'DARK', foot0: 'DARK', foot1: 'DARK' },
+      marks: { body: { ring: 0.45 }, tower: { cap: true }, box: { cap: true }, arm: { cap: true }, calf0: { ring: 0.6 }, calf1: { ring: 0.6 } },
+    },
+    walk: { bob: 0.1, hip: 0.45, knee: 0.7 }, crouch: { drop: 0.45, hip: 0.6, knee: 1.1 },
+    torsoPivot: 'body',
+  },
   turret: {
     url: 'assets/turret.gltf', height: 3.4, origin: [0, -0.7674, 0], yaw: -Math.PI / 2,
     parts: {
@@ -136,6 +153,16 @@ export const MODELS = {
     paint: {
       parts: { main: 'main', dish: 'plain', pad: 'pad', crate0: 'crate', crate1: 'crate', crate2: 'crate', tank0: 'tank', tank1: 'tank' },
       label: 'FOB', plinth: 0.45, windows: [2.0, 2.7], band: [3.6, 4.1], roof: 5.6, door: [0, 2.2, 3.4], name: [0, -0.5, 4.5, 4.5], tankBand: 1.6,
+    },
+  },
+  // The Research Lab (v86, assets/research-lab.gltf): an L-shaped block with a rooftop room and an aerial mast, its long
+  // side running back; a round tank behind it. Front +z, the long side on its right.
+  reslab: {
+    url: 'assets/research-lab.gltf', scale: 4.4, origin: [0.3, -0.5358, 0.8], yaw: 0,
+    parts: { main: [1, 'root', 'team'], tank: [2, 'root', 0x9aa3ab] },
+    paint: {
+      parts: { main: 'main', tank: 'tank' },
+      label: 'R&D', plinth: 0.45, windows: [1.6, 2.3], band: [2.75, 3.15], roof: 3.6, door: [4.4, 1.0, 2.0], name: [-1.6, -2.5, 3.8, 1.0], tankBand: 1.0,
     },
   },
   barracks: {

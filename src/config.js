@@ -153,6 +153,22 @@ export const SENSORS = {
 // the Infantry squad in the Barracks: their own loadout, and for mechs up to maxArmour units of armour traded for
 // weapon rating (each: armourHp strength for 1 weapon rating, either way). Named A, B, C... per unit.
 export const VARIANT = { armourHp: 75, maxArmour: 1, mechs: ['scout', 'medium', 'assault', 'titan'], infantry: ['infantry'] };
+
+// Research (v86, game/research.js): upgrades a Research Lab works on, one at a time, for its side. cost: power, paid
+// when ordered (refunded if the lab falls first). time: seconds. unit: the unit type it improves (its variants too).
+//   squad: Infantry squads of this many soldiers (strength and weapon rating grow with it; stock rifles fill the new
+//          places). Squads already in the field get it when they next resupply.
+//   rating: + weapon rating (for designing variants in the Mech Lab, and Dev loadouts).   speed: + world units a second.
+// Done is done: losing the lab takes nothing away.
+export const RESEARCH = {
+  squad6: { name: 'Infantry Squad Size', short: 'Squad Size', cost: 750, time: 40, unit: 'infantry', squad: 6, what: '6 soldiers, strength 600' },
+};
+for (const k of VARIANT.mechs) {
+  const n = UNIT_TYPES[k].short;
+  RESEARCH[`weapon:${k}`] = { name: `${UNIT_TYPES[k].name} Weapon Upgrade`, short: `${n} Weapons`, cost: 1200, time: 60, unit: k, rating: 1, what: 'weapon rating +1' };
+  RESEARCH[`engine:${k}`] = { name: `${UNIT_TYPES[k].name} Engine Upgrade`, short: `${n} Engine`, cost: 1000, time: 60, unit: k, speed: 1, what: 'speed +1' };
+}
+export const RESEARCH_KEYS = Object.keys(RESEARCH);
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
 export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder', 'infantry'];
@@ -248,6 +264,13 @@ export const FOB_TYPE = { name: 'FOB', cls: 2, detect: 100, bv: 6, hp: 4000, sig
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.6, height: 7, unarmed: true, supply: true,
   blockers: [[0, 3.6, 3.3], [0, -3.4, 3.3], [-4.2, 0.2, 1.1], [10.1, -3.0, 1.2], [12.8, 0.6, 1.2], [7.4, 5.1, 1.0], [-5.9, 4.7, 1.0], [4.85, 8.1, 1.0]],
   turretPads: [[5.8, 0.2]], padTop: 1.05 };
+// Research Lab (v86; David's model, assets/research-lab.gltf): put up by Engineers near their HQ (like a Mech Lab),
+// once the side has a Mech Lab and Barracks standing (needs). It researches upgrades (RESEARCH), one at a time, from
+// the console when tapped. Losing it takes nothing away that is already researched, but nothing more is researched
+// until another stands. Makes no units.
+export const RESLAB_TYPE = { name: 'Research Lab', cls: 2, detect: 100, hp: 2500, sight: 24, weaponRating: 0, loadout: [],
+  scale: 1, turn: 0, accuracy: 0.5, radius: 3.6, height: 6, unarmed: true, needs: ['mechlab', 'barracks'],
+  blockers: [[-1.6, -4.2, 2.4], [-1.6, 3.6, 2.6], [4.4, 4.4, 2.2], [-1.3, -9.5, 2.3]] };
 // Which building makes each unit type.
 export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
@@ -271,17 +294,18 @@ export const BUILD = {
   mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
   barracks: { name: 'Barracks', cost: 200, work: 15 },
   fob:      { name: 'FOB', cost: 1000, work: 40 },   // anywhere on the map (FOB_TYPE)
+  reslab:   { name: 'Research Lab', cost: 1200, work: 50 },   // near the HQ, once a Mech Lab and Barracks stand (RESLAB_TYPE)
   nearHQ: 100,               // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
   reach: 3,                  // a Engineer works from this close to the site
   demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Engineer-seconds)
   refund: 0.5,               // ... and gives back this much of its cost
 };
-export const BUILD_KEYS = ['wall', 'turret', 'trench', 'foxhole', 'mechlab', 'barracks', 'fob'];
+export const BUILD_KEYS = ['wall', 'turret', 'trench', 'foxhole', 'mechlab', 'barracks', 'fob', 'reslab'];
 // Things placed with a single tap (not drawn as a line): the structures, and foxholes.
 // Things Engineers put up as a structure (a point site, not a line).
-export const SITE_KINDS = ['turret', 'mechlab', 'barracks', 'fob'];
+export const SITE_KINDS = ['turret', 'mechlab', 'barracks', 'fob', 'reslab'];
 // Buildings Engineers put up (not turrets): placed facing the middle of the map, a marked-out square while planned.
-export const BUILDING_KINDS = ['mechlab', 'barracks', 'fob'];
+export const BUILDING_KINDS = ['mechlab', 'barracks', 'fob', 'reslab'];
 export const POINT_KINDS = [...SITE_KINDS, 'foxhole'];
 
 export const CAPTURE = {
@@ -303,6 +327,8 @@ export const AI = {
   // (`turretDist` from it), and `trenches` 10-unit trench sections across the approach (`trenchDist` out), manned by
   // up to `guards` units in Defend stance.
   turretsAround: [2, 3], turretDist: 26, trenches: 2, trenchDist: 36, guards: 3, saveFor: 120,
+  researchArmy: 8,           // a Research Lab (v86) once it has this many armed units (and both buildings, power to spare)
+  researchSpare: 300,        // ... and research only with this much power over the price
   perGuard: 4,               // at most one trench guard per this many units in its army
   // Retreat: below this share of their health units go back to the HQ to be repaired (Infantry: resupplied); costly
   // units (cost >= `costly`) already below `retreatCostly`. Back to the fight at `healed`.

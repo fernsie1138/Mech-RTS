@@ -9,6 +9,7 @@
 //   saveVariants(team) / loadVariants(team, list) as plain data (saved games; the player's are kept on the device)
 import { UNIT_TYPES, PRODUCER, VARIANT, WEAPONS } from '../config.js';
 import { checkLoadout } from './weapons.js';
+import { researchedType } from '../game/research.js';
 
 export const baseOf = key => key.split(':')[0];
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -32,15 +33,15 @@ export function variantType(base, letter, team, { loadout, armour = 0 }) {
   });
 }
 
-// Would this variant be allowed? { ok, why, used, rating }
-export function checkVariant(base, { loadout, armour = 0 }) {
+// Would this variant be allowed? { ok, why, used, rating }   (With the side's research: v86, game/research.js.)
+export function checkVariant(base, { loadout, armour = 0 }, team = 0) {
   if (![...VARIANT.mechs, ...VARIANT.infantry].includes(base)) return { ok: false, why: `${UNIT_TYPES[base]?.name || base} can't have variants` };
   if (Math.abs(armour) > VARIANT.maxArmour || (armour && !VARIANT.mechs.includes(base))) return { ok: false, why: 'armour can change by 1 at most (mechs only)' };
-  return checkLoadout(variantType(base, '?', 0, { loadout, armour }), loadout);
+  return checkLoadout(researchedType(variantType(base, '?', team, { loadout, armour }), base, team, true), loadout);
 }
 
 export function addVariant(team, base, spec, letter = null) {
-  const c = checkVariant(base, spec);
+  const c = checkVariant(base, spec, team);
   if (!c.ok) return { error: c.why };
   const used = new Set(lists[team].filter(k => baseOf(k) === base).map(k => k.split(':')[1]));
   letter ??= [...LETTERS].find(L => !used.has(L));

@@ -5,9 +5,10 @@
 // Units (shots come from the soldiers' guns).
 
 // Places in the squad's frame (x right, z forward), world units: a wedge with the leader in front.
-export const SLOTS = [[0, 0.75], [-0.95, 0.05], [0.95, 0.05], [-0.55, -0.9], [0.55, -0.9]];
+// (The sixth: a squad of 6 after the squad-size research, v86, at the back.)
+export const SLOTS = [[0, 0.75], [-0.95, 0.05], [0.95, 0.05], [-0.55, -0.9], [0.55, -0.9], [0, -1.7]];
 // Inside a building: spread round the middle of the floor.
-const INSIDE = [[0, 0], [-1.3, 0.6], [1.3, 0.6], [-0.8, -1.1], [0.8, -1.1]];
+const INSIDE = [[0, 0], [-1.3, 0.6], [1.3, 0.6], [-0.8, -1.1], [0.8, -1.1], [0, 1.4]];
 
 // Soldiers still standing (at least 1 while the squad is alive).
 export function soldierCount(u) {
