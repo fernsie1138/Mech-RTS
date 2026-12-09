@@ -39,7 +39,7 @@ const menu = await page.evaluate(() => ({ units: [...document.querySelectorAll('
 check(['scout', 'medium', 'assault', 'titan', 'artillery', 'infantry', 'builder'].every(k => menu.units.includes(k)) && ['turret', 'mechlab', 'barracks', 'fob', 'reslab'].every(k => menu.blds.includes(k)), `it lists every unit (${menu.units.length}) and building (${menu.blds.join(', ')})`);
 await page.screenshot({ path: join(out, 'testarea-spawn.png') });
 const scr = (x, z) => page.evaluate(([x, z]) => { const G = window.__game; G.rts.target.set(0, 0, 40); G.rts.distance = 70; G.rts.update(0); G.render(); const v = new G.THREE.Vector3(x, G.heightAt(x, z), z).project(G.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, [x, z]);
-const n0 = await page.evaluate(() => window.__game.units.list.length);
+const n0 = await page.evaluate(() => window.__game.units.list.length), sel0 = await page.evaluate(() => [...window.__game.selected].map(u => u.id).join());
 await page.tap('#spawner [data-act="unit"][data-key="titan"]');
 for (const x of [20, 30]) { const p = await scr(x, 40); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
 await page.tap('#spawner [data-act="side"][data-side="1"]');
@@ -49,8 +49,8 @@ await page.tap('#spawner [data-act="side"][data-side="0"]');
 await page.tap('#spawner [data-act="building"][data-key="mechlab"]');
 { const p = await scr(35, 55); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
 const sp = await page.evaluate(n0 => { const G = window.__game, nw = G.units.list.slice(n0); return { mine: nw.filter(u => u.team === 0 && u.type === 'titan').length, foe: nw.filter(u => u.team === 1 && u.type === 'medium').length,
-  lab: G.units.structures.filter(h => h.type === 'mechlab' && h.team === 0 && h.built >= 1).length, sel: G.selected.size }; }, n0);
-check(sp.mine === 2 && sp.foe === 1 && sp.lab === 1 && !sp.sel, `taps put them down at once: ${sp.mine} Assault Mechs, ${sp.foe} enemy Medium Mech, ${sp.lab} finished Mech Lab (nothing selected by the taps)`);
+  lab: G.units.structures.filter(h => h.type === 'mechlab' && h.team === 0 && h.built >= 1).length, sel: [...G.selected].map(u => u.id).join() }; }, n0);
+check(sp.mine === 2 && sp.foe === 1 && sp.lab === 1 && sp.sel === sel0, `taps put them down at once: ${sp.mine} Assault Mechs, ${sp.foe} enemy Medium Mech, ${sp.lab} finished Mech Lab (the selection left as it was)`);
 await page.tap('#spawner [data-act="ai"]');
 check(await page.evaluate(() => !window.__game.game.aiOff), 'the Enemy AI button turns it on');
 await page.tap('#spawner [data-act="close"]');
