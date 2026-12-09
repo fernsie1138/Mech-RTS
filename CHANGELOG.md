@@ -1,5 +1,10 @@
 # Changelog
 
+## v87 — Status bar on each unit panel
+- Each unit's panel in the console now has the same status bar that floats over the unit on screen. Health shows green above 60%, yellow above 30% and red below.
+- Gold rank chevrons sit left of the bar. Right of it are the D / C / H icons (Defend, cover, high ground; green good, yellow moderate), then a squad's special weapons or a mech's variant letter and equipment, and a green boxed A in Ambush.
+- The bar updates as the unit fights (four times a second).
+
 ## v86 — New Engineer model and the Research Lab
 - The Engineer is drawn with David's new model: a squat walker with a crane arm and claw in front. Its legs walk, and it wears the military paint.
 - New building: the **Research Lab** (David's model, painted like the other buildings, "R&D" on the roof). An Engineer builds it near the HQ for ⚡1200 in 50 s. It is locked (🔒) until a Mech Lab and Barracks are finished.

@@ -12,7 +12,7 @@
 //    it improves, name, cost and time, what it does. Tap: research it; press and hold: take it back off the queue.
 //    Done ones show a tick and can't be picked again.
 import { portraitStyle } from '../units/names.js';
-import { UNIT_TYPES, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS } from '../config.js';
+import { UNIT_TYPES, WEAPONS, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS } from '../config.js';
 import { researched } from '../game/research.js';
 
 const BUILD_ORDER = ['mechlab', 'barracks', 'reslab', 'turret', 'trench', 'wall', 'foxhole', 'fob'];
@@ -155,7 +155,7 @@ export class ContextArea {
     const p = document.createElement('div');
     p.className = 'upanel';
     const k = u.vkey || u.type;
-    p.innerHTML = `<div class="portrait"${u.portrait != null ? ` style="${portraitStyle(u.portrait)}"` : ''}></div><div class="pic"><img alt="" data-k="${k}"></div><div class="txt"><div class="ty"></div><div class="rk"></div><div class="nm"></div></div>`;
+    p.innerHTML = `<div class="portrait"${u.portrait != null ? ` style="${portraitStyle(u.portrait)}"` : ''}></div><div class="pic"><img alt="" data-k="${k}"></div><div class="txt"><div class="ty"></div><div class="rk"></div><div class="nm"></div><div class="st"><span class="chev"></span><div class="hp"><i></i></div><span class="ics"></span></div></div>`;
     // Tap a panel: just that unit (a drag scrolls the row instead).
     let x0 = 0, y0 = 0;
     p.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
@@ -172,7 +172,39 @@ export class ContextArea {
       if (a.textContent !== ty) a.textContent = ty;
       if (b.textContent !== rk) b.textContent = rk;
       p.querySelector('.nm').textContent = u.name || '';
+      this._status(u, p);
     }
+  }
+
+  // The status bar, as drawn over the unit on screen (mech.js): rank chevrons left of the health bar (green over 60%,
+  // yellow over 30%, red below), D / C / H above it on screen (here after it: green good, yellow moderate), then the
+  // squad's special weapons or the variant letter and equipment, and a green boxed A in Ambush.
+  _status(u, p) {
+    const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
+    const bar = p.querySelector('.hp i');
+    const w = (frac * 100).toFixed(1) + '%', col = frac > 0.6 ? '#3dff5a' : frac > 0.3 ? '#ffe62e' : '#ff2e2e';
+    if (bar.style.width !== w) bar.style.width = w;
+    if (bar.dataset.c !== col) { bar.dataset.c = col; bar.style.background = col; }
+    const rank = Math.min(3, u.rank || 0);
+    const chev = p.querySelector('.chev');
+    if (chev.dataset.n !== String(rank)) {
+      chev.dataset.n = rank;
+      chev.innerHTML = rank ? `<svg viewBox="0 0 64 64">${[...Array(rank)].map((_, c) => { const y = 32 - (rank - 1) * 6.5 + c * 13; return `<path d="M14 ${y + 8}L32 ${y - 6}L50 ${y + 8}"/>`; }).join('')}</svg>` : '';
+    }
+    const ic = [];
+    if (u.defend) ic.push(['D', 'g']);
+    if (u.coverLevel) ic.push(['C', u.coverLevel >= 2 ? 'g' : 'y']);
+    if (u.highLevel) ic.push(['H', u.highLevel >= 2 ? 'g' : 'y']);
+    const seen = new Set();
+    if (u.t.infantry) { for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'w']); } } }
+    else {
+      if (u.variant) ic.push([u.variant, 'v']);
+      for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.equip && WEAPONS[wi.id].icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'e']); } }
+    }
+    if (u.ambush) ic.push(['A', 'a']);
+    const key = ic.map(([L, c]) => L + c).join(',');
+    const box = p.querySelector('.ics');
+    if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = ic.map(([L, c]) => `<b class="${c}">${L}</b>`).join(''); }
   }
 
   // The building's own build buttons only (a variant's too), each with its unit's picture.
