@@ -1,20 +1,33 @@
 // Infantry soldiers (David's model, assets/infantry.gltf): one InstancedMesh per part, so every soldier on the map
-// costs a handful of draw calls. Each soldier of a squad is posed on its own (units/infantry.js soldierPos): its
+// costs a handful of draw calls. Weapons are separate models (v90), each put on the soldier's attach point
+// (Attach_Point_Soldier) by its own attach point, one InstancedMesh per weapon part: each soldier carries the weapon
+// infantry.js soldierWeapons gives it (crew members of a bigger weapon carry nothing). The Flamethrower is the LMG
+// model with a small flame flickering at its muzzle. Each soldier of a squad is posed on its own (units/infantry.js soldierPos): its
 // place in the squad, its own walk rhythm (legs and arms swing), and its facing. Fallen soldiers lie face down.
 // Squads inside a building are drawn as see-through outlines instead (green yours, red the enemy's), so you can
 // tell which buildings are held.
 import * as THREE from 'three';
-import { soldierPos } from './infantry.js';
+import { soldierPos, soldierWeapons } from './infantry.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const OUTLINE = [0x5dff7a, 0xff4a3a];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
 // key: [node name, colour ('team' or hex), joint ('hip' / 'shoulder' / null)]
 const PARTS = {
-  body: ['Body', 'team'], head: ['Head', 0x3a3f45], pack: ['backpack', 0x4d5546], gun: ['Gun', 0x23272b],
+  body: ['Body', 'team'], head: ['Head', 0x3a3f45], pack: ['backpack', 0x4d5546],
   leg0: ['left_leg', 0x59616a, 'hip'], leg1: ['Right_leg', 0x59616a, 'hip'],
   arm0: ['Left_Arm', 'team', 'shoulder'], arm1: ['Right_Arm', 'team', 'shoulder'],
 };
+const SOLDIER_ATTACH = 'Attach_Point_Soldier';
+// Weapon models: their attach point and parts [node, colour]. The weapon id -> model (the Flamethrower uses the LMG's).
+const WEAPON_MODELS = {
+  rifle: { attach: 'Attach_Point_Assault_Rifle_Copy', parts: [['Assault_Rifle', 0x23272b]] },
+  lmg: { attach: 'Attach_Point_Light_Machine_Gun', parts: [['Light_Machine_Gun', 0x23272b]] },
+  hmg: { attach: 'Attach_Point_Heavy_Machine_Gun', parts: [['Heavy_Machine_Gun', 0x2a2e33]] },
+  atm: { attach: 'Attach_Point_AT_Missile', parts: [['AT_launcher', 0x4a5240], ['AT_Missile', 0x7a7e66]] },
+  mortar: { attach: 'Attach_Point_Mortar', parts: [['Mortar', 0x3a3f36]] },
+};
+const MODEL_OF = { rifle: 'rifle', lmg: 'lmg', flamer: 'lmg', hmg: 'hmg', atm: 'atm', mortar: 'mortar' };
 
 export class InfantryView {
   // height: a soldier's height in world units. heightAt: ground height.
@@ -35,8 +48,7 @@ export class InfantryView {
       const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType];
       return new T(bin, (bv.byteOffset || 0) + (a.byteOffset || 0), a.count * n);
     };
-    const geos = {}, all = new THREE.Box3();
-    for (const [key, [name]] of Object.entries(PARTS)) {
+    const nodeGeo = name => {
       const node = g.nodes.find(n => n.name === name);
       if (!node) throw new Error(`${url}: no part "${name}"`);
       const prim = g.meshes[node.mesh].primitives[0], geo = new THREE.BufferGeometry();
@@ -44,20 +56,25 @@ export class InfantryView {
       geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(acc(prim.indices)), 1));
       geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1]))));
       geo.computeBoundingBox();
+      return geo;
+    };
+    const centre = name => nodeGeo(name).boundingBox.getCenter(new THREE.Vector3());
+    const geos = {}, all = new THREE.Box3();
+    for (const [key, [name]] of Object.entries(PARTS)) {
+      const geo = geos[key] = nodeGeo(name);
       all.union(geo.boundingBox);
-      geos[key] = geo;
+    }
+    // Weapons: moved so their attach point sits on the soldier's.
+    const at = centre(SOLDIER_ATTACH), wgeos = {};
+    for (const [m, def] of Object.entries(WEAPON_MODELS)) {
+      const d = at.clone().sub(centre(def.attach));
+      def.parts.forEach(([name], k) => { wgeos[`${m}:${k}`] = nodeGeo(name).translate(d.x, d.y, d.z); });
     }
     // Feet on the ground at the origin, scaled to the soldier's height (the model faces +z already).
     const K = this.height / (all.max.y - all.min.y), fit = new THREE.Matrix4().makeScale(K, K, K).multiply(new THREE.Matrix4().makeTranslation(0, -all.min.y, 0));
     this.joints = {};
     const merged = [];
-    for (const [key, geo] of Object.entries(geos)) {
-      geo.applyMatrix4(fit);
-      geo.computeBoundingBox();
-      const b = geo.boundingBox, j = PARTS[key][2];
-      // Hip: the top middle of the leg. Shoulder: near the top of the arm.
-      if (j) this.joints[key] = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * (j === 'hip' ? 0.08 : 0.15), (b.min.z + b.max.z) / 2);
-      merged.push(geo);
+    const instanced = geo => {
       const flat = geo.toNonIndexed();
       flat.computeVertexNormals();
       const mesh = new THREE.InstancedMesh(flat, this.material, this.max);
@@ -65,8 +82,42 @@ export class InfantryView {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.setColorAt(0, this._c.setHex(0xffffff));
       this.group.add(mesh);
-      this.meshes[key] = mesh;
+      return mesh;
+    };
+    for (const [key, geo] of Object.entries(geos)) {
+      geo.applyMatrix4(fit);
+      geo.computeBoundingBox();
+      const b = geo.boundingBox, j = PARTS[key][2];
+      // Hip: the top middle of the leg. Shoulder: near the top of the arm.
+      if (j) this.joints[key] = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * (j === 'hip' ? 0.08 : 0.15), (b.min.z + b.max.z) / 2);
+      merged.push(geo);
+      this.meshes[key] = instanced(geo);
     }
+    // Weapon parts: { mesh, colour, n } per part, listed per model.
+    this.weapons = {};
+    for (const [m, def] of Object.entries(WEAPON_MODELS)) {
+      this.weapons[m] = def.parts.map(([, colour], k) => {
+        const geo = wgeos[`${m}:${k}`].applyMatrix4(fit);
+        geo.computeBoundingBox();
+        return { mesh: instanced(geo), colour, n: 0, geo };
+      });
+    }
+    // The Flamethrower's flame: where the LMG's barrel ends (the middle of its front end).
+    const lg = this.weapons.lmg[0].geo, pa = lg.attributes.position, zmax = lg.boundingBox.max.z, tip = new THREE.Vector3();
+    let nt = 0;
+    for (let k = 0; k < pa.count; k++) if (pa.getZ(k) > zmax - 0.02 * this.height) { tip.x += pa.getX(k); tip.y += pa.getY(k); nt++; }
+    this.flameAt = tip.set(tip.x / nt, tip.y / nt, zmax);
+    // Two cones pointing forward (a yellow core inside an orange flame), drawn bright and see-through.
+    const cone = (r, l) => new THREE.ConeGeometry(r, l, 7).rotateX(Math.PI / 2).translate(0, 0, l / 2);
+    const fmat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.flames = [[cone(0.09, 0.45), 0xff7a1a], [cone(0.045, 0.28), 0xffe27a]].map(([geo, c]) => {
+      const mesh = new THREE.InstancedMesh(geo.scale(this.height / 1.8, this.height / 1.8, this.height / 1.8), fmat(c), this.max);
+      mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 5;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.group.add(mesh);
+      return mesh;
+    });
+    this.nf = 0;
     // Outlines for squads inside buildings: the whole soldier as one shape, drawn through walls. A slightly grown
     // copy (back faces, bright) behind a dark see-through fill gives a glowing outline.
     const one = mergeGeometries(merged);
@@ -97,16 +148,20 @@ export class InfantryView {
     this.ready = true;
   }
 
-  begin() { this.n = 0; this.no = 0; }
+  begin() {
+    this.n = 0; this.no = 0; this.nf = 0;
+    if (this.weapons) for (const parts of Object.values(this.weapons)) for (const p of parts) p.n = 0;
+  }
 
   // Draw a squad: each soldier still standing, posed on its own. time: the simulation clock.
   squad(u, time) {
     if (!this.ready) return;
+    const carry = soldierWeapons(u);
     for (let k = 0; k < u.soldiers; k++) {
       const p = soldierPos(u, k, time), y = this.heightAt(p.x, p.z);
       if (u.garrison != null) { this._outline(u.team, p.x, u.y, p.z, p.yaw); continue; }
       const ph = u.phase * 1.15 + k * 1.7;
-      this._soldier(u.team, { x: p.x, y, z: p.z, yaw: p.yaw, phase: ph, amp: u.amp, flash: u.hitT, crouch: u.crouch || 0 });
+      this._soldier(u.team, { x: p.x, y, z: p.z, yaw: p.yaw, phase: ph, amp: u.amp, flash: u.hitT, crouch: u.crouch || 0, weapon: carry[k]?.id, time, seed: u.id * 7 + k });
     }
   }
   // A fallen soldier (a wreck of type 'soldier'): face down, fading into the ground at the end.
@@ -137,6 +192,23 @@ export class InfantryView {
       if (s.flash > 0) this._c.lerp(WHITE, Math.min(1, s.flash * 6));
       mesh.setColorAt(i, this._c);
     }
+    // The weapon it carries, held with the body (the arms swing round it).
+    const parts = s.weapon && this.weapons[MODEL_OF[s.weapon]];
+    if (parts) for (const p of parts) {
+      if (p.n >= this.max) continue;
+      p.mesh.setMatrixAt(p.n, this._m);
+      this._c.setHex(p.colour);
+      if (s.flash > 0) this._c.lerp(WHITE, Math.min(1, s.flash * 6));
+      p.mesh.setColorAt(p.n++, this._c);
+    }
+    if (s.weapon === 'flamer' && this.nf < this.max) {
+      // A pilot flame at the muzzle: flickers in length and width.
+      const t = (s.time || 0) * 17 + (s.seed || 0), f = 0.75 + 0.18 * Math.sin(t) + 0.12 * Math.sin(t * 2.7 + 1.3), w = 0.85 + 0.15 * Math.sin(t * 3.1);
+      const F = this.flameAt;
+      T.copy(this._m).multiply(this._r.makeTranslation(F.x, F.y, F.z)).multiply(this._r.makeScale(w, w, f));
+      for (const m of this.flames) m.setMatrixAt(this.nf, T);
+      this.nf++;
+    }
   }
 
   _outline(team, x, y, z, yaw) {
@@ -149,6 +221,8 @@ export class InfantryView {
   end() {
     if (!this.ready) return;
     for (const mesh of Object.values(this.meshes)) { mesh.count = this.n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    for (const parts of Object.values(this.weapons)) for (const p of parts) { p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; }
+    for (const m of this.flames) { m.count = this.nf; m.instanceMatrix.needsUpdate = true; }
     for (const mesh of this.outlines) { mesh.count = this.no; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   }
 }

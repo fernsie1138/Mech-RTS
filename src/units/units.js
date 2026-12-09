@@ -22,7 +22,7 @@
 import { nameUnit } from './names.js';
 import { snapPlaces } from './dugin.js';
 import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, RESLAB_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
-import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
+import { soldierCount, soldierPos, soldierWeapons, weaponMuzzle } from './infantry.js';
 
 // A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
 // in RANK for each rank. Rank 0: the type itself. (Its weapons get their part of the bonus: weapons.js rankedWeapon.)
@@ -613,8 +613,11 @@ export class Units {
   muzzle(u, target = null, slot = null) {
     if (u.t.infantry) {
       if (u.garrison != null) return this.port(this._inside(u), target ? target.x : u.x, target ? target.z : u.z + 1, 0.6, u.floor || 0);
-      // From the rifle of each soldier still standing, in turn.
-      const k = u.gun = (u.gun + 1) % Math.max(1, u.soldiers), p = soldierPos(u, k, this.time), mz = rifleMuzzle(u.height);
+      // From the muzzle of the soldier carrying that weapon (v90); with no weapon given, each soldier in turn.
+      const carry = soldierWeapons(u);
+      let k = slot != null ? carry.findIndex(c => c && c.slot === slot) : -1;
+      if (k < 0) k = u.gun = (u.gun + 1) % Math.max(1, u.soldiers);
+      const p = soldierPos(u, k, this.time), mz = weaponMuzzle(carry[k]?.id || 'rifle', u.height);
       const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
       return { x: p.x + mz[0] * c + mz[2] * sn, y: this.world.hf.heightAt(p.x, p.z) + mz[1], z: p.z - mz[0] * sn + mz[2] * c };
     }
