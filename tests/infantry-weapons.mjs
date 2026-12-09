@@ -2,6 +2,7 @@
 //   each squad's weapons are carried by its soldiers (biggest first, crew members of a bigger weapon unarmed);
 //   the view draws one weapon model per carrier (the Flamethrower as the LMG, plus a flame at its muzzle);
 //   each weapon's shots start at that weapon's muzzle (soldier carrying that slot);
+//   the Flamethrower (v91) fires a stream out to its full range and leaves a fire where it hits;
 //   pictures of squads with every weapon (tests/out/infweap-*.png); no console errors.
 // Run: node tests/infantry-weapons.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
@@ -63,6 +64,31 @@ await shot('lmg-hmg', -9, 20, 9, 0.35, 0.6);
 await shot('flamer-atm', 3, 20, 9, 0.35, 0.6);
 await shot('flame', 0.5, 20, 3.5, 0.25, 1.2);
 await shot('mortar', 12, 20, 7, 0.4, 0.6);
+
+// ---- the Flamethrower firing: a stream out to its full range, and a fire left where it hits ----
+const f = await page.evaluate(() => {
+  const G = window.__game, U = G.units, E = G.effects;
+  for (const u of [...U.list]) G.movers.remove(U.list[0].mover), U.list.shift();
+  const s = U.spawn('infantry', 0, 0, 40), foe = U.spawn('scout', 1, 0, 46);
+  s.weapons = [{ id: 'flamer', w: G.config.WEAPONS.flamer, cool: 0, salvo: null }];
+  foe.hp = foe.maxHp = 1e6; foe.weapons = [];
+  U.stop([s, foe]); U.attack([s], foe);
+  const burners0 = E.burners.length;
+  let jet = null, t = 0;
+  for (; t < 4 && !jet; t += 0.05) { G.step(0.05); jet = E.jets[0]; }
+  const j = jet && { len: jet.len, from: { ...jet.from }, dur: jet.dur };
+  const end = jet && E._jetAt(jet, 1), fire0 = E.counts().fire;
+  G.step(0.2);
+  return { j, end, range: G.config.WEAPONS.flamer.range, gap: Math.hypot(foe.x - s.x, foe.z - s.z), fire: E.counts().fire, fire0, burners0, sx: s.x, sz: s.z,
+    ground: end && G.heightAt(end[0], end[2]) };
+});
+check(f.j && f.j.len >= f.range - 1e-6 && f.j.len > f.gap, `the stream reaches the Flamethrower's full range (${f.j?.len.toFixed(1)} of ${f.range}; target ${f.gap.toFixed(1)} away)`);
+check(f.end && f.end[1] - f.ground < 0.6, 'the stream sinks to the ground at its far end');
+check(f.fire > 20, `the stream is drawn with fire (${f.fire} flame puffs)`);
+await shot('flamer-fire', f.sx, f.sz + 4, 12, 0.4, 1.3);
+const b = await page.evaluate(() => { const G = window.__game, E = G.effects; const n0 = E.burners.length; G.step(1.5); const n1 = E.burners.length; const d = E.burners.at(-1)?.dur; return { n0, n1, d }; });
+check(b.n1 > 0 && b.d >= 8, `a fire is left burning where it hits (${b.n1} fires, ${b.d} s)`);
+await shot('flamer-burn', f.sx, f.sz + 4, 12, 0.4, 1.3);
 
 check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
 await browser.close();

@@ -9,6 +9,7 @@
 //                              ground dust and a smoke cloud that lingers and drifts
 //   fire(x, y, z, size, secs)  a burning spot: flames and smoke for a while (buildings and rubble that were hit)
 //   smokePuff(x, y, z, size)   one drifting smoke puff (burning trees)
+//   flameJet(from, to, range, secs)  a Flamethrower's stream of fire, from the muzzle out to its full range
 //   mechDeath(x, y, z, scale, team)  a mech blowing up: fireballs, secondary blasts, burning metal debris
 //   dust(x, y, z, size)        a small dust cloud (collapsing walls, move orders)
 import * as THREE from 'three';
@@ -214,6 +215,7 @@ export class Effects {
     this.lightT = 0;
     this.burners = [];             // active fire spots: { x, y, z, size, t, dur, fAcc, sAcc, alive }
     this.maxBurners = 90;
+    this.jets = [];                // Flamethrower streams: { from, dx, dz, len, endY, t, dur, acc }
     this.delayed = [];             // { t, fn }: effects that go off a moment later (secondary blasts)
     // Order markers: where a unit was sent. A small arrow drops onto the spot and a ring pulls in round it.
     const mm = () => { const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false }); m.userData.fogPatched = true; return m; };
@@ -343,11 +345,6 @@ export class Effects {
       life: rand(s.life * 0.8, s.life * 1.2), s0: s.size * 0.5, s1: s.size * 1.6, c0: [0.42, 0.41, 0.39], c1: [0.62, 0.61, 0.59], a0: s.alpha, a1: 0, drag: 1.2, wind: 1.5, spin: rand(-1, 1) });
   }
 
-  // Flamethrower: a stream of fire puffs behind the burst of flame as it flies.
-  flame(x, y, z) {
-    for (let k = 0; k < 2; k++) this.fire.emit({ x: x + rand(-0.2, 0.2), y: y + rand(-0.1, 0.2), z: z + rand(-0.2, 0.2), vx: rand(-0.6, 0.6), vy: rand(0.4, 1.6), vz: rand(-0.6, 0.6),
-      life: rand(0.25, 0.5), s0: rand(0.35, 0.6), s1: rand(0.8, 1.3), c0: [1, 0.85, 0.35], c1: [0.9, 0.25, 0.05], a0: 0.9, a1: 0, drag: 1.5, buoy: 3, spin: rand(-3, 3) });
-  }
   // Rail Gun: a blue-white shockwave ring racing out from where the slug strikes.
   shockwave(x, y, z, size = 1) {
     this.rings.emit({ x, y: y + 0.15, z, rot: 0, life: 0.3, s0: 0.4 * size, s1: 7 * size, c0: [0.75, 0.9, 1], c1: [0.35, 0.6, 1], a0: 0.95, a1: 0 });
@@ -441,6 +438,23 @@ export class Effects {
     }
   }
 
+  // Flamethrower (v91): a stream of fire from the muzzle `from` toward `to`, reaching out to the weapon's full
+  // `range` (past the target if it is closer), sinking to the ground at its end. It shoots out in the first 0.15 s,
+  // stays for `secs`, then dies away.
+  flameJet(from, to, range, secs) {
+    const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1;
+    const len = Math.max(range, d), ex = from.x + dx / d * len, ez = from.z + dz / d * len;
+    if (this.jets.length >= 40) this.jets.shift();
+    this.jets.push({ from: { ...from }, dx: dx / d, dz: dz / d, len, endY: (this.heightAt ? this.heightAt(ex, ez) : to.y) + 0.25, t: 0, dur: secs, acc: 0 });
+  }
+  // A point s (0 muzzle .. 1 end) along a jet: a slight arc, never under the ground.
+  _jetAt(j, s) {
+    const x = j.from.x + j.dx * j.len * s, z = j.from.z + j.dz * j.len * s;
+    let y = j.from.y + (j.endY - j.from.y) * s * s + 0.35 * s * (1 - s);
+    if (this.heightAt) y = Math.max(y, this.heightAt(x, z) + 0.2);
+    return [x, y, z];
+  }
+
   // A burning spot for `secs` seconds. alive(): optional, the fire goes out early when it returns false.
   burn(x, y, z, size, secs, alive = null, black = false) {
     if (this.burners.length >= this.maxBurners) this.burners.shift();
@@ -471,6 +485,23 @@ export class Effects {
       while (b.sAcc >= 1) { b.sAcc -= 1; this.plume(b.x, b.y + 1.2 * b.size, b.z, b.size, 0.12, b.black); }
       return true;
     });
+    // Flamethrower streams: fresh flame puffs all along the reach of each, flying outward along it.
+    this.jets = this.jets.filter(j => {
+      j.t += dt;
+      if (j.t >= j.dur) return false;
+      const reach = Math.min(1, j.t / 0.15), fade = Math.min(1, (j.dur - j.t) / 0.25);
+      j.acc += dt * 240 * reach;
+      while (j.acc >= 1) {
+        j.acc -= 1;
+        const s = Math.random() * reach, [x, y, z] = this._jetAt(j, s), sp = 9 * (1 - s * 0.6);
+        this.fire.emit({ x: x + rand(-0.1, 0.1), y: y + rand(-0.08, 0.08), z: z + rand(-0.1, 0.1), vx: j.dx * sp + rand(-0.4, 0.4), vy: rand(0.1, 0.9), vz: j.dz * sp + rand(-0.4, 0.4),
+          life: rand(0.1, 0.2), s0: (0.18 + 0.4 * s) * fade, s1: (0.3 + 0.7 * s) * fade, c0: s < 0.25 ? [1, 0.8, 0.35] : [1, 0.45, 0.1], c1: [0.7, 0.12, 0.02],
+          a0: 0.75, a1: 0, drag: 2, buoy: 1.5, spin: rand(-4, 4) });
+      }
+      // Black smoke curling off the far end.
+      if (Math.random() < dt * 6 * reach) { const [x, y, z] = this._jetAt(j, reach * rand(0.6, 1)); this.trails.emit({ x, y: y + 0.4, z, vy: 1, life: rand(0.6, 1), s0: 0.5, s1: 1.6, c0: [0.08, 0.07, 0.06], c1: [0.2, 0.19, 0.18], a0: 0.3, a1: 0, wind: 1.5, drag: 0.5 }); }
+      return true;
+    });
     const trail = (x, y, z, s) => {
       if (s < 0) {
         // Burning debris: flames licking off it, and a thin wisp of smoke now and then.
@@ -487,6 +518,6 @@ export class Effects {
   }
 
   // Live particles per pool (tests / debug).
-  counts() { return { plumes: this.plumes.alive, haze: this.haze.alive, smoke: this.smoke.alive, trails: this.trails.alive, fire: this.fire.alive, sparks: this.sparks.alive, debris: this.debris.alive, rings: this.rings.alive, burners: this.burners.length }; }
-  activeCount() { return this.pools.reduce((s, p) => s + p.alive, 0) + this.burners.length; }
+  counts() { return { plumes: this.plumes.alive, haze: this.haze.alive, smoke: this.smoke.alive, trails: this.trails.alive, fire: this.fire.alive, sparks: this.sparks.alive, debris: this.debris.alive, rings: this.rings.alive, burners: this.burners.length, jets: this.jets.length }; }
+  activeCount() { return this.pools.reduce((s, p) => s + p.alive, 0) + this.burners.length + this.jets.length; }
 }

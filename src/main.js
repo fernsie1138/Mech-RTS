@@ -308,7 +308,7 @@ function simStep(dt) {
   units.step(dt);
   // Smoke trails behind every round in flight.
   for (const p of units.projectiles.list) {
-    if (p.kind === 'flame') { if (Math.random() < dt * 40) effects.flame(p.x, p.y, p.z); continue; }   // a stream of fire
+    if (p.kind === 'flame') continue;                 // (drawn as a stream from the muzzle: effects.flameJet)
     const tr = SHOT_TRAIL[p.kind];
     if (!tr) continue;
     if ((p.trailT = (p.trailT ?? Math.random() * tr.every) - dt) <= 0) { p.trailT += tr.every; effects.shotTrail(p.x, p.y, p.z, p.kind); }
@@ -326,13 +326,20 @@ function simStep(dt) {
   construction.events.length = 0;
   if (match) { match.step(dt); if (!game.aiOff) ai.step(dt); }
   for (const e of units.events) {
-    if (e.type === 'fire') effects.muzzle(e.x, e.y, e.z, MUZZLE_FLASH[e.kind] ?? 1.3);
+    if (e.type === 'fire') {
+      effects.muzzle(e.x, e.y, e.z, MUZZLE_FLASH[e.kind] ?? 1.3);
+      // Flamethrower: a stream of fire out to its full range, lasting until the fire reaches the target.
+      if (e.kind === 'flame' && e.p) {
+        const range = e.unit?.weapons?.find(wi => wi.w.proj === 'flame')?.w.range ?? config.WEAPONS.flamer.range;
+        effects.flameJet(e, e.p.to, range, Math.max(0.6, (e.p.dur || 0) + 0.3));
+      }
+    }
     else if (e.type === 'hit') {
       effects.sparksAt(e.x, e.y, e.z, e.kind === 'rifle' ? 1 : e.kind === 'mg' ? 3 : 8);
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
     else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); groups?.update(); }   // (its kill count; group sizes)
-    else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else effects.burn(e.x, e.y + 0.2, e.z, 0.6, 2.5); }
+    else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else effects.burn(e.x, hf.heightAt(e.x, e.z) + 0.2, e.z, FLAME_FIRE.size, FLAME_FIRE.secs); }   // the Flamethrower leaves a fire burning on the ground
     else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
@@ -665,6 +672,7 @@ document.getElementById('btnDev').addEventListener('pointerup', () => {
 document.getElementById('btnBarrage').addEventListener('pointerup', () => barrage(rts.target.x, rts.target.z, { seed: (state.steps % 9973) + 1 }));
 document.getElementById('btnReset').addEventListener('pointerup', resetTerrain);
 // Muzzle flash size per projectile kind.
+const FLAME_FIRE = { size: 0.85, secs: 9 };         // the fire a Flamethrower leaves where it hits
 const MUZZLE_FLASH = { rifle: 0.55, mg: 0.4, autocannon: 0.6, cannon: 0.8, missile: 0.5, laser: 0.35, rail: 0.9, flame: 0.6, atm: 0.6, mortar: 0.5 };
 // Rank names (one, two, three chevrons).
 const RANK_NAMES = ['', 'Private First Class', 'Corporal', 'Sergeant'];
