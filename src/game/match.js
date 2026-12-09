@@ -81,7 +81,8 @@ export class Match {
   _open(u) {
     const nav = this.units.world.nav, m = u.mover;
     if (!nav || !m) return;
-    const open = (x, z) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5]].every(([a, b]) => nav.passable(m.cls, x + a, z + b));
+    // (Open: its own cell passable and most of the ground 2 round it; a pocket has little or none.)
+    const open = (x, z) => nav.passable(m.cls, x, z) && [[2, 0], [-2, 0], [0, 2], [0, -2], [1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5]].filter(([a, b]) => nav.passable(m.cls, x + a, z + b)).length >= 5;
     if (open(m.x, m.z)) return;
     for (let r = 1; r <= 16; r++) for (let k = 0; k < 16; k++) {
       const x = m.x + Math.cos(k / 8 * Math.PI) * r, z = m.z + Math.sin(k / 8 * Math.PI) * r;
