@@ -31,7 +31,12 @@ export class Damage {
     const onGround = by - y0 < p.radius * 0.5;        // only bursts near the ground dig craters
     let result = { removed: 0, maxDelta: 0 };
     if (onGround && p.depth > 0) result = hf.crater(x, z, { radius: p.radius, depth: p.depth, rim: p.rim, erode: p.erode });
-    if (onGround && p.depth >= DECALS.minDepth) this.world.decals?.crater(x, z, p.radius);
+    // Ground pictures: a scorch mark, then a crater over it (or only the scorch for a burning weapon).
+    if (onGround && p.depth >= DECALS.minDepth) {
+      const [a, b] = DECALS.scorchScale;
+      this.world.decals?.scorch(x, z, p.radius * (a + Math.random() * (b - a)));
+      this.world.decals?.crater(x, z, p.radius);
+    } else if (onGround && p.scorch >= DECALS.scorchFrom) this.world.decals?.scorch(x, z, p.radius * DECALS.scorchBurn * (0.85 + Math.random() * 0.3));
     if (onGround) surface.wear(x, z, p.radius * p.wearRadius, p.wear, p.scorch);
     const { water, forest, buildings } = this.world;
     let flooded = 0, trees = 0, rubble = [];

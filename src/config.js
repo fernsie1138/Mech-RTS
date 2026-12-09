@@ -26,6 +26,13 @@ export const DECALS = {
   minDepth: 0.2,                      // weapons that dig at least this deep leave a crater picture (not MG)
   rubbleOpacity: 0.92,                // rubble heap pictures round damaged buildings
   rubbleChance: 0.35,                 // per chip of a building that falls: chance of a small heap picture there
+  // Scorch marks (v92, assets/scorch.png, 10 pictures by tools/make-scorch.mjs): one under every crater picture,
+  // a little wider than it, and a smaller one where a burning weapon (scorch >= scorchFrom: the Flamethrower) hits on the
+  // ground without cratering.
+  scorchScale: [3.6, 4.8],            // scorch picture size = crater radius x (between these)
+  scorchFrom: 0.5,
+  scorchBurn: 2.4,                    // ... the burning weapons' scorch size = blast radius x this
+  scorchOpacity: 0.8,
 };
 
 // How each weapon damages the ground. radius/depth in world units.

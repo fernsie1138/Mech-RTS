@@ -2,7 +2,10 @@
 // that the terrain shader lays over its own colours. Each crater stamps one of the six crater pictures in
 // assets/craters.png (chosen at random, turned at random) into it, and they stay for the rest of the match.
 // Rubble heaps (assets/rubble.png, 12 pictures made by tools/make-rubble.mjs) are stamped the same way round the
-// foot of damaged buildings and structures.
+// foot of damaged buildings and structures. Scorch marks (assets/scorch.png, 10 pictures by tools/make-scorch.mjs,
+// v92) go under each crater picture and where burning weapons hit.
+// All three sheets are drawn into one canvas in the order they come, so a crater lies over its scorch mark; a stamp
+// that comes before its sheet has loaded waits in one queue, so the order holds then too.
 // Stamps are drawn on a canvas, and only the changed square is copied to the GPU texture, once per frame.
 // Every stamp is logged (log), so a saved game can replay them.
 import * as THREE from 'three';
@@ -11,7 +14,7 @@ import { MAP_SIZE, DECALS } from '../config.js';
 const RUBBLE_PICKS = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 export class Decals {
-  constructor(renderer, url = 'assets/craters.png?v=1', rubbleUrl = 'assets/rubble.png?v=1') {
+  constructor(renderer, url = 'assets/craters.png?v=1', rubbleUrl = 'assets/rubble.png?v=1', scorchUrl = 'assets/scorch.png?v=1') {
     this.renderer = renderer;
     this.N = Math.min(DECALS.maxPx, Math.round(MAP_SIZE * DECALS.pxPerUnit));
     this.ppu = this.N / MAP_SIZE;            // (lower on a large map: the texture is capped)
@@ -27,18 +30,27 @@ export class Decals {
     this.sprites = null;                     // the 6-picture sheet, once loaded
     this.rubbleSheet = null;                 // the 12 rubble pictures, once loaded
     this.rubbleCount = 0;
-    this.log = [];                           // every stamp: ['c' | 'r', x, z, r, pick, angle]
+    this.scorchSheet = null;                 // the 10 scorch marks, once loaded
+    this.scorchCount = 0;
+    this.log = [];                           // every stamp: ['c' | 'r' | 's', x, z, r, pick, angle]
     this.dirty = null;                       // canvas rectangle to upload: [x0, y0, x1, y1]
-    this.queue = [];                         // stamps waiting for the picture to load
+    this.queue = [];                         // stamps waiting for their picture sheet: ['c' | 'r' | 's', ...args]
     this.count = 0;
-    const img = new Image();
-    img.onload = () => { this.sprites = img; for (const q of this.queue.splice(0)) this.crater(...q); };
-    img.src = url;
-    const rub = new Image();
-    rub.onload = () => { this.rubbleSheet = rub; for (const q of this.rubbleQueue.splice(0)) this.rubble(...q); };
-    rub.src = rubbleUrl;
-    this.rubbleQueue = [];
+    const load = (src, set) => { const img = new Image(); img.onload = () => { set(img); this._drain(); }; img.src = src; };
+    load(url, img => { this.sprites = img; });
+    load(rubbleUrl, img => { this.rubbleSheet = img; });
+    load(scorchUrl, img => { this.scorchSheet = img; });
   }
+  _ready(k) { return !!(k === 'c' ? this.sprites : k === 'r' ? this.rubbleSheet : this.scorchSheet); }
+  // Stamp what has been waiting, in order, up to the first one whose sheet still hasn't loaded.
+  _drain() {
+    this._draining = true;
+    while (this.queue.length && this._ready(this.queue[0][0])) { const [k, ...a] = this.queue.shift(); this._do(k, a); }
+    this._draining = false;
+  }
+  _do(k, a) { k === 'c' ? this.crater(...a) : k === 'r' ? this.rubble(...a) : this.scorch(...a); }
+  // (a stamp waits if its sheet hasn't loaded, or anything before it is still waiting)
+  _wait(k, a) { if (this._ready(k) && (this._draining || !this.queue.length)) return false; this.queue.push([k, ...a]); return true; }
 
   // Lay the decal over a terrain material's colours (before lighting, so craters are lit like the ground).
   patch(material) {
@@ -62,7 +74,7 @@ export class Decals {
 
   // Stamp a crater of radius r (world units) at (x, z). pick / angle: which picture and turn (random if left out).
   crater(x, z, r, pick = Math.floor(Math.random() * 6), angle = Math.random() * Math.PI * 2) {
-    if (!this.sprites) { this.queue.push([x, z, r, pick, angle]); return; }
+    if (this._wait('c', [x, z, r, pick, angle])) return;
     this.log.push(['c', +x.toFixed(2), +z.toFixed(2), +r.toFixed(2), pick, +angle.toFixed(3)]);
     const cell = this.sprites.width / 3;
     this._stamp(this.sprites, (pick % 3) * cell, Math.floor(pick / 3) * cell, cell, x, z, r * DECALS.scale * this.ppu, angle, DECALS.opacity);
@@ -72,15 +84,24 @@ export class Decals {
   // Stamp a rubble heap about `size` world units across at (x, z). pick: 0..11 (the overgrown heap, 1, is left out
   // when picking at random).
   rubble(x, z, size, pick = RUBBLE_PICKS[Math.floor(Math.random() * RUBBLE_PICKS.length)], angle = Math.random() * Math.PI * 2) {
-    if (!this.rubbleSheet) { this.rubbleQueue.push([x, z, size, pick, angle]); return; }
+    if (this._wait('r', [x, z, size, pick, angle])) return;
     this.log.push(['r', +x.toFixed(2), +z.toFixed(2), +size.toFixed(2), pick, +angle.toFixed(3)]);
     const cell = this.rubbleSheet.width / 4;
     this._stamp(this.rubbleSheet, (pick % 4) * cell, Math.floor(pick / 4) * cell, cell, x, z, size * this.ppu, angle, DECALS.rubbleOpacity);
     this.rubbleCount++;
   }
 
+  // Stamp a scorch mark about `size` world units across at (x, z). pick: 0..9.
+  scorch(x, z, size, pick = Math.floor(Math.random() * 10), angle = Math.random() * Math.PI * 2) {
+    if (this._wait('s', [x, z, size, pick, angle])) return;
+    this.log.push(['s', +x.toFixed(2), +z.toFixed(2), +size.toFixed(2), pick, +angle.toFixed(3)]);
+    const cell = this.scorchSheet.width / 5;
+    this._stamp(this.scorchSheet, (pick % 5) * cell, Math.floor(pick / 5) * cell, cell, x, z, size * this.ppu, angle, DECALS.scorchOpacity);
+    this.scorchCount++;
+  }
+
   // Replay logged stamps (a saved game), in order.
-  replay(log) { for (const [k, ...a] of log || []) k === 'c' ? this.crater(...a) : this.rubble(...a); }
+  replay(log) { for (const [k, ...a] of log || []) this._do(k, a); }
 
   _stamp(img, sx, sy, cell, x, z, size, angle, alpha) {
     const cx = (x / MAP_SIZE + 0.5) * this.N, cy = (z / MAP_SIZE + 0.5) * this.N;
@@ -114,9 +135,9 @@ export class Decals {
     this.ctx.clearRect(0, 0, this.N, this.N);
     this.dirty = [0, 0, this.N, this.N];
     this.queue.length = 0;
-    this.rubbleQueue.length = 0;
     this.log.length = 0;
     this.count = 0;
     this.rubbleCount = 0;
+    this.scorchCount = 0;
   }
 }

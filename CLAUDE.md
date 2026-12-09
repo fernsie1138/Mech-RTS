@@ -70,7 +70,7 @@ src/
     construction.js   Builders' jobs: walls, auto turrets, trenches, foxholes, Mech Labs, Barracks; sandbags (no three.js)
     sandbagview.js    instanced sandbags along trenches and round foxholes
     fogview.js        fog of war drawing: a fog texture every material samples
-    decals.js         crater and rubble pictures (assets/craters.png, assets/rubble.png; tools/make-craters.mjs, make-rubble.mjs) baked into a ground texture; every stamp logged for saves
+    decals.js         crater, scorch and rubble pictures (assets/craters.png, scorch.png, rubble.png; tools/make-craters.mjs, make-scorch.mjs, make-rubble.mjs) baked into a ground texture; every stamp logged for saves
     props.js          rocks, debris, wrecks
     rocks.js          boulders placed from the ground: outcrops, scree under cliffs, lone field boulders (no three.js)
     rockview.js       instanced boulders (one InstancedMesh, canvas rock texture)
@@ -160,7 +160,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 
 ### 5.2 Destruction
 - Explosions dig **craters** by lowering height in a radius, with a raised rim. The size scales with the weapon. Craters are shallow (a shell digs about 0.8), and in a match the ground never goes more than `TERRAIN.maxDig` (1.5) below where it began.
-- Each cannon or shell crater also stamps one of six crater pictures (random, at a random angle) into a ground texture over the whole map, so the art stays where it hit.
+- Each cannon or shell crater also stamps one of six crater pictures (random, at a random angle) into a ground texture over the whole map, so the art stays where it hit. Under each one goes one of David's ten scorch marks (v92, `assets/scorch.png` cut from `assets/scorch-source.png` by `tools/make-scorch.mjs`; `Decals.scorch`, `DECALS.scorchScale`), a little wider; a Flamethrower hit leaves one alone (`scorchFrom`, `scorchBurn`). Stamps that come before their picture sheet has loaded wait in one queue, so a crater always lies over its scorch. tests/scorch.mjs.
 - Repeated hits **erode** mountains and ridges, so sustained artillery can wear a ridge down.
 - Clamp deformation so the terrain stays sane: a minimum height (bedrock) and a maximum slope created per hit.
 
