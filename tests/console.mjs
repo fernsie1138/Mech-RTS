@@ -90,6 +90,21 @@ async function run(name, device, mobile) {
   check(P.ps.every(p => p.face && /^\S+ \S/.test(p.nm)), `${tag} every panel shows its unit's portrait and name (${P.ps.slice(0, 3).map(p => p.nm).join(', ')})`);
   check(P.fits && P.distinct, `${tag} names come from the lists, a man's or woman's to match the portrait; no portrait used twice on a side`);
   check(P.ps.some(p => p.ty === 'Infantry') && P.ps.some(p => p.ty === 'Assault Mech') && P.ps.every(p => /^(Recruit|Private First Class|Corporal|Sergeant) \(\d+ kills?\)$/.test(p.rk)), `${tag} type and rank (kills): ${P.ps.slice(0, 3).map(p => p.ty + ' / ' + p.rk).join('; ')}`);
+  // v87: each panel has the status bar as over the unit on screen: health (green / yellow / red), rank chevrons, icons.
+  const S = await page.evaluate(async () => {
+    const G = window.__game, us = [...G.selected];
+    const a = us.find(u => u.type === 'titan'), b = us.find(u => u.type === 'scout'), c = us.find(u => u.t.infantry);
+    a.hp = a.maxHp * 0.5; b.hp = b.maxHp * 0.2; b.rank = 2; b.defend = true; c.ambush = true;
+    await new Promise(r => setTimeout(r, 600));
+    const get = u => { const p = G.console.panels.get(u), i = p.querySelector('.st .hp i'), h = p.querySelector('.st .hp').getBoundingClientRect(), f = i.getBoundingClientRect(), pb = p.getBoundingClientRect();
+      return { f: f.width / (h.width - 2), col: getComputedStyle(i).backgroundColor, chev: p.querySelectorAll('.chev path').length, ics: [...p.querySelectorAll('.ics b')].map(x => x.textContent + ':' + x.className), inside: h.bottom <= pb.bottom + 0.5 && h.left >= pb.left }; };
+    const full = us.find(u => u.hp >= u.maxHp && u !== c);
+    return { a: get(a), b: get(b), c: get(c), full: get(full) };
+  });
+  check(Math.abs(S.full.f - 1) < 0.03 && S.full.col === 'rgb(61, 255, 90)' && Math.abs(S.a.f - 0.5) < 0.04 && S.a.col === 'rgb(255, 230, 46)' && Math.abs(S.b.f - 0.2) < 0.04 && S.b.col === 'rgb(255, 46, 46)',
+    `${tag} each panel's health bar: full green, half yellow, a fifth red (${[S.full, S.a, S.b].map(x => x.f.toFixed(2) + ' ' + x.col).join('; ')})`);
+  check(S.b.chev === 2 && S.b.ics.includes('D:g') && S.c.ics.includes('A:a') && S.full.chev === 0, `${tag} rank chevrons and icons on the bar (${S.b.chev} chevrons, ${S.b.ics.join(' ')}; squad ${S.c.ics.join(' ')})`);
+  check([S.a, S.b, S.c, S.full].every(x => x.inside), `${tag} the status bar fits inside the panel`);
   await page.screenshot({ path: join(out, `console-${name}-panels.png`) });
   const pp = P.ps[1]; await page.mouse.click((pp.x + pp.r) / 2, (pp.y + pp.b) / 2);
   check(await page.evaluate(() => window.__game.selected.size) === 1, `${tag} tapping a panel selects just that unit`);
