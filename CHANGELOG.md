@@ -1,5 +1,8 @@
 # Changelog
 
+## v89 — Repair and Demolish first
+- With Engineers selected, **Repair** and **Demolish** are now the first two items in the console's build list, ahead of the buildings.
+
 ## v88 — Weapon marks for your designs, a flat Testing Area, plan then Build
 - Your own unit designs are no longer lettered A, B, C. Each is named and marked by its weapons, by its health bar, on its unit panel and on its build button.
   - A mech's guns show their calibre: 20, 40, 75 and 120. A Pulse Laser shows PL, a Rail Gun RG, and then any equipment (S, ECM). For example, "Light Mech 20 PL".

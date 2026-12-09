@@ -81,7 +81,7 @@ export class ContextArea {
   // The old Engineer panel's buttons, made into build item panels: picture, name, cost, build time.
   _buildItems(els) {
     const by = k => els.find(e => e.dataset.build === k || e.id === k);
-    const items = [...BUILD_ORDER.map(by), by('btnRepair'), by('btnDemolish')].filter(Boolean);
+    const items = [by('btnRepair'), by('btnDemolish'), ...BUILD_ORDER.map(by)].filter(Boolean);      // (Repair and Demolish first: v89)
     for (const e of items) {
       const k = e.dataset.build;
       e.classList.add('bitem');
