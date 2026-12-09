@@ -178,7 +178,7 @@ export class ContextArea {
 
   // The status bar, as drawn over the unit on screen (mech.js): rank chevrons left of the health bar (green over 60%,
   // yellow over 30%, red below), D / C / H above it on screen (here after it: green good, yellow moderate), then the
-  // squad's special weapons or the variant letter and equipment, and a green boxed A in Ambush.
+  // squad's special weapons or a mech variant's marks (calibres) and equipment, and a green boxed A in Ambush.
   _status(u, p) {
     const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
     const bar = p.querySelector('.hp i');
@@ -198,8 +198,7 @@ export class ContextArea {
     const seen = new Set();
     if (u.t.infantry) { for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'w']); } } }
     else {
-      if (u.variant) ic.push([u.variant, 'v']);
-      for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.equip && WEAPONS[wi.id].icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'e']); } }
+      for (const wi of u.weapons || []) { const W = WEAPONS[wi.id], c = W && (u.variant || W.equip) && W.icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'w']); } }
     }
     if (u.ambush) ic.push(['A', 'a']);
     const key = ic.map(([L, c]) => L + c).join(',');

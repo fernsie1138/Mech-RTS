@@ -1,6 +1,6 @@
-// The Testing Area (v77-78): Testing Area on the title screen opens the same game on a generic map (a random map
-// from a fixed seed, the same each time) with every vehicle in military paint (units/milpaint.js): camo, worn edges
-// and team markings, seen from above too. The real game keeps the old look. Screenshots. No errors.
+// The Testing Area (v77-78, v88): Testing Area on the title screen opens the same game on a plain flat map (v88),
+// enemy AI and fog off, with a Spawn menu: any unit or building, either side, put down at once with a tap. Every
+// vehicle in military paint (units/milpaint.js). Screenshots. No errors.
 // Run: node tests/testarea.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
 import { join } from 'node:path';
@@ -22,13 +22,40 @@ await page.waitForSelector('#hqChoices .btn', { state: 'visible', timeout: 60000
 await page.tap('#hqChoices .btn');
 await page.waitForFunction(() => window.__game?.ready && window.__game.match, null, { timeout: 60000 });
 const info = await page.evaluate(() => {
-  const G = window.__game;
-  return { mapId: G.mapId ?? null, url: location.search, name: G.map.name, ver: document.getElementById('ver').textContent, hqs: !!(G.map.markers.playerHQ && G.map.markers.enemyHQ),
-    points: G.map.markers.capturePoints.length, trees: G.map.trees.length, h: [...G.map.hf.h.slice(0, 4000)].reduce((a, b) => a + b, 0), };
+  const G = window.__game, h = G.map.hf.h;
+  let lo = Infinity, hi = -Infinity; for (const v of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  return { url: location.search, name: G.map.name, ver: document.getElementById('ver').textContent, hqs: !!(G.map.markers.playerHQ && G.map.markers.enemyHQ),
+    points: G.map.markers.capturePoints.length, trees: G.map.trees.length, buildings: G.map.buildings.length, flat: hi - lo, fog: G.fog.on, ai: !G.game.aiOff };
 });
-check(/@testarea/.test(info.url) && info.name === 'Testing Area' && info.hqs && info.points >= 3 && info.trees > 100,
-  `a generic map: "${info.name}", both HQs, ${info.points} capture points, ${info.trees} trees`);
+check(/@testarea/.test(info.url) && info.name === 'Testing Area' && info.hqs && info.points === 3 && !info.trees && !info.buildings && info.flat < 0.01,
+  `a plain flat map: "${info.name}", both HQs, ${info.points} capture points, no trees or buildings, height range ${info.flat.toFixed(3)}`);
+check(!info.fog && !info.ai, 'the enemy AI and the fog of war start off');
 check(/Testing Area/.test(info.ver), `the version label says so ("${info.ver}")`);
+
+// The Spawn menu: open it, pick an Assault Mech (yours), tap the ground twice; an enemy Medium Mech; a Mech Lab.
+check(await page.isVisible('#btnSpawnMenu'), 'a Spawn button');
+await page.tap('#btnSpawnMenu');
+const menu = await page.evaluate(() => ({ units: [...document.querySelectorAll('#spawner [data-act="unit"]')].map(b => b.dataset.key), blds: [...document.querySelectorAll('#spawner [data-act="building"]')].map(b => b.dataset.key) }));
+check(['scout', 'medium', 'assault', 'titan', 'artillery', 'infantry', 'builder'].every(k => menu.units.includes(k)) && ['turret', 'mechlab', 'barracks', 'fob', 'reslab'].every(k => menu.blds.includes(k)), `it lists every unit (${menu.units.length}) and building (${menu.blds.join(', ')})`);
+await page.screenshot({ path: join(out, 'testarea-spawn.png') });
+const scr = (x, z) => page.evaluate(([x, z]) => { const G = window.__game; G.rts.target.set(0, 0, 40); G.rts.distance = 70; G.rts.update(0); G.render(); const v = new G.THREE.Vector3(x, G.heightAt(x, z), z).project(G.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, [x, z]);
+const n0 = await page.evaluate(() => window.__game.units.list.length);
+await page.tap('#spawner [data-act="unit"][data-key="titan"]');
+for (const x of [20, 30]) { const p = await scr(x, 40); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
+await page.tap('#spawner [data-act="side"][data-side="1"]');
+await page.tap('#spawner [data-act="unit"][data-key="medium"]');
+{ const p = await scr(25, 25); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
+await page.tap('#spawner [data-act="side"][data-side="0"]');
+await page.tap('#spawner [data-act="building"][data-key="mechlab"]');
+{ const p = await scr(-25, 50); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); }
+const sp = await page.evaluate(n0 => { const G = window.__game, nw = G.units.list.slice(n0); return { mine: nw.filter(u => u.team === 0 && u.type === 'titan').length, foe: nw.filter(u => u.team === 1 && u.type === 'medium').length,
+  lab: G.units.structures.filter(h => h.type === 'mechlab' && h.team === 0 && h.built >= 1).length, sel: G.selected.size }; }, n0);
+check(sp.mine === 2 && sp.foe === 1 && sp.lab === 1 && !sp.sel, `taps put them down at once: ${sp.mine} Assault Mechs, ${sp.foe} enemy Medium Mech, ${sp.lab} finished Mech Lab (nothing selected by the taps)`);
+await page.tap('#spawner [data-act="ai"]');
+check(await page.evaluate(() => !window.__game.game.aiOff), 'the Enemy AI button turns it on');
+await page.tap('#spawner [data-act="close"]');
+check(!(await page.isVisible('#spawner')) && !(await page.evaluate(() => !!window.__game.commander.spawnTap)), 'Close: the menu goes and taps are taps again');
+await page.screenshot({ path: join(out, 'testarea-spawned.png') });
 
 // Every vehicle, both sides: a row each (blue in front), and an auto turret each.
 const TYPES = ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder'];
@@ -36,7 +63,7 @@ const spot = await page.evaluate(async TYPES => {
   const G = window.__game; G.ai.step = () => {};
   const V = G.mechView, ready = () => V.medium.ready && V.artillery.ready && Object.values(V.models).every(m => m.ready);
   for (let k = 0; k < 300 && !ready(); k++) await new Promise(r => setTimeout(r, 100));
-  const hq = G.match.teams[0].hq, x = hq.x * 0.5, z = hq.z * 0.5;
+  const hq = G.match.teams[0].hq, x = hq.x * 0.5 + 40, z = hq.z * 0.5;
   TYPES.forEach((t, k) => { for (const team of [0, 1]) { const u = G.units.spawn(t, team, x - 15 + k * 6, z + (team ? -7 : 0)); u.yaw = 0.3; u.torsoYaw = 0; if (t === 'artillery' && team) u.deploy = 1; } });
   G.units.addStructure('turret', 0, x + 22, z); G.units.addStructure('turret', 1, x + 22, z - 7);
   G.pause(); G.setFog(false);

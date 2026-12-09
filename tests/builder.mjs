@@ -75,7 +75,13 @@ check(jobs.length === 3 && jobs.every(k => k === 'wall') && Math.abs(cr0 - cr1 -
 await page.tap('[data-build="turret"]');
 const tp = await screen(site.x, site.z + 12);
 await tap(tp.x, tp.y);
-check((await g(() => window.__game.construction.jobs.filter(j => j.kind === 'turret').length)) === 1, 'Turret: a tap places one');
+const tpend = await g(() => ({ p: window.__game.commander.pending?.point, jobs: window.__game.construction.jobs.filter(j => j.kind === 'turret').length }));
+check(tpend.p && !tpend.jobs && await page.isVisible('#btnPlace') && !(await page.isVisible('#btnRotL')), 'Turret: a tap plans it (v88: Build, no turning), nothing ordered yet');
+const tp2 = await screen(site.x + 3, site.z + 12);
+await tap(tp2.x, tp2.y);
+check(Math.abs((await g(() => window.__game.commander.pending.cx)) - (site.x + 3)) < 0.6, 'tapping again moves it');
+await page.tap('#btnPlace');
+check((await g(() => window.__game.construction.jobs.filter(j => j.kind === 'turret').length)) === 1, 'then Build orders it');
 // Trench: drag in front of the wall. Orders queue up behind each other.
 await page.tap('[data-build="trench"]');
 const ta = await screen(site.x - 10, site.z - 8), tb = await screen(site.x + 10, site.z - 8);

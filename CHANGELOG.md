@@ -1,5 +1,16 @@
 # Changelog
 
+## v88 — Weapon marks for your designs, a flat Testing Area, plan then Build
+- Your own unit designs are no longer lettered A, B, C. Each is named and marked by its weapons, by its health bar, on its unit panel and on its build button.
+  - A mech's guns show their calibre: 20, 40, 75 and 120. A Pulse Laser shows PL, a Rail Gun RG, and then any equipment (S, ECM). For example, "Light Mech 20 PL".
+  - Infantry keep their letters: L, H, F, AT, M, E and S.
+- Two designs of the same unit that would show the same marks are not allowed: the second one isn't saved. That holds even when only the number of weapons or the armour differs. A squad with no special weapons isn't saved either, as it would look like the stock squad.
+- **Testing Area:** now a plain flat map with an HQ at each end and three capture points. The enemy AI and the fog of war start off.
+  - A **Spawn** button (top left) opens a menu of every unit (and your variants) and every building, for your side or the enemy's.
+  - Tap one, then tap the ground to put it down at once, finished. Keep tapping to put down more.
+  - The menu also turns the enemy AI and the fog on and off, and fills your power.
+- **Buildings and turrets are planned first.** Tap where one goes and it shows as a green (or red) outline. Tap somewhere else to move it, then tap **Build**, as with trenches and walls. If it can't go there, it stays planned so you can move it. Foxholes still go down with one tap.
+
 ## v87 — Status bar on each unit panel
 - Each unit's panel in the console now has the same status bar that floats over the unit on screen. Health shows green above 60%, yellow above 30% and red below.
 - Gold rank chevrons sit left of the bar. Right of it are the D / C / H icons (Defend, cover, high ground; green good, yellow moderate), then a squad's special weapons or a mech's variant letter and equipment, and a green boxed A in Ambush.

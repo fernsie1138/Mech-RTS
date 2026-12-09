@@ -63,7 +63,7 @@ const spot = await spotAt(105);
 check(!!spot, `there is room for a FOB 105 out from the HQ (${spot?.x}, ${spot?.z})`);
 await page.evaluate(([sx, sy]) => { const G = window.__game; G.commander.tap(sx, sy); G.render(); }, [spot.sx, spot.sy]);
 await page.screenshot({ path: join(out, 'fob-place.png') });
-await page.evaluate(([sx, sy]) => window.__game.commander.boxEnd(sx, sy), [spot.sx, spot.sy]);
+await page.evaluate(([sx, sy]) => { const G = window.__game; G.commander.boxEnd(sx, sy); G.commander.confirmPending(); }, [spot.sx, spot.sy]);
 const job = await page.evaluate(() => { const G = window.__game, j = G.construction.jobs.find(j => j.kind === 'fob' && j.team === 0); return j ? { x: j.x, z: j.z, credits: G.match.teams[0].credits } : null; });
 check(job && job.credits === 1000, `placed: a FOB job, 1000 paid (${job?.credits} left)`);
 const bvOut = await page.evaluate(() => { const G = window.__game; return G.match.bvUsed(0); });
@@ -79,7 +79,7 @@ const refused = await page.evaluate(async () => {
   const x = 40, z = 40, p = new G.THREE.Vector3(x, G.heightAt(x, z), z).project(G.camera), sx = (p.x + 1) / 2 * innerWidth, sy = (1 - p.y) / 2 * innerHeight;
   G.rts.target.set(x, G.heightAt(x, z), z); G.rts.update(0); G.render();
   const q = new G.THREE.Vector3(x, G.heightAt(x, z), z).project(G.camera);
-  G.commander.tap((q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight); G.commander.boxEnd((q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight);
+  G.commander.tap((q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight); G.commander.boxEnd((q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight); G.commander.confirmPending();
   void sx; void sy;
   const r = { jobs: G.construction.jobs.filter(j => j.kind === 'fob').length - before, credits: G.match.teams[0].credits, banner: document.getElementById('banner').textContent };
   G.match.bvCap = cap;

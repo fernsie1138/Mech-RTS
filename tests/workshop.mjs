@@ -1,5 +1,5 @@
 // The Mech Lab and Barracks menus (v52): tap your finished Mech Lab to design a mech variant (loadout, armour traded
-// for weapon rating), Add Variant gives a build button "Light A"; the variant's letter shows next to its health bar;
+// for weapon rating), Add Variant gives a build button "Light 20 PL"; its marks show next to its health bar;
 // the Barracks menu designs a squad (soldiers carry the weapons, the rest unarmed); variants belong to one
 // game (a saved game keeps them; a new game starts with the stock units only). Run: node tests/workshop.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
@@ -53,12 +53,21 @@ check(/strength 65/.test(txt) && /weapon rating 5/.test(txt) && /used: 5 \/ 5/.t
 await page.screenshot({ path: join(out, 'workshop.png') });
 await page.tap('#workshop [data-act="add"]');
 const v = await g(() => { const G = window.__game, T = G.config.UNIT_TYPES['scout:A:0']; return { name: T?.name, lo: T?.loadout.join(), hp: T?.hp, card: document.querySelector('.card[data-type="scout:A:0"] .nm')?.textContent, msg: document.querySelector('#workshop .msg').textContent }; });
-check(v.name === 'Light Mech A' && v.lo === 'laser,ac20' && v.hp === 65 && v.card === 'Light A', `Add Variant: "${v.name}" (${v.lo}, ${v.hp} strength) and a build button "${v.card}"`);
+check(v.name === 'Light Mech 20 PL' && v.lo === 'laser,ac20' && v.hp === 65 && v.card === 'Light 20 PL', `Add Variant: "${v.name}" (${v.lo}, ${v.hp} strength) and a build button "${v.card}"`);
 await page.tap('#workshop [data-act="close"]');
 
 // Its letter next to the health bar.
-const icon = await g(() => { const G = window.__game, u = G.units.spawn('scout:A:0', 0, 14, 24); G.units.stop([u]); G.render(); return { n: G.mechView.icons.VA?.count, v: u.variant, w: u.weapons.map(wi => wi.id).join() }; });
-check(icon.n === 1 && icon.v === 'A' && icon.w === 'laser,ac20', 'a Light Mech A shows an "A" by its health bar and carries its weapons');
+const icon = await g(() => { const G = window.__game, u = G.units.spawn('scout:A:0', 0, 14, 24); G.units.stop([u]); G.render(); return { n: G.mechView.icons.WPL?.count, n2: G.mechView.icons.W20?.count, a: !!G.mechView.icons.VA, w: u.weapons.map(wi => wi.id).join() }; });
+check(icon.n === 1 && icon.n2 === 1 && !icon.a && icon.w === 'laser,ac20', 'a Light Mech 20 PL shows "PL" and "20" by its health bar (no letter) and carries its weapons');
+// The same weapons again (only the armour different): not saved (v88).
+await g(() => window.__game.workshop.open('mechlab'));
+await page.tap('#workshop [data-act="base"][data-base="scout"]');
+await page.tap('#workshop [data-act="rm"][data-i="0"]');
+await page.selectOption('#workshop select[data-act="addw"]', 'laser');
+await page.tap('#workshop [data-act="add"]');
+const dup = await g(() => ({ msg: document.querySelector('#workshop .msg').textContent, n: window.__game.config.UNIT_TYPES['scout:B:0'] ? 2 : 1 }));
+check(dup.n === 1 && /Not saved/.test(dup.msg), `a duplicate isn't saved: "${dup.msg}"`);
+await page.tap('#workshop [data-act="close"]');
 await page.screenshot({ path: join(out, 'workshop-unit.png') });
 
 // The Barracks: the squad, soldiers carrying the weapons.
@@ -77,14 +86,14 @@ await page.tap('#workshop [data-act="close"]');
 const icard = await g(() => document.querySelector('.card[data-type="infantry:A:0"] .nm')?.textContent);
 check(icard === 'Infantry M', `the Mortar squad gets a build button named by its weapon, not a letter ("${icard}")`);
 
-// Ambush: select a squad of Infantry A, tap Ambush: an "A" icon next to its variant letter.
+// Ambush: select the Mortar squad, tap Ambush: an "A" icon next to its "M".
 await g(() => { const G = window.__game, u = G.units.spawn('infantry:A:0', 0, 26, 22); G.units.stop([u]); G.commander.setSelection([u]); G.step(0.05); });
 await page.waitForTimeout(300);
 check(await page.isVisible('#btnAmbush'), 'with Infantry selected there is an Ambush button');
 await page.tap('#btnAmbush');
-const amb = await g(() => { const G = window.__game, u = [...G.selected][0]; G.render(); return { a: u.ambush, hf: u.holdFire, icon: G.mechView.icons.AMB?.count, m: G.mechView.icons.WM?.count, va: G.mechView.icons.VA?.count, on: document.getElementById('btnAmbush').classList.contains('on') }; });
+const amb = await g(() => { const G = window.__game, u = [...G.selected][0]; G.render(); return { a: u.ambush, hf: u.holdFire, icon: G.mechView.icons.AMB?.count, m: G.mechView.icons.WM?.count, va: G.mechView.icons.WPL?.count, on: document.getElementById('btnAmbush').classList.contains('on') }; });
 check(amb.a && amb.hf && amb.icon === 1 && amb.on, 'tapped: the squad is in Ambush (holding fire), with a green "A" icon');
-check(amb.m === 1 && amb.va === 1, 'the Mortar squad shows an "M" (its special weapon) instead of a letter; the Light Mech A still shows its "A"');
+check(amb.m === 1 && amb.va === 1, 'the Mortar squad shows an "M" (its special weapon) instead of a letter; the Light Mech 20 PL still shows its "PL"');
 await g(() => { const G = window.__game, u = [...G.selected][0]; G.rts.target.set(u.x, u.y, u.z); G.rts.distance = 22; G.rts.update(0); G.render(); });
 await page.screenshot({ path: join(out, 'ambush.png') });
 

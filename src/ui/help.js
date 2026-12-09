@@ -65,6 +65,7 @@ export function helpHTML() {
 
   <h3>Equipment</h3>
   <p>Equipment goes in a loadout like a weapon and takes weapon rating, but never fires and needs no mount (an Infantry squad needs as many soldiers standing as its size to carry it). The letter shows right of the health bar.</p>
+  <p>Your own designs (Mech Lab and Barracks) are named by their marks, which show right of the health bar: a mech's guns by calibre (<b>20</b>, <b>40</b>, <b>75</b>, <b>120</b>), <b>PL</b> Pulse Laser, <b>RG</b> Rail Gun, then any equipment; a squad's special weapons (<b>L</b>, <b>H</b>, <b>F</b>, <b>AT</b>, <b>M</b>, <b>E</b>, <b>S</b>). Two designs of a unit that would show the same marks can't both be saved.</p>
   <ul>
     <li><b>Entrenching Tools</b> (Infantry, rating ${WEAPONS.etool.size}, E): the squad can dig Trenches and Foxholes like an Engineer.</li>
     <li><b>Sensor Unit</b> (Infantry rating ${WEAPONS.sensor.size}, vehicles ${WEAPONS.vsensor.size}; S): sight &times; ${num(SENSORS.sight)}, on top of every other bonus. It also finds every enemy unit within the unit's normal (unranked, unmodified) sight, even without a line of sight: those show as red blips on the ground and the minimap, and can't be targeted.</li>
