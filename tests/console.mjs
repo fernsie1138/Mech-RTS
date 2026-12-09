@@ -123,7 +123,7 @@ async function run(name, device, mobile) {
   await page.waitForTimeout(400);
   await page.waitForFunction(() => [...document.querySelectorAll('#ctxUnits .bitem img.pic')].every(i => i.naturalWidth > 0), null, { timeout: 40000 }).catch(() => {});
   let B = await items();
-  check(B.old === 'none' && B.its.map(i => i.k).join() === 'mechlab,barracks,reslab,turret,trench,wall,foxhole,fob,btnRepair,btnDemolish',
+  check(B.old === 'none' && B.its.map(i => i.k).join() === 'btnRepair,btnDemolish,mechlab,barracks,reslab,turret,trench,wall,foxhole,fob',
     `${tag} an Engineer selected: its build items in the context area, not top right (${B.its.map(i => i.k)})`);
   check(B.ps.length === 1 && B.its.every(i => i.x >= B.ps[0].r - 0.5 && i.y >= B.ctx.y - 0.5 && i.b <= B.ctx.b + 0.5) && new Set(B.its.map(i => Math.round(i.y))).size === 2,
     `${tag} they start a new column after the unit's panel, two high`);
