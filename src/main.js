@@ -144,7 +144,7 @@ lookFromHQ();
 const effects = new Effects(scene, (x, z) => hf.heightAt(x, z));
 const world = { hf, surface, smoke: new Smoke(hf), get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; } };
 // Crater pictures baked into the ground, and in a match a limit on how deep craters can go.
-const decals = new Decals(renderer, `assets/craters.png?${VERSION}`, `assets/rubble.png?${VERSION}`, `assets/scorch.png?${VERSION}`);
+const decals = new Decals(renderer, `assets/craters.png?${VERSION}`, `assets/rubble.png?${VERSION}`, `assets/scorch.png?${VERSION}`, `assets/forest-scorch.png?${VERSION}`);
 decals.patch(view.terrain.material);
 hf.setFloor(TERRAIN.maxDig);
 const damage = new Damage({ hf, surface, effects, decals,
