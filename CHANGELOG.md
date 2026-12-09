@@ -1,5 +1,10 @@
 # Changelog
 
+## v93 — Forest scorch marks
+- Explosions in or near woodland now leave David's forest scorch marks, with charred branches lying in the burn, instead of the plain ones. This counts trees that are still standing and trees already knocked down, burnt or left as stumps, so a wood keeps getting forest scorch marks as it is blasted away.
+- Flamethrower hits in a wood leave them too.
+- The Research Lab's Weapon Upgrade (+1 weapon rating) and Engine Upgrade (+1 speed) are confirmed as they are.
+
 ## v92 — Scorch marks
 - David's ten scorch-mark pictures are now burned into the ground by explosions. Every crater gets a scorch mark under it, a little wider than the crater, picked at random and turned at random, so the burn spreads out round the hole.
 - A Flamethrower hit leaves a scorch mark on its own (it digs no crater).

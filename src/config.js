@@ -33,6 +33,10 @@ export const DECALS = {
   scorchFrom: 0.5,
   scorchBurn: 2.4,                    // ... the burning weapons' scorch size = blast radius x this
   scorchOpacity: 0.8,
+  // Among trees (v93): a blast with any tree, standing or felled, within this x the scorch size of it leaves a
+  // forest scorch mark (charred branches, assets/forest-scorch.png) instead.
+  forestNear: 0.4,
+  forestMin: 3,                       // ... but looking at least this far (small marks, e.g. the Flamethrower's)
 };
 
 // How each weapon damages the ground. radius/depth in world units.

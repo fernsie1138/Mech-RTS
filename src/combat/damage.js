@@ -18,6 +18,15 @@ export class Damage {
     this.log = [];             // recent impacts, for tests/debugging
   }
 
+  // A scorch mark `size` across at (x, z): among trees (any, standing or felled: trees stay in the list) one with
+  // charred branches in it.
+  _scorch(x, z, size) {
+    const d = this.world.decals;
+    if (!d) return;
+    if (this.world.forest?.near(x, z, Math.max(DECALS.forestMin, size * DECALS.forestNear)).length) d.forestScorch(x, z, size);
+    else d.scorch(x, z, size);
+  }
+
   // An explosion of weapon type `weapon` (a key of TERRAIN_DAMAGE) at (x, z), at height y (default: the ground).
   // A blast well above the ground (e.g. on a roof or bridge deck) doesn't crater the ground.
   // unitHit: { dmg, splash, team, exclude } damages enemy units (not `team`) within `splash` of the blast.
@@ -34,9 +43,9 @@ export class Damage {
     // Ground pictures: a scorch mark, then a crater over it (or only the scorch for a burning weapon).
     if (onGround && p.depth >= DECALS.minDepth) {
       const [a, b] = DECALS.scorchScale;
-      this.world.decals?.scorch(x, z, p.radius * (a + Math.random() * (b - a)));
+      this._scorch(x, z, p.radius * (a + Math.random() * (b - a)));
       this.world.decals?.crater(x, z, p.radius);
-    } else if (onGround && p.scorch >= DECALS.scorchFrom) this.world.decals?.scorch(x, z, p.radius * DECALS.scorchBurn * (0.85 + Math.random() * 0.3));
+    } else if (onGround && p.scorch >= DECALS.scorchFrom) this._scorch(x, z, p.radius * DECALS.scorchBurn * (0.85 + Math.random() * 0.3));
     if (onGround) surface.wear(x, z, p.radius * p.wearRadius, p.wear, p.scorch);
     const { water, forest, buildings } = this.world;
     let flooded = 0, trees = 0, rubble = [];
