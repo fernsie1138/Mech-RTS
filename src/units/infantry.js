@@ -4,6 +4,8 @@
 // at every 1/squad of the health bar; the ones left keep their places. Used by the view (drawing them) and by
 // Units (shots come from the soldiers' guns).
 
+import { WEAPONS } from '../config.js';
+
 // Places in the squad's frame (x right, z forward), world units: a wedge with the leader in front.
 // (The sixth: a squad of 6 after the squad-size research, v86, at the back.)
 export const SLOTS = [[0, 0.75], [-0.95, 0.05], [0.95, 0.05], [-0.55, -0.9], [0.55, -0.9], [0, -1.7]];
@@ -31,4 +33,32 @@ export function soldierPos(u, k, time) {
 }
 
 // The rifle's muzzle relative to a soldier's feet, for a soldier `h` tall (x right, y up, z forward).
-export function rifleMuzzle(h) { return [0.12 * h, 0.62 * h, 0.66 * h]; }
+export function rifleMuzzle(h) { return weaponMuzzle('rifle', h); }
+// Each infantry weapon's muzzle (v90, assets/infantry.gltf: the weapon on the soldier's attach point), as fractions
+// of the soldier's height: x right, y above the feet, z forward. The Flamethrower is the LMG model with a flame.
+export const INF_MUZZLE = {
+  rifle: [0.248, 0.733, 0.504], lmg: [0.228, 0.801, 0.828], flamer: [0.228, 0.801, 0.828],
+  hmg: [0.228, 0.801, 1.04], atm: [0.253, 1.26, 1.024], mortar: [0.167, 1.064, 0.592],
+};
+export function weaponMuzzle(id, h) { const m = INF_MUZZLE[id] || INF_MUZZLE.rifle; return [m[0] * h, m[1] * h, m[2] * h]; }
+
+// Who carries what: one entry per soldier still standing, { id, slot } (slot: the weapon's index in u.weapons) or
+// null (unarmed: a crew member of a bigger weapon, or carrying equipment). The squad's weapons go out biggest
+// first (as weapons.js usable: the biggest are kept manned), each to one soldier, with the next size - 1 soldiers
+// as its crew. u.weapons: [{ id, w }] or plain ids (unit pictures).
+export function soldierWeapons(u) {
+  const n = u.soldiers ?? u.t?.squad ?? 0, ws = u.weapons || [];
+  if (u._carryN === n && u._carryW === ws) return u._carry;
+  const list = ws.map((wi, slot) => { const id = typeof wi === 'string' ? wi : wi.id; return { id, slot, w: WEAPONS[id] }; })
+    .filter(e => e.w).sort((a, b) => (b.w.size || 1) - (a.w.size || 1));
+  const out = new Array(n).fill(null);
+  let pos = 0;
+  for (const e of list) {
+    const size = e.w.size || 1;
+    if (pos + size > n) break;
+    if (!e.w.equip) out[pos] = { id: e.id, slot: e.slot };
+    pos += size;
+  }
+  u._carryN = n; u._carryW = ws; u._carry = out;
+  return out;
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## v90 — Infantry carry their own weapons
+- Infantry use David's new soldier model, with each weapon a separate model fixed to the soldier's attach point (as on the mechs).
+- Each soldier carries the weapon the squad's loadout gives them: Assault Rifle, Light or Heavy Machine Gun, AT Missile launcher (with its missile), or Mortar. The biggest weapons go out first. The crew members a bigger weapon needs, and soldiers with equipment, carry nothing.
+- The Flamethrower uses the Light Machine Gun model with a small flame flickering at its muzzle.
+- Shots come from the muzzle of the soldier carrying that weapon: AT missiles from the shoulder, mortar rounds from the top of the tube.
+- Fallen soldiers lie without a weapon.
+
 ## v89 — Repair and Demolish first
 - With Engineers selected, **Repair** and **Demolish** are now the first two items in the console's build list, ahead of the buildings.
 
