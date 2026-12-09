@@ -91,9 +91,9 @@ const dec = await page.evaluate(([x, z]) => {
   const N = D.N, px = Math.floor((x / 256 + 0.5) * N), py = Math.floor((z / 256 + 0.5) * N);
   const a = D.ctx.getImageData(px - 3, py - 3, 7, 7).data; let alpha = 0; for (let i = 3; i < a.length; i += 4) alpha = Math.max(alpha, a[i]);
   const far = D.ctx.getImageData(px + 300, py, 1, 1).data[3];
-  return { count: D.count, alpha, far };
+  return { count: D.count + D.scorchCount + D.forestCount, alpha, far };
 }, [aim.x, aim.z]);
-check(dec.count >= 2 && dec.alpha > 200 && dec.far === 0, `a crater picture is painted into the ground where it hit (${dec.count} so far; opacity there ${dec.alpha}, far away ${dec.far})`);
+check(dec.count >= 2 && dec.alpha > 200 && dec.far === 0, `a crater or scorch picture is painted into the ground where it hit (${dec.count} so far; opacity there ${dec.alpha}, far away ${dec.far})`);
 
 // A drag must not fire.
 await page.waitForTimeout(400);

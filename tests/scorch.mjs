@@ -2,6 +2,7 @@
 // picture (a little wider) and, smaller, where a burning weapon (the Flamethrower) hits without
 // cratering; none from rifles or MGs. Logged for saved games, the scorch before its crater, and replayed in that
 // order. Among trees, standing or already felled (v93), the forest scorch marks (charred branches) instead.
+// About half the blasts (v94) leave the scorch mark alone, no crater picture.
 // Pictures: tests/out/scorch.png, scorch-forest.png. No console errors.
 // Run: node tests/scorch.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
@@ -20,6 +21,7 @@ await page.waitForFunction(() => window.__game?.ready && window.__game.decals.sc
 const r = await page.evaluate(() => {
   const G = window.__game, D = G.decals, X = G.damage;
   G.pause();
+  G.config.DECALS.craterChance = 1;                    // (every crater picture, for the counts below)
   const n0 = D.log.length, s0 = D.scorchCount, c0 = D.count;
   X.explode(-20, 30, 'shell'); X.explode(-8, 34, 'mortar'); X.explode(4, 30, 'cannon'); X.explode(14, 34, 'missile');
   const afterBlasts = { s: D.scorchCount - s0, c: D.count - c0 };
@@ -40,6 +42,18 @@ check(r.afterSmall === 5, 'rifles and machine guns leave none');
 check(/^(sc){4}s$/.test(r.log), `logged in order, each scorch before its crater (${r.log})`);
 check(r.centre > 200 && r.far === 0, `painted into the ground where it hit (opacity ${r.centre}; far away ${r.far})`);
 
+// v94: about half the blasts leave a scorch mark alone, no crater picture (the ground is still dug).
+const h = await page.evaluate(() => {
+  const G = window.__game, D = G.decals, X = G.damage;
+  G.config.DECALS.craterChance = 0.5;
+  const s0 = D.scorchCount + D.forestCount, c0 = D.count, h0 = G.heightAt(60, -60);
+  for (let k = 0; k < 200; k++) X.explode(40 + (k % 20) * 2, -80 + Math.floor(k / 20) * 4, 'cannon');
+  return { s: D.scorchCount + D.forestCount - s0, c: D.count - c0 };
+});
+await page.evaluate(() => { const G = window.__game; G.rts.target.set(58, G.heightAt(58, -62), -62); G.rts.distance = 55; G.rts.pitch = 1.25; G.rts.yaw = 0; G.rts.update(0); G.step(20); G.render(); });
+await page.screenshot({ path: join(out, 'scorch-mix.png') });
+check(h.s === 200 && h.c > 70 && h.c < 130, `half the blasts get a crater picture over their scorch mark (${h.c} of ${h.s})`);
+
 // A saved game replays them in the same order.
 const rp = await page.evaluate(() => {
   const D = window.__game.decals, log = D.log.map(e => [...e]);
@@ -51,6 +65,7 @@ check(rp.same && rp.s >= 5, `replayed from a saved game's log, same order (${rp.
 // ---- among trees ----
 const f = await page.evaluate(() => {
   const G = window.__game, D = G.decals, X = G.damage, F = G.world.forest;
+  G.config.DECALS.craterChance = 1;
   // A spot in the middle of a wood (most trees within 6), away from the map's edge.
   let best = null;
   for (let k = 0; k < F.trees.length; k += 7) { const t = F.trees[k]; if (Math.abs(t.x) > 100 || Math.abs(t.z) > 100) continue; const n = F.near(t.x, t.z, 6).length; if (!best || n > best.n) best = { x: t.x, z: t.z, n }; }

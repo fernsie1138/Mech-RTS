@@ -33,6 +33,7 @@ export const DECALS = {
   scorchFrom: 0.5,
   scorchBurn: 2.4,                    // ... the burning weapons' scorch size = blast radius x this
   scorchOpacity: 0.8,
+  craterChance: 0.5,                  // (v94) chance a blast's scorch mark gets a crater picture over it; else the scorch alone
   // Among trees (v93): a blast with any tree, standing or felled, within this x the scorch size of it leaves a
   // forest scorch mark (charred branches, assets/forest-scorch.png) instead.
   forestNear: 0.4,
