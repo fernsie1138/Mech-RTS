@@ -1,5 +1,9 @@
 # Changelog
 
+## v94 — Scorch marks without craters
+- About half of all blasts now leave only a scorch mark (plain, or the forest one among trees), with no crater picture over it. This applies everywhere on the map.
+- The ground is still dug the same as before, so movement and cover don't change. Only the picture differs.
+
 ## v93 — Forest scorch marks
 - Explosions in or near woodland now leave David's forest scorch marks, with charred branches lying in the burn, instead of the plain ones. This counts trees that are still standing and trees already knocked down, burnt or left as stumps, so a wood keeps getting forest scorch marks as it is blasted away.
 - Flamethrower hits in a wood leave them too.

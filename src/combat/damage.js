@@ -44,7 +44,7 @@ export class Damage {
     if (onGround && p.depth >= DECALS.minDepth) {
       const [a, b] = DECALS.scorchScale;
       this._scorch(x, z, p.radius * (a + Math.random() * (b - a)));
-      this.world.decals?.crater(x, z, p.radius);
+      if (Math.random() < DECALS.craterChance) this.world.decals?.crater(x, z, p.radius);   // (half the time the scorch alone)
     } else if (onGround && p.scorch >= DECALS.scorchFrom) this._scorch(x, z, p.radius * DECALS.scorchBurn * (0.85 + Math.random() * 0.3));
     if (onGround) surface.wear(x, z, p.radius * p.wearRadius, p.wear, p.scorch);
     const { water, forest, buildings } = this.world;
