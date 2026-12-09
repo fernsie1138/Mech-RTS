@@ -20,6 +20,7 @@
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
 import { nameUnit } from './names.js';
+import { snapPlaces } from './dugin.js';
 import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
@@ -162,11 +163,15 @@ export class Units {
   }
 
   // ---------- orders ----------
-  order(units, kind, x, z) {
+  // opts.snap (the player's orders): on or next to a foxhole or trench, the units take places in it (units/dugin.js).
+  order(units, kind, x, z, opts = {}) {
     const live = units.filter(u => u.alive);
     for (const u of live) if (u.garrison != null) this._exit(u, x, z);      // infantry leave the building
     for (const u of live) { u.order = kind; u.goal = { x, z }; u.attackTarget = null; u.hold = false; u.defend = false; if (u.t.deploy) { u.deployWant = false; u.idleT = 0; } }
-    if (live.length) this.movers.order(live.map(u => u.mover), x, z);
+    const seats = opts.snap && live.length ? snapPlaces(this.world, live, x, z, this.list.filter(o => o.team === live[0].team && o.garrison == null && !live.includes(o))) : null;
+    const rest = seats ? live.filter(u => !seats.has(u)) : live;
+    if (rest.length) this.movers.order(rest.map(u => u.mover), x, z);
+    if (seats) for (const [u, p] of seats) this.movers.goTo(u.mover, p.x, p.z);
     // Remember each unit's formation slot as its goal.
     for (const u of live) if (u.mover.goal) u.goal = { ...u.mover.goal };
   }

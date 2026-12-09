@@ -60,6 +60,14 @@ export class Movers {
     });
   }
 
+  // One mover to one spot (a place in a foxhole or trench: units/dugin.js).
+  goTo(m, x, z) {
+    const g = this.grid.nearestPassable(m.cls, x, z, 3) || { x, z };
+    m.goal = { x: g.x, z: g.z };
+    m.replans = 0; m.gaveUp = null;
+    this._request(m);
+  }
+
   stop(m) { m.goal = null; m.path = null; m.state = 'idle'; }
   // End of the path. doneGoal remembers which goal this was, so whoever gave the order can tell it is done
   // (even if the unit stopped short because the spot was taken or out of reach).

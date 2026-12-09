@@ -1,5 +1,8 @@
 # Changelog
 
+## v85 — Units snap into foxholes and trenches
+- Order units to move onto or next to a foxhole or trench and they take places in it instead of standing in a ring round the spot. Infantry squads take the foxholes first (one squad each); everyone else (and Infantry left over) spreads out along the trench, nearest first. Places already held by your other units are skipped; units with no place left move as usual.
+
 ## v84 — Build items in the console
 - Select an Engineer and its build items now appear in the console's context area, after its panel, instead of the box in the top-right corner: Mech Lab, Barracks, Turret, Trench, Wall, Foxhole, FOB, then Repair and Demolish. Infantry with Entrenching Tools get Trench and Foxhole.
 - Every build item (these, and the unit buttons of the Mech Lab, Barracks and HQ) sits on a grey metal plate with a picture of what it builds, its cost and its build time (⏱; for Engineers, the time one Engineer takes).
