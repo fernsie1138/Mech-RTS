@@ -11,7 +11,7 @@ import { bagGeometry } from '../world/sandbagview.js';
 import { SANDBAG } from '../world/construction.js';
 import { UNIT_TYPES } from '../config.js';
 
-const BUILD_PICS = ['wall', 'trench', 'foxhole', 'turret', 'mechlab', 'barracks', 'fob'];
+const BUILD_PICS = ['wall', 'trench', 'foxhole', 'turret', 'mechlab', 'barracks', 'fob', 'reslab'];
 const PROPS = ['wall', 'trench', 'foxhole'];
 
 const PX = 192;                              // picture size (square, pixels)

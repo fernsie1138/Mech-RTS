@@ -11,7 +11,12 @@
 // Battle Value (BV): every mech and turret has one (bigger ones more). A side's mechs alive and queued, and its
 // turrets (standing, being built, or ordered), may add up to bvStart + bvPerPoint x capture points held. Losing a
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
-import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE } from '../config.js';
+import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH } from '../config.js';
+import { researched, addResearch, clearResearch } from './research.js';
+
+// A queue item: a unit type, or research (v86: RESEARCH, at a Research Lab). Its price and how long it takes.
+const costOf = k => UNIT_TYPES[k]?.cost ?? RESEARCH[k]?.cost ?? 0;
+const timeOf = k => UNIT_TYPES[k]?.build ?? RESEARCH[k]?.time ?? 1;
 
 // Level the ground under an HQ's pad (HQ_TYPE.pad) to the height at the HQ, blending into the land round it, so the
 // pad sits flat on a slope. (The match's own copy of the ground: the map file is never changed.)
@@ -32,7 +37,7 @@ export function levelPad(hf, x, z, yaw) {
 }
 
 // Why a unit can't be queued, when the building that makes it is missing.
-export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks' };
+export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks', reslab: 'noreslab' };
 
 export class Match {
   // units: Units   markers: { playerHQ, enemyHQ, capturePoints }
@@ -41,7 +46,8 @@ export class Match {
     this.time = 0;
     this.over = null;                    // { winner, time } once an HQ falls
     this.events = [];                    // { type: 'captured' | 'lost' | 'built' | 'hqHit' | 'end', ... } for the HUD
-    this.producers = [];                 // every building with a queue (HQs, Mech Labs, Barracks)
+    this.producers = [];                 // every building with a queue (HQs, Mech Labs, Barracks, Research Labs)
+    clearResearch(0); clearResearch(1);  // (a new match: nothing researched; a loaded game brings its own back)
     const hf = units.world?.hf;
     const hqs = [markers.playerHQ, markers.enemyHQ].map((p, team) => {
       if (hf && !units.world.keepGround) levelPad(hf, p.x, p.z, Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (team === 0 ? Math.PI : 0));
@@ -75,8 +81,8 @@ export class Match {
   }
   // Can this side make this unit type now (has the building for it)?
   canMake(team, type) { return this.producersOf(team, PRODUCER[type]).length > 0; }
-  // Everything this side has queued, in all its buildings.
-  queued(team) { return this.producers.filter(h => h.alive && h.team === team).flatMap(h => h.queue); }
+  // Everything this side has queued, in all its buildings: units (and with research true, research too).
+  queued(team, research = false) { return this.producers.filter(h => h.alive && h.team === team).flatMap(h => research ? h.queue : h.queue.filter(k => UNIT_TYPES[k])); }
 
   income(team) { return ECONOMY.baseIncome + ECONOMY.pointIncome * this.points.filter(p => p.owner === team).length; }
   held(team) { return this.points.filter(p => p.owner === team).length; }
@@ -109,6 +115,23 @@ export class Match {
     h.queue.push(type);
     return true;
   }
+  // Research (v86): queue it at the side's Research Lab (the one with the shortest queue). Returns true, or why not:
+  // 'noreslab', 'done' (researched already), 'queued' (already on the way), 'poor', 'full', 'over'.
+  research(team, id) {
+    const T = this.teams[team], R = RESEARCH[id];
+    if (this.over || !T.hq.alive) return 'over';
+    if (!R) return 'none';
+    if (researched(team, id)) return 'done';
+    if (this.queued(team, true).includes(id)) return 'queued';
+    const ps = this.producersOf(team, 'reslab').map(h => this._prod(h));
+    if (!ps.length) return 'noreslab';
+    const h = ps.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
+    if (h.queue.length >= ECONOMY.queueMax) return 'full';
+    if (T.credits < R.cost) return 'poor';
+    T.credits -= R.cost;
+    h.queue.push(id);
+    return true;
+  }
   // Take the last queued unit of a type back off a queue, with a refund (one not started yet, if there is one).
   dequeue(team, type) {
     const T = this.teams[team];
@@ -117,13 +140,13 @@ export class Match {
     const h = ps.find(p => p.queue.lastIndexOf(type) > 0) || ps[ps.length - 1], i = h.queue.lastIndexOf(type);
     h.queue.splice(i, 1);
     if (i === 0) h.prog = 0;
-    T.credits = Math.min(ECONOMY.maxCredits, T.credits + UNIT_TYPES[type].cost);
+    T.credits = Math.min(ECONOMY.maxCredits, T.credits + costOf(type));
     return true;
   }
   // How far along the first unit of this type being made is (0..1), or -1 if none is.
   progress(team, type) {
     let best = -1;
-    for (const h of this.producers) if (h.alive && h.team === team && h.queue[0] === type) best = Math.max(best, Math.min(1, h.prog / UNIT_TYPES[type].build));
+    for (const h of this.producers) if (h.alive && h.team === team && h.queue[0] === type) best = Math.max(best, Math.min(1, h.prog / timeOf(type)));
     return best;
   }
 
@@ -135,15 +158,22 @@ export class Match {
       const T = this.teams[h.team];
       if (!h.alive) {
         // Destroyed: what was waiting is refunded.
-        for (const k of h.queue) T.credits = Math.min(ECONOMY.maxCredits, T.credits + UNIT_TYPES[k].cost);
+        for (const k of h.queue) T.credits = Math.min(ECONOMY.maxCredits, T.credits + costOf(k));
         h.queue.length = 0; h.prog = 0;
         continue;
       }
       if (!h.queue.length || h.built < 1 || !T.hq.alive) continue;
       h.prog += dt;
       const type = h.queue[0];
-      if (h.prog >= UNIT_TYPES[type].build) {
+      if (h.prog >= timeOf(type)) {
         h.prog = 0; h.queue.shift();
+        if (RESEARCH[type]) {
+          // Research done: the side's units have it now (and every one built from now on).
+          addResearch(T.team, type);
+          this.units.applyResearch?.(T.team);
+          this.events.push({ type: 'researched', team: T.team, id: type, at: h });
+          continue;
+        }
         const { spawn, rally } = this.exitOf(h);
         const u = this.units.spawn(type, T.team, spawn.x, spawn.z, h.yaw);
         T.built++;

@@ -5,6 +5,7 @@
 // the rest go unarmed.
 import { UNIT_TYPES, WEAPONS, VARIANT } from '../config.js';
 import { loadoutSize, loadoutStats, loadoutNames, offered, fits } from '../units/weapons.js';
+import { researchedType } from '../game/research.js';
 import { variantType, checkVariant, addVariant, variantsOf } from '../units/variants.js';
 
 const fmt = v => (v >= 10 ? Math.round(v).toString() : v.toFixed(1));
@@ -68,7 +69,7 @@ export class Workshop {
 
   _render() {
     const el = this.el, B = UNIT_TYPES[this.base], d = this.draft, inf = !!B.infantry;
-    const T = variantType(this.base, '·', this.team, d), used = loadoutSize(d.loadout), rating = T.weaponRating, st = loadoutStats(T, d.loadout);
+    const T = researchedType(variantType(this.base, '·', this.team, d), this.base, this.team, true), used = loadoutSize(d.loadout), rating = T.weaponRating, st = loadoutStats(T, d.loadout);
     const ok = checkVariant(this.base, d).ok && d.loadout.length > 0;
     el.querySelector('h2').textContent = this.kind === 'barracks' ? 'Barracks: Infantry variants' : 'Mech Lab: mech variants';
     // Units to choose from, each with its variants so far.
@@ -85,7 +86,7 @@ export class Workshop {
       // The squad: each soldier and what he carries (a weapon of size n takes n soldiers; the rest are unarmed).
       const slots = [];
       [...d.loadout].sort((a, b) => WEAPONS[b].size - WEAPONS[a].size).forEach(id => { for (let k = 0; k < WEAPONS[id].size; k++) slots.push({ id, first: k === 0, span: WEAPONS[id].size }); });
-      while (slots.length < B.squad) slots.push(null);
+      while (slots.length < T.squad) slots.push(null);
       extra = `<div class="squad">${slots.map(s => (s ? (s.first ? `<div class="sol w" style="flex:${s.span}">${WEAPONS[s.id].name}</div>` : '') : '<div class="sol u">unarmed</div>')).join('')}</div>
         <p class="sub">Soldiers fall smallest weapons first (the unarmed before them). A weapon with fewer soldiers left than its size can't fire.</p>`;
     } else {

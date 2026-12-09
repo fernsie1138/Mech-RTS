@@ -77,7 +77,7 @@ export class Hud {
     const m = this.getMatch();
     const msg = { poor: 'Not enough power', full: 'Build queue full', over: 'The match is over',
       nolab: 'Needs a Mech Lab: a Engineer can put one up near your HQ', nobarracks: 'Needs Barracks: a Engineer can put them up near your HQ',
-      nohq: 'No HQ',
+      nohq: 'No HQ', noreslab: 'Needs a Research Lab', done: 'Already researched', queued: 'Already being researched',
       bv: m ? `Battle Value limit (${m.bvUsed(0)}/${m.bvCap(0)}): take capture points to raise it` : 'Battle Value limit' }[reason];
     if (msg) this.banner(msg, '#ffd25a', reason === 'bv' || reason === 'nolab' || reason === 'nobarracks' ? 2.5 : 1.8);
   }

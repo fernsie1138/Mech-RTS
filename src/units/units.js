@@ -21,7 +21,7 @@
 // the building being reduced to rubble ('exposed').
 import { nameUnit } from './names.js';
 import { snapPlaces } from './dugin.js';
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, RESLAB_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
 // A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
@@ -39,7 +39,7 @@ export function rankedType(base, r) {
 // The rank (0-3) for a number of kills.
 export const rankFor = kills => RANK.kills.filter(k => kills >= k).length;
 
-export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE, mechlab: MECHLAB_TYPE, barracks: BARRACKS_TYPE, fob: FOB_TYPE };
+export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE, mechlab: MECHLAB_TYPE, barracks: BARRACKS_TYPE, fob: FOB_TYPE, reslab: RESLAB_TYPE };
 // A structure's obstacles in the world: its main building (radius) and any others round it (t.blockers, in its own
 // frame, turned by its yaw).
 export function structureBlockers(t, x, z, yaw) {
@@ -54,6 +54,7 @@ import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
 import { arm, rerank, reach, minReach, anyIndirect, usable, hasEquip } from './weapons.js';
 import { mountMuzzle, mountCount } from './mounts.js';
+import { researchedType, bonusFor, fillLoadout } from '../game/research.js';
 
 // The mover already finished a path to this goal (arrived, or stopped as close as it could get), and is still
 // near it: one shoved well away since (by mechs walking past) goes back. One that gave the goal up (it couldn't get
@@ -102,8 +103,10 @@ export class Units {
 
   // type: a unit type key, or a variant's (e.g. 'scout:A:0', units/variants.js): the unit's `type` is then the base
   // type (its model and muzzles), `vkey` the variant, `t` the variant's stats.
+  // Its side's research applies (game/research.js): an Infantry squad built after the squad-size upgrade is big.
   spawn(type, team, x, z, yaw = team === 0 ? Math.PI : 0) {
-    const t = UNIT_TYPES[type], nav = this.world.nav, vkey = type.includes(':') ? type : null;
+    const t0 = UNIT_TYPES[type], big = !!t0.infantry && bonusFor(team, 'infantry').squad > (t0.squad || 0);
+    const t = researchedType(t0, type, team, big), nav = this.world.nav, vkey = type.includes(':') ? type : null;
     type = type.split(':')[0];
     const p = nav.nearestPassable(t.cls, x, z, 30) || { x, z };
     const mover = this.movers.add(p.x, p.z, t.cls);
@@ -119,7 +122,7 @@ export class Units {
     arm(u, t.loadout, this.rng);                    // its weapons (units/weapons.js)
     if (t.unarmed) u.jobs = [];
     if (t.deploy) { u.deploy = 0; u.deployWant = false; u.idleT = 0; }    // Artillery: 0 = Travel .. 1 = Deployed
-    if (t.infantry) { u.soldiers = t.squad; u.garrison = null; }
+    if (t.infantry) { u.soldiers = t.squad; u.garrison = null; u.big = big; }
     nameUnit(u, this.usedPortraits[team] ||= new Set());   // its name and portrait (an Infantry squad's commander's)
     this.list.push(u);
     return u;
@@ -347,6 +350,7 @@ export class Units {
   }
   // Per step for infantry: soldiers lost or got back, and resupply next to the HQ.
   _squad(u, dt) {
+    if (!u.big && u.garrison == null && this.nearSupply(u)) this.grow(u);
     if (!u.garrison && u.hp < u.maxHp && this.nearSupply(u)) {
       u.hp = Math.min(u.maxHp, u.hp + u.maxHp / u.t.squad / INFANTRY.resupplyTime * dt);
       u.resupplying = true;
@@ -734,10 +738,32 @@ export class Units {
     if (r === (u.rank || 0)) return;
     const before = u.t.hp;
     u.rank = r;
-    u.t = rankedType(UNIT_TYPES[u.vkey || u.type], r);
+    u.t = this.typeOf(u);
     rerank(u);
     u.maxHp += u.t.hp - before; u.hp = Math.max(1, u.hp + u.t.hp - before);
     if (events) this.events.push({ type: 'rankup', unit: u, rank: r, x: u.x, y: u.y + u.height, z: u.z });
+  }
+  // A unit's stats: its type (or variant), with its side's research (game/research.js) and its rank.
+  typeOf(u) { const k = u.vkey || u.type; return rankedType(researchedType(UNIT_TYPES[k], k, u.team, !!u.big), u.rank || 0); }
+  // Stats again (research done): new speed at once; more strength raises its maximum (a squad fills it by resupplying).
+  retype(u) {
+    if (!u.alive || u.isStructure) return;
+    const before = u.t.hp;
+    u.t = this.typeOf(u);
+    u.maxHp += u.t.hp - before;                     // (the hp itself: a squad gets its new soldier by resupplying)
+    if (u.mover && !u.t.deploy) u.mover.speedMult = u.t.speed || 1;
+  }
+  // A side finished some research: its units' stats now.
+  applyResearch(team) { for (const u of this.list) if (u.team === team) this.retype(u); }
+  // An Infantry squad of a side with the squad-size upgrade, resupplying: it takes the bigger squad (the new places
+  // are empty: it gets the soldiers as it resupplies), and rifles for them.
+  grow(u) {
+    if (u.big || !u.t.infantry || bonusFor(u.team, 'infantry').squad <= (u.t.squad || 0)) return false;
+    u.big = true;
+    this.retype(u);
+    arm(u, fillLoadout(u.weapons.map(wi => wi.id), u.t.weaponRating), this.rng);
+    this.events.push({ type: 'squadUp', unit: u });
+    return true;
   }
   // Who gets the kill for u (just destroyed): the enemy unit that did more than RANK.share of the damage to it.
   // Units at the top rank are left out (their damage still hurts, but it no longer counts for kills), so the others

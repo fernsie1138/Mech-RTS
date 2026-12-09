@@ -18,6 +18,8 @@
 //   within its reach (knockBags, from damage.js). They are kept in saved games.
 //   fob:    a Forward Operating Base (v75): a structure like a Mech Lab, but anywhere on the map; Infantry resupply
 //           at it, and a turret on its octagon pad costs no Battle Value (like the HQ's pads).
+//   reslab: a Research Lab (v86): placed like a Mech Lab, but only once the side has a Mech Lab and Barracks standing
+//           (STRUCTURE_TYPES.reslab.needs; order refuses with 'needs'). It researches upgrades (game/match.js research).
 //   mechlab, barracks: production buildings (structures, like a turret: they rise as they are built and start
 //           making units once finished). Their middle must be within BUILD.nearHQ of their side's HQ, and they
 //           can't stand where the HQ's units come out.
@@ -194,6 +196,11 @@ export class Construction {
     return null;
   }
 
+  // The buildings a side still needs before it can put this up (STRUCTURE_TYPES[kind].needs, finished and standing).
+  missing(kind, team) {
+    return (STRUCTURE_TYPES[kind]?.needs || []).filter(k => !this.units?.structures.some(h => h.alive && h.team === team && h.type === k && h.built >= 1));
+  }
+
   // Order Engineers to build a planned line. Pays for as many pieces as can be afforded.
   // Returns { jobs, refused: 'poor' | 'bv' | 'site' | null }. pay(team, cost, kind) returns true, false (too poor)
   // or a reason ('bv': over the Battle Value limit).
@@ -202,6 +209,7 @@ export class Construction {
     builders = builders.filter(u => this.canBuild(u, kind));
     if (!builders.length) return { jobs: [], refused: null };
     const team = builders[0].team, jobs = [];
+    if (this.missing(kind, team).length) return { jobs: [], refused: 'needs' };     // (a Research Lab: needs a Mech Lab and Barracks)
     let refused = null;
     for (const p of plan) {
       if (!p.ok) { refused = refused || p.why || 'site'; continue; }

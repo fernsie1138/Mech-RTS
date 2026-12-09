@@ -8,10 +8,15 @@
 //    Turret, Trench, Wall, Foxhole, FOB, then Repair and Demolish, each on a grey plate with a picture, its cost and
 //    build time (one Engineer's seconds). Infantry with Entrenching Tools: Trench and Foxhole only. They are the
 //    buttons of the old Engineer panel (#buildpanel, index.html), moved here, so main.js's handlers keep working.
+//  - v86: your Research Lab (tap it): its research (RESEARCH in config.js) as cards like the build buttons: the unit
+//    it improves, name, cost and time, what it does. Tap: research it; press and hold: take it back off the queue.
+//    Done ones show a tick and can't be picked again.
 import { portraitStyle } from '../units/names.js';
-import { UNIT_TYPES, PRODUCER, BUILD } from '../config.js';
+import { UNIT_TYPES, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS } from '../config.js';
+import { researched } from '../game/research.js';
 
-const BUILD_ORDER = ['mechlab', 'barracks', 'turret', 'trench', 'wall', 'foxhole', 'fob'];
+const BUILD_ORDER = ['mechlab', 'barracks', 'reslab', 'turret', 'trench', 'wall', 'foxhole', 'fob'];
+const HOLD_MS = 500;
 const DIG = ['trench', 'foxhole'];
 
 // Little drawn icons for Repair (a wrench) and Demolish (a blast), as picture URLs.
@@ -34,14 +39,15 @@ function icon(kind) {
 }
 
 const RANKS = ['Recruit', 'Private First Class', 'Corporal', 'Sergeant'];
-const NAMES = { hq: 'HQ', mechlab: 'Mech Lab', barracks: 'Barracks' };
+const NAMES = { hq: 'HQ', mechlab: 'Mech Lab', barracks: 'Barracks', reslab: 'Research Lab' };
 
 export class ContextArea {
   // el: #ctxArea. hud: its build buttons are moved here. thumbs: unit pictures. openLab(h): the variant designer.
   // select(list): select these units.
   // builds: the Engineer's build buttons ([data-build], #btnRepair, #btnDemolish), restyled and shown here.
-  constructor({ el, hud, thumbs, selected, openLab, select, builds = [] }) {
-    Object.assign(this, { el, hud, thumbs, selected, openLab, select });
+  // getMatch(): the match (research progress). onResearch(id) / onUnresearch(id): a research card tapped / held.
+  constructor({ el, hud, thumbs, selected, openLab, select, builds = [], getMatch = () => null, onResearch = () => {}, onUnresearch = () => {} }) {
+    Object.assign(this, { el, hud, thumbs, selected, openLab, select, getMatch, onResearch, onUnresearch });
     el.innerHTML = `<div class="units scroll" id="ctxUnits"></div>
       <div class="prod" id="ctxProd"><div class="head"><span class="ttl"></span><span class="qinfo"></span><div class="btn" id="btnLab">Lab</div></div><div class="cards scroll" id="ctxCards"></div></div>`;
     this.unitsEl = el.querySelector('.units');
@@ -59,6 +65,7 @@ export class ContextArea {
     this.gap = document.createElement('div'); this.gap.className = 'gap';
     this.items = this._buildItems(builds);
     this.buildMode = null;               // null | 'eng' (Engineers) | 'dig' (Infantry with Entrenching Tools only)
+    this.rcards = Object.fromEntries(RESEARCH_KEYS.map(id => [id, this._researchCard(id)]));
     this._render();
   }
 
@@ -85,6 +92,38 @@ export class ContextArea {
       this.hold.appendChild(e);
     }
     return items;
+  }
+
+  // A research card (shown on a Research Lab's panel). Tap: research it. Press and hold: take it off the queue.
+  _researchCard(id) {
+    const R = RESEARCH[id], c = document.createElement('div');
+    c.className = 'card btn rcard';
+    c.dataset.research = id;
+    c.title = R.name;
+    c.innerHTML = `<img class="pic" alt="" data-k="${R.unit}"><div class="nm">${R.short}</div><div class="cost">⚡${R.cost} <span class="tm">⏱ ${R.time} s</span></div><div class="what">${R.what}</div><div class="q"></div><div class="pb"></div>`;
+    let hold = null, downT = 0;
+    c.addEventListener('pointerdown', e => { e.stopPropagation(); downT = e.timeStamp; hold = setTimeout(() => { hold = 'done'; this.onUnresearch(id); }, HOLD_MS); });
+    c.addEventListener('pointerup', e => {
+      if (hold === null) return;
+      if (hold !== 'done') { clearTimeout(hold); if (e.timeStamp - downT >= HOLD_MS) this.onUnresearch(id); else this.onResearch(id); }
+      hold = null;
+    });
+    c.addEventListener('pointercancel', () => { clearTimeout(hold); hold = null; });
+    c.addEventListener('contextmenu', e => e.preventDefault());
+    c.style.display = 'none';
+    this.cardsEl.appendChild(c);
+    return c;
+  }
+  // The research cards' state: done, queued (and how far along), too dear.
+  _research() {
+    const m = this.getMatch(), q = m ? m.queued(0, true) : [];
+    for (const [id, c] of Object.entries(this.rcards)) {
+      const done = researched(0, id), n = q.includes(id), pr = m && n ? m.progress(0, id) : -1;
+      c.classList.toggle('done', done);
+      c.classList.toggle('poor', !done && !n && !!m && m.teams[0].credits < RESEARCH[id].cost);
+      c.querySelector('.q').textContent = done ? '✓' : n ? (pr > 0 ? `${Math.round(pr * 100)}%` : '…') : '';
+      c.querySelector('.pb').style.width = pr > 0 ? `${pr * 100}%` : '0';
+    }
   }
 
   _render() {
@@ -138,6 +177,8 @@ export class ContextArea {
 
   // The building's own build buttons only (a variant's too), each with its unit's picture.
   _cards(type) {
+    for (const c of Object.values(this.rcards)) c.style.display = type === 'reslab' ? '' : 'none';
+    if (type === 'reslab') this._research();
     for (const k of this.hud.keys) {
       const c = this.hud.cards[k];
       if (c.parentElement !== this.cardsEl) this.cardsEl.appendChild(c);
@@ -160,8 +201,9 @@ export class ContextArea {
     if ([...this.panels.keys()].some(u => !u.alive)) this._render();
     if (this.prod) {
       this._cards(this.prod.type);
-      const q = this.prod.queue || [];
-      this.prodEl.querySelector('.qinfo').textContent = q.length ? `Building ${UNIT_TYPES[q[0]]?.short || ''}${q.length > 1 ? ` · ${q.length - 1} waiting` : ''}` : '';
+      const q = this.prod.queue || [], R = RESEARCH[q[0]];
+      this.prodEl.querySelector('.qinfo').textContent = q.length ? `${R ? 'Researching' : 'Building'} ${R ? R.short : UNIT_TYPES[q[0]]?.short || ''}${q.length > 1 ? ` · ${q.length - 1} waiting` : ''}`
+        : this.prod.type === 'reslab' ? 'Tap an upgrade to research it' : '';
     }
     this._text();
     this._pics();

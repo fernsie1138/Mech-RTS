@@ -93,7 +93,7 @@ const back = await g(async () => { const G = window.__game, s = JSON.parse(JSON.
 check(back.v === 'scoutA,infantryA' && back.u === 1 && back.card && back.amb, `a saved game keeps the variants and units of them (${back.v})`);
 await page.reload();
 await ready();
-const fresh = await g(() => ({ cards: [...document.querySelectorAll('.card')].map(c => c.dataset.type).filter(t => t.includes(':')).length, types: Object.keys(window.__game.config.UNIT_TYPES).filter(k => k.endsWith(':0')).length }));
+const fresh = await g(() => ({ cards: [...document.querySelectorAll('.card[data-type]')].map(c => c.dataset.type).filter(t => t.includes(':')).length, types: Object.keys(window.__game.config.UNIT_TYPES).filter(k => k.endsWith(':0')).length }));
 check(fresh.cards === 0 && fresh.types === 0, `a new game starts with the stock units only: no variant build buttons (${fresh.cards}, ${fresh.types} variant types)`);
 check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
 await browser.close();

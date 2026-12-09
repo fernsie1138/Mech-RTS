@@ -16,6 +16,7 @@ import { newJobId } from '../world/construction.js';
 import { soldierCount } from '../units/infantry.js';
 import { arm } from '../units/weapons.js';
 import { saveVariants, loadVariants } from '../units/variants.js';
+import { saveResearch, loadResearch } from './research.js';
 import { ECONOMY, UNIT_TYPES } from '../config.js';
 
 export const SAVE_KIND = 'mech-rts-save';
@@ -59,6 +60,7 @@ export async function captureSave(G) {
     decals: decals.log,
     smoke: (G.world?.smoke?.list || []).map(c => ({ x: r2(c.x), z: r2(c.z), t: r2(c.t), life: r2(c.life) })),
     variants: [saveVariants(0), saveVariants(1)],             // each side's own unit variants (units/variants.js)
+    research: [saveResearch(0), saveResearch(1)],             // what each side has researched (v86, game/research.js)
     structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known, ...(h.free ? { free: 1, lift: h.lift } : {}),
       ...(h.queue ? { queue: [...h.queue], prog: r3(h.prog) } : {}) })),
     units: units.list.filter(u => u.alive).map(u => ({
@@ -66,7 +68,7 @@ export async function captureSave(G) {
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
-      selected: G.selected.has(u), kills: u.kills || 0, name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
+      selected: G.selected.has(u), kills: u.kills || 0, ...(u.big ? { big: 1 } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
@@ -154,6 +156,8 @@ export async function applySave(G, save) {
     G.world.keepGround = true;                  // (the saved ground is already as it was: don't level the HQ pads again)
     const m = mt = G.newMatch();
     G.world.keepGround = false;
+    // Research (v86): before the variants (their loadouts may use it) and the units (whose stats follow it).
+    if (save.research) { loadResearch(0, save.research[0]); loadResearch(1, save.research[1]); }
     // Each side's variants (after the new match: its AI designs fresh ones), before the units and queues of them.
     if (save.variants) { loadVariants(0, save.variants[0]); loadVariants(1, save.variants[1]); }
     save.structures.filter(s => s.type === 'hq').forEach((s, k) => { const hq = m.teams[k]?.hq; if (hq) byId.set('s' + save.structures.indexOf(s), hq); });
@@ -170,6 +174,7 @@ export async function applySave(G, save) {
       G.ai.trenchSpots = (save.ai.trenchSpots || []).filter(t => t.done).map(t => ({ ...t, job: { done: true } }));
     }
   }
+  if (!save.match && save.research) { loadResearch(0, save.research[0]); loadResearch(1, save.research[1]); }
   if (!save.match && save.variants) loadVariants(0, save.variants[0]);
   G.onVariants?.();                               // (the HUD's build buttons for them)
   save.structures.forEach((s, k) => {
@@ -184,6 +189,7 @@ export async function applySave(G, save) {
   });
   for (const s of save.units) {
     const u = units.spawn(s.type, s.team, s.x, s.z, s.yaw);
+    if (u.t.infantry && !!s.big !== !!u.big) { u.big = !!s.big; u.t = units.typeOf(u); }   // (a squad not yet resupplied since the squad-size upgrade)
     if (s.kills) units.setKills(u, s.kills, false);               // (rank and its stats)
     if (s.name) { units.usedPortraits[u.team]?.delete(u.portrait); u.name = s.name; u.portrait = s.portrait; units.usedPortraits[u.team]?.add(u.portrait); }
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;

@@ -87,7 +87,8 @@ export class MechView {
     this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
     const mo = { military: opts.military };
     this.models = { scout: new ModelView(this.group, MODELS.light, 200, mo), assault: new ModelView(this.group, MODELS.heavy, 200, mo), titan: new ModelView(this.group, MODELS.assault, 200, mo), turret: new ModelView(this.group, MODELS.turret, 120, mo),
-      mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24), fob: new ModelView(this.group, MODELS.fob, 24) };
+      mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24), fob: new ModelView(this.group, MODELS.fob, 24),
+      reslab: new ModelView(this.group, MODELS.reslab, 24), builder: new ModelView(this.group, MODELS.engineer, 200, mo) };
     this.group.name = 'mechs';
     scene.add(this.group);
     this.parts = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), MAX_PARTS);
@@ -457,7 +458,7 @@ export class MechView {
     if (construction) for (const j of construction.jobs) if (!j.done && j.team === 0) draw(j, SITE.plan, false);
     if (preview) for (const p of preview) draw(p, p.ok ? SITE.ok : SITE.bad, true);
     // Placing a Mech Lab or Barracks: a ring of markers round the HQ shows how far from it it may go.
-    const hq = preview?.length && (preview[0].kind === 'mechlab' || preview[0].kind === 'barracks') && construction?.units?.structures.find(h => h.isHQ && h.team === 0 && h.alive);
+    const hq = preview?.length && ['mechlab', 'barracks', 'reslab'].includes(preview[0].kind) && construction?.units?.structures.find(h => h.isHQ && h.team === 0 && h.alive);
     const marks = Math.round(2 * Math.PI * BUILD.nearHQ / 4);              // a marker every 4 units round
     if (hq) for (let k = 0; k < marks; k++) {
       const a = k / marks * Math.PI * 2, px = hq.x + Math.sin(a) * BUILD.nearHQ, pz = hq.z + Math.cos(a) * BUILD.nearHQ;
