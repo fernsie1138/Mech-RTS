@@ -185,7 +185,7 @@ export class Commander {
     const builders = site ? this.builders() : [];
     if (builders.length) this.construction.assign(builders, [site]);
     const rest = sel.filter(u => !builders.includes(u));
-    if (rest.length) this.units.order(rest, this.moveKind, g.x, g.z);
+    if (rest.length) this.units.order(rest, this.moveKind, g.x, g.z, { snap: true });   // (into a foxhole or trench there)
     this.effects.orderMarker(g.x, g.y, g.z, this.moveKind === 'amove' ? 'amove' : 'move');
   }
 
