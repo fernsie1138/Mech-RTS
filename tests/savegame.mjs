@@ -72,7 +72,7 @@ const before = await g(() => {
   const pieces = B.pieces.map(p => (p.alive ? 1 : 0) + (p.brk ? 2 : 0) + p.marks.length * 4).join('');
   return {
     hsum, pieces, defs: B.list.length, chunks: B.chunks.filter(c => c.alive).length, decals: G.decals.log.length, rubbleDecals: G.decals.rubbleCount,
-    units: G.units.list.filter(u => u.alive).map(u => `${u.type}/${u.team}/${u.hp.toFixed(0)}`).sort().join(','),
+    units: G.units.list.filter(u => u.alive).map(u => `${u.type}/${u.team}/${u.hp.toFixed(0)}/${u.name}/${u.portrait}`).sort().join(','),
     wrecks: G.units.wrecks.length, credits: T.credits, queue: T.queue.join(','), prog: G.match.progress(0, 'medium'), control: G.match.points[0].control,
     jobs: G.construction.jobs.filter(j => !j.done).length, jobProg: G.construction.jobs.find(j => !j.done)?.progress,
     defend: G.units.list.filter(u => u.defend).length, moving: G.units.list.filter(u => u.order === 'move').length,
@@ -116,7 +116,7 @@ const after = await g(() => {
     paused: G.userPaused, sandbox: G.sandbox, hsum: G.hf.h.reduce((s, v) => s + v, 0),
     pieces: B.pieces.map(p => (p.alive ? 1 : 0) + (p.brk ? 2 : 0) + p.marks.length * 4).join(''), defs: B.list.length, chunks: B.chunks.filter(c => c.alive).length,
     decals: G.decals.log.length,
-    units: G.units.list.filter(u => u.alive).map(u => `${u.type}/${u.team}/${u.hp.toFixed(0)}`).sort().join(','),
+    units: G.units.list.filter(u => u.alive).map(u => `${u.type}/${u.team}/${u.hp.toFixed(0)}/${u.name}/${u.portrait}`).sort().join(','),
     wrecks: G.units.wrecks.length, credits: T?.credits, queue: T?.queue.join(','), prog: G.match?.progress(0, 'medium'), control: G.match?.points[0].control,
     jobs: G.construction.jobs.filter(j => !j.done).length, jobProg: G.construction.jobs.find(j => !j.done)?.progress,
     builderJobs: G.units.list.filter(u => u.jobs?.length).length,
@@ -133,7 +133,7 @@ check(after.decals === before.decals, `every crater and rubble picture is back (
 check(after.defs === before.defs && after.pieces === before.pieces, `buildings come back piece by piece: standing, holed and blast-marked (${before.defs} buildings)`);
 check(after.chunks === before.chunks, `and the rubble lying round them (${after.chunks} chips)`);
 check(after.trees === before.trees, `trees come back as they were (${after.trees} down or burnt)`);
-check(after.units === before.units, `every mech comes back with its strength (${after.units.split(',').length})`);
+check(after.units === before.units, `every mech comes back with its strength, name and portrait (${after.units.split(',').length})`);
 check(after.wrecks === before.wrecks, `wrecks too (${after.wrecks})`);
 check(Math.abs(after.credits - before.credits) < 0.01 && after.queue === before.queue && Math.abs(after.prog - before.prog) < 0.01, `credits ${after.credits}, build queue [${after.queue}] and its progress`);
 check(Math.abs(after.control - before.control) < 0.001, `capture point control (${after.control})`);

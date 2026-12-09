@@ -76,14 +76,19 @@ async function run(name, device, mobile) {
   await page.waitForFunction(() => [...document.querySelectorAll('#ctxUnits img')].every(i => i.complete && i.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
   const P = await page.evaluate(() => {
     const G = window.__game, ctx = document.getElementById('ctxArea').getBoundingClientRect();
-    const ps = [...document.querySelectorAll('#ctxUnits .upanel')].map(p => { const b = p.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, ty: p.querySelector('.ty').textContent, rk: p.querySelector('.rk').textContent, img: p.querySelector('img').naturalWidth, port: !!p.querySelector('.portrait') }; });
+    const ps = [...document.querySelectorAll('#ctxUnits .upanel')].map(p => { const b = p.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, ty: p.querySelector('.ty').textContent, rk: p.querySelector('.rk').textContent, img: p.querySelector('img').naturalWidth, port: !!p.querySelector('.portrait'), face: /portraits\.jpg/.test(p.querySelector('.portrait').style.backgroundImage), nm: p.querySelector('.nm').textContent }; });
     const u = document.getElementById('ctxUnits');
-    return { n: G.selected.size, ps, ctx: { x: ctx.left, y: ctx.top, r: ctx.right, b: ctx.bottom }, scroll: u.scrollWidth > u.clientWidth };
+    const us = [...G.selected], N = G.names;
+    const fits = us.every(u => (N.FEMALE_PORTRAITS.has(u.portrait) ? N.FEMALE : N.MALE).includes(u.name.split(' ')[0]) && N.SURNAMES.includes(u.name.split(' ').slice(1).join(' ')));
+    const mine = G.units.list.filter(u => u.team === 0 && u.alive), distinct = new Set(mine.map(u => u.portrait)).size === Math.min(mine.length, 100);
+    return { n: G.selected.size, ps, fits, distinct, ctx: { x: ctx.left, y: ctx.top, r: ctx.right, b: ctx.bottom }, scroll: u.scrollWidth > u.clientWidth };
   });
   const rows = new Set(P.ps.map(p => Math.round(p.y)));
   check(P.ps.length === P.n && P.n >= 10, `${tag} a panel for each of the ${P.n} selected units`);
   check(rows.size === 2 && P.ps.every(p => p.y >= P.ctx.y - 0.5 && p.b <= P.ctx.b + 0.5), `${tag} the panels stack two high inside the context area (${P.scroll ? 'scrolling sideways' : 'all in view'})`);
   check(P.ps.every(p => p.img > 0 && p.port), `${tag} every panel has a portrait box and its unit's picture`);
+  check(P.ps.every(p => p.face && /^\S+ \S/.test(p.nm)), `${tag} every panel shows its unit's portrait and name (${P.ps.slice(0, 3).map(p => p.nm).join(', ')})`);
+  check(P.fits && P.distinct, `${tag} names come from the lists, a man's or woman's to match the portrait; no portrait used twice on a side`);
   check(P.ps.some(p => p.ty === 'Infantry') && P.ps.some(p => p.ty === 'Assault Mech') && P.ps.every(p => /^(Recruit|Private First Class|Corporal|Sergeant) \(\d+ kills?\)$/.test(p.rk)), `${tag} type and rank (kills): ${P.ps.slice(0, 3).map(p => p.ty + ' / ' + p.rk).join('; ')}`);
   await page.screenshot({ path: join(out, `console-${name}-panels.png`) });
   const pp = P.ps[1]; await page.mouse.click((pp.x + pp.r) / 2, (pp.y + pp.b) / 2);

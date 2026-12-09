@@ -19,6 +19,7 @@
 // (resupply). Ordered onto a building it goes in (u.garrison = the building's index): its mover is put away, it
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
+import { nameUnit } from './names.js';
 import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
 import { soldierCount, soldierPos, rifleMuzzle } from './infantry.js';
 
@@ -95,6 +96,7 @@ export class Units {
     this.rng = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
     this.projectiles = new Projectiles(world, (p, x, y, z, unit) => this._impact(p, x, y, z, unit));
     this.stats = { shots: 0, hits: 0, kills: 0 };
+    this.usedPortraits = [new Set(), new Set()];   // portraits in use per side (units/names.js)
   }
 
   // type: a unit type key, or a variant's (e.g. 'scout:A:0', units/variants.js): the unit's `type` is then the base
@@ -117,6 +119,7 @@ export class Units {
     if (t.unarmed) u.jobs = [];
     if (t.deploy) { u.deploy = 0; u.deployWant = false; u.idleT = 0; }    // Artillery: 0 = Travel .. 1 = Deployed
     if (t.infantry) { u.soldiers = t.squad; u.garrison = null; }
+    nameUnit(u, this.usedPortraits[team] ||= new Set());   // its name and portrait (an Infantry squad's commander's)
     this.list.push(u);
     return u;
   }

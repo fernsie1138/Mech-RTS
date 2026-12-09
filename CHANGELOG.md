@@ -1,5 +1,10 @@
 # Changelog
 
+## v83 — Names and portraits
+- Every unit gets one of David's 100 portraits and a random first name and surname from his list (an Infantry squad's are its commander's). Women's portraits get women's first names, men's men's. No portrait is used twice on a side until all 100 are in use.
+- The unit panels in the console show the portrait and the name. Both are kept in saved games.
+- Fixed old test checks: the title menu (Testing Area), the editor's Farms menu, the HQ choice before a match, a phone scrolling check.
+
 ## v82 — The new console in every game
 - The military-metal console along the bottom is now the game's controls, not just the Testing Area's: minimap with Pause / Ranges / Nav / FPS tabs, the command grid, and the context area (unit panels; tap your Mech Lab, Barracks or HQ for its build buttons and the Lab).
 - The old bottom order bar, the build buttons down the left, the Pause / Ranges / Nav / FPS buttons top right and the floating minimap are gone from the game.
