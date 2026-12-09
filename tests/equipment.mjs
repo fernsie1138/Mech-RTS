@@ -32,10 +32,9 @@ const s = await g(async () => {
 });
 await page.waitForTimeout(300);
 const panel = await g(() => {
-  const P = document.getElementById('buildpanel');
-  return { dig: P.classList.contains('dig'), shown: [...P.querySelectorAll('.btn[data-build]')].filter(b => b.offsetParent).map(b => b.dataset.build) };
+  return { dig: window.__game.console.buildMode === 'dig', shown: [...document.querySelectorAll('#ctxUnits [data-build]')].filter(b => b.offsetParent).map(b => b.dataset.build) };
 });
-check(panel.dig && panel.shown.sort().join() === 'foxhole,trench', `a squad with Entrenching Tools: a Dig panel with only ${panel.shown.join(', ')}`);
+check(panel.dig && panel.shown.sort().join() === 'foxhole,trench', `a squad with Entrenching Tools: only these build items in the console: ${panel.shown.join(', ')}`);
 await page.screenshot({ path: join(out, 'equipment-dig-panel.png') });
 await page.tap('[data-build="foxhole"]');
 const p = await g(([x, z]) => { const G = window.__game, v = new G.THREE.Vector3(x, G.heightAt(x, z), z).project(G.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, [s.x, s.z]);
@@ -48,8 +47,8 @@ check(dug.left === 0 && dug.deep > 0.8 && dug.bags > 10, `the squad digs it (${d
 // A plain squad: no build panel.
 await g(() => { const G = window.__game, u = G.units.spawn('infantry', 0, 50, 70); G.commander.setSelection([u]); G.render(); });
 await page.waitForTimeout(400);
-const plain = await g(() => getComputedStyle(document.getElementById('buildpanel')).display);
-check(plain === 'none', `a squad without tools: no build panel (${plain})`);
+const plain = await g(() => document.querySelectorAll('#ctxUnits [data-build]').length);
+check(plain === 0, `a squad without tools: no build items (${plain})`);
 
 // Sensors and blips: fog on, a Medium Mech with a sensor; an enemy behind a house-sized ridge.
 const b = await g(async () => {

@@ -10,18 +10,19 @@ const COMMANDS = ['btnKind', 'btnStop', 'btnAll', 'btnDefend', 'btnHoldFire', 'b
 export const CONSOLE_CELLS = 12;          // 3 columns x 4 rows (the sketch); 9 would be grid-template-rows: repeat(3, ...)
 
 // A tileable worn-metal picture drawn on a canvas: olive gunmetal, brushed grain, mottling, scratches and grime.
-function metalTexture(size = 256) {
+// base / light: the plate's colour and its light blotches (olive for the console, grey for the build items).
+function metalTexture(size = 256, base = '#464a3d', light = '120,124,100') {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d');
   let s = 80;                                                    // (seeded: the same plate every time)
   const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  g.fillStyle = '#464a3d'; g.fillRect(0, 0, size, size);
+  g.fillStyle = base; g.fillRect(0, 0, size, size);
   const wrap = (f) => { for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) f(dx, dy); };
   for (let i = 0; i < 70; i++) {                                 // mottling: soft light and dark blotches
     const x = rnd() * size, y = rnd() * size, r = 12 + rnd() * 40, dark = rnd() < 0.55;
     wrap((dx, dy) => {
       const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
-      gr.addColorStop(0, dark ? 'rgba(20,22,16,0.16)' : 'rgba(120,124,100,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      gr.addColorStop(0, dark ? 'rgba(20,22,16,0.16)' : `rgba(${light},0.10)`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
     });
   }
@@ -44,6 +45,7 @@ function metalTexture(size = 256) {
 
 export function buildConsole() {
   document.documentElement.style.setProperty('--metal', `url(${metalTexture()})`);
+  document.documentElement.style.setProperty('--metalGrey', `url(${metalTexture(256, '#56595b', '128,130,132')})`);   // (build items, v84)
   const con = document.createElement('div');
   con.id = 'console';
   con.innerHTML = `

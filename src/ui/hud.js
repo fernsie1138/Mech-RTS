@@ -30,7 +30,7 @@ export class Hud {
       const t = UNIT_TYPES[k], c = document.createElement('div');
       c.className = 'card btn' + (t.variant ? ' variant' : '');
       c.dataset.type = k;
-      c.innerHTML = `<div class="nm">${t.short || t.name}</div><div class="cost">⚡${t.cost}</div><div class="bv">BV ${t.bv}</div><div class="q"></div><div class="pb"></div>`;
+      c.innerHTML = `<div class="nm">${t.short || t.name}</div><div class="cost">⚡${t.cost}</div><div class="tm">⏱ ${t.build} s</div><div class="bv">BV ${t.bv}</div><div class="q"></div><div class="pb"></div>`;
       const base = k.split(':')[0], after = [...this.keys].reverse().find(q => q.split(':')[0] === base);
       if (after) { this.cards[after].after(c); this.keys.splice(this.keys.indexOf(after) + 1, 0, k); }
       else { this.el.build.appendChild(c); this.keys.push(k); }
@@ -56,7 +56,7 @@ export class Hud {
 
   // Prices on the build buttons (after the stats are changed in Dev).
   refreshCosts() {
-    for (const k of this.keys) { this.cards[k].querySelector('.cost').textContent = `⚡${UNIT_TYPES[k].cost}`; this.cards[k].querySelector('.bv').textContent = `BV ${UNIT_TYPES[k].bv}`; }
+    for (const k of this.keys) { this.cards[k].querySelector('.cost').textContent = `⚡${UNIT_TYPES[k].cost}`; this.cards[k].querySelector('.bv').textContent = `BV ${UNIT_TYPES[k].bv}`; this.cards[k].querySelector('.tm').textContent = `⏱ ${UNIT_TYPES[k].build} s`; }
   }
 
   show(on) {

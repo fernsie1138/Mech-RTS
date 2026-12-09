@@ -93,6 +93,40 @@ async function run(name, device, mobile) {
   await page.screenshot({ path: join(out, `console-${name}-panels.png`) });
   const pp = P.ps[1]; await page.mouse.click((pp.x + pp.r) / 2, (pp.y + pp.b) / 2);
   check(await page.evaluate(() => window.__game.selected.size) === 1, `${tag} tapping a panel selects just that unit`);
+  // v84: an Engineer selected: its build items follow its panel, in a new column, on grey plates with a picture,
+  // cost and build time (the old panel top right is gone). Infantry with Entrenching Tools: Trench and Foxhole only.
+  const items = async () => page.evaluate(() => {
+    const ps = [...document.querySelectorAll('#ctxUnits .upanel')].map(p => p.getBoundingClientRect());
+    const its = [...document.querySelectorAll('#ctxUnits .bitem')].map(e => { const b = e.getBoundingClientRect(), bg = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number);
+      return { k: e.dataset.build || e.id, x: b.left, y: b.top, r: b.right, b: b.bottom, img: e.querySelector('img.pic').naturalWidth, nm: e.querySelector('.nm').textContent, cost: e.querySelector('.cost')?.textContent || '', tm: e.querySelector('.tm').textContent, bg,
+        fits: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }; });
+    const ctx = document.getElementById('ctxArea').getBoundingClientRect();
+    return { ps: ps.map(b => ({ r: b.right, y: b.top })), its, ctx: { y: ctx.top, b: ctx.bottom }, old: getComputedStyle(document.getElementById('buildpanel')).display };
+  });
+  await sel(['builder']);
+  await page.evaluate(() => { const G = window.__game; G.commander.setSelection([[...G.selected][0]]); });
+  await page.waitForTimeout(400);
+  await page.waitForFunction(() => [...document.querySelectorAll('#ctxUnits .bitem img.pic')].every(i => i.naturalWidth > 0), null, { timeout: 40000 }).catch(() => {});
+  let B = await items();
+  check(B.old === 'none' && B.its.map(i => i.k).join() === 'mechlab,barracks,turret,trench,wall,foxhole,fob,btnRepair,btnDemolish',
+    `${tag} an Engineer selected: its build items in the context area, not top right (${B.its.map(i => i.k)})`);
+  check(B.ps.length === 1 && B.its.every(i => i.x >= B.ps[0].r - 0.5 && i.y >= B.ctx.y - 0.5 && i.b <= B.ctx.b + 0.5) && new Set(B.its.map(i => Math.round(i.y))).size === 2,
+    `${tag} they start a new column after the unit's panel, two high`);
+  check(B.its.every(i => i.img > 0 && i.fits), `${tag} each has a picture, and its text fits`);
+  check(B.its.filter(i => !i.k.startsWith('btn')).every(i => /^⚡\d+$/.test(i.cost) && /^⏱ \d+(\.\d+)? s$/.test(i.tm)), `${tag} cost and build time: ${B.its.slice(0, 3).map(i => `${i.nm} ${i.cost} ${i.tm}`).join('; ')}`);
+  check(B.its.every(i => Math.max(...i.bg.slice(0, 3)) - Math.min(...i.bg.slice(0, 3)) <= 6), `${tag} on grey plates (rgb ${B.its[0].bg.slice(0, 3)})`);
+  await page.screenshot({ path: join(out, `console-${name}-engineer.png`) });
+  await page.evaluate(() => document.querySelector('#ctxUnits [data-build="wall"]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  check(await page.evaluate(() => window.__game.commander.placing === 'wall' && document.querySelector('[data-build="wall"]').classList.contains('on')), `${tag} tapping Wall starts planning a wall (lit up)`);
+  await page.evaluate(() => document.querySelector('#ctxUnits [data-build="wall"]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  await page.evaluate(({ x, z }) => { const G = window.__game, inf = G.units.spawn('infantry', 0, x, z + 14); inf.weapons = ['etool', 'rifle', 'rifle', 'rifle', 'rifle'].map(id => ({ id, w: G.config.WEAPONS[id], cool: 0, salvo: null })); G.commander.setSelection([inf]); }, spot);
+  await page.waitForTimeout(400);
+  B = await items();
+  check(B.its.map(i => i.k).join() === 'trench,foxhole', `${tag} Infantry with Entrenching Tools: just ${B.its.map(i => i.k)}`);
+  await sel(['medium']);
+  B = await items();
+  check(!B.its.length, `${tag} no build items without an Engineer`);
+
   // A Mech Lab, Barracks and HQ: tap one for its build buttons (no longer on the left).
   const labs = await page.evaluate(({ x, z }) => { const G = window.__game; const m = G.units.addStructure('mechlab', 0, x + 12, z - 12); const b = G.units.addStructure('barracks', 0, x - 12, z - 12);
     for (const u of G.units.list) if (u.team === 0 && Math.hypot(u.x - G.match.teams[0].hq.x, u.z - G.match.teams[0].hq.z) < 12) { u.x += 25; u.mover && (u.mover.x = u.x); }   // (nothing in front of the HQ)
@@ -100,12 +134,12 @@ async function run(name, device, mobile) {
     const s = h => G.commander.screen(h); return { m: s(m), b: s(b), hq: s(G.match.teams[0].hq), left: getComputedStyle(document.getElementById('build')).display }; }, spot);
   check(labs.left === 'none', `${tag} no build buttons down the left any more`);
   const prodView = async () => page.evaluate(() => ({ mode: document.getElementById('ctxArea').className, ttl: document.querySelector('#ctxProd .ttl').textContent, lab: getComputedStyle(document.getElementById('btnLab')).display !== 'none',
-    cards: [...document.querySelectorAll('#ctxCards .card')].filter(c => getComputedStyle(c).display !== 'none').map(c => ({ k: c.dataset.type, img: c.querySelector('img.pic')?.naturalWidth || 0 })) }));
+    cards: [...document.querySelectorAll('#ctxCards .card')].filter(c => getComputedStyle(c).display !== 'none').map(c => ({ k: c.dataset.type, img: c.querySelector('img.pic')?.naturalWidth || 0, tm: c.querySelector('.tm')?.textContent || '' })) }));
   await page.mouse.click(labs.m.x, labs.m.y); await page.waitForTimeout(300);
   await page.waitForFunction(() => [...document.querySelectorAll('#ctxCards .card')].filter(c => getComputedStyle(c).display !== 'none').every(c => c.querySelector('img.pic')?.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
   let V = await prodView();
-  check(/mode-prod/.test(V.mode) && V.ttl === 'Mech Lab' && V.lab && V.cards.map(c => c.k).join() === 'scout,medium,assault,titan,artillery' && V.cards.every(c => c.img > 0),
-    `${tag} tap the Mech Lab: its build buttons with pictures, and a Lab button (${V.cards.map(c => c.k)})`);
+  check(/mode-prod/.test(V.mode) && V.ttl === 'Mech Lab' && V.lab && V.cards.map(c => c.k).join() === 'scout,medium,assault,titan,artillery' && V.cards.every(c => c.img > 0 && /^⏱ \d+(\.\d+)? s$/.test(c.tm)),
+    `${tag} tap the Mech Lab: its build buttons with pictures and build times, and a Lab button (${V.cards.map(c => c.k)})`);
   await page.screenshot({ path: join(out, `console-${name}-mechlab.png`) });
   const q0 = await page.evaluate(() => window.__game.match.teams[0].queue.length);
   await page.evaluate(() => { const c = document.querySelector('#ctxCards [data-type="scout"]'); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });

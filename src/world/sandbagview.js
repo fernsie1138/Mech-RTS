@@ -8,7 +8,7 @@ import { SANDBAG } from './construction.js';
 const COLOURS = [0xa79a72, 0x9c8f68, 0xb0a47c, 0x948862];
 
 // A pillow: a low sphere squashed into a bag 1 x 1 x 1 (scaled per bag), flat underneath.
-function bagGeometry() {
+export function bagGeometry() {
   const g = new THREE.SphereGeometry(0.5, 10, 6);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
