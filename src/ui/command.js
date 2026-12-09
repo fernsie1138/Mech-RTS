@@ -4,11 +4,12 @@
 //   Tap an enemy: the selected mechs attack it. Tap the ground: they go there, by attack-move (default) or move.
 //   Two fingers pan / pinch / rotate the camera (right or middle drag with a mouse).
 // In a fire test mode (MG / Cannon / Shell) a tap fires at the ground or building instead.
-// Engineer orders (placing = 'wall' | 'turret' | 'trench' | 'foxhole' | ...): a turret or foxhole is placed with a tap. A wall or trench is
+// Engineer orders (placing = 'wall' | 'turret' | 'trench' | 'foxhole' | ...): a foxhole is placed with a tap. A building or
+// turret (v88) is planned first like a wall: tap (or drag) to put it, tap again to move it, then Build. A wall or trench is
 // planned first (`pending`, shown as a green / red preview): tap for one (across the screen) or drag a line for a
 // row; tap again to move it; turn it with rotatePending(); then confirmPending() orders it (cancelPending drops it).
 // Tapping an unfinished site with Engineers selected puts them back to work on it.
-import { CAMERA, BUILD, POINT_KINDS } from '../config.js';
+import { CAMERA, BUILD, POINT_KINDS, SITE_KINDS } from '../config.js';
 
 
 export class Commander {
@@ -19,6 +20,7 @@ export class Commander {
     this.placing = null;
     this.line = null;
     this.onPlaced = null;        // fn(result, kind) after a Engineer order (result from construction.order)
+    this.spawnTap = null;        // fn(ground point): the Testing Area's spawn menu has something armed (v88)
     this.pending = null;         // a planned wall / trench: { kind, cx, cz, len, rot }
     this.onPending = null;       // fn(pending or null) when it changes (the page shows Turn / Build / Cancel)
     this.team = 0;
@@ -68,10 +70,12 @@ export class Commander {
     this.onPending?.(p);
   }
   _pendingPlan() {
-    const p = this.pending, dx = Math.cos(p.rot), dz = -Math.sin(p.rot);
+    const p = this.pending;
+    if (p.point) return this.construction.plan(p.kind, p.cx, p.cz, null, null, 0, this.team);      // a building or turret (v88)
+    const dx = Math.cos(p.rot), dz = -Math.sin(p.rot);
     return this.construction.plan(p.kind, p.cx - dx * p.len / 2, p.cz - dz * p.len / 2, p.cx + dx * p.len / 2, p.cz + dz * p.len / 2);
   }
-  rotatePending(d) { if (this.pending) this._setPending({ ...this.pending, rot: this.pending.rot + d }); }
+  rotatePending(d) { if (this.pending && !this.pending.point) this._setPending({ ...this.pending, rot: this.pending.rot + d }); }
   confirmPending() { if (this.pending) this._place(this._pendingPlan()); }
   cancelPending() { this.setPlacing(null); }
 
@@ -88,12 +92,18 @@ export class Commander {
   _place(plan) {
     const kind = this.placing;
     const r = this.construction.order(this.builders(), plan);
-    this.setPlacing(null);
+    // A planned one that can't go there (the ground, too far from the HQ...) stays planned, to be moved (v88).
+    r.keep = !!this.pending && !r.jobs.length && !!r.refused && !['poor', 'bv', 'needs'].includes(r.refused);
+    if (!r.keep) this.setPlacing(null);
     this.onPlaced?.(r, kind);
   }
+  // A building or turret planned at a spot (moved there if one is planned already).
+  _pointPending(g) { this._setPending({ kind: this.placing, cx: g.x, cz: g.z, point: true }); }
 
   tap(cx, cy) {
     if (this.state.weapon !== 'move') return this.fireTap(cx, cy);
+    // The Testing Area's spawn menu (v88): a unit or building put down where tapped.
+    if (this.spawnTap) { const g = this.view.pickGround(cx, cy); if (g) this.spawnTap(g); return; }
     if (this.placing === 'repair' && this.construction) {
       // Repair: tap one of your mechs, turrets or the HQ, or a bridge (on it, or where it was); the selected
       // Engineers go and mend it.
@@ -126,6 +136,7 @@ export class Commander {
     if (this.placing && this.construction) {
       const g = this.view.pickGround(cx, cy);
       if (!g) return;
+      if (SITE_KINDS.includes(this.placing)) { this._pointPending(g); return; }
       if (POINT_KINDS.includes(this.placing)) { this._place(this._plan(g, null, cx, cy)); return; }
       // Wall / trench: plan one here (or move the one already planned, keeping its angle and length).
       const p = this.pending;
@@ -252,6 +263,7 @@ export class Commander {
     if (this.line) {
       const { a, b } = this.line;
       this.line = null;
+      if (SITE_KINDS.includes(this.placing)) { this._pointPending(b || a); return; }
       if (POINT_KINDS.includes(this.placing)) { this._place(this._plan(a, b || null, cx, cy)); return; }
       // A line drawn with a finger: planned along it, ready to turn or build.
       const L = b ? Math.hypot(b.x - a.x, b.z - a.z) : 0, len = BUILD[this.placing].len;

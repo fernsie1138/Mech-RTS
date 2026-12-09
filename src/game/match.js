@@ -75,6 +75,20 @@ export class Match {
     const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), out = h.radius + (h.isHQ ? 6 : 5.5);
     return { spawn: { x: h.x + fx * out, z: h.z + fz * out }, rally: { x: h.x + fx * (out + 14), z: h.z + fz * (out + 14) } };
   }
+  // A new unit out of a building stands where it has room to move (v88): its exit can be boxed in by the HQ or
+  // another building close by (a Medium Mech came out into a pocket beside the HQ, couldn't move, and held up an
+  // Engineer behind it); then the nearest spot where the ground round it is open for its size.
+  _open(u) {
+    const nav = this.units.world.nav, m = u.mover;
+    if (!nav || !m) return;
+    // (Open: its own cell passable and most of the ground 2 round it; a pocket has little or none.)
+    const open = (x, z) => nav.passable(m.cls, x, z) && [[2, 0], [-2, 0], [0, 2], [0, -2], [1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5]].filter(([a, b]) => nav.passable(m.cls, x + a, z + b)).length >= 5;
+    if (open(m.x, m.z)) return;
+    for (let r = 1; r <= 16; r++) for (let k = 0; k < 16; k++) {
+      const x = m.x + Math.cos(k / 8 * Math.PI) * r, z = m.z + Math.sin(k / 8 * Math.PI) * r;
+      if (open(x, z)) { m.x = u.x = x; m.z = u.z = z; return; }
+    }
+  }
   // A side's finished buildings of a kind ('hq', 'mechlab', 'barracks') that can make units.
   producersOf(team, kind) {
     return this.units.structures.filter(h => h.alive && h.team === team && h.type === kind && h.built >= 1);
@@ -176,6 +190,7 @@ export class Match {
         }
         const { spawn, rally } = this.exitOf(h);
         const u = this.units.spawn(type, T.team, spawn.x, spawn.z, h.yaw);
+        this._open(u);
         T.built++;
         // Spread out round the rally point so a stream of new units doesn't pile up.
         const a = this.units.rng() * Math.PI * 2, r = 3 + this.units.rng() * 7;

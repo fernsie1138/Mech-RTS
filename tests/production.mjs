@@ -58,7 +58,7 @@ const spot = await page.evaluate(() => {
 check(!!spot, 'there is room for a Mech Lab beside the HQ');
 await page.evaluate(([sx, sy]) => { const G = window.__game; G.commander.tap(sx, sy); G.render(); }, [spot.sx, spot.sy]);
 await page.screenshot({ path: join(out, 'mechlab-place.png') });
-await page.evaluate(([sx, sy]) => window.__game.commander.boxEnd(sx, sy), [spot.sx, spot.sy]);
+await page.evaluate(([sx, sy]) => { const G = window.__game; G.commander.boxEnd(sx, sy); G.commander.confirmPending(); }, [spot.sx, spot.sy]);
 const job = await page.evaluate(() => { const G = window.__game, j = G.construction.jobs.find(j => j.kind === 'mechlab' && j.team === 0); return j ? { x: j.x, z: j.z, credits: G.match.teams[0].credits } : null; });
 check(!!job && Math.hypot(job.x - spot.x, job.z - spot.z) < 1, `tapping beside the HQ orders a Mech Lab there`);
 await page.evaluate(() => { const G = window.__game; for (let k = 0; k < 60 && !G.construction.jobs.every(j => j.kind !== 'mechlab' || j.team !== 0); k++) G.step(1); G.render(); });

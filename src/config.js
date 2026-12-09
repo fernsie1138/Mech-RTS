@@ -111,17 +111,17 @@ export const UNIT_TYPES = {
 // arcing tracer, rifle a rifle round, laser a flickering green beam (hitscan: hits at once), rail a blue streak with a
 // shockwave where it hits, flame a stream of fire, atm a missile with a smoke trail, mortar a small bomb arcing up
 // COMBAT.mortarAngle with a smoke trail (arcing fire). internal: not offered for loadouts (the HQ's own gun). artilleryOnly: only the Artillery carries it. turretOnly:
-// turrets only. icon: an Infantry squad carrying it shows this by its health bar (instead of a variant letter).
+// turrets only. icon: an Infantry squad carrying it, or a mech variant (v88: calibre / letters), shows this by its health bar and in its name.
 // Infantry: weaponRating is the squad's size; a weapon's size is how many soldiers carry it (the rest unarmed).
 export const WEAPONS = {
-  ac20:   { name: '20mm Autocannon', class: 'vehicle', size: 2, dmg: 4, rof: 0.22, range: 18, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg' },
-  c40:    { name: '40mm Cannon', class: 'vehicle', size: 3, dmg: 8, rof: 0.45, range: 21, minRange: 0, splash: 0.6, projSpeed: 75, indirect: false, proj: 'autocannon' },
-  mlrs75: { name: '75mm MLRS Rack', class: 'vehicle', size: 8, dmg: 75, rof: 2.6, range: 32, minRange: 10, splash: 4, projSpeed: 38, indirect: true, proj: 'missile', salvo: 6, salvoGap: 0.12 },
-  c120:   { name: '120mm Cannon', class: 'vehicle', size: 5, dmg: 17, rof: 0.9, range: 23, minRange: 0, splash: 2, projSpeed: 60, indirect: false, proj: 'cannon' },
+  ac20:   { name: '20mm Autocannon', icon: '20', class: 'vehicle', size: 2, dmg: 4, rof: 0.22, range: 18, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg' },
+  c40:    { name: '40mm Cannon', icon: '40', class: 'vehicle', size: 3, dmg: 8, rof: 0.45, range: 21, minRange: 0, splash: 0.6, projSpeed: 75, indirect: false, proj: 'autocannon' },
+  mlrs75: { name: '75mm MLRS Rack', icon: '75', class: 'vehicle', size: 8, dmg: 75, rof: 2.6, range: 32, minRange: 10, splash: 4, projSpeed: 38, indirect: true, proj: 'missile', salvo: 6, salvoGap: 0.12 },
+  c120:   { name: '120mm Cannon', icon: '120', class: 'vehicle', size: 5, dmg: 17, rof: 0.9, range: 23, minRange: 0, splash: 2, projSpeed: 60, indirect: false, proj: 'cannon' },
   how155: { name: '155mm Howitzer', class: 'vehicle', size: 12, dmg: 200, rof: 3, range: 50, minRange: 15, splash: 5, projSpeed: 45, indirect: true, proj: 'shell', artilleryOnly: true },
   ac30:   { name: '30mm Autocannon', class: 'vehicle', size: 3, dmg: 5, rof: 0.16, range: 35, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg', turretOnly: true },
-  laser:  { name: 'Pulse Laser', class: 'vehicle', size: 3, dmg: 12, rof: 1, range: 30, minRange: 3, splash: 0, projSpeed: 0, indirect: false, proj: 'laser', hitscan: true },
-  rail:   { name: 'Rail Gun', class: 'vehicle', size: 6, dmg: 50, rof: 2, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },
+  laser:  { name: 'Pulse Laser', icon: 'PL', class: 'vehicle', size: 3, dmg: 12, rof: 1, range: 30, minRange: 3, splash: 0, projSpeed: 0, indirect: false, proj: 'laser', hitscan: true },
+  rail:   { name: 'Rail Gun', icon: 'RG', class: 'vehicle', size: 6, dmg: 50, rof: 2, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },
   rifle:  { name: 'Assault Rifle', class: 'infantry', size: 1, dmg: 2, rof: 0.1, range: 15, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'rifle' },
   lmg:    { name: 'Light Machine Gun', class: 'infantry', size: 2, dmg: 2, rof: 0.1, range: 22, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'L' },
   hmg:    { name: 'Heavy Machine Gun', class: 'infantry', size: 3, dmg: 3, rof: 0.12, range: 25, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'H' },

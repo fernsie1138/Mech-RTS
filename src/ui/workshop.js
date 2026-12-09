@@ -54,8 +54,8 @@ export class Workshop {
       else if (a === 'add') {
         if (!d.loadout.length) { this.msg = 'Give it at least one weapon first.'; this._render(); return; }
         const r = addVariant(this.team, this.base, d);
-        if (r.error) this.msg = `Can't add it: ${r.error}`;
-        else { this.msg = `${UNIT_TYPES[r].name} added: build it from its button on the left.`; this.onAdd(r); }
+        if (r.error) this.msg = r.dup ? `Not saved: it looks the same as ${r.dup} (the same weapons).` : `Can't add it: ${r.error}`;
+        else { this.msg = `${UNIT_TYPES[r].name} added: build it from its button in the console.`; this.onAdd(r); }
         this._render();
       }
     });
@@ -74,7 +74,7 @@ export class Workshop {
     el.querySelector('h2').textContent = this.kind === 'barracks' ? 'Barracks: Infantry variants' : 'Mech Lab: mech variants';
     // Units to choose from, each with its variants so far.
     const tabs = this._bases().map(k => {
-      const vs = variantsOf(this.team, k).map(v => `<div class="vrow"><b>${UNIT_TYPES[v].variant}</b> ${loadoutNames(UNIT_TYPES[v].loadout) || 'unarmed'}${UNIT_TYPES[v].armour ? ` · armour ${UNIT_TYPES[v].armour > 0 ? '+' : ''}${UNIT_TYPES[v].armour} (${UNIT_TYPES[v].hp} hp)` : ''}</div>`).join('');
+      const vs = variantsOf(this.team, k).map(v => `<div class="vrow"><b>${UNIT_TYPES[v].marks}</b> ${loadoutNames(UNIT_TYPES[v].loadout) || 'unarmed'}${UNIT_TYPES[v].armour ? ` · armour ${UNIT_TYPES[v].armour > 0 ? '+' : ''}${UNIT_TYPES[v].armour} (${UNIT_TYPES[v].hp} hp)` : ''}</div>`).join('');
       return `<div class="wbase${k === this.base ? ' on' : ''}"><div class="btn${k === this.base ? ' go' : ''}" data-act="base" data-base="${k}">${UNIT_TYPES[k].name}</div>${vs}</div>`;
     }).join('');
     // The loadout being designed.

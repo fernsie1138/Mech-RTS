@@ -38,8 +38,8 @@ import { HelpPage } from './ui/help.js';
 import { Smoke } from './combat/smoke.js';
 import { listLibrary, loadFromLibrary, saveToLibrary, deleteFromLibrary } from './maps/library.js';
 import { deserializeMap, serializeMap } from './maps/format.js';
-import { randomMap } from './maps/random.js';
-import { listMaps, loadMapFile } from './maps/loader.js';
+import { listMaps, loadMapFile, blankMap } from './maps/loader.js';
+import { Spawner } from './ui/spawner.js';
 import { buildConsole } from './ui/console.js';
 import { ContextArea } from './ui/context.js';
 import { Thumbs } from './ui/thumbs.js';
@@ -74,7 +74,6 @@ const fromEditor = mapParam === '@test';
 // The Testing Area (v77, title screen): the same game on a generic map (a random map from a fixed seed, the same every
 // time), where new things are tried before they go into the real game.
 const testArea = mapParam === '@testarea';
-const TEST_AREA_SEED = 7700;
 if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList.add('testarea'); }
 // The command console along the bottom (v80-81 in the Testing Area, every game since v82): body.cui.
 document.body.classList.add('cui'); buildConsole();
@@ -84,7 +83,13 @@ const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 async function loadChosenMap() {
   if (resumeSave) return saveMap(resumeSave);
   if (mapParam === '@procedural') return proceduralMap();
-  if (testArea) return deserializeMap(await serializeMap(randomMap(TEST_AREA_SEED, 'Testing Area', 256)));
+  if (testArea) {
+    // (v88: a plain flat map, HQs at either end, three capture points across the middle; v77-87: a random map)
+    const m = blankMap('Testing Area', 256);
+    m.markers.playerHQ = { x: 0, z: 90 }; m.markers.enemyHQ = { x: 0, z: -90 };
+    m.markers.capturePoints = [{ x: -60, z: 0 }, { x: 0, z: 0 }, { x: 60, z: 0 }];
+    return deserializeMap(await serializeMap(m));
+  }
   if (mapParam.startsWith('@saved:')) return deserializeMap(await loadFromLibrary(mapParam.slice(7)));   // saved from the editor
   if (fromEditor) {
     const m = await loadMapStorage(TEST_KEY);
@@ -191,13 +196,13 @@ let match = null, ai = null;
 // Fog of war: on in a match (?fog=0 or the Dev "Fog" button turns it off), off in the sandbox.
 const vision = new Vision(world, units, { teams: [0] });
 const fogView = new FogView(vision.n);
-const fog = { on: !sandbox && params.get('fog') !== '0' };
+const fog = { on: !sandbox && !testArea && params.get('fog') !== '0' };      // (the Testing Area starts with it off: v88)
 fogView.enabled = fog.on;
 const seesEnemy = u => !fog.on || u.team === 0 || vision.sees(0, u);
 mechView.shown = u => seesEnemy(u) || (u.isStructure && u.known);
 mechView.blipped = u => fog.on && u.team !== 0 && !u.isStructure && units.blip(0, u);   // (sensor blips: v74)
 mechView.inView = (x, z, explored) => !fog.on || vision.isVisible(0, x, z) || (explored && vision.isExplored(0, x, z));
-const game = { started: sandbox, endAt: null, hqWarnT: -99 };
+const game = { started: sandbox, endAt: null, hqWarnT: -99, aiOff: testArea };      // (the Testing Area's enemy AI: off to start with, v88)
 function resetFog() {
   vision.clear();
   vision.update(Infinity, true);
@@ -319,7 +324,7 @@ function simStep(dt) {
     else if (e.type === 'demolished' && e.team === 0) hud.banner(`${BUILD[e.kind].name} taken down: ⚡${Math.round(BUILD[e.kind].cost * BUILD.refund)} back`, '#e8b02a', 1.8);
   }
   construction.events.length = 0;
-  if (match) { match.step(dt); ai.step(dt); }
+  if (match) { match.step(dt); if (!game.aiOff) ai.step(dt); }
   for (const e of units.events) {
     if (e.type === 'fire') effects.muzzle(e.x, e.y, e.z, MUZZLE_FLASH[e.kind] ?? 1.3);
     else if (e.type === 'hit') {
@@ -406,7 +411,15 @@ commander.onSelect = () => { if (navOverlay.on) view.terrain.rebuildAll(); group
 // The selection panel (bottom middle, above the order bar): how many of each unit are selected, and their kills
 // (one unit: its rank too). It moves up out of the way of any other HUD item it would cover.
 const selInfo = document.getElementById('selinfo');
-const SEL_AVOID = ['fire', 'placebar', 'buildhint', 'build', 'buildpanel', 'minimap', 'groups', 'res', 'topright', 'btnMobile', 'debug', 'console', 'conTabs'];
+// The Testing Area's spawn menu (v88, ui/spawner.js): any unit or building, either side, at once.
+const spawner = testArea ? new Spawner(document.getElementById('btnSpawnMenu'), document.getElementById('spawner'), {
+  units, commander,
+  aiOn: () => !game.aiOff, onAI: on => { game.aiOff = !on; },
+  fogOn: () => fog.on, onFog: on => setFog(on),
+  addPower: () => { if (match) { match.teams[0].credits = config.ECONOMY.maxCredits; hud.update?.(0); } },
+  onArm: a => { if (a) setPlacing(null); buildHint.style.display = a ? 'block' : 'none'; if (a) buildHint.textContent = `Tap the ground to put down ${a.kind === 'unit' ? 'a unit' : 'a building'} (${spawner?.side ? 'enemy' : 'yours'}); tap it again to stop`; },
+}) : null;
+const SEL_AVOID = ['spawner', 'btnSpawnMenu', 'fire', 'placebar', 'buildhint', 'build', 'buildpanel', 'minimap', 'groups', 'res', 'topright', 'btnMobile', 'debug', 'console', 'conTabs'];
 let selText = null;
 // (re-placed at once whenever any of them changes size, e.g. the order bar gaining buttons for the selection)
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeSelInfo()); for (const id of SEL_AVOID) { const e = document.getElementById(id); if (e) ro.observe(e); } }
@@ -452,6 +465,7 @@ function refreshCosts() {
   hud.refreshCosts();
 }
 function setPlacing(kind) {
+  if (kind && spawner?.armed) spawner.arm(null);      // (the Testing Area's spawn menu, v88)
   commander.setPlacing(kind);
   document.getElementById('btnTarget')?.classList.remove('on');
   document.getElementById('btnSmoke')?.classList.remove('on');
@@ -459,10 +473,10 @@ function setPlacing(kind) {
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
   buildHint.style.display = kind ? 'block' : 'none';
-  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad at your HQ or a FOB it costs no BV)'
-    : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground'
+  buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad at your HQ or a FOB it costs no BV), then Build'
+    : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground; then Build'
     : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
-    : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ`
+    : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ; then Build`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }
 // A planned wall / trench: Turn (15° steps), Build, Cancel.
@@ -485,7 +499,8 @@ const placeBar = document.getElementById('placebar');
 commander.onPending = p => {
   placeBar.style.display = p ? 'flex' : 'none';
   document.body.classList.toggle('pending', !!p);
-  if (p) buildHint.textContent = 'Turn it with ⟲ ⟳ · tap elsewhere to move it · then Build';
+  document.body.classList.toggle('pendpoint', !!p?.point);      // (a building or turret: no turning, v88)
+  if (p) buildHint.textContent = p.point ? `Tap elsewhere to move the ${BUILD[p.kind].name}${p.kind === 'turret' ? '' : ' (it faces the middle of the map)'} · then Build` : 'Turn it with ⟲ ⟳ · tap elsewhere to move it · then Build';
 };
 const ROT = Math.PI / 12;
 document.getElementById('btnRotL').addEventListener('pointerup', () => commander.rotatePending(ROT));
@@ -494,8 +509,7 @@ document.getElementById('btnPlace').addEventListener('pointerup', () => commande
 document.getElementById('btnPlaceX').addEventListener('pointerup', () => setPlacing(null));
 buildBtns.forEach(b => b.addEventListener('pointerup', () => { selectWeapon('move'); setPlacing(commander.placing === b.dataset.build ? null : b.dataset.build); }));
 commander.onPlaced = (r, kind) => {
-  setPlacing(null);
-  commander.onPending(null);
+  if (!r.keep) { setPlacing(null); commander.onPending(null); }
   if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.bridge ? 'the bridge' : r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : r.refused === 'whole' ? 'That bridge needs no repair' : 'Tap one of your mechs or a bridge to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
   if (kind === 'ground') { hud.banner(r.sent.length ? `${r.sent.length > 1 ? r.sent.length + ' units' : r.sent[0].t.name} firing at the ground` : 'Tap the ground to fire at', '#ff9a7a', 1.5); return; }
   if (kind === 'smoke') {
@@ -932,7 +946,7 @@ window.__game = {
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
   nav, movers, units, mechView, commander, selected, get groups() { return groups; }, get console() { return consoleCtx; }, names: NAMES, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
-  vision, fogView, fog, setFog, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
+  vision, fogView, fog, setFog, spawner, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },
   setUserPause, get userPaused() { return userPaused; }, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.

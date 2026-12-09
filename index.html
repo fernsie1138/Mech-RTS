@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="Mech RTS">
 <meta name="theme-color" content="#0b1015">
 <!-- Must match VERSION in src/version.js. If they differ, the HUD warns that Safari served stale code. -->
-<meta name="build" content="v87">
+<meta name="build" content="v88">
 <title>Mech RTS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=87">
+<link rel="stylesheet" href="style.css?v=88">
 <style>
   #topright { position:fixed; top:calc(env(safe-area-inset-top) + 10px); right:calc(env(safe-area-inset-right) + 12px);
               display:flex; gap:8px; z-index:35; }
@@ -306,6 +306,18 @@
   @media (orientation: portrait) { body.cui #fire { left:calc(env(safe-area-inset-left) + 6px) !important; bottom:calc(var(--conH, 170px) + 34px) !important; max-width:calc(100vw - 70px) !important; }
     body.cui.cui #placebar { bottom:calc(var(--conH, 170px) + 82px) !important; } body.cui.cui.mobile.pending #buildhint, body.cui.cui.cui.pending #buildhint { bottom:calc(var(--conH, 170px) + 128px) !important; } }   /* (portrait: no room beside the tabs: above them; the planning bar above that) */
   body.cui #placebar { bottom:calc(var(--conH, 170px) + 36px) !important; }   /* (above the tabs) */
+  /* The Testing Area's spawn menu (v88, ui/spawner.js). */
+  #btnSpawnMenu, #spawner { display:none; }
+  body.testarea:not(.title) #btnSpawnMenu { display:block; }
+  #spawner { position:fixed; z-index:34; left:calc(env(safe-area-inset-left) + 12px); top:calc(env(safe-area-inset-top) + 64px); width:min(320px, 44vw);
+    max-height:calc(100vh - var(--conH, 170px) - 140px); overflow-y:auto; flex-direction:column; gap:5px; padding:8px; box-sizing:border-box; }
+  #spawner .row { display:flex; gap:5px; align-items:center; flex-wrap:wrap; } #spawner .row b { flex:1; font-size:15px; }
+  #spawner .hd { font-size:11px; color:#b9c7d2; text-transform:uppercase; letter-spacing:.06em; margin-top:3px; }
+  #spawner .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:4px; }
+  #spawner .btn { font-size:12px; padding:6px 7px; min-height:0; text-align:center; } #spawner .seg .btn { flex:1; }
+  body.mobile #spawner { top:calc(env(safe-area-inset-top) + 40px); width:min(260px, 48vw); max-height:calc(100vh - var(--conH, 120px) - 90px); padding:5px; gap:3px; }
+  body.mobile #spawner .btn { font-size:10px; padding:4px 5px; }
+  body.pendpoint #btnRotL, body.pendpoint #btnRotR { display:none; }   /* (a building or turret is planned without turning, v88) */
   body.cui #buildhint { bottom:calc(var(--conH, 170px) + 36px) !important; }
   body.cui.pending #buildhint { bottom:calc(var(--conH, 170px) + 90px) !important; }
   body.cui.mobile.pending #buildhint { bottom:calc(var(--conH, 170px) + 72px) !important; }
@@ -400,89 +412,90 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.js?v=87",
-    "./editor/editor.js": "./editor/editor.js?v=87",
-    "./editor/history.js": "./editor/history.js?v=87",
-    "./editor/tools/features.js": "./editor/tools/features.js?v=87",
-    "./editor/tools/markers.js": "./editor/tools/markers.js?v=87",
-    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=87",
-    "./src/ai/enemy.js": "./src/ai/enemy.js?v=87",
-    "./src/combat/damage.js": "./src/combat/damage.js?v=87",
-    "./src/combat/effects.js": "./src/combat/effects.js?v=87",
-    "./src/combat/los.js": "./src/combat/los.js?v=87",
-    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=87",
-    "./src/combat/smoke.js": "./src/combat/smoke.js?v=87",
-    "./src/config.js": "./src/config.js?v=87",
-    "./src/game/match.js": "./src/game/match.js?v=87",
-    "./src/game/research.js": "./src/game/research.js?v=87",
-    "./src/game/savegame.js": "./src/game/savegame.js?v=87",
-    "./src/game/vision.js": "./src/game/vision.js?v=87",
-    "./src/main.js": "./src/main.js?v=87",
-    "./src/maps/format.js": "./src/maps/format.js?v=87",
-    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=87",
-    "./src/maps/layout.js": "./src/maps/layout.js?v=87",
-    "./src/maps/library.js": "./src/maps/library.js?v=87",
-    "./src/maps/loader.js": "./src/maps/loader.js?v=87",
-    "./src/maps/random.js": "./src/maps/random.js?v=87",
-    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=87",
-    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=87",
-    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=87",
-    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=87",
-    "./src/terrain/roads.js": "./src/terrain/roads.js?v=87",
-    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=87",
-    "./src/terrain/surface.js": "./src/terrain/surface.js?v=87",
-    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=87",
-    "./src/terrain/water.js": "./src/terrain/water.js?v=87",
-    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=87",
-    "./src/ui/camera.js": "./src/ui/camera.js?v=87",
-    "./src/ui/command.js": "./src/ui/command.js?v=87",
-    "./src/ui/console.js": "./src/ui/console.js?v=87",
-    "./src/ui/context.js": "./src/ui/context.js?v=87",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=87",
-    "./src/ui/groups.js": "./src/ui/groups.js?v=87",
-    "./src/ui/help.js": "./src/ui/help.js?v=87",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=87",
-    "./src/ui/minimap.js": "./src/ui/minimap.js?v=87",
-    "./src/ui/mobile.js": "./src/ui/mobile.js?v=87",
-    "./src/ui/stats.js": "./src/ui/stats.js?v=87",
-    "./src/ui/thumbs.js": "./src/ui/thumbs.js?v=87",
-    "./src/ui/workshop.js": "./src/ui/workshop.js?v=87",
-    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=87",
-    "./src/units/dugin.js": "./src/units/dugin.js?v=87",
-    "./src/units/infantry.js": "./src/units/infantry.js?v=87",
-    "./src/units/infantryview.js": "./src/units/infantryview.js?v=87",
-    "./src/units/mech.js": "./src/units/mech.js?v=87",
-    "./src/units/mediummech.js": "./src/units/mediummech.js?v=87",
-    "./src/units/milpaint.js": "./src/units/milpaint.js?v=87",
-    "./src/units/modelview.js": "./src/units/modelview.js?v=87",
-    "./src/units/mounts.js": "./src/units/mounts.js?v=87",
-    "./src/units/movers.js": "./src/units/movers.js?v=87",
-    "./src/units/names.js": "./src/units/names.js?v=87",
-    "./src/units/units.js": "./src/units/units.js?v=87",
-    "./src/units/variants.js": "./src/units/variants.js?v=87",
-    "./src/units/weapons.js": "./src/units/weapons.js?v=87",
-    "./src/units/weaponview.js": "./src/units/weaponview.js?v=87",
-    "./src/version.js": "./src/version.js?v=87",
-    "./src/view.js": "./src/view.js?v=87",
-    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=87",
-    "./src/world/buildings.js": "./src/world/buildings.js?v=87",
-    "./src/world/buildingview.js": "./src/world/buildingview.js?v=87",
-    "./src/world/construction.js": "./src/world/construction.js?v=87",
-    "./src/world/decals.js": "./src/world/decals.js?v=87",
-    "./src/world/farms.js": "./src/world/farms.js?v=87",
-    "./src/world/fogview.js": "./src/world/fogview.js?v=87",
-    "./src/world/forest.js": "./src/world/forest.js?v=87",
-    "./src/world/hqview.js": "./src/world/hqview.js?v=87",
-    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=87",
-    "./src/world/markers.js": "./src/world/markers.js?v=87",
-    "./src/world/roadside.js": "./src/world/roadside.js?v=87",
-    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=87",
-    "./src/world/rocks.js": "./src/world/rocks.js?v=87",
-    "./src/world/rockview.js": "./src/world/rockview.js?v=87",
-    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=87",
-    "./src/world/shapes.js": "./src/world/shapes.js?v=87",
-    "./src/world/trees.js": "./src/world/trees.js?v=87",
-    "./src/world/yards.js": "./src/world/yards.js?v=87"
+    "three": "./lib/three.module.js?v=88",
+    "./editor/editor.js": "./editor/editor.js?v=88",
+    "./editor/history.js": "./editor/history.js?v=88",
+    "./editor/tools/features.js": "./editor/tools/features.js?v=88",
+    "./editor/tools/markers.js": "./editor/tools/markers.js?v=88",
+    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=88",
+    "./src/ai/enemy.js": "./src/ai/enemy.js?v=88",
+    "./src/combat/damage.js": "./src/combat/damage.js?v=88",
+    "./src/combat/effects.js": "./src/combat/effects.js?v=88",
+    "./src/combat/los.js": "./src/combat/los.js?v=88",
+    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=88",
+    "./src/combat/smoke.js": "./src/combat/smoke.js?v=88",
+    "./src/config.js": "./src/config.js?v=88",
+    "./src/game/match.js": "./src/game/match.js?v=88",
+    "./src/game/research.js": "./src/game/research.js?v=88",
+    "./src/game/savegame.js": "./src/game/savegame.js?v=88",
+    "./src/game/vision.js": "./src/game/vision.js?v=88",
+    "./src/main.js": "./src/main.js?v=88",
+    "./src/maps/format.js": "./src/maps/format.js?v=88",
+    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=88",
+    "./src/maps/layout.js": "./src/maps/layout.js?v=88",
+    "./src/maps/library.js": "./src/maps/library.js?v=88",
+    "./src/maps/loader.js": "./src/maps/loader.js?v=88",
+    "./src/maps/random.js": "./src/maps/random.js?v=88",
+    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=88",
+    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=88",
+    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=88",
+    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=88",
+    "./src/terrain/roads.js": "./src/terrain/roads.js?v=88",
+    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=88",
+    "./src/terrain/surface.js": "./src/terrain/surface.js?v=88",
+    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=88",
+    "./src/terrain/water.js": "./src/terrain/water.js?v=88",
+    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=88",
+    "./src/ui/camera.js": "./src/ui/camera.js?v=88",
+    "./src/ui/command.js": "./src/ui/command.js?v=88",
+    "./src/ui/console.js": "./src/ui/console.js?v=88",
+    "./src/ui/context.js": "./src/ui/context.js?v=88",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=88",
+    "./src/ui/groups.js": "./src/ui/groups.js?v=88",
+    "./src/ui/help.js": "./src/ui/help.js?v=88",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=88",
+    "./src/ui/minimap.js": "./src/ui/minimap.js?v=88",
+    "./src/ui/mobile.js": "./src/ui/mobile.js?v=88",
+    "./src/ui/spawner.js": "./src/ui/spawner.js?v=88",
+    "./src/ui/stats.js": "./src/ui/stats.js?v=88",
+    "./src/ui/thumbs.js": "./src/ui/thumbs.js?v=88",
+    "./src/ui/workshop.js": "./src/ui/workshop.js?v=88",
+    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=88",
+    "./src/units/dugin.js": "./src/units/dugin.js?v=88",
+    "./src/units/infantry.js": "./src/units/infantry.js?v=88",
+    "./src/units/infantryview.js": "./src/units/infantryview.js?v=88",
+    "./src/units/mech.js": "./src/units/mech.js?v=88",
+    "./src/units/mediummech.js": "./src/units/mediummech.js?v=88",
+    "./src/units/milpaint.js": "./src/units/milpaint.js?v=88",
+    "./src/units/modelview.js": "./src/units/modelview.js?v=88",
+    "./src/units/mounts.js": "./src/units/mounts.js?v=88",
+    "./src/units/movers.js": "./src/units/movers.js?v=88",
+    "./src/units/names.js": "./src/units/names.js?v=88",
+    "./src/units/units.js": "./src/units/units.js?v=88",
+    "./src/units/variants.js": "./src/units/variants.js?v=88",
+    "./src/units/weapons.js": "./src/units/weapons.js?v=88",
+    "./src/units/weaponview.js": "./src/units/weaponview.js?v=88",
+    "./src/version.js": "./src/version.js?v=88",
+    "./src/view.js": "./src/view.js?v=88",
+    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=88",
+    "./src/world/buildings.js": "./src/world/buildings.js?v=88",
+    "./src/world/buildingview.js": "./src/world/buildingview.js?v=88",
+    "./src/world/construction.js": "./src/world/construction.js?v=88",
+    "./src/world/decals.js": "./src/world/decals.js?v=88",
+    "./src/world/farms.js": "./src/world/farms.js?v=88",
+    "./src/world/fogview.js": "./src/world/fogview.js?v=88",
+    "./src/world/forest.js": "./src/world/forest.js?v=88",
+    "./src/world/hqview.js": "./src/world/hqview.js?v=88",
+    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=88",
+    "./src/world/markers.js": "./src/world/markers.js?v=88",
+    "./src/world/roadside.js": "./src/world/roadside.js?v=88",
+    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=88",
+    "./src/world/rocks.js": "./src/world/rocks.js?v=88",
+    "./src/world/rockview.js": "./src/world/rockview.js?v=88",
+    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=88",
+    "./src/world/shapes.js": "./src/world/shapes.js?v=88",
+    "./src/world/trees.js": "./src/world/trees.js?v=88",
+    "./src/world/yards.js": "./src/world/yards.js?v=88"
   }
 }
 </script>
@@ -539,6 +552,7 @@
   <div class="btn" id="btnDemolish" title="Tap one of your turrets or walls to take it down (half its cost back)">Demolish</div>
 </div>
 <div id="buildhint"></div>
+<div id="spawner" class="panel scroll"></div>
 <div id="placebar" class="panel">
   <div class="btn" id="btnRotL" title="Turn left 15°">⟲ 15°</div>
   <div class="btn" id="btnRotR" title="Turn right 15°">15° ⟳</div>
@@ -547,6 +561,7 @@
 </div>
 <div id="topleft">
   <div class="btn" id="btnMobile" title="Mobile Mode: smaller controls for phones">Mobile</div>
+  <div class="btn" id="btnSpawnMenu" title="Testing Area: put down any unit or building at once">Spawn</div>
   <div id="res" class="panel"><span id="credits"></span><span id="income"></span><span id="points"></span><span id="army"></span><span id="clock"></span></div>
 </div>
 <div id="build" class="scroll"></div>
@@ -619,10 +634,10 @@
 <div id="boxsel"></div>
 </div>
 <div id="selinfo" class="panel"></div>
-<div id="ver">v87</div>
+<div id="ver">v88</div>
 <div id="loading">Loading map…</div>
 <div id="fatal"></div>
-<script src="src/ui/page.js?v=87"></script>
-<script type="module" src="src/main.js?v=87"></script>
+<script src="src/ui/page.js?v=88"></script>
+<script type="module" src="src/main.js?v=88"></script>
 </body>
 </html>
