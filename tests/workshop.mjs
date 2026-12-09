@@ -57,8 +57,8 @@ check(v.name === 'Light Mech 20 PL' && v.lo === 'laser,ac20' && v.hp === 65 && v
 await page.tap('#workshop [data-act="close"]');
 
 // Its letter next to the health bar.
-const icon = await g(() => { const G = window.__game, u = G.units.spawn('scout:A:0', 0, 14, 24); G.units.stop([u]); G.render(); return { n: G.mechView.icons.WPL?.count, n2: G.mechView.icons.W20?.count, a: !!G.mechView.icons.VA, w: u.weapons.map(wi => wi.id).join() }; });
-check(icon.n === 1 && icon.n2 === 1 && !icon.a && icon.w === 'laser,ac20', 'a Light Mech 20 PL shows "PL" and "20" by its health bar (no letter) and carries its weapons');
+const icon = await g(() => { const G = window.__game, u = G.units.spawn('scout:A:0', 0, 14, 24); G.units.stop([u]); G.render(); return { order: Object.keys(G.mechView.icons).filter(k => k === 'W20' || k === 'WPL').join(), n: G.mechView.icons.WPL?.count, n2: G.mechView.icons.W20?.count, a: !!G.mechView.icons.VA, w: u.weapons.map(wi => wi.id).join() }; });
+check(icon.n === 1 && icon.n2 === 1 && icon.order === 'W20,WPL' && !icon.a && icon.w === 'laser,ac20', 'a Light Mech 20 PL shows "PL" and "20" by its health bar (no letter) and carries its weapons');
 // The same weapons again (only the armour different): not saved (v88).
 await g(() => window.__game.workshop.open('mechlab'));
 await page.tap('#workshop [data-act="base"][data-base="scout"]');

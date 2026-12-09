@@ -12,6 +12,7 @@
 //    it improves, name, cost and time, what it does. Tap: research it; press and hold: take it back off the queue.
 //    Done ones show a tick and can't be picked again.
 import { portraitStyle } from '../units/names.js';
+import { ORDER } from '../units/variants.js';
 import { UNIT_TYPES, WEAPONS, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS } from '../config.js';
 import { researched } from '../game/research.js';
 
@@ -196,9 +197,9 @@ export class ContextArea {
     if (u.coverLevel) ic.push(['C', u.coverLevel >= 2 ? 'g' : 'y']);
     if (u.highLevel) ic.push(['H', u.highLevel >= 2 ? 'g' : 'y']);
     const seen = new Set();
-    if (u.t.infantry) { for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'w']); } } }
+    if (u.t.infantry) { for (const wi of [...(u.weapons || [])].sort((a, b) => ORDER(a.id) - ORDER(b.id))) { const c = WEAPONS[wi.id]?.icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'w']); } } }
     else {
-      for (const wi of u.weapons || []) { const W = WEAPONS[wi.id], c = W && (u.variant || W.equip) && W.icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'w']); } }
+      for (const wi of [...(u.weapons || [])].sort((a, b) => ORDER(a.id) - ORDER(b.id))) { const W = WEAPONS[wi.id], c = W && (u.variant || W.equip) && W.icon; if (c && !seen.has(c)) { seen.add(c); ic.push([c, 'w']); } }
     }
     if (u.ambush) ic.push(['A', 'a']);
     const key = ic.map(([L, c]) => L + c).join(',');

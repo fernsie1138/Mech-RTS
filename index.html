@@ -310,12 +310,12 @@
   #btnSpawnMenu, #spawner { display:none; }
   body.testarea:not(.title) #btnSpawnMenu { display:block; }
   #spawner { position:fixed; z-index:34; left:calc(env(safe-area-inset-left) + 12px); top:calc(env(safe-area-inset-top) + 64px); width:min(320px, 44vw);
-    max-height:calc(100vh - var(--conH, 170px) - 80px); overflow-y:auto; flex-direction:column; gap:5px; padding:8px; box-sizing:border-box; }
+    max-height:calc(100vh - var(--conH, 170px) - 140px); overflow-y:auto; flex-direction:column; gap:5px; padding:8px; box-sizing:border-box; }
   #spawner .row { display:flex; gap:5px; align-items:center; flex-wrap:wrap; } #spawner .row b { flex:1; font-size:15px; }
   #spawner .hd { font-size:11px; color:#b9c7d2; text-transform:uppercase; letter-spacing:.06em; margin-top:3px; }
   #spawner .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:4px; }
   #spawner .btn { font-size:12px; padding:6px 7px; min-height:0; text-align:center; } #spawner .seg .btn { flex:1; }
-  body.mobile #spawner { top:calc(env(safe-area-inset-top) + 40px); width:min(260px, 48vw); max-height:calc(100vh - var(--conH, 120px) - 50px); padding:5px; gap:3px; }
+  body.mobile #spawner { top:calc(env(safe-area-inset-top) + 40px); width:min(260px, 48vw); max-height:calc(100vh - var(--conH, 120px) - 90px); padding:5px; gap:3px; }
   body.mobile #spawner .btn { font-size:10px; padding:4px 5px; }
   body.pendpoint #btnRotL, body.pendpoint #btnRotR { display:none; }   /* (a building or turret is planned without turning, v88) */
   body.cui #buildhint { bottom:calc(var(--conH, 170px) + 36px) !important; }

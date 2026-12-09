@@ -21,7 +21,7 @@ const lists = [[], []];                       // per side: variant keys, in orde
 // weapon rating the other way.
 // A loadout's marks (WEAPONS[..].icon: a squad's M, AT, F, L, H, E, S; a mech's 20, 40, 75, 120, PL, RG, S, ECM), one
 // each, always in the same order (WEAPONS'), so the same weapons always read the same.
-const ORDER = id => Object.keys(WEAPONS).indexOf(id);
+export const ORDER = id => Object.keys(WEAPONS).indexOf(id);      // (weapons in this order everywhere their marks show)
 export const weaponIcons = loadout => [...new Set([...loadout].sort((a, b) => ORDER(a) - ORDER(b)).map(id => WEAPONS[id]?.icon).filter(Boolean))].join(' ');
 
 export function variantType(base, letter, team, { loadout, armour = 0 }) {

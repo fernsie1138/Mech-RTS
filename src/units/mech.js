@@ -11,6 +11,7 @@ import { ModelView, MODELS } from './modelview.js';
 import { ArtilleryView } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
+import { ORDER } from './variants.js';
 import { COMBAT, UNIT_TYPES, BUILD, WEAPONS, BUILDING_KINDS } from '../config.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
@@ -342,10 +343,10 @@ export class MechView {
         // Right of the bar, in a row: an Infantry squad's special weapons (F flamethrower, M mortar, L / H light / heavy
         // machine gun, AT missile: WEAPONS[..].icon), or a mech variant's marks (calibres); then a green "A" in Ambush.
         const right = [];
-        if (u.t.infantry) { for (const wi of u.weapons || []) { const c = WEAPONS[wi.id]?.icon; if (c && !right.includes('W' + c)) right.push('W' + c); } }
+        if (u.t.infantry) { for (const wi of [...(u.weapons || [])].sort((a, b) => ORDER(a.id) - ORDER(b.id))) { const c = WEAPONS[wi.id]?.icon; if (c && !right.includes('W' + c)) right.push('W' + c); } }
         else {
           // A variant's marks (v88: its guns' calibres, PL, RG and equipment); a stock unit's equipment only (v74).
-          for (const wi of u.weapons || []) { const W = WEAPONS[wi.id], c = W && (u.variant || W.equip) && W.icon; if (c && !right.includes('W' + c)) right.push('W' + c); }
+          for (const wi of [...(u.weapons || [])].sort((a, b) => ORDER(a.id) - ORDER(b.id))) { const W = WEAPONS[wi.id], c = W && (u.variant || W.equip) && W.icon; if (c && !right.includes('W' + c)) right.push('W' + c); }
         }
         if (u.ambush) right.push('AMB');
         right.forEach((IK, n) => {
