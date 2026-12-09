@@ -512,6 +512,7 @@ commander.onPlaced = (r, kind) => {
 function updateBuildPanel() {
   const any = commander.builders().length > 0, eng = commander.engineers().length > 0;
   buildPanel.style.display = any ? 'flex' : 'none';
+  consoleCtx?.setBuild(any ? (eng ? 'eng' : 'dig') : null);      // (v84: the build items are in the console's context area)
   // Only Infantry with Entrenching Tools selected (v74): just Trench and Foxhole.
   if (any && buildPanel.classList.contains('dig') === eng) {
     buildPanel.classList.toggle('dig', !eng);
@@ -670,7 +671,8 @@ commander.onWorkshop = h => workshop.open(h.type);
 // HQ's build buttons (moved from the left of the screen), with pictures of the units; its Lab button opens the designer.
 {
   consoleCtx = new ContextArea({ el: document.getElementById('ctxArea'), hud, thumbs: new Thumbs(renderer, { fog: fogView }), selected,
-    openLab: h => workshop.open(h.type), select: list => commander.setSelection(list) });
+    openLab: h => workshop.open(h.type), select: list => commander.setSelection(list),
+  builds: [...buildPanel.querySelectorAll('[data-build]'), btnRepair, btnDemolish] });
   commander.prodTypes = ['mechlab', 'barracks', 'hq'];
   commander.onWorkshop = h => consoleCtx.showProducer(h);
   commander.onEmpty = () => consoleCtx.clearProducer();

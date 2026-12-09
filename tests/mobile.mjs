@@ -56,7 +56,7 @@ for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['port
   await page.waitForTimeout(400);
   const L = await layout(page);
   await page.screenshot({ path: join(out, `mobile-${name}.png`) });
-  check(L.shown.includes('buildpanel') && L.shown.includes('console') && L.shown.includes('conTabs') && L.shown.includes('res'), `${name}: HUD, console (minimap, orders, unit panels) and Builder panel all showing (${L.w}x${L.h})`);
+  check(L.shown.includes('console') && L.shown.includes('conTabs') && L.shown.includes('res'), `${name}: HUD, console (minimap, orders, unit panels) all showing (${L.w}x${L.h})`);
   check(L.bad.length === 0 && L.off.length === 0, `${name}: no controls overlap or run off the screen${L.bad.length ? ' (overlap: ' + L.bad.join(', ') + ')' : ''}${L.off.length ? ' (off screen: ' + L.off.join(', ') + ')' : ''}`);
   check(L.area < (name === 'landscape' ? 0.5 : 0.38),   // (v82: the console along the bottom takes about a third of a phone held sideways)
    `${name}: controls cover ${(L.area * 100).toFixed(0)}% of the screen`);

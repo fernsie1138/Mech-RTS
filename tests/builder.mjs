@@ -36,10 +36,10 @@ const site = await g(() => { const G = window.__game, h = G.map.markers.playerHQ
 await page.waitForTimeout(200);
 let p = await page.evaluate(id => { const G = window.__game, u = G.units.list.find(u => u.id === id); G.render(); return G.commander.screen(u); }, b.id);
 await tap(p.x, p.y);
-check(await visible('#buildpanel'), 'selecting it shows the Builder panel (Wall, Turret, Trench)');
+check(await visible('#ctxUnits [data-build="wall"]') && await visible('#ctxUnits [data-build="turret"]') && await visible('#ctxUnits [data-build="trench"]'), 'selecting it shows its build items in the console (Wall, Turret, Trench)');
 await g(() => { const G = window.__game; G.commander.setSelection(G.units.list.filter(u => u.team === 0 && u.type === 'scout')); });
 await page.waitForTimeout(300);
-check(!(await visible('#buildpanel')), 'the panel hides when no Builder is selected');
+check(!(await visible('[data-build="wall"]')), 'they go when no Builder is selected');
 p = await page.evaluate(id => { const G = window.__game, u = G.units.list.find(u => u.id === id); G.commander.setSelection([u]); G.render(); return G.commander.screen(u); }, b.id);
 
 // Wall: drag a 30-unit line.

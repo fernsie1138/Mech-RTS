@@ -1,5 +1,10 @@
 # Changelog
 
+## v84 — Build items in the console
+- Select an Engineer and its build items now appear in the console's context area, after its panel, instead of the box in the top-right corner: Mech Lab, Barracks, Turret, Trench, Wall, Foxhole, FOB, then Repair and Demolish. Infantry with Entrenching Tools get Trench and Foxhole.
+- Every build item (these, and the unit buttons of the Mech Lab, Barracks and HQ) sits on a grey metal plate with a picture of what it builds, its cost and its build time (⏱; for Engineers, the time one Engineer takes).
+- The pictures come from the real models (Turret, Mech Lab, Barracks, FOB, the wall segments, sandbags). Repair has a wrench, Demolish a blast.
+
 ## v83 — Names and portraits
 - Every unit gets one of David's 100 portraits and a random first name and surname from his list (an Infantry squad's are its commander's). Women's portraits get women's first names, men's men's. No portrait is used twice on a side until all 100 are in use.
 - The unit panels in the console show the portrait and the name. Both are kept in saved games.
