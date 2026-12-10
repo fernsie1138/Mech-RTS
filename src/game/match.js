@@ -11,7 +11,7 @@
 // Battle Value (BV): every mech and turret has one (bigger ones more). A side's mechs alive and queued, and its
 // turrets (standing, being built, or ordered), may add up to bvStart + bvPerPoint x capture points held. Losing a
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
-import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH } from '../config.js';
+import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH, DIFFICULTY } from '../config.js';
 import { researched, addResearch, clearResearch } from './research.js';
 
 // A queue item: a unit type, or research (v86: RESEARCH, at a Research Lab). Its price and how long it takes.
@@ -41,8 +41,9 @@ export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks', res
 
 export class Match {
   // units: Units   markers: { playerHQ, enemyHQ, capturePoints }
-  constructor(units, markers, { size = 256 } = {}) {
+  constructor(units, markers, { size = 256, difficulty = 'normal' } = {}) {
     this.units = units;
+    this.difficulty = difficulty;
     this.time = 0;
     this.over = null;                    // { winner, time } once an HQ falls
     this.events = [];                    // { type: 'captured' | 'lost' | 'built' | 'hqHit' | 'end', ... } for the HUD
@@ -98,11 +99,16 @@ export class Match {
   // Everything this side has queued, in all its buildings: units (and with research true, research too).
   queued(team, research = false) { return this.producers.filter(h => h.alive && h.team === team).flatMap(h => research ? h.queue : h.queue.filter(k => UNIT_TYPES[k])); }
 
-  income(team) { return ECONOMY.baseIncome + ECONOMY.pointIncome * this.points.filter(p => p.owner === team).length; }
+  // Enemy Difficulty (v95, DIFFICULTY): the extra the enemy (team 1) gets on the HQ's and each point's power and
+  // Battle Value. The player never gets any.
+  get difficulty() { return this._difficulty; }
+  set difficulty(k) { this._difficulty = DIFFICULTY[k] ? k : 'normal'; }
+  extra(team) { return team === 1 ? DIFFICULTY[this._difficulty].extra : 0; }
+  income(team) { const e = this.extra(team); return ECONOMY.baseIncome + e + (ECONOMY.pointIncome + e) * this.held(team); }
   held(team) { return this.points.filter(p => p.owner === team).length; }
   army(team) { return this.units.list.filter(u => u.alive && u.team === team).length + this.queued(team).length; }
   // Battle Value: the limit, what is used, and what is left.
-  bvCap(team) { return ECONOMY.bvStart + ECONOMY.bvPerPoint * this.held(team); }
+  bvCap(team) { const e = this.extra(team); return ECONOMY.bvStart + e + (ECONOMY.bvPerPoint + e) * this.held(team); }
   bvUsed(team) {
     let n = this.pendingBV(team);
     for (const u of this.units.list) if (u.alive && u.team === team) n += u.t.bv || 0;

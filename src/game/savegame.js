@@ -80,7 +80,7 @@ export async function captureSave(G) {
       return o;
     }),
     match: match && {
-      time: r3(match.time), over: match.over,
+      time: r3(match.time), over: match.over, difficulty: match.difficulty,      // (Enemy Difficulty, v95)
       teams: match.teams.map(T => ({ credits: r2(T.credits), built: T.built, lost: T.lost })),     // (queues: with their buildings)
       points: match.points.map(p => ({ control: r3(p.control), owner: p.owner })),
     },
@@ -162,6 +162,9 @@ export async function applySave(G, save) {
     if (save.variants) { loadVariants(0, save.variants[0]); loadVariants(1, save.variants[1]); }
     save.structures.filter(s => s.type === 'hq').forEach((s, k) => { const hq = m.teams[k]?.hq; if (hq) byId.set('s' + save.structures.indexOf(s), hq); });
     m.time = save.match.time; m.over = save.match.over;
+    // Enemy Difficulty (v95): the saved game's own (older saves: Normal); it becomes the device's choice too.
+    m.difficulty = save.match.difficulty || 'normal';
+    try { localStorage.setItem('mechrts.difficulty', m.difficulty); } catch { /* not remembered */ }
     save.match.teams.forEach((t, k) => {
       Object.assign(m.teams[k], { credits: t.credits, built: t.built, lost: t.lost });
       // Saves before v39 had one queue per side, at the HQ: refunded (mechs now come from a Mech Lab).

@@ -252,6 +252,15 @@ export const ECONOMY = {
   bvPerPoint: 5,             // + per capture point held
   maxCredits: 2000,          // power can't be stored beyond this (income stops at the cap)
 };
+// Enemy Difficulty (v95; Pause menu, can change any time; remembered on the device, kept in saved games).
+// The enemy (team 1) gets `extra` added to baseIncome and to pointIncome (power per second for its HQ and for each
+// capture point it holds), and the same to bvStart and to bvPerPoint (Battle Value). Normal is the game as it was.
+export const DIFFICULTY = {
+  normal:   { name: 'Normal',   extra: 0 },
+  advanced: { name: 'Advanced', extra: 1 },
+  expert:   { name: 'Expert',   extra: 2 },
+};
+export const DIFFICULTY_KEYS = Object.keys(DIFFICULTY);
 // The HQ (David's model, assets/hq.gltf): produces Engineers, defends itself with its gun, and losing it loses the
 // match. Mechs come from a Mech Lab and Infantry from Barracks, which Engineers put up near the HQ (BUILD).
 // radius / height: the main building (what is shot at and repaired); the pad in front of it is open ground.
