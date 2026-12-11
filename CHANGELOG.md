@@ -1,5 +1,13 @@
 # Changelog
 
+## v95 — Enemy Difficulty
+- The Pause menu now has **Enemy Difficulty**: Normal, Advanced and Expert. You can change it at any time in a match and it takes effect straight away.
+- **Normal** is the game exactly as it was.
+- **Advanced**: the enemy gets +1 power a second and +1 Battle Value for its HQ, and the same again for each capture point it holds. So it gets 5/s and 31 BV with no points, then +3/s and +6 BV per point.
+- **Expert**: the enemy gets +2 of each. So it gets 6/s and 32 BV with no points, then +4/s and +7 BV per point.
+- Your own power and Battle Value never change.
+- The setting is remembered on the device, so your next new game starts with it. It is also kept in saved games and comes back when you load them. Older saves load as Normal.
+
 ## v94 — Scorch marks without craters
 - About half of all blasts now leave only a scorch mark (plain, or the forest one among trees), with no crater picture over it. This applies everywhere on the map.
 - The ground is still dug the same as before, so movement and cover don't change. Only the picture differs.
