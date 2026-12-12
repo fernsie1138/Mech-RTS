@@ -162,9 +162,8 @@ export class EnemyAI {
     const minNow = this.pushing ? P.pushSize[0] : Math.max(minWave, Math.ceil(this.waveSize * AI.minShare));
     if (idle.length >= this.waveSize || (idle.length >= minNow && due)
       || (capped && idle.length >= Math.max(minWave, Math.ceil(mine.length * AI.cappedShare)))) {
-      // (Aggressive / Cautious: no set that keeps together yet: wait a while for more, unless it can't build more.)
-      const go = this._pickWave(idle, capped || m.time - this.lastWave >= AI.attackEvery * 2);
-      if (go) {
+      const go = this._pickWave(idle);
+      {
         const theirs = m.points.filter(p => p.owner === 1 - this.team).sort((a, b) => d2(a, me) - d2(b, me));
         const open = m.points.filter(p => p.owner !== this.team).sort((a, b) => d2(a, me) - d2(b, me));
         let dest, target;
@@ -334,25 +333,16 @@ export class EnemyAI {
     return false;
   }
 
-  // Which of the waiting units go (v101, Aggressive and Cautious: P.sameType / P.similar): often all of one type, else
-  // the largest set of similar speed, so the wave keeps together; at least the tactic's minWave. None: null (wait for
-  // more), or with `force` everyone (they still gather and march at the slowest one's pace).
-  _pickWave(idle, force = true) {
+  // Which of the waiting units go (v101, Aggressive and Cautious: P.sameType): often all of one type (the most numerous,
+  // at least the tactic's minWave of it), so the wave keeps together; otherwise everyone waiting (they gather and
+  // march at the slowest one's pace).
+  _pickWave(idle) {
     const P = this.P, rng = this.units.rng, min = this.pushing ? P.pushSize[0] : P.minWave ?? AI.minWave;   // (a push keeps its numbers)
-    if (!P.sameType && !P.similar) return idle;
+    if (!P.sameType) return idle;
     const byType = new Map();
     for (const u of idle) byType.set(u.type, [...(byType.get(u.type) || []), u]);
     const big = [...byType.values()].filter(l => l.length >= min).sort((a, b) => b.length - a.length);
-    if (big.length && rng() < P.sameType) return big[0];
-    // Sorted by speed: the widest run whose fastest is no more than P.similar x its slowest.
-    const s = idle.slice().sort((a, b) => this._speed(a) - this._speed(b));
-    let best = [0, 0];
-    for (let i = 0, j = 0; j < s.length; j++) {
-      while (this._speed(s[j]) > this._speed(s[i]) * P.similar) i++;
-      if (j - i > best[1] - best[0]) best = [i, j];
-    }
-    const run = s.slice(best[0], best[1] + 1);
-    return run.length >= min ? run : force ? idle : null;
+    return big.length && rng() < P.sameType ? big[0] : idle;
   }
   // The capture point it owns where a wave gathers before it attacks (v101, P.assemble): the one nearest the target,
   // at least P.assembleMin from it. Null: none (the usual staging point).

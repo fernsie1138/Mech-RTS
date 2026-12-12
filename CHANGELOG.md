@@ -3,7 +3,7 @@
 ## v101 — Enemy waves keep together
 - Under **Aggressive** and **Cautious** tactics, an enemy wave now gathers first at the enemy's own capture point nearest the target. It waits there for its units (up to 90 seconds), then marches on as one group at the pace of its slowest unit, so they all reach the fight together.
 - A unit that hasn't reached the gathering point when the wave sets off stays behind for the next wave, instead of trailing in alone.
-- Waves are often all one type of unit (60% of the time, when 5 or more of one type are waiting). Otherwise a wave takes units of about the same speed (Light with Medium Mechs, say, rather than with Infantry or Assault Mechs). The rest wait for the next wave. If no such set turns up for a while, everyone goes anyway, together.
+- Waves are often all one type of unit (60% of the time, when 5 or more of one type are waiting); the rest wait for the next wave. Otherwise everyone waiting goes, together, at the slowest unit's pace.
 - With no capture point of its own, a wave forms up short of the target as before.
 - Fewer units stuck in one place, for both sides:
   - A unit sent somewhere it can't get to (a bridge down, a pass flooded) now stops as near as it can get and stays there. Before, it kept walking into the same dead end. It tries the route again every few seconds while the ground changes.

@@ -94,6 +94,7 @@ const allMine = (w) => { for (const p of w.match.points) { p.owner = 1; p.contro
 // ---------- Aggressive / Cautious (v101): waves keep together ----------
 for (const tac of ['cautious', 'aggressive']) {
   const w = world(tac), m = w.match, U = w.units, ai = w.ai;
+  const keep = TACTICS[tac].sameType; TACTICS[tac].sameType = 1;      // (the one-type roll, every time here)
   m.teams[1].credits = 0;
   const own = m.points[0], pt = m.points[1];
   own.owner = 1; own.control = -1; pt.owner = 0; pt.control = 1;        // its point at (0, -40); the player's at (60, 0)
@@ -127,9 +128,10 @@ for (const tac of ['cautious', 'aggressive']) {
   const times = [...arrive.values()];
   check(arrive.size === wave.length && Math.max(...times) - Math.min(...times) < 6 && spread < 18,
     `all ${arrive.size} reach the point of contact within ${(Math.max(...times) - Math.min(...times)).toFixed(1)} s of each other (at most ${spread.toFixed(1)} apart on the way)`);
+  TACTICS[tac].sameType = keep;
 }
 {
-  // Mixed types, none with five: the wave is the units of similar speed (Light + Medium), not the slow ones.
+  // Mixed types, none with five: everyone waiting goes, as one group that marches at the slowest one's pace.
   const w = world('cautious'), m = w.match, U = w.units, ai = w.ai;
   m.teams[1].credits = 0;
   m.points[0].owner = 1; m.points[0].control = -1; m.points[1].owner = 0; m.points[1].control = 1;
@@ -139,7 +141,7 @@ for (const tac of ['cautious', 'aggressive']) {
   U.stop(list);
   w.run(4);
   const wave = mine(w, u => u.aiRole === 'wave');
-  check(wave.length === 6 && wave.every(u => u.type !== 'titan'), `mixed: the wave is the units of like speed (${wave.map(u => u.type)})`);
+  check(wave.length === 8 && new Set(wave.map(u => u.waveG)).size === 1, `mixed: all ${wave.length} go, in one group (${wave.map(u => u.type)})`);
 }
 
 // ---------- Cautious ----------
