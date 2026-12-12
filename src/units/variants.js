@@ -22,7 +22,17 @@ const lists = [[], []];                       // per side: variant keys, in orde
 // A loadout's marks (WEAPONS[..].icon: a squad's M, AT, F, L, H, E, S; a mech's 20, 40, 75, 120, PL, RG, S, ECM), one
 // each, always in the same order (WEAPONS'), so the same weapons always read the same.
 export const ORDER = id => Object.keys(WEAPONS).indexOf(id);      // (weapons in this order everywhere their marks show)
-export const weaponIcons = loadout => [...new Set([...loadout].sort((a, b) => ORDER(a) - ORDER(b)).map(id => WEAPONS[id]?.icon).filter(Boolean))].join(' ');
+// A weapon carried more than once shows it (v97): a letter repeated ("HH": two Heavy Machine Guns), longer marks with a
+// count ("2×AT", "2×20").
+export const markOf = (icon, n) => n <= 1 ? icon : icon.length === 1 ? icon.repeat(n) : `${n}×${icon}`;
+// A list of weapon ids (or { id } entries) -> its marks, one per different weapon, in WEAPONS order, with counts.
+// keep(W): which weapons show (default: all with an icon).
+export function weaponMarks(list, keep = () => true) {
+  const n = new Map();
+  for (const e of list) { const id = typeof e === 'string' ? e : e.id, W = WEAPONS[id]; if (W?.icon && keep(W)) n.set(id, (n.get(id) || 0) + 1); }
+  return [...n.keys()].sort((a, b) => ORDER(a) - ORDER(b)).map(id => markOf(WEAPONS[id].icon, n.get(id)));
+}
+export const weaponIcons = loadout => weaponMarks(loadout).join(' ');
 
 export function variantType(base, letter, team, { loadout, armour = 0 }) {
   const B = UNIT_TYPES[base];
