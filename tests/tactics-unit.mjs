@@ -91,6 +91,57 @@ const allMine = (w) => { for (const p of w.match.points) { p.owner = 1; p.contro
   check(big && big.size >= 10 && big.push, `with enough waiting the push goes: ${big?.size} units`);
 }
 
+// ---------- Aggressive / Cautious (v101): waves keep together ----------
+for (const tac of ['cautious', 'aggressive']) {
+  const w = world(tac), m = w.match, U = w.units, ai = w.ai;
+  m.teams[1].credits = 0;
+  const own = m.points[0], pt = m.points[1];
+  own.owner = 1; own.control = -1; pt.owner = 0; pt.control = 1;        // its point at (0, -40); the player's at (60, 0)
+  w.run(2);
+  ai.waveSize = 5; ai.lastWave = -999;
+  // Five Medium Mechs and three slow Assault Mechs waiting: the wave is the Mediums (one type, one speed).
+  const meds = [0, 1, 2, 3, 4].map(k => U.spawn('medium', 1, -14 + k * 6, -82));
+  const slow = [0, 1, 2].map(k => U.spawn('titan', 1, -8 + k * 8, -72));
+  U.stop([...meds, ...slow]);
+  w.run(4);
+  const ev = w.ai.events.find(e => e.type === 'wave');
+  const wave = mine(w, u => u.aiRole === 'wave');
+  check(ev && wave.length === 5 && wave.every(u => u.type === 'medium') && slow.every(u => u.aiRole !== 'wave'),
+    `${tac}: a wave of one type (${wave.map(u => u.type)}), the slow Assault Mechs wait for the next`);
+  const g = ai.groups.find(g => g.wave === ai.wave - 1);
+  check(g && ai.groups.filter(x => x.wave === g.wave).length === 1 && Math.hypot(g.legs[0].x - own.x, g.legs[0].z - own.z) < 6,
+    `it gathers as one group at its own capture point (${g && Math.hypot(g.legs[0].x - own.x, g.legs[0].z - own.z).toFixed(1)} from it)`);
+  // Gathered: all at the point when it sets off.
+  let t = w.run(120, () => g.leg === 1);
+  const spreadAt = Math.max(...wave.map(u => Math.hypot(u.x - own.x, u.z - own.z)));
+  check(g.leg === 1 && spreadAt < 16, `they wait for each other at the point (${t.toFixed(0)} s; all within ${spreadAt.toFixed(1)} of it), then set off`);
+  // On to the target together: they arrive within a few seconds of each other, never strung out.
+  const arrive = new Map(); let spread = 0;
+  for (let k = 0; k < 90 * 4 && arrive.size < wave.length; k++) {
+    w.run(0.25);
+    const alive = wave.filter(u => u.alive);
+    const far = alive.filter(u => !arrive.has(u));
+    if (far.length > 1) spread = Math.max(spread, ...far.map(a => Math.max(...far.map(b => Math.hypot(a.x - b.x, a.z - b.z)))));
+    for (const u of alive) if (!arrive.has(u) && Math.hypot(u.x - pt.x, u.z - pt.z) < 12) arrive.set(u, m.time);
+  }
+  const times = [...arrive.values()];
+  check(arrive.size === wave.length && Math.max(...times) - Math.min(...times) < 6 && spread < 18,
+    `all ${arrive.size} reach the point of contact within ${(Math.max(...times) - Math.min(...times)).toFixed(1)} s of each other (at most ${spread.toFixed(1)} apart on the way)`);
+}
+{
+  // Mixed types, none with five: the wave is the units of similar speed (Light + Medium), not the slow ones.
+  const w = world('cautious'), m = w.match, U = w.units, ai = w.ai;
+  m.teams[1].credits = 0;
+  m.points[0].owner = 1; m.points[0].control = -1; m.points[1].owner = 0; m.points[1].control = 1;
+  w.run(2);
+  ai.waveSize = 5; ai.lastWave = -999;
+  const list = ['scout', 'scout', 'scout', 'medium', 'medium', 'medium', 'titan', 'titan'].map((k, i) => U.spawn(k, 1, -20 + i * 5, -80));
+  U.stop(list);
+  w.run(4);
+  const wave = mine(w, u => u.aiRole === 'wave');
+  check(wave.length === 6 && wave.every(u => u.type !== 'titan'), `mixed: the wave is the units of like speed (${wave.map(u => u.type)})`);
+}
+
 // ---------- Cautious ----------
 {
   const w = world('cautious'), m = w.match, U = w.units;

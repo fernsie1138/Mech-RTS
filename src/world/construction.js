@@ -421,11 +421,19 @@ export class Construction {
     if (d > 1.6) {
       if ((u.workT -= dt) <= 0 || u.mover.state === 'idle') {
         u.workT = 1;
-        // (The last spot couldn't be reached: try another side.)
-        const turn = u.mover.state === 'idle' && u.mover.lastReached === false ? (Math.random() - 0.5) * 2.4 : 0;
-        // A unit: head for it (the path finds a way round walls; it stops once close enough). A structure: a
-        // spot beside its nearest part (it can't be walked into).
-        if (!t.isStructure) units.movers.order([u.mover], t.x, t.z);
+        // (The last spot couldn't be reached: try another side; after a few tries it can't get to it at all, e.g.
+        // a unit standing past a trench, and holds rather than ask for the same path every frame.)
+        const failed = u.mover.state === 'idle' && u.mover.doneGoal != null;   // (stopped, still not close enough)
+        u.repairFail = failed ? (u.repairFail || 0) + 1 : 0;
+        if (u.repairFail > 6) { u.repairFail = 0; u.repairTarget = null; units.stop([u]); return; }
+        const turn = failed ? (Math.random() - 0.5) * 2.4 : 0;
+        // A unit: head for it (the path finds a way round walls; it stops once close enough), or a spot beside it
+        // once that failed. A structure: a spot beside its nearest part (it can't be walked into).
+        if (!t.isStructure && !failed) units.movers.order([u.mover], t.x, t.z);
+        else if (!t.isStructure) {
+          const a = Math.random() * Math.PI * 2, r = t.radius + u.radius + 0.8;
+          units.movers.order([u.mover], t.x + Math.sin(a) * r, t.z + Math.cos(a) * r);
+        }
         else {
           const a = Math.atan2(u.x - c.x, u.z - c.z) + turn, r = c.r + u.radius + 0.8;
           units.movers.order([u.mover], c.x + Math.sin(a) * r, c.z + Math.cos(a) * r);

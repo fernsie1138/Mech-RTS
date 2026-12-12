@@ -286,11 +286,19 @@ export const DIFFICULTY_KEYS = Object.keys(DIFFICULTY);
 //     (Infantry in the foxholes), with Artillery deployed behind it (`posts` per point); expanders / expandMax:
 //     units sent to take each free capture point. guards / perGuard: trench and foxhole guards (AI's numbers).
 //   mix: build chances [Light, Infantry, Medium, Heavy, Assault, Artillery] (null: AI's own mix).
+//   assemble (v101): a wave gathers first at the capture point it owns nearest the target (at least `assembleMin`
+//     from it; none: the usual staging point short of the target), as one group, waits there for its units (most of
+//     them, or `assembleWait` s at most), then marches on together at its slowest unit's pace, so all arrive at once.
+//     sameType: chance a wave is all one unit type, when it has at least minWave of one type waiting; otherwise a
+//     wave takes the largest set of waiting units whose speeds are within `similar` (x) of each other (if minWave or
+//     more), so it doesn't string out. The rest wait for the next wave.
 export const TACTICS = {
   aggressive: { name: 'Aggressive', retreat: false, finish: false, ambush: true, defences: true,
-    firstWave: 5, minWave: 5, maxWave: 16, push: 0.3, pushSize: [10, 14], mix: null },
+    firstWave: 5, minWave: 5, maxWave: 16, push: 0.3, pushSize: [10, 14], mix: null,
+    assemble: true, assembleMin: 25, assembleWait: 90, sameType: 0.6, similar: 1.4 },
   cautious: { name: 'Cautious', retreat: 0.3, retreatRanked: 0.5, finish: true, ambush: true, defences: true,
-    firstWave: 5, minWave: 5, maxWave: 16, push: 0, mix: null },
+    firstWave: 5, minWave: 5, maxWave: 16, push: 0, mix: null,
+    assemble: true, assembleMin: 25, assembleWait: 90, sameType: 0.6, similar: 1.4 },
   defensive: { name: 'Defensive', retreat: 0.3, retreatRanked: 0.5, finish: true, ambush: true, defences: true,
     firstWave: 8, minWave: 8, maxWave: 16, push: 0, pointsOnly: true, fortify: true,
     fort: { turrets: 1, trench: 1, foxholes: 2, dist: 8 }, posts: 1, expanders: 2, expandMax: 8, guards: 12, perGuard: 2,

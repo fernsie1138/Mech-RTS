@@ -162,24 +162,29 @@ export class EnemyAI {
     const minNow = this.pushing ? P.pushSize[0] : Math.max(minWave, Math.ceil(this.waveSize * AI.minShare));
     if (idle.length >= this.waveSize || (idle.length >= minNow && due)
       || (capped && idle.length >= Math.max(minWave, Math.ceil(mine.length * AI.cappedShare)))) {
-      const theirs = m.points.filter(p => p.owner === 1 - this.team).sort((a, b) => d2(a, me) - d2(b, me));
-      const open = m.points.filter(p => p.owner !== this.team).sort((a, b) => d2(a, me) - d2(b, me));
-      let dest, target;
-      // Every third wave (or with nothing left to take) goes for the player's base: its Mech Lab, Barracks and
-      // turrets first, the HQ itself only with a big wave.
-      // (Defensive: only capture points, while any is left to take.)
-      if (!open.length || (!P.pointsOnly && this.wave % 3 === 2)) {
-        const foe = m.teams[1 - this.team].hq;
-        const big = idle.length >= Math.max(AI.minWave + 4, Math.ceil(this.waveSize * 0.75));
-        const outer = this.units.structures.filter(h => h.alive && h.team === 1 - this.team && !h.isHQ).sort((a, b) => d2(a, me) - d2(b, me));
-        if (big || !outer.length) { dest = foe; target = 'hq'; } else { dest = outer[0]; target = 'base'; }
+      // (Aggressive / Cautious: no set that keeps together yet: wait a while for more, unless it can't build more.)
+      const go = this._pickWave(idle, capped || m.time - this.lastWave >= AI.attackEvery * 2);
+      if (go) {
+        const theirs = m.points.filter(p => p.owner === 1 - this.team).sort((a, b) => d2(a, me) - d2(b, me));
+        const open = m.points.filter(p => p.owner !== this.team).sort((a, b) => d2(a, me) - d2(b, me));
+        let dest, target;
+        // Every third wave (or with nothing left to take) goes for the player's base: its Mech Lab, Barracks and
+        // turrets first, the HQ itself only with a big wave.
+        // (Defensive: only capture points, while any is left to take.)
+        if (!open.length || (!P.pointsOnly && this.wave % 3 === 2)) {
+          const foe = m.teams[1 - this.team].hq;
+          const big = go.length >= Math.max(AI.minWave + 4, Math.ceil(this.waveSize * 0.75));
+          const outer = this.units.structures.filter(h => h.alive && h.team === 1 - this.team && !h.isHQ).sort((a, b) => d2(a, me) - d2(b, me));
+          if (big || !outer.length) { dest = foe; target = 'hq'; } else { dest = outer[0]; target = 'base'; }
+        }
+        else { const list = theirs.length ? theirs : open; dest = list[Math.min(list.length - 1, rng() < 0.7 ? 0 : 1)]; target = 'point'; }
+        const n = this._launch(go, dest, target);
+        this.events.push({ type: 'wave', target, x: dest.x, z: dest.z, size: go.length, groups: n, push: this.pushing,
+          types: [...new Set(go.map(u => u.type))], at: this.groups.at(-1)?.at ?? null });
+        this.wave++;
+        this.lastWave = m.time;
+        this._nextWave();
       }
-      else { const list = theirs.length ? theirs : open; dest = list[Math.min(list.length - 1, rng() < 0.7 ? 0 : 1)]; target = 'point'; }
-      const n = this._launch(idle, dest, target);
-      this.events.push({ type: 'wave', target, x: dest.x, z: dest.z, size: idle.length, groups: n, push: this.pushing });
-      this.wave++;
-      this.lastWave = m.time;
-      this._nextWave();
     }
 
     // Units waiting for the next wave gather at the rally point beside the HQ (out of the Engineers' way), unless
@@ -329,6 +334,36 @@ export class EnemyAI {
     return false;
   }
 
+  // Which of the waiting units go (v101, Aggressive and Cautious: P.sameType / P.similar): often all of one type, else
+  // the largest set of similar speed, so the wave keeps together; at least the tactic's minWave. None: null (wait for
+  // more), or with `force` everyone (they still gather and march at the slowest one's pace).
+  _pickWave(idle, force = true) {
+    const P = this.P, rng = this.units.rng, min = this.pushing ? P.pushSize[0] : P.minWave ?? AI.minWave;   // (a push keeps its numbers)
+    if (!P.sameType && !P.similar) return idle;
+    const byType = new Map();
+    for (const u of idle) byType.set(u.type, [...(byType.get(u.type) || []), u]);
+    const big = [...byType.values()].filter(l => l.length >= min).sort((a, b) => b.length - a.length);
+    if (big.length && rng() < P.sameType) return big[0];
+    // Sorted by speed: the widest run whose fastest is no more than P.similar x its slowest.
+    const s = idle.slice().sort((a, b) => this._speed(a) - this._speed(b));
+    let best = [0, 0];
+    for (let i = 0, j = 0; j < s.length; j++) {
+      while (this._speed(s[j]) > this._speed(s[i]) * P.similar) i++;
+      if (j - i > best[1] - best[0]) best = [i, j];
+    }
+    const run = s.slice(best[0], best[1] + 1);
+    return run.length >= min ? run : force ? idle : null;
+  }
+  // The capture point it owns where a wave gathers before it attacks (v101, P.assemble): the one nearest the target,
+  // at least P.assembleMin from it. Null: none (the usual staging point).
+  _assembly(dest) {
+    const m = this.match, P = this.P;
+    if (!P.assemble) return null;
+    const pts = m.points.filter(p => p.owner === this.team && this.d2(p, dest) >= P.assembleMin)
+      .sort((a, b) => this.d2(a, dest) - this.d2(b, dest));
+    return pts.length ? this._ground(pts[0].x, pts[0].z) : null;
+  }
+
   // ---------- formations ----------
   // Where units wait for the next wave: AI.rallyDist from the HQ, off to one side (clear of the turrets and trenches
   // in front of it, and of its other buildings). Looked for again every 20 s.
@@ -357,6 +392,19 @@ export class EnemyAI {
   // Split a wave into groups: one head-on, one or two from the flanks. Each forms up at its own staging point first.
   _launch(units, dest, kind) {
     const U = this.units, rally = this._rally();
+    // (Aggressive / Cautious: one group, gathered at its own capture point nearest the target first.)
+    const at = this._assembly(dest);
+    if (at) {
+      const g = { id: this.nextGroup++, wave: this.wave, x: dest.x, z: dest.z, kind, legs: [{ x: at.x, z: at.z }], leg: 0, t: 0, ready: false,
+        at: 'point', wait: this.P.assembleWait };
+      this.groups.push(g);
+      for (const u of units) {
+        u.aiRole = 'wave'; u.waveG = g.id; u.stageTry = 0; u.stageT = null;
+        if (u.defend) U.defend([u], false);
+      }
+      U.order(units, 'move', at.x, at.z);
+      return 1;
+    }
     const n = units.length >= AI.split[1] ? 3 : units.length >= AI.split[0] ? 2 : 1;
     let dx = dest.x - rally.x, dz = dest.z - rally.z;
     const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -419,7 +467,7 @@ export class EnemyAI {
           U.order([u], 'amove', st.x, st.z);
         }
         const there = g.units.filter(u => this.d2(u, st) < AI.stageRadius || (u.order === 'idle' && (u.stageTry || 0) >= 2)).length;
-        if (!g.ready && (there >= Math.ceil(g.units.length * AI.formShare) || g.t > AI.stageWait)) { g.ready = true; g.readyT = 0; }
+        if (!g.ready && (there >= Math.ceil(g.units.length * AI.formShare) || g.t > (g.wait ?? AI.stageWait))) { g.ready = true; g.readyT = 0; }
         if (g.ready) g.readyT += AI.think;
       } else {
         this._pace(g);
@@ -432,6 +480,12 @@ export class EnemyAI {
       if (!gs.length || !gs.some(g => g.ready)) continue;
       if (!gs.every(g => g.ready) && !gs.some(g => g.readyT > AI.syncWait)) continue;
       for (const g of gs) {
+        // (Gathered at its own capture point: a unit that hasn't got there stays behind for the next wave, rather than
+        // trailing in alone after the rest.)
+        if (g.at === 'point') {
+          const st = g.legs[0], late = g.units.filter(u => this.d2(u, st) > AI.stageRadius * 1.5);
+          if (late.length < g.units.length) { release(late); g.units = g.units.filter(u => !late.includes(u)); }
+        }
         g.leg = 1; g.t = 0;
         this._pace(g);
         if (g.units.some(u => u.defend)) U.defend(g.units.filter(u => u.defend), false);

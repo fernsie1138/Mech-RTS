@@ -139,7 +139,7 @@ check(ECONOMY.baseIncome === 4 && ECONOMY.pointIncome === 2, `income ${ECONOMY.b
   const army = [0, 1, 2, 3, 4].map(k => U.spawn('medium', 1, -10 + k * 5, -80));
   const t = w.run(AI.attackEvery + 10, () => w.ai.events.some(e => e.type === 'wave'));
   const ev = w.ai.events.find(e => e.type === 'wave');
-  check(ev && army.filter(u => u.order === 'amove').length >= TACTICS.cautious.minWave, `with only ${army.length} idle units it still attacks within ${AI.attackEvery} s (${t.toFixed(0)} s, target ${ev?.target})`);
+  check(ev && army.filter(u => u.aiRole === 'wave').length >= TACTICS.cautious.minWave, `with only ${army.length} idle units it still attacks within ${AI.attackEvery} s (${t.toFixed(0)} s, target ${ev?.target})`);
 }
 {
   // Capture points nobody holds: the fastest units go and take them at once.
@@ -191,6 +191,7 @@ check(ECONOMY.baseIncome === 4 && ECONOMY.pointIncome === 2, `income ${ECONOMY.b
   // A big wave goes out as a formation: three groups, each forming up at its own staging point (head-on and both
   // flanks), waiting for the others, then attacking together, each at its slowest unit's pace.
   const w = world(), m = w.match, U = w.units, ai = w.ai;
+  m.tactics = 'defensive';            // (formations from staging points: Defensive; Aggressive / Cautious gather at a point: tactics-unit)
   m.teams[1].credits = 0;
   m.points[0].owner = 1; m.points[0].control = -1;
   const pt = m.points[1]; pt.owner = 0; pt.control = 1;                // the player's capture point at (60, 0)
