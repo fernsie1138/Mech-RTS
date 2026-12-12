@@ -22,9 +22,12 @@ document.addEventListener('touchend', e => {          // stop double-tap zoom on
   lastTouchEnd = now;
 }, { passive: false });
 // Show load errors on screen, since there is no console on the iPad.
+// (Not the browser's "ResizeObserver loop ..." notice (v98): harmless, the sizes just arrive a frame later; Safari
+// reports it as an error when a size watcher's work changes the layout again.)
+const harmless = msg => /ResizeObserver loop/i.test(String(msg || ''));
 window.addEventListener('error', e => {
   const f = document.getElementById('fatal');
-  if (!f) return;
+  if (!f || harmless(e.message)) return;
   f.style.display = 'flex';
   f.textContent = 'Error: ' + (e.message || e.error || 'failed to load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '');
 });

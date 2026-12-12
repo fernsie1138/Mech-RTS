@@ -431,7 +431,9 @@ const spawner = testArea ? new Spawner(document.getElementById('btnSpawnMenu'), 
 const SEL_AVOID = ['spawner', 'btnSpawnMenu', 'fire', 'placebar', 'buildhint', 'build', 'buildpanel', 'minimap', 'groups', 'res', 'topright', 'btnMobile', 'debug', 'console', 'conTabs'];
 let selText = null;
 // (re-placed at once whenever any of them changes size, e.g. the order bar gaining buttons for the selection)
-if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeSelInfo()); for (const id of SEL_AVOID) { const e = document.getElementById(id); if (e) ro.observe(e); } }
+// (v98: a frame later, so the moves don't happen inside the observer's own callback: Safari called that a loop)
+let selPlaced = 0;
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!selPlaced) selPlaced = requestAnimationFrame(() => { selPlaced = 0; placeSelInfo(); }); }); for (const id of SEL_AVOID) { const e = document.getElementById(id); if (e) ro.observe(e); } }
 function updateSelInfo() {
   const n = {};
   let kills = 0, armed = 0;

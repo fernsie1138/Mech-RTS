@@ -31,6 +31,7 @@ Built with **three.js**, played in **Safari on iPad** (touch first), with mouse 
 - **No build step.** Plain ES modules loaded by the browser. three.js is loaded through an `importmap`. Prefer a **vendored copy** of three.js in `lib/` so the game doesn't depend on a CDN.
 - ES modules don't load from `file://` in Safari, so testing always happens through Pages (or a local server in headless tests).
 - Safari on iPad blocks the Fullscreen API in normal tabs. Support **Add to Home Screen** (web app manifest plus `apple-mobile-web-app-capable`) for full-screen play.
+- On-screen errors (`ui/page.js`, `#fatal`: there is no console on the iPad) skip the browser's harmless "ResizeObserver loop ..." notice (v98); ResizeObserver callbacks defer their layout changes to the next frame (`requestAnimationFrame`), so they don't cause it. tests/resize-notice.mjs.
 - Prevent page zoom, scrolling and long-press callouts during play (`touch-action: none`, block `gesturestart`). Menus and lists that may not fit a phone get the `.scroll` class (style.css): `page.js` lets touches through on them (and on anything that really scrolls), so they scroll with a finger.
 - **Performance is the main constraint.** Design every system to fit the budget in §10.
 
