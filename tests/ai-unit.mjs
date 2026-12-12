@@ -15,7 +15,7 @@ import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { Construction } from '../src/world/construction.js';
 import { EnemyAI } from '../src/ai/enemy.js';
-import { TERRAIN, MAP_SIZE, AI, TURRET_TYPE, ECONOMY, RANK } from '../src/config.js';
+import { TERRAIN, MAP_SIZE, AI, TURRET_TYPE, ECONOMY, RANK, TACTICS } from '../src/config.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -77,7 +77,7 @@ function world(buildings = []) {
   w.run(5);
   const heavy = U.spawn('assault', 1, 30, -30);
   w.run(2);
-  heavy.hp = heavy.maxHp * 0.42;                   // (a costly unit: it falls back below half)
+  heavy.hp = heavy.maxHp * 0.25;                   // (in the red: Cautious, the default tactic, pulls it back)
   w.run(3);
   check(heavy.aiRole === 'retreat', `a badly hurt Heavy Mech pulls back (${heavy.aiRole})`);
   const t = w.run(120, () => heavy.aiRole !== 'retreat');
@@ -136,10 +136,10 @@ check(ECONOMY.baseIncome === 4 && ECONOMY.pointIncome === 2, `income ${ECONOMY.b
   const w = world(), m = w.match, U = w.units;
   m.teams[1].credits = 0; w.ai.waveSize = 99;
   for (const p of m.points) { p.owner = 1; p.control = -1; }       // (nothing left to expand to)
-  const army = [0, 1, 2, 3].map(k => U.spawn('medium', 1, -10 + k * 5, -80));
+  const army = [0, 1, 2, 3, 4].map(k => U.spawn('medium', 1, -10 + k * 5, -80));
   const t = w.run(AI.attackEvery + 10, () => w.ai.events.some(e => e.type === 'wave'));
   const ev = w.ai.events.find(e => e.type === 'wave');
-  check(ev && army.filter(u => u.order === 'amove').length >= AI.minWave, `with only ${army.length} idle units it still attacks within ${AI.attackEvery} s (${t.toFixed(0)} s, target ${ev?.target})`);
+  check(ev && army.filter(u => u.order === 'amove').length >= TACTICS.cautious.minWave, `with only ${army.length} idle units it still attacks within ${AI.attackEvery} s (${t.toFixed(0)} s, target ${ev?.target})`);
 }
 {
   // Capture points nobody holds: the fastest units go and take them at once.
