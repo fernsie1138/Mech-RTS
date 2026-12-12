@@ -16,6 +16,9 @@ export const MOVE = {
   checkEvery: 0.5,              // seconds between path-validity / progress checks
   stuckTime: 2.0,               // no progress for this long: re-plan
   giveUpTime: 15,               // hasn't moved a unit in this long, however often it re-planned: give up the goal
+  retryEvery: 5,                // (v101) a path that stops short of its goal is planned again this often while the ground changes
+  jamTime: 3,                   // (v101) hasn't moved a unit in this long: other units neither push it nor are steered
+                                // round, so it slips through a jam (a pack pressing into one corner, a crowd by the HQ)
   maxReplans: 8,                // ... this many times in a row, then give up
   avoidRange: 3,                // steer round units within this distance (beyond touching) ahead
   pathsPerStep: 4,              // A* searches per step (spreads the cost over frames)
@@ -71,7 +74,9 @@ export class Movers {
   stop(m) { m.goal = null; m.path = null; m.state = 'idle'; }
   // End of the path. doneGoal remembers which goal this was, so whoever gave the order can tell it is done
   // (even if the unit stopped short because the spot was taken or out of reach).
-  _arrive(m) { m.lastReached = m.path ? m.path.reached : false; m.doneGoal = m.goal; m.goal = null; m.state = 'idle'; m.path = null; }
+  // (Stopped short because the goal is cut off: it has given that goal up, so an attack-move doesn't send it the same
+  // way again every second, into the same dead end as the rest of its pack.)
+  _arrive(m) { m.lastReached = m.path ? m.path.reached : false; m.doneGoal = m.goal; if (!m.lastReached) m.gaveUp = m.goal; m.goal = null; m.state = 'idle'; m.path = null; }
 
   _request(m) {
     if (!this.requests.includes(m)) this.requests.push(m);
@@ -86,7 +91,9 @@ export class Movers {
     m.path = p; m.path.tick = this.grid.tick; m.wp = 1;
     m.state = p.points.length > 1 ? 'moving' : 'idle';
     m.best = Infinity; m.stuckT = 0; m.check = 0;
-    if (m.state === 'idle' && !p.reached) { m.doneGoal = m.goal; m.goal = null; }
+    // (Already as near as it can get, the goal cut off: it gives the goal up, so whoever ordered it is done with it,
+    // rather than ask for the same one-point path again every second.)
+    if (m.state === 'idle') { m.doneGoal = m.goal; m.lastReached = p.reached; if (!p.reached) m.gaveUp = m.goal; m.goal = null; }
   }
 
   // Standing on impassable ground: head straight for the nearest passable cell.
@@ -110,7 +117,7 @@ export class Movers {
       // for a long while gives the goal up rather than stay stuck (e.g. a step it can't take on a broken bridge).
       if (m.state === 'moving' || m.state === 'waiting') {
         if (!m.anchor || Math.hypot(m.x - m.anchor.x, m.z - m.anchor.z) > 1) m.anchor = { x: m.x, z: m.z, t: 0 };
-        else if ((m.anchor.t += dt) > MOVE.giveUpTime) { this.stats.giveUps++; m.doneGoal = m.goal; m.gaveUp = m.goal; m.anchor = null; this.stop(m); continue; }
+        else if ((m.anchor.t += dt) > MOVE.giveUpTime) { this.stats.giveUps++; m.doneGoal = m.goal; m.gaveUp = m.goal; m.lastReached = false; m.anchor = null; this.stop(m); continue; }
       } else m.anchor = null;
       const here = G.costAt(m.cls, m.x, m.z);
       if (here === Infinity && m.state !== 'escaping') this._escape(m);
@@ -133,6 +140,10 @@ export class Movers {
         m.check = 0;
         const remaining = m.path.cells;
         if (G.latestChange(remaining) > m.path.tick) { this.stats.replans++; this._request(m); continue; }
+        // (A path that stops short of the goal, the way round blocked or too long to find then, is tried again now
+        // and then once the ground has changed anywhere: a pack of units sent the same way would otherwise crowd
+        // into the same dead end and stay there.)
+        if (!m.path.reached && G.tick > m.path.tick && (m.retryT = (m.retryT || 0) + MOVE.checkEvery) >= MOVE.retryEvery) { m.retryT = 0; this.stats.replans++; this._request(m); continue; }
         const d = Math.hypot(pts[m.wp].x - m.x, pts[m.wp].z - m.z);
         if (d < m.best - 0.2) { m.best = d; m.stuckT = 0; }
         else if ((m.stuckT += MOVE.checkEvery) >= MOVE.stuckTime) {
@@ -210,7 +221,7 @@ export class Movers {
     const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz);
     if (d < 1e-6) return true;
     const s = Math.min(dist, d);
-    const [ux, uz] = force ? [dx / d, dz / d] : this._steer(m, dx / d, dz / d);
+    const [ux, uz] = force || this._jammed(m) ? [dx / d, dz / d] : this._steer(m, dx / d, dz / d);
     let nx = m.x + ux * s, nz = m.z + uz * s;
     const G = this.grid;
     if (!force && !G.passable(m.cls, nx, nz)) {
@@ -219,8 +230,22 @@ export class Movers {
       if (G.passable(m.cls, nx, m.z)) nz = m.z;
       else if (G.passable(m.cls, m.x, nz)) nx = m.x;
       else {
-        const k = G.idx(m.x, m.z), cx = G.cx(k % G.n), cz = G.cz((k - (k % G.n)) / G.n), dc = Math.hypot(cx - m.x, cz - m.z);
-        if (dc < 0.05) return false;
+        const k = G.idx(m.x, m.z), i = k % G.n, j = (k - i) / G.n;
+        let cx = G.cx(i), cz = G.cz(j), dc = Math.hypot(cx - m.x, cz - m.z);
+        if (dc < 0.05) {
+          // (Already in the middle of its cell and the way on clips the corner of a blocked cell: step into the open
+          // neighbouring cell nearest where it is going, so it can't stand there pushing at the corner for good. v101)
+          let best = null, bd = Infinity;
+          for (let oi = -1; oi <= 1; oi++) for (let oj = -1; oj <= 1; oj++) {
+            if (!oi && !oj) continue;
+            const qx = G.cx(i + oi), qz = G.cz(j + oj);
+            if (!G.passable(m.cls, qx, qz) || (oi && oj && !(G.passable(m.cls, qx, m.z) && G.passable(m.cls, m.x, qz)))) continue;
+            const dq = Math.hypot(tx - qx, tz - qz);
+            if (dq < bd) { bd = dq; best = [qx, qz]; }
+          }
+          if (!best) return false;
+          [cx, cz] = best; dc = Math.hypot(cx - m.x, cz - m.z);
+        }
         nx = m.x + (cx - m.x) / dc * Math.min(s, dc); nz = m.z + (cz - m.z) / dc * Math.min(s, dc);
       }
     }
@@ -230,11 +255,14 @@ export class Movers {
     return true;
   }
 
-  // Push overlapping movers apart (never into impassable cells).
+  // Jammed: trying to move, but hasn't got a unit further for MOVE.jamTime.
+  _jammed(m) { return !!m.anchor && m.anchor.t > MOVE.jamTime; }
+  // Push overlapping movers apart (never into impassable cells). (A jammed one passes through the others.)
   _separate() {
     const L = this.list, G = this.grid;
     for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
       const A = L[a], B = L[b], dx = B.x - A.x, dz = B.z - A.z, min = A.radius + B.radius + 0.2;
+      if (this._jammed(A) || this._jammed(B)) continue;
       const d2 = dx * dx + dz * dz;
       if (d2 >= min * min) continue;
       const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2, ux = d2 ? dx / d : 1, uz = d2 ? dz / d : 0;
