@@ -1,5 +1,9 @@
 # Changelog
 
+## v98 — No false error at the start of a match
+- Starting a game (seen on a Moonscape map) could bring up the error box "ResizeObserver loop completed with undelivered notifications". That is a harmless browser notice, not a crash: the game was fine underneath it.
+- The error box now ignores that notice; real errors still show.
+- The likely cause is also removed: the size watcher that re-places a panel when the HUD changes size now waits a frame before it does so.
 ## v97 — Weapon marks show how many
 - A unit carrying two (or more) of the same weapon now shows it in its marks: by its health bar, on its unit panel, and in a design's name. Two Heavy Machine Guns show **HH**, three Light Machine Guns **LLL**.
 - Marks longer than one letter get a count instead, so they stay readable: two AT Missiles show **2×AT**, two 20mm Autocannons **2×20**.
