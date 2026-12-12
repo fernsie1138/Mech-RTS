@@ -1,5 +1,13 @@
 # Changelog
 
+## v95 — Tile sets: Moonscape
+- The editor's opening list of maps now has a **New Map** button.
+- **New map** asks for a **Tile set** first: **Country Farmland** (the usual) or **Moonscape**. The map keeps its tile set in its file, and saved games keep it too.
+- **Moonscape** draws plain ground with David's ten moon ground tiles instead of the grass, and draws all the ground in greys: dirt, roads, craters and scorch marks. The minimap is grey too.
+- There are no trees on the Moonscape. The Forest and Tree tools and the Farms menu are hidden, and random maps make no forests or farms.
+- Houses get no hedges round their yards (picket, rails or stone instead).
+- Rivers are **Canyons**: dry, deeper (6 instead of 3), and their walls can be cliffs. The tool is called Canyon. Random layouts make canyons and dry basins instead of rivers and lakes, and bridges span the canyons where roads cross them.
+- Cliff walls and bridges work as before.
 ## v94 — Scorch marks without craters
 - About half of all blasts now leave only a scorch mark (plain, or the forest one among trees), with no crater picture over it. This applies everywhere on the map.
 - The ground is still dug the same as before, so movement and cover don't change. Only the picture differs.

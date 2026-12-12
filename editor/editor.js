@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { VERSION } from '../src/version.js';
 import * as config from '../src/config.js';
-import { MAP_SIZES } from '../src/config.js';
+import { MAP_SIZES, TILESETS, setTileset, tileset } from '../src/config.js';
 import { createView } from '../src/view.js';
 import { serializeMap } from '../src/maps/format.js';
 import { importImages, FEATURE_KEYS } from '../src/maps/imageimport.js';
@@ -126,6 +126,8 @@ const HINTS = {
   treeSel: 'Tree selected: drag it to move it · Delete removes it',
 };
 
+const HINTS_WET = { river: HINTS.river, erase: HINTS.erase, bridge: HINTS.bridge, grass: HINTS.grass };
+
 function selectTool(t) {
   state.tool = t;
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
@@ -241,8 +243,8 @@ function roadsAgain() {
 // Whole-map changes (import / open / new) are undoable too.
 function replaceMap(next, label) {
   const before = { snap: snapshot(map), markers: map.markers, name: map.name };
-  if (next.hf.verts !== map.hf.verts || next.hf.size !== map.hf.size) {
-    // Different size: switch maps outright (can't be undone).
+  if (next.hf.verts !== map.hf.verts || next.hf.size !== map.hf.size || (next.meta?.tileset || 'farm') !== (map.meta?.tileset || 'farm')) {
+    // Different size or tile set: switch maps outright (can't be undone).
     map = next;
     view.setMap(map);
     history.clear();
@@ -261,8 +263,28 @@ function replaceMap(next, label) {
     history.push({ kind: 'map', before, after: { snap: snapshot(map), markers: map.markers, name: next.name } });
   }
   setName(next.name);
+  applyTileset();
   markDirty();
   status(label);
+}
+
+// The map's tile set (v95, TILESETS in config.js): Moonscape has no trees or farms, and its rivers are dry canyons.
+function applyTileset() {
+  const T = tileset();
+  for (const t of ['forest', 'tree']) document.querySelector(`[data-tool="${t}"]`).style.display = T.trees ? '' : 'none';
+  document.querySelector('#tools .cat[data-cat="farms"]').style.display = T.farms ? '' : 'none';
+  document.querySelector('[data-tool="river"]').textContent = T.river;
+  document.querySelector('[data-tool="grass"]').textContent = T.trees ? 'Grass' : 'Plain';
+  $('catWater').textContent = T.water ? 'Water, Roads, Trees' : 'Canyons, Roads';
+  $('hdrWater').textContent = T.water ? 'Water, roads, trees' : 'Canyons, roads';
+  Object.assign(HINTS, T.water ? HINTS_WET : {
+    river: 'Draw a canyon with one finger (Size = width): a deep dry gorge with cliff walls · two fingers to move the view',
+    erase: 'Rub out canyons and roads (the ground shape stays)',
+    bridge: 'Tap on a canyon to bridge it (fits itself) · tap a building to select it',
+    grass: 'Paint plain ground back over a biome with one finger · two fingers to move the view',
+  });
+  if (!T.trees && (state.tool === 'forest' || state.tool === 'tree') || !T.farms && toolCat(state.tool) === 'farms') selectTool('raise');
+  else $('hint').textContent = HINTS[state.tool] ?? '';
 }
 
 // ---------- painting ----------
@@ -784,7 +806,29 @@ function closeDialogs() { document.querySelectorAll('.dialog').forEach(d => d.cl
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('pointerup', closeDialogs));
 
 // New
-$('btnNew').addEventListener('pointerup', () => openDialog('dlgNew'));
+$('btnNew').addEventListener('pointerup', () => { pickTileset(map.meta?.tileset || 'farm'); openDialog('dlgNew'); });
+// (v95: also from the list of maps the editor opens with)
+$('btnOpenNew').addEventListener('pointerup', () => { closeDialogs(); pickTileset(map.meta?.tileset || 'farm'); openDialog('dlgNew'); });
+// Tile set (v95): chosen first; the new map keeps it (meta.tileset).
+let newTileset = 'farm';
+const TILESET_NOTES = {
+  farm: 'Country Farmland: green grass, trees and forests, rivers and lakes of water, farms.',
+  moon: 'Moonscape: grey moon ground, no trees, no farms; rivers are dry canyons with cliff walls, bridged where roads cross.',
+};
+function pickTileset(t) {
+  newTileset = TILESETS[t] ? t : 'farm';
+  document.querySelectorAll('#newTileset [data-tileset]').forEach(b => b.classList.toggle('on', b.dataset.tileset === newTileset));
+  $('newTilesetNote').textContent = TILESET_NOTES[newTileset];
+}
+document.querySelectorAll('#newTileset [data-tileset]').forEach(b => b.addEventListener('pointerup', () => pickTileset(b.dataset.tileset)));
+// A new map of the chosen tile set: the generators read the live tile set (config.js), so it is set first.
+function newMap(make) {
+  setTileset(newTileset);
+  let m;
+  try { m = make(); } catch (e) { setTileset(map.meta?.tileset); throw e; }
+  m.meta = { ...(m.meta || {}), tileset: newTileset };
+  return m;
+}
 // Map size (v72): Small is half the Medium map across, Large double (MAP_SIZES).
 let newSize = 'medium';
 const SIZE_NOTES = {
@@ -799,12 +843,12 @@ function pickSize(s) {
 }
 document.querySelectorAll('#newSize [data-size]').forEach(b => b.addEventListener('pointerup', () => pickSize(b.dataset.size)));
 pickSize('medium');
-$('btnNewFlat').addEventListener('pointerup', () => { closeDialogs(); replaceMap(blankMap('New map', MAP_SIZES[newSize]), 'New map'); });
+$('btnNewFlat').addEventListener('pointerup', () => { closeDialogs(); replaceMap(newMap(() => blankMap('New map', MAP_SIZES[newSize])), 'New map'); });
 $('btnNewRandom').addEventListener('pointerup', () => {
   closeDialogs();
   status('Making a random map…');
   setTimeout(() => {                                    // (let the message show first: it takes a moment)
-    const m = randomMap(undefined, 'Random map', MAP_SIZES[newSize]);
+    const m = newMap(() => randomMap(undefined, 'Random map', MAP_SIZES[newSize]));
     replaceMap(m, `Random map (seed ${m.meta.random})`);
   }, 30);
 });
@@ -813,7 +857,7 @@ $('btnNewLayout').addEventListener('pointerup', () => {
   closeDialogs();
   status('Making a random layout…');
   setTimeout(() => {
-    const m = randomLayout(undefined, 'Random layout', MAP_SIZES[newSize]);
+    const m = newMap(() => randomLayout(undefined, 'Random layout', MAP_SIZES[newSize]));
     replaceMap(m, `Random layout (seed ${m.meta.random})`);
   }, 30);
 });
@@ -937,6 +981,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 selectTool('raise');
+applyTileset();                                         // (v95: the opened map's tile set: Moonscape hides the tree and farm tools)
 history.onChange();
 
 // ---------- test hook ----------

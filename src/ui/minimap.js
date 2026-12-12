@@ -1,6 +1,7 @@
 // Minimap (CLAUDE.md §9): the whole map, north up. Ground colours come from the live terrain (so craters, scorch
 // and rubble show up as the battle wears the map down), with capture points, HQs, mechs and the camera's view.
 // Tap or drag on it to move the camera there.
+import { TILESET, TILESETS } from '../config.js';
 import { SURFACE, FEATURE } from '../terrain/surface.js';
 
 const RES = 128;                 // ground image resolution
@@ -45,6 +46,7 @@ export class Minimap {
       const dm = Math.min(1, surface.damage[k]), sc = Math.min(1, surface.scorch[k]);
       r += (112 - r) * dm; g += (92 - g) * dm; b += (64 - b) * dm;        // churned to dirt
       r *= 1 - 0.65 * sc; g *= 1 - 0.65 * sc; b *= 1 - 0.65 * sc;        // burnt
+      if (TILESETS[TILESET].grey) { const l = r * 0.3 + g * 0.59 + b * 0.11 + (base === SURFACE.ROAD ? -14 : 18); r = l; g = l; b = l * 0.97; }   // Moonscape (v95): greys
       r *= shade; g *= shade; b *= shade;
       const wd = water ? water.depthAt(x, z) : 0;
       if (wd > 0.05) { const t = Math.min(1, 0.55 + wd * 0.3); r += (40 - r) * t; g += (92 - g) * t; b += (150 - b) * t; }

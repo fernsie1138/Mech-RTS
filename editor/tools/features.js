@@ -14,18 +14,20 @@ const recheckCliffs = (surface, i0, j0, i1, j1) => {
 };
 import { SURFACE, FEATURE, CLIFF } from '../../src/terrain/surface.js';
 import { FOREST } from '../../src/world/forest.js';
+import { tileset } from '../../src/config.js';
 
 export const RIVER_DEPTH = 3;
 const smooth01 = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 
 export function riverStamp(hf, surface, x, z, radius, before) {
+  const depth = tileset().water ? RIVER_DEPTH : tileset().canyonDepth;     // (Moonscape, v95: a dry canyon, deeper, cliff-walled)
   const { i0, i1, j0, j1 } = hf.rect(x, z, radius * 1.15);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const d = Math.hypot(hf.wx(i) - x, hf.wz(j) - z), k = j * hf.verts + i;
     // Full depth in the middle, steep banks: the water level comes from the bank height, so banks must stay high.
     const p = 1 - smooth01((d - radius * 0.7) / (radius * 0.4));
     if (p <= 0) continue;
-    const target = Math.max(hf.bedrock, before[k] - RIVER_DEPTH * p);
+    const target = Math.max(hf.bedrock, before[k] - depth * p);
     if (hf.h[k] > target) hf.h[k] = target;
     if (d < radius * 0.9) surface.features[k] = (surface.features[k] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
   }

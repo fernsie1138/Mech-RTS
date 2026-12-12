@@ -8,6 +8,7 @@
 //
 // Flooding: after a crater, connected ground below an adjacent water level fills to that level (locally).
 import { FEATURE } from './surface.js';
+import { tileset } from '../config.js';
 
 export const WATER = {
   freeboard: 0.35,       // water surface sits this far below the bank height
@@ -60,7 +61,8 @@ export class Water {
     const hf = this.hf, V = hf.verts, N = V * V, h = hf.h, f = this.surface.features;
     const W = new Float32Array(N);
     let any = false;
-    for (let k = 0; k < N; k++) if (f[k] & FEATURE.WATER) { W[k] = 1; any = true; }
+    const wet = tileset().water ? FEATURE.WATER : 0;     // (Moonscape, v95: rivers are dry canyons, no water at all)
+    for (let k = 0; k < N; k++) if (f[k] & wet) { W[k] = 1; any = true; }
     this.level.fill(-Infinity);
     // Where floods may go: within WATER.fromRiver samples of the river (a breadth-first spread out from it).
     const nr = this.nearRiver;
@@ -135,6 +137,14 @@ export class Water {
   }
 
   isDeep(x, z) { return this.depthAt(x, z) > WATER.shallowMax; }
+
+  // Something a bridge spans at (x, z): water, or on a dry tile set (Moonscape, v95) a canyon (the river's WATER bit).
+  crossing(x, z) {
+    const hf = this.hf;
+    if (!hf.inside(x, z)) return false;
+    if (this.levelAt(x, z) > hf.heightAt(x, z)) return true;
+    return !tileset().water && !!(this.surface.features[hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)))] & FEATURE.WATER);
+  }
 
   // After the ground changed in a rectangle: water next to it pours into connected ground below its level.
   // Inside the rectangle (the blast area) the broken ground lets water over low lips (WATER.breach), so a

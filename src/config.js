@@ -6,6 +6,18 @@ export const MAP_SIZES = { small: 128, medium: 256, large: 512 };
 // binding, so every module reading MAP_SIZE sees the new value).
 export let MAP_SIZE = 256;
 export function setMapSize(size) { MAP_SIZE = size; }
+// Tile sets (v95): the kind of world a map is. Kept in the map as meta.tileset (old maps: 'farm'). TILESET is a live
+// binding set by setTileset when a map is shown (view.setMap, main.js), like MAP_SIZE.
+//   ground: the photo tiles for plain ground (terrain/chunks.js)   grey: draw the whole ground in greys
+//   water: rivers and lakes hold water (else they are dry canyons)   river: what the editor calls them
+//   trees / farms / hedges: whether they exist   canyonDepth: how deep the river tool carves
+export const TILESETS = {
+  farm: { name: 'Country Farmland', ground: 'assets/grass.jpg', grey: false, water: true, river: 'River', trees: true, farms: true, hedges: true },
+  moon: { name: 'Moonscape', ground: 'assets/moon.jpg', grey: true, water: false, river: 'Canyon', trees: false, farms: false, hedges: false, canyonDepth: 6 },
+};
+export let TILESET = 'farm';
+export function setTileset(id) { TILESET = TILESETS[id] ? id : 'farm'; return TILESET; }
+export const tileset = () => TILESETS[TILESET];
 // Mechs are ~3-6 units tall, ranges 18-32.
 
 export const TERRAIN = {

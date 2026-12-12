@@ -17,7 +17,25 @@ export const GRASS = { url: 'assets/grass.jpg', cell: 10, tiles: 10, cols: 4, ro
 
 // The grass tiles (loaded once; drawn once they arrive). Off on a software renderer (no graphics chip, e.g. the
 // headless test browser), where they would halve the frame rate; ?grass=1 turns them on regardless.
-const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 }, cliffMap: { value: null }, cliffOn: { value: 0 } };
+const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 }, cliffMap: { value: null }, cliffOn: { value: 0 }, groundGrey: { value: 0 } };
+// The tile set's ground (v95, TILESETS in config.js): which photo tiles plain ground is drawn with (grass, or the
+// Moonscape's regolith), and whether the whole ground (dirt, roads, decals) is drawn in greys.
+const groundTex = new Map();
+let groundUrl = GRASS.url;
+export function setGround(url, grey = false) {
+  groundUrl = url || GRASS.url;
+  grassUniforms.groundGrey.value = grey ? 1 : 0;
+  if (grassUniforms.grassMap.value) { grassUniforms.grassOn.value = 0; grassUniforms.grassMap.value = groundTexture(groundUrl); }
+}
+function groundTexture(url) {
+  let t = groundTex.get(url);
+  if (t) { if (t.userData.ready && url === groundUrl) grassUniforms.grassOn.value = grassAllowed ? 1 : 0; return t; }
+  t = new THREE.TextureLoader().load(url, () => { t.userData.ready = true; if (url === groundUrl) grassUniforms.grassOn.value = grassAllowed ? 1 : 0; });
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 1;
+  groundTex.set(url, t);
+  return t;
+}
 // Road centre markings (roadview.js fills them in: one channel over the whole map).
 const blankMarks = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
 blankMarks.needsUpdate = true;
@@ -33,10 +51,7 @@ export function allowGrass(renderer) {
 }
 function loadGrass() {
   if (grassUniforms.grassMap.value || typeof document === 'undefined') return;
-  const t = new THREE.TextureLoader().load(GRASS.url, () => { grassUniforms.grassOn.value = grassAllowed ? 1 : 0; });
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 1;
-  grassUniforms.grassMap.value = t;
+  grassUniforms.grassMap.value = groundTexture(groundUrl);
   const c = new THREE.TextureLoader().load(CLIFF_TEX.url, () => { grassUniforms.cliffOn.value = grassAllowed ? 1 : 0; });
   c.colorSpace = THREE.SRGBColorSpace;
   c.anisotropy = 1;
@@ -58,7 +73,7 @@ export function patchGrass(material, everywhere = false) {
       .replace('#include <common>', `#include <common>
         uniform sampler2D grassMap; uniform float grassOn; varying float vGrass; varying vec2 vGrassXZ;
         uniform sampler2D cliffMap; uniform float cliffOn; varying float vCliff; varying float vRock; varying vec3 vCliffP;
-        uniform sampler2D roadMarks; uniform float roadSize; varying vec3 vRoad;
+        uniform sampler2D roadMarks; uniform float roadSize; varying vec3 vRoad; uniform float groundGrey;
         // Smooth value noise (for the grain of bare ground).
         float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float gNoise(vec2 p) {
@@ -151,7 +166,10 @@ export function patchGrass(material, everywhere = false) {
             cover = smoothstep(-0.42, -0.28, edge) * mix(0.7, 1.0, smoothstep(-0.12, 0.0, edge));
           }
           diffuseColor.rgb = mix(diffuseColor.rgb, col, cover * vRoad.z);
-        }`);
+        }`)
+      // Moonscape (v95): everything on the ground in greys, the decals (laid over just before this) included.
+      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+        if (groundGrey > 0.5) diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))) * vec3(1.0, 0.99, 0.97);`);
   };
   material.customProgramCacheKey = () => everywhere ? 'grass-all' : 'grass';
 }
