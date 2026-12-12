@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED } from '../config.js';
 import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
 const pct = v => `${Math.round(v * 100)}%`;
@@ -52,6 +52,14 @@ export function helpHTML() {
   <p>Your HQ only makes <b>Engineers</b>. A Engineer can put up a <b>Mech Lab</b> (⚡${BUILD.mechlab.cost}; it makes mechs and Artillery) and <b>Barracks</b> (⚡${BUILD.barracks.cost}; they train Infantry), each within ${BUILD.nearHQ} of your HQ (a yellow ring shows how far). A turret on one of the two yellow pads by your HQ costs power but no Battle Value. Until you have one, those buttons are locked. Each building makes its units one at a time; with two Mech Labs you make two mechs at once. If one is destroyed, what was waiting in its queue is refunded.</p>
   <p>An Engineer can also put up a <b>Forward Operating Base</b> (FOB, ⚡${BUILD.fob.cost}, ${FOB_TYPE.bv} Battle Value) <b>anywhere</b> on the map. Once it is finished, your Infantry resupply at it as at the HQ (they go to whichever is nearer), and a turret on its octagon pad costs no Battle Value, like the HQ's pads.</p>
   <p><b>Enemy Difficulty</b> (Pause menu, change it any time): on Normal the enemy has the same income and Battle Value as you. On Advanced it gets +1 power a second and +1 Battle Value for its HQ and for each capture point it holds; on Expert +2 of each.</p>
+  <p><b>Enemy Tactics</b> (with the HQ choice at New Game, and in the Pause menu, change it any time):</p>
+  <ul>
+    <li><b>Aggressive</b>: the enemy never retreats. It attacks in groups of at least ${TACTICS.aggressive.minWave}, and about one wave in ${Math.round(1 / TACTICS.aggressive.push)} is a massive push of ${TACTICS.aggressive.pushSize[0]}–${TACTICS.aggressive.pushSize[1]}.</li>
+    <li><b>Cautious</b>: waves as Aggressive, but a unit pulls back for repairs (Infantry: resupply) once its health bar is red (below ${pct(TACTICS.cautious.retreat)}), a ranked one below ${pct(TACTICS.cautious.retreatRanked)}, and nearly dead enemies are left to the unit closest to its next rank.</li>
+    <li><b>Defensive</b>: it takes as many capture points as it can (${TACTICS.defensive.expanders} units to each) and fortifies each one it holds on the side facing you: ${TACTICS.defensive.fort.turrets} turret, a trench, ${TACTICS.defensive.fort.foxholes} foxholes with Infantry in them, and Artillery deployed behind. Its waves (${TACTICS.defensive.firstWave}+) go only for capture points. Retreats as Cautious.</li>
+    <li><b>Rush</b>: every unit is sent at you as soon as it is free, in ones and twos, at your capture points, then your base. No retreat, no defences beyond the HQ's pad turrets.</li>
+    <li><b>Mixed</b>: a different one of the four every ${MIXED.every[0] / 60}–${MIXED.every[1] / 60} minutes.</li>
+  </ul>
   <p>Once your Mech Lab and Barracks stand, an Engineer can put up a <b>Research Lab</b> (⚡${BUILD.reslab.cost}, ${BUILD.reslab.work} s, near your HQ). Tap it to research upgrades, one at a time: ${RESEARCH_KEYS.filter(k => k === 'squad6' || k.endsWith(':scout')).map(k => `<b>${RESEARCH[k].name.replace('Light Mech ', '')}</b> (⚡${RESEARCH[k].cost}, ${RESEARCH[k].time} s: ${RESEARCH[k].what})`).join(', ')}; the Weapon and Engine Upgrades are bought for each mech on its own. Weapon and Engine Upgrades apply to that mech's units at once (the extra weapon rating is for designing variants in the Mech Lab). New squads have the bigger squad; squads already in the field get it when they next resupply. Losing the lab takes nothing researched away, but you need a new one to research more.</p>
   <p><b>Repair</b> (Engineers): tap one of your mechs, turrets or the HQ, or a bridge, to send the selected Engineers to mend it (${UNIT_TYPES.builder.repair} strength a second each; free). A broken bridge is rebuilt section by section from the banks, so units can cross it again.</p>
 

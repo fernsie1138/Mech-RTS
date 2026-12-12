@@ -44,6 +44,7 @@ import { buildConsole } from './ui/console.js';
 import { ContextArea } from './ui/context.js';
 import { Thumbs } from './ui/thumbs.js';
 import { initDifficulty, storedDifficulty } from './ui/difficulty.js';
+import { initTactics, storedTactics } from './ui/tactics.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -228,7 +229,7 @@ function clearUnits() {
 }
 // A new match: HQs, economy, capture points and the enemy AI (no mechs yet).
 function newMatch() {
-  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty() });
+  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics() });
   // Turrets ordered but not started yet count against the Battle Value limit too.
   match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv
     + construction.jobs.filter(j => j.kind === 'fob' && j.team === team && !j.done && !j.structure).length * config.FOB_TYPE.bv;
@@ -722,6 +723,9 @@ const minimap = new Minimap(document.getElementById('minimap'), { world, rts, un
 // Which HQ (v75): after choosing a map, the player picks one of its two HQs (the map's own player HQ, or the other:
 // the markers are swapped, so the match, the save and Play Again all follow). ?hq=0 / ?hq=1 picks it without asking.
 const hqMenu = document.getElementById('hqMenu');
+// Enemy Tactics (v99, ui/tactics.js): in the Pause menu, and with the HQ choice at New Game (hqTactics).
+const tactics = initTactics(document.getElementById('tacticsBox'), () => match);
+const hqTactics = initTactics(document.getElementById('hqTactics'), () => match, 'hqtac');
 const compass = (p, o) => { const dx = p.x - o.x, dz = p.z - o.z; return Math.abs(dz) >= Math.abs(dx) * 0.6 ? (dz < 0 ? 'North' : 'South') + (Math.abs(dx) > Math.abs(dz) * 0.6 ? (dx < 0 ? '-West' : '-East') : '') : dx < 0 ? 'West' : 'East'; };
 function swapHQs() {
   const m = map.markers;
@@ -742,6 +746,7 @@ function askHQ() {
   hud.showStart();
   for (const id of ['titleMenu', 'mapMenu', 'instructions']) document.getElementById(id).style.display = 'none';
   hqMenu.style.display = '';
+  hqTactics.refresh();
   const mid = { x: (P.x + E.x) / 2, z: (P.z + E.z) / 2 };
   const box = document.getElementById('hqChoices');
   box.textContent = '';
@@ -854,7 +859,7 @@ function setUserPause(on, msg = '') {
   pauseScreen.style.display = on ? 'flex' : 'none';
   pauseMsg.textContent = msg;
   document.getElementById('btnPause').classList.toggle('on', on);
-  if (on) difficulty.refresh();
+  if (on) { difficulty.refresh(); tactics.refresh(); }
 }
 // Enemy Difficulty (v95): Normal / Advanced / Expert in the Pause menu (ui/difficulty.js); hidden in the sandbox.
 const difficulty = initDifficulty(document.getElementById('diffBox'), () => match);
@@ -963,7 +968,7 @@ window.__game = {
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, spawner, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },
-  setUserPause, get userPaused() { return userPaused; }, difficulty, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
+  setUserPause, get userPaused() { return userPaused; }, difficulty, tactics, hqTactics, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.
   step(seconds) {
     const n = Math.round(seconds / SIM.stepSeconds);

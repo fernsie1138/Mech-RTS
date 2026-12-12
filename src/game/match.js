@@ -11,7 +11,7 @@
 // Battle Value (BV): every mech and turret has one (bigger ones more). A side's mechs alive and queued, and its
 // turrets (standing, being built, or ordered), may add up to bvStart + bvPerPoint x capture points held. Losing a
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
-import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH, DIFFICULTY } from '../config.js';
+import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH, DIFFICULTY, TACTICS } from '../config.js';
 import { researched, addResearch, clearResearch } from './research.js';
 
 // A queue item: a unit type, or research (v86: RESEARCH, at a Research Lab). Its price and how long it takes.
@@ -41,9 +41,10 @@ export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks', res
 
 export class Match {
   // units: Units   markers: { playerHQ, enemyHQ, capturePoints }
-  constructor(units, markers, { size = 256, difficulty = 'normal' } = {}) {
+  constructor(units, markers, { size = 256, difficulty = 'normal', tactics = 'cautious' } = {}) {
     this.units = units;
     this.difficulty = difficulty;
+    this.tactics = tactics;                // Enemy Tactics (v99, TACTICS): how the enemy AI fights
     this.time = 0;
     this.over = null;                    // { winner, time } once an HQ falls
     this.events = [];                    // { type: 'captured' | 'lost' | 'built' | 'hqHit' | 'end', ... } for the HUD
@@ -103,6 +104,9 @@ export class Match {
   // Battle Value. The player never gets any.
   get difficulty() { return this._difficulty; }
   set difficulty(k) { this._difficulty = DIFFICULTY[k] ? k : 'normal'; }
+  // Enemy Tactics (v99): the setting (Mixed included); the AI works out what it does under it (ai/enemy.js).
+  get tactics() { return this._tactics; }
+  set tactics(k) { this._tactics = TACTICS[k] ? k : 'cautious'; }
   extra(team) { return team === 1 ? DIFFICULTY[this._difficulty].extra : 0; }
   income(team) { const e = this.extra(team); return ECONOMY.baseIncome + e + (ECONOMY.pointIncome + e) * this.held(team); }
   held(team) { return this.points.filter(p => p.owner === team).length; }

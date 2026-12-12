@@ -69,7 +69,7 @@ export async function captureSave(G) {
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
       selected: G.selected.has(u), kills: u.kills || 0, ...(u.big ? { big: 1 } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
-      ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null } } : {}),
+      ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null, pp: u.postPt ?? null } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
     sandbags: construction.bags.map(b => [r2(b.x), r2(b.z), r3(b.rot), b.k]),
@@ -80,12 +80,14 @@ export async function captureSave(G) {
       return o;
     }),
     match: match && {
-      time: r3(match.time), over: match.over, difficulty: match.difficulty,      // (Enemy Difficulty, v95)
+      time: r3(match.time), over: match.over, difficulty: match.difficulty, tactics: match.tactics,      // (Enemy Difficulty, v95)
       teams: match.teams.map(T => ({ credits: r2(T.credits), built: T.built, lost: T.lost })),     // (queues: with their buildings)
       points: match.points.map(p => ({ control: r3(p.control), owner: p.owner })),
     },
     ai: ai && { timer: r3(ai.timer), wave: ai.wave, waveSize: ai.waveSize, turretsWanted: ai.turretsWanted, lastWave: r3(ai.lastWave || 0), nextGroup: ai.nextGroup, groups: (ai.groups || []).map(g => ({ ...g })),
-      trenchSpots: (ai.trenchSpots || []).map(t => ({ x: r2(t.x), z: r2(t.z), ax: r2(t.ax), az: r2(t.az), bx: r2(t.bx), bz: r2(t.bz), done: !!t.job?.done })) },
+      trenchSpots: (ai.trenchSpots || []).map(t => ({ x: r2(t.x), z: r2(t.z), ax: r2(t.ax), az: r2(t.az), bx: r2(t.bx), bz: r2(t.bz), done: !!t.job?.done })),
+      mixedNow: ai.mixedNow || null, pushing: !!ai.pushing, mixedUntil: r3(ai.mixedUntil || 0), tacticNow: ai.tacticNow || null,     // (Enemy Tactics, v99)
+      fortSpots: (ai.fortSpots || []).map(t => ({ ...t, x: r2(t.x), z: r2(t.z), job: undefined, done: !!t.job?.done })) },
     explored: await Promise.all(vision.explored.map(a => encodeBytes(a))),
     groups: G.groups ? G.groups.ids(idOf) : null,
     camera: { x: r2(rts.target.x), y: r2(rts.target.y), z: r2(rts.target.z), distance: r2(rts.distance), yaw: r3(rts.yaw), pitch: r3(rts.pitch) },
@@ -165,6 +167,9 @@ export async function applySave(G, save) {
     // Enemy Difficulty (v95): the saved game's own (older saves: Normal); it becomes the device's choice too.
     m.difficulty = save.match.difficulty || 'normal';
     try { localStorage.setItem('mechrts.difficulty', m.difficulty); } catch { /* not remembered */ }
+    // Enemy Tactics (v99): the same (older saves: Cautious, the way the enemy fought before).
+    m.tactics = save.match.tactics || 'cautious';
+    try { localStorage.setItem('mechrts.tactics', m.tactics); } catch { /* not remembered */ }
     save.match.teams.forEach((t, k) => {
       Object.assign(m.teams[k], { credits: t.credits, built: t.built, lost: t.lost });
       // Saves before v39 had one queue per side, at the HQ: refunded (mechs now come from a Mech Lab).
@@ -175,6 +180,7 @@ export async function applySave(G, save) {
       Object.assign(G.ai, save.ai);
       // Trench sections: a finished one is a done job; an unfinished one is found again among the jobs below (or rebuilt).
       G.ai.trenchSpots = (save.ai.trenchSpots || []).filter(t => t.done).map(t => ({ ...t, job: { done: true } }));
+      G.ai.fortSpots = (save.ai.fortSpots || []).filter(t => t.done).map(t => ({ ...t, job: { done: true } }));
     }
   }
   if (!save.match && save.research) { loadResearch(0, save.research[0]); loadResearch(1, save.research[1]); }
@@ -198,7 +204,7 @@ export async function applySave(G, save) {
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;
     if (s.deploy !== undefined && u.t.deploy) { u.deploy = s.deploy; u.deployWant = !!s.deployWant; }
     u.holdFire = !!s.holdFire; u.ambush = !!s.ambush;
-    if (s.ai) { u.aiRole = s.ai.role; u.guardSlot = s.ai.slot; u.ambushSpot = s.ai.spot; u.ambushSprung = s.ai.sprung; u.lieLow = s.ai.lie; u.expandPoint = s.ai.pt ?? null; u.waveG = s.ai.wg ?? null; }
+    if (s.ai) { u.aiRole = s.ai.role; u.guardSlot = s.ai.slot; u.ambushSpot = s.ai.spot; u.ambushSprung = s.ai.sprung; u.lieLow = s.ai.lie; u.expandPoint = s.ai.pt ?? null; u.waveG = s.ai.wg ?? null; u.postPt = s.ai.pp ?? null; }
     u.smokeCool = s.smokeCool || 0;
     if (s.weapons) arm(u, s.weapons, units.rng);                // its own loadout (it may differ from the stock one)
     if (u.t.infantry) u.soldiers = soldierCount(u);              // (no soldiers falling just for being loaded)

@@ -273,6 +273,35 @@ export const DIFFICULTY = {
   expert:   { name: 'Expert',   extra: 2 },
 };
 export const DIFFICULTY_KEYS = Object.keys(DIFFICULTY);
+// Enemy Tactics (v99, ai/enemy.js, ui/tactics.js): how the enemy AI fights. Chosen with the HQ at New Game and in the
+// Pause menu (any time), remembered on the device, kept in saved games. Each profile overrides some of AI's numbers:
+//   retreat: share of health (red on the health bar) below which a unit goes home to be mended (false: never);
+//     retreatRanked: the same for ranked units, kept alive to rank up. finish: the finishing blow goes to the unit
+//     nearest its next rank (AI._finish). ambush: it sets ambushes.
+//   firstWave / minWave / maxWave: attack waves (AI's numbers); push: chance a wave is a massive push of pushSize
+//     [min, max] units. pointsOnly: waves go only for capture points (never the player's base while a point is open).
+//   rush: no waves; every free unit goes at once, in ones and twos, straight for the player's points and base.
+//   defences: turrets in front of its HQ and trenches (false: only the HQ pad turrets).
+//   fortify: each capture point it holds gets `fort` turrets, a trench section and foxholes, manned by guards
+//     (Infantry in the foxholes), with Artillery deployed behind it (`posts` per point); expanders / expandMax:
+//     units sent to take each free capture point. guards / perGuard: trench and foxhole guards (AI's numbers).
+//   mix: build chances [Light, Infantry, Medium, Heavy, Assault, Artillery] (null: AI's own mix).
+export const TACTICS = {
+  aggressive: { name: 'Aggressive', retreat: false, finish: false, ambush: true, defences: true,
+    firstWave: 5, minWave: 5, maxWave: 16, push: 0.3, pushSize: [10, 14], mix: null },
+  cautious: { name: 'Cautious', retreat: 0.3, retreatRanked: 0.5, finish: true, ambush: true, defences: true,
+    firstWave: 5, minWave: 5, maxWave: 16, push: 0, mix: null },
+  defensive: { name: 'Defensive', retreat: 0.3, retreatRanked: 0.5, finish: true, ambush: true, defences: true,
+    firstWave: 8, minWave: 8, maxWave: 16, push: 0, pointsOnly: true, fortify: true,
+    fort: { turrets: 1, trench: 1, foxholes: 2, dist: 8 }, posts: 1, expanders: 2, expandMax: 8, guards: 12, perGuard: 2,
+    mix: [0.15, 0.35, 0.15, 0.1, 0.1, 0.15] },
+  rush: { name: 'Rush', retreat: false, finish: false, ambush: false, defences: false, rush: true,
+    mix: [0.35, 0.3, 0.25, 0.1, 0, 0] },
+  mixed: { name: 'Mixed', mixed: true },
+};
+export const TACTICS_KEYS = Object.keys(TACTICS);
+// Mixed: a new tactic (one of `pick`, never the same twice running) every `every` [min, max] seconds of match time.
+export const MIXED = { every: [600, 900], pick: ['aggressive', 'cautious', 'defensive', 'rush'] };
 // The HQ (David's model, assets/hq.gltf): produces Engineers, defends itself with its gun, and losing it loses the
 // match. Mechs come from a Mech Lab and Infantry from Barracks, which Engineers put up near the HQ (BUILD).
 // radius / height: the main building (what is shot at and repaired); the pad in front of it is open ground.
@@ -363,9 +392,9 @@ export const AI = {
   researchArmy: 8,           // a Research Lab (v86) once it has this many armed units (and both buildings, power to spare)
   researchSpare: 300,        // ... and research only with this much power over the price
   perGuard: 4,               // at most one trench guard per this many units in its army
-  // Retreat: below this share of their health units go back to the HQ to be repaired (Infantry: resupplied); costly
-  // units (cost >= `costly`) already below `retreatCostly`. Back to the fight at `healed`.
-  retreat: 0.35, retreatCostly: 0.5, costly: 220, healed: 0.9,
+  // Retreat (when the tactic has it: TACTICS[..].retreat / retreatRanked): hurt units go back to the HQ to be repaired
+  // (Infantry: resupplied), back to the fight at `healed`.
+  healed: 0.9,
   // Ambushes: a new Infantry squad hides on Hold Fire in a building (or rubble) near a capture point with this
   // chance (and now and then a Light or Medium Mech, crouched in forest or rubble: `mechAmbush`), at most
   // `maxAmbush` at a time. They open fire when an enemy comes within `ambushTrigger`.
@@ -391,7 +420,7 @@ export const AI = {
   // `bridgeSafe` of it (a third Engineer is made for it).
   bridgeCheck: 15, bridgeSafe: 30,
   // Repairs: Engineers mend any of its units, turrets or buildings below `repairAt` of their health within
-  // `repairRadius` of the HQ. Ranked units pull back to be repaired as early as costly ones (retreatCostly).
+  // `repairRadius` of the HQ. (Under Cautious and Defensive ranked units pull back early: TACTICS retreatRanked.)
   repairAt: 0.8, repairRadius: 45,
   // Rank: an enemy below `finishHp` of its health in reach of its units is finished off by the one nearest its next
   // rank (only units that can still rank up get kills).

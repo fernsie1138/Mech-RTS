@@ -19,7 +19,11 @@
 //   and every third wave goes for the player's HQ. Waves grow by one each time.
 //   Ranks up: a nearly dead enemy is finished off by the unit nearest its next rank; ranked units pull back early to
 //   be mended. Engineers mend any hurt unit, turret or building near the base, and rebuild fallen bridges.
-import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, RESEARCH, RESEARCH_KEYS } from '../config.js';
+//   Enemy Tactics (v99, TACTICS in config.js, the match's `tactics`): Aggressive (no retreat, waves of 5+, now and
+//   then a push of 10+), Cautious (retreat in the red, mended, ranked units kept alive), Defensive (take every point
+//   and fortify it: turrets, trench, foxholes with Infantry, Artillery deployed behind), Rush (no waves: every unit
+//   goes at once in ones and twos, no retreat), Mixed (a new one of those every 10-15 minutes). this.P: the one now.
+import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, RESEARCH, RESEARCH_KEYS, TACTICS, MIXED } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { researched } from '../game/research.js';
 import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
@@ -51,6 +55,13 @@ export class EnemyAI {
     // have aiRole 'wave' and waveG = the group's id.
     this.groups = [];
     this.nextGroup = 1;
+    // Enemy Tactics (v99): the tactic it is on (tacticNow), under Mixed the one picked and when it changes; a big push
+    // waiting to go (pushing); its forts at capture points (fortSpots: { pt, kind: 'trench' | 'foxhole', x, z, ..., job }).
+    this.tacticNow = null;
+    this.mixedNow = null;
+    this.mixedUntil = 0;
+    this.pushing = false;
+    this.fortSpots = [];
     clearVariants(team);
     this.makeVariants();
   }
@@ -82,6 +93,7 @@ export class EnemyAI {
     if (m.over || !me.alive) return;
     if ((this.timer -= dt) > 0) return;
     this.timer = AI.think;
+    const P = this._tactics();
 
     const all = this.units.list.filter(u => u.alive && u.team === this.team && !u.t.unarmed);
     for (const u of all) {
@@ -93,12 +105,13 @@ export class EnemyAI {
     this._ambushes(all);
     this._base();
     this._guards(all);
+    this._posts(all);
 
     // Keep two units in the queues (of the kinds it has a building for).
     const queued = T.queue;
     if (queued.filter(k => k !== 'builder').length < 2 && (m.canMake(this.team, 'scout') || m.canMake(this.team, 'infantry'))) {
       const r = rng(), late = m.time > AI.lateGame;
-      let pick = late ? (r < 0.15 ? 'scout' : r < 0.27 ? 'infantry' : r < 0.42 ? 'medium' : r < 0.65 ? 'assault' : r < 0.87 ? 'titan' : 'artillery')
+      let pick = P.mix ? this._fromMix(P.mix, r) : late ? (r < 0.15 ? 'scout' : r < 0.27 ? 'infantry' : r < 0.42 ? 'medium' : r < 0.65 ? 'assault' : r < 0.87 ? 'titan' : 'artillery')
         : (r < 0.3 ? 'scout' : r < 0.45 ? 'infantry' : r < 0.65 ? 'medium' : r < 0.88 ? 'assault' : 'titan');
       // (Light Mechs first, fast enough to claim every capture point, until it has a claim on all of them.)
       if (!late && this._unclaimed(all).length && (all.length < AI.claimFirst || rng() < 0.7)) pick = 'scout';
@@ -116,7 +129,7 @@ export class EnemyAI {
 
     // The attack pool: Engineers stay at home, and guards, retreating units, ambushers and expanders have their own jobs.
     const d2 = (a, b) => this.d2(a, b);
-    this._finish(all);
+    if (P.finish) this._finish(all);
     this._expand(all);
     this._groupsStep(all);
     const mine = all.filter(u => !u.aiRole);
@@ -131,6 +144,9 @@ export class EnemyAI {
       return;
     }
 
+    // Rush: no waves, no waiting; every free unit goes at once, in ones and twos.
+    if (P.rush) { this._rush(mine.filter(u => u.order === 'idle')); return; }
+
     // Hold the capture points it owns: pool units resting on one crouch in Defend stance.
     for (const u of mine) {
       if (u.order !== 'idle' || u.defend || u.t.deploy || d2(u, me) < 30) continue;
@@ -142,15 +158,17 @@ export class EnemyAI {
     const idle = mine.filter(u => u.order === 'idle');
     const capped = m.bvLeft(this.team) < 2 || !(m.canMake(this.team, 'scout') || m.canMake(this.team, 'infantry'));
     const due = m.time - this.lastWave >= AI.attackEvery;
-    const minNow = Math.max(AI.minWave, Math.ceil(this.waveSize * AI.minShare));
+    const minWave = P.minWave ?? AI.minWave;
+    const minNow = this.pushing ? P.pushSize[0] : Math.max(minWave, Math.ceil(this.waveSize * AI.minShare));
     if (idle.length >= this.waveSize || (idle.length >= minNow && due)
-      || (capped && idle.length >= Math.max(AI.minWave, Math.ceil(mine.length * AI.cappedShare)))) {
+      || (capped && idle.length >= Math.max(minWave, Math.ceil(mine.length * AI.cappedShare)))) {
       const theirs = m.points.filter(p => p.owner === 1 - this.team).sort((a, b) => d2(a, me) - d2(b, me));
       const open = m.points.filter(p => p.owner !== this.team).sort((a, b) => d2(a, me) - d2(b, me));
       let dest, target;
       // Every third wave (or with nothing left to take) goes for the player's base: its Mech Lab, Barracks and
       // turrets first, the HQ itself only with a big wave.
-      if (!open.length || this.wave % 3 === 2) {
+      // (Defensive: only capture points, while any is left to take.)
+      if (!open.length || (!P.pointsOnly && this.wave % 3 === 2)) {
         const foe = m.teams[1 - this.team].hq;
         const big = idle.length >= Math.max(AI.minWave + 4, Math.ceil(this.waveSize * 0.75));
         const outer = this.units.structures.filter(h => h.alive && h.team === 1 - this.team && !h.isHQ).sort((a, b) => d2(a, me) - d2(b, me));
@@ -158,10 +176,10 @@ export class EnemyAI {
       }
       else { const list = theirs.length ? theirs : open; dest = list[Math.min(list.length - 1, rng() < 0.7 ? 0 : 1)]; target = 'point'; }
       const n = this._launch(idle, dest, target);
-      this.events.push({ type: 'wave', target, x: dest.x, z: dest.z, size: idle.length, groups: n });
+      this.events.push({ type: 'wave', target, x: dest.x, z: dest.z, size: idle.length, groups: n, push: this.pushing });
       this.wave++;
       this.lastWave = m.time;
-      this.waveSize = Math.min(AI.maxWave, AI.firstWave + this.wave);
+      this._nextWave();
     }
 
     // Units waiting for the next wave gather at the rally point beside the HQ (out of the Engineers' way), unless
@@ -175,6 +193,140 @@ export class EnemyAI {
       if (u.defend) this.units.defend([u], false);
       this.units.order([u], 'move', rally.x + Math.sin(a) * r, rally.z + Math.cos(a) * r);
     }
+  }
+
+  // ---------- Enemy Tactics (v99) ----------
+  // The tactic it fights by now: the match's setting, or under Mixed the one it is on (a new one, never the same twice
+  // running, every MIXED.every seconds). Switching tidies up what the old one left (_switch).
+  _tactics() {
+    const m = this.match, set = TACTICS[m.tactics] ? m.tactics : 'cautious', rng = this.units.rng;
+    let now = set;
+    if (TACTICS[set].mixed) {
+      if (!TACTICS[this.mixedNow] || m.time >= this.mixedUntil) {
+        const opts = MIXED.pick.filter(k => k !== this.mixedNow);
+        this.mixedNow = opts[Math.floor(rng() * opts.length)];
+        const [a, b] = MIXED.every;
+        this.mixedUntil = m.time + a + rng() * (b - a);
+        this.events.push({ type: 'tactic', tactic: this.mixedNow });
+      }
+      now = this.mixedNow;
+    }
+    if (now !== this.tacticNow) { const was = this.tacticNow; this.tacticNow = now; this._switch(was); }
+    return this.P;
+  }
+  get P() { return TACTICS[this.tacticNow] || TACTICS.cautious; }
+  // A new tactic: waves sized to it; units on jobs it doesn't have go back to the pool.
+  _switch(was) {
+    const P = this.P, U = this.units;
+    if (was && !P.rush) this.lastWave = this.match.time;            // (a moment to gather before the first wave)
+    this.pushing = false;
+    if (P.firstWave && (was || this.waveSize === AI.firstWave)) this.waveSize = Math.min(P.maxWave, P.firstWave + this.wave);
+    for (const u of U.list) {
+      if (!u.alive || u.team !== this.team) continue;
+      if (u.aiRole === 'retreat' && !P.retreat) u.aiRole = null;
+      if (!P.fortify && (u.aiRole === 'post' || (u.aiRole === 'guard' && u.guardSlot?.fort))) {
+        u.aiRole = null; u.guardSlot = null; u.postPt = null;
+        if (u.defend) U.defend([u], false);
+        if (u.t.deploy) U.deploy([u], false);
+      }
+    }
+  }
+  // After a wave: the next one a little bigger; now and then (P.push) a massive push of P.pushSize units.
+  _nextWave() {
+    const P = this.P, rng = this.units.rng;
+    this.waveSize = Math.min(P.maxWave ?? AI.maxWave, (P.firstWave ?? AI.firstWave) + this.wave);
+    this.pushing = !!P.push && rng() < P.push;
+    if (this.pushing) { const [a, b] = P.pushSize; this.waveSize = Math.max(this.waveSize, a + Math.floor(rng() * (b - a + 1))); }
+  }
+  // A unit to build from a tactic's mix (chances for Light, Infantry, Medium, Heavy, Assault, Artillery).
+  _fromMix(mix, r) {
+    const kinds = ['scout', 'infantry', 'medium', 'assault', 'titan', 'artillery'], total = mix.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    for (let k = 0; k < kinds.length; k++) { acc += mix[k] / total; if (r < acc) return kinds[k]; }
+    return 'scout';
+  }
+  // Rush: idle units go now, two at a time (one if that is all there is), each pair straight for the player's
+  // capture point nearest it (one of the nearest two), else a point nobody holds, else the player's base: its other
+  // buildings, then the HQ. Attack-move: they fight what they meet, and go on from there once it is theirs.
+  _rush(idle) {
+    const m = this.match, U = this.units, foe = 1 - this.team, rng = U.rng;
+    for (let i = 0; i < idle.length; i += 2) {
+      const pair = idle.slice(i, i + 2), u = pair[0];
+      const near = list => list.slice().sort((a, b) => this.d2(a, u) - this.d2(b, u));
+      let dests = near(m.points.filter(p => p.owner === foe));
+      if (!dests.length) dests = near(m.points.filter(p => p.owner == null));
+      if (!dests.length) dests = near(U.structures.filter(h => h.alive && h.team === foe && !h.isHQ));
+      if (!dests.length) dests = [m.teams[foe].hq];
+      const d = dests[Math.min(dests.length - 1, rng() < 0.7 ? 0 : 1)];
+      for (const v of pair) if (v.defend) U.defend([v], false);
+      U.order(pair, 'amove', d.x + (rng() - 0.5) * 6, d.z + (rng() - 0.5) * 6);
+      this.events.push({ type: 'rush', x: d.x, z: d.z, size: pair.length });
+    }
+  }
+  // Defensive: each capture point it holds gets P.posts Artillery, deployed behind it (on its own side).
+  _posts(all) {
+    const P = this.P, U = this.units, m = this.match, me = m.teams[this.team].hq;
+    const held = m.points.filter(p => p.owner === this.team);
+    for (const u of all) if (u.aiRole === 'post' && (!P.fortify || !held.some(p => p.index === u.postPt))) {
+      u.aiRole = null; u.guardSlot = null; u.postPt = null;
+    }
+    if (!P.fortify) return;
+    for (const p of held.sort((a, b) => this.d2(a, me) - this.d2(b, me))) {
+      if (all.filter(u => u.aiRole === 'post' && u.postPt === p.index).length >= (P.posts || 0)) continue;
+      const u = all.find(u => !u.aiRole && u.t.deploy && u.order === 'idle');
+      if (!u) break;
+      let dx = me.x - p.x, dz = me.z - p.z; const L = Math.hypot(dx, dz) || 1;
+      const spot = this._ground(p.x + dx / L * 10, p.z + dz / L * 10);
+      if (!spot) continue;
+      u.aiRole = 'post'; u.postPt = p.index; u.guardSlot = { x: spot.x, z: spot.z };
+      U.order([u], 'move', spot.x, spot.z);
+    }
+    // There: deploy (and stay deployed; it fires at whatever its side spots in range).
+    for (const u of all) {
+      if (u.aiRole !== 'post' || !u.guardSlot || u.order !== 'idle' || u.deployWant) continue;
+      if (this.d2(u, u.guardSlot) < 6) U.deploy([u], true);
+      else U.order([u], 'move', u.guardSlot.x, u.guardSlot.z);
+    }
+  }
+  // Defensive: fortify the capture points it holds, nearest its HQ first, each on the side facing the player's HQ:
+  // P.fort.turrets turrets, then a trench section, then foxholes (one job at a time). True if it ordered one.
+  _fortify(builder, spare) {
+    const P = this.P, F = P.fort, m = this.match, C = this.construction, me = m.teams[this.team].hq, them = m.teams[1 - this.team].hq;
+    this.fortSpots = this.fortSpots.filter(t => t.job && (!t.job.done || t.kind !== 'trench' || this._dug(t)));
+    const order = plan => C.order([builder], [plan]).jobs;
+    for (const p of m.points.filter(p => p.owner === this.team).sort((a, b) => this.d2(a, me) - this.d2(b, me))) {
+      let fx = them.x - p.x, fz = them.z - p.z; const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
+      const sx = fz, sz = -fx, at = (f, s) => ({ x: p.x + fx * f + sx * s, z: p.z + fz * f + sz * s });
+      const turrets = this.units.structures.filter(h => h.alive && h.team === this.team && h.type === 'turret' && this.d2(h, p) < F.dist + 8).length
+        + C.jobs.filter(j => !j.done && j.team === this.team && j.kind === 'turret' && this.d2(j, p) < F.dist + 8).length;
+      if (turrets < F.turrets && spare >= BUILD.turret.cost && m.bvLeft(this.team) >= 1) {
+        for (const s of [0, 4, -4, 8, -8]) for (const f of [F.dist - 2, F.dist - 5]) {
+          const q = at(f, s), pl = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0];
+          if (pl.ok && !pl.pad && order(pl).length) return true;
+        }
+      }
+      const mine = kind => this.fortSpots.filter(t => t.pt === p.index && t.kind === kind).length;
+      if (mine('trench') < F.trench && spare >= BUILD.trench.cost) {
+        for (const s of [0, 5, -5]) for (const f of [F.dist + 2, F.dist + 5, F.dist - 1]) {
+          const c = at(f, s);
+          const [pl] = C.plan('trench', c.x - sx * 5, c.z - sz * 5, c.x + sx * 5, c.z + sz * 5, 0, this.team);
+          if (!pl?.ok) continue;
+          const jobs = order(pl);
+          if (jobs.length) { this.fortSpots.push({ pt: p.index, kind: 'trench', x: c.x, z: c.z, ax: pl.ax, az: pl.az, bx: pl.bx, bz: pl.bz, job: jobs[0] }); return true; }
+        }
+      }
+      if (mine('foxhole') < F.foxholes && spare >= BUILD.foxhole.cost) {
+        for (const s of [-10, 10, -13, 13, -7, 7]) for (const f of [F.dist, F.dist - 3, F.dist + 3]) {
+          const c = at(f, s);
+          if (this.fortSpots.some(t => t.kind === 'foxhole' && Math.hypot(t.x - c.x, t.z - c.z) < 5)) continue;
+          const pl = C.plan('foxhole', c.x, c.z, null, null, 0, this.team)[0];
+          if (!pl?.ok) continue;
+          const jobs = order(pl);
+          if (jobs.length) { this.fortSpots.push({ pt: p.index, kind: 'foxhole', x: c.x, z: c.z, job: jobs[0] }); return true; }
+        }
+      }
+    }
+    return false;
   }
 
   // ---------- formations ----------
@@ -300,7 +452,7 @@ export class EnemyAI {
   _unclaimed(all) {
     const m = this.match, me = m.teams[this.team].hq;
     return m.points.filter(p => p.owner !== this.team).sort((a, b) => this.d2(a, me) - this.d2(b, me))
-      .filter(p => all.filter(u => u.aiRole === 'expand' && u.expandPoint === p.index).length < (p.owner === null ? AI.expanders : AI.expandersHeld));
+      .filter(p => all.filter(u => u.aiRole === 'expand' && u.expandPoint === p.index).length < (p.owner === null ? this.P.expanders ?? AI.expanders : AI.expandersHeld));
   }
   _expand(all) {
     const m = this.match, U = this.units;
@@ -312,8 +464,8 @@ export class EnemyAI {
     }
     let count = all.filter(u => u.aiRole === 'expand').length;
     for (const p of this._unclaimed(all)) {
-      if (count >= AI.expandMax) break;
-      const want = (p.owner === null ? AI.expanders : AI.expandersHeld) - all.filter(u => u.aiRole === 'expand' && u.expandPoint === p.index).length;
+      if (count >= (this.P.expandMax ?? AI.expandMax)) break;
+      const want = (p.owner === null ? this.P.expanders ?? AI.expanders : AI.expandersHeld) - all.filter(u => u.aiRole === 'expand' && u.expandPoint === p.index).length;
       // Idle pool units (and ones gathering at home), fastest and nearest first; no deployed guns.
       const pick = all.filter(u => !u.aiRole && (u.order === 'idle' || u.order === 'move') && !u.t.deploy)
         .sort((a, b) => (this._speed(b) - this._speed(a)) * 20 + this.d2(a, p) - this.d2(b, p));
@@ -350,10 +502,12 @@ export class EnemyAI {
   }
 
   // ---------- retreat and repair ----------
+  // (Enemy Tactics: P.retreat false, never; else in the red, P.retreat, ranked units at P.retreatRanked.)
   _retreats(all) {
-    const home = this._home(), U = this.units;
+    const home = this._home(), U = this.units, P = this.P;
+    if (!P.retreat) { for (const u of all) if (u.aiRole === 'retreat') u.aiRole = null; return; }
     for (const u of all) {
-      const frac = u.hp / u.maxHp, costly = (u.t.cost || 0) >= AI.costly || (u.rank || 0) >= 1;   // (veterans are kept alive)
+      const frac = u.hp / u.maxHp, ranked = (u.rank || 0) >= 1;   // (veterans are kept alive)
       if (u.aiRole === 'retreat') {
         // Healed (or, for Infantry, back to full strength): back to the pool.
         if (frac >= AI.healed) { u.aiRole = null; U.stop([u]); continue; }
@@ -366,7 +520,7 @@ export class EnemyAI {
         continue;
       }
       if (u.aiRole === 'ambush' && u.garrison != null) continue;     // (safe inside: the building takes the hits)
-      if (frac < (costly ? AI.retreatCostly : AI.retreat)) {
+      if (frac < (ranked ? P.retreatRanked : P.retreat)) {
         if (u.aiRole === 'guard') this._freeGuard(u);
         u.aiRole = 'retreat'; u.retreatT = 0; u.expandPoint = null;
         this._conceal(u, false);
@@ -504,6 +658,9 @@ export class EnemyAI {
       const p = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0];
       if (p.pad && p.ok) { if (spare >= BUILD.turret.cost && order(p)) return; return; }
     }
+    // (Defensive: the capture points it holds come first.)
+    if (this.P.fortify && this._fortify(builder, spare)) return;
+    if (!this.P.defences) return;
     // 2. 2-3 turrets in front of the HQ.
     if (this._turretsOwed() && spare >= BUILD.turret.cost && m.bvLeft(this.team) >= 1) {
       for (const a of [0, 0.55, -0.55, 1.0, -1.0, 0.3, -0.3]) for (const d of [AI.turretDist, AI.turretDist + 5, AI.turretDist - 4]) {
@@ -540,12 +697,19 @@ export class EnemyAI {
     const pads = this._pads().filter(q => { const p = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0]; return p.pad && p.ok; }).length;
     if (pads) return pads * BUILD.turret.cost;
     // (The rest of its defences only once it has a small army: its first wave isn't held up by them.)
-    if (army < AI.armyFirst) return 0;
+    if (army < AI.armyFirst || !this.P.defences) return 0;
+    if (this.P.fortify && this._fortsOwed()) return BUILD.turret.cost + AI.saveFor;
     if (this._turretsOwed() && this.match.bvLeft(this.team) >= 1) return BUILD.turret.cost + AI.saveFor;
     if (this.trenchSpots.length < AI.trenches) return BUILD.trench.cost + AI.saveFor;
     return 0;
   }
 
+  // Defensive: does a capture point it holds still lack its fort (turret, trench or foxholes)?
+  _fortsOwed() {
+    const F = this.P.fort, m = this.match;
+    return m.points.some(p => p.owner === this.team && (this.fortSpots.filter(t => t.pt === p.index).length < F.trench + F.foxholes
+      || this.units.structures.filter(h => h.alive && h.team === this.team && h.type === 'turret' && this.d2(h, p) < F.dist + 8).length < F.turrets));
+  }
   // How many of the turrets it wants in front of its HQ are neither built nor started.
   _turretsOwed() {
     const me = this.match.teams[this.team].hq, C = this.construction;
@@ -562,22 +726,37 @@ export class EnemyAI {
 
   // ---------- trench guards ----------
   _guards(all) {
-    const U = this.units;
-    const dug = this.trenchSpots.filter(t => t.job?.done && this._dug(t));
-    // Each dug section takes up to two guards (one at each side of its middle), AI.guards in all.
+    const U = this.units, P = this.P, m = this.match;
+    // Slots: { x, z, inf (Infantry only: a foxhole), fort (at a capture point: Defensive) }. Defensive forts first
+    // (foxholes, then trenches at the points it holds), then the trenches by its HQ.
     const slots = [];
-    for (const t of dug) for (const k of [-1, 1]) slots.push({ x: t.x + (t.bx - t.ax) / 10 * 2.5 * k, z: t.z + (t.bz - t.az) / 10 * 2.5 * k });
+    const trenchSlots = (t, fort) => { for (const k of [-1, 1]) slots.push({ x: t.x + (t.bx - t.ax) / 10 * 2.5 * k, z: t.z + (t.bz - t.az) / 10 * 2.5 * k, fort }); };
+    if (P.fortify) {
+      const held = this.fortSpots.filter(t => t.job?.done && m.points[t.pt]?.owner === this.team);
+      for (const t of held) if (t.kind === 'foxhole') slots.push({ x: t.x, z: t.z, inf: true, fort: true });
+      for (const t of held) if (t.kind === 'trench' && this._dug(t)) trenchSlots(t, true);
+    }
+    // Each dug section takes up to two guards (one at each side of its middle).
+    for (const t of this.trenchSpots.filter(t => t.job?.done && this._dug(t))) trenchSlots(t, false);
+    const same = (a, b) => a && b && Math.hypot(a.x - b.x, a.z - b.z) < 1;
+    // (A guard whose slot is gone, e.g. its capture point was lost: back to the pool.)
+    for (const g of all) if (g.aiRole === 'guard' && g.guardSlot && !slots.some(s => same(s, g.guardSlot))) {
+      g.aiRole = null; g.guardSlot = null;
+      if (g.defend) U.defend([g], false);
+    }
     // (One guard per `perGuard` units in its army: a small army goes out in the waves.)
-    const want = Math.min(AI.guards, slots.length, Math.floor(all.length / AI.perGuard));
+    const want = Math.min(P.guards ?? AI.guards, slots.length, Math.floor(all.length / (P.perGuard ?? AI.perGuard)));
     const guards = all.filter(u => u.aiRole === 'guard');
-    // Fill empty slots from the pool's idle units (sturdy ones first; no Artillery or Assault Mechs).
+    // Fill empty slots from the pool's idle units (Infantry first, then sturdy ones; no Artillery or Heavy Mechs).
     if (guards.length < want) {
-      const free = slots.filter(s => !guards.some(g => g.guardSlot && Math.hypot(g.guardSlot.x - s.x, g.guardSlot.z - s.z) < 1));
-      const pick = all.filter(u => !u.aiRole && u.order === 'idle' && !u.t.deploy && !anyIndirect(u))
-        .sort((a, b) => (b.t.infantry ? 2 : b.type === 'assault' || b.type === 'medium' ? 1 : 0) - (a.t.infantry ? 2 : a.type === 'assault' || a.type === 'medium' ? 1 : 0));
-      for (const u of pick) {
-        if (guards.length >= want || !free.length) break;
-        const s = free.shift();
+      const free = slots.filter(s => !guards.some(g => same(g.guardSlot, s)));
+      const rank = u => (u.t.infantry ? 2 : u.type === 'assault' || u.type === 'medium' ? 1 : 0);
+      const pick = all.filter(u => !u.aiRole && u.order === 'idle' && !u.t.deploy && !anyIndirect(u)).sort((a, b) => rank(b) - rank(a));
+      for (const s of free) {
+        if (guards.length >= want) break;
+        const i = pick.findIndex(u => !s.inf || u.t.infantry);
+        if (i < 0) continue;
+        const u = pick.splice(i, 1)[0];
         u.aiRole = 'guard'; u.guardSlot = s;
         U.order([u], 'move', s.x, s.z);
         guards.push(u);
@@ -621,7 +800,7 @@ export class EnemyAI {
     for (const u of all) {
       if (this.seen.has(u)) continue;
       this.seen.add(u);
-      if (u.aiRole || count >= AI.maxAmbush) continue;
+      if (u.aiRole || count >= AI.maxAmbush || !this.P.ambush) continue;
       // (Mechs hide only once it has an army: its first mechs go and take the capture points.)
       const chance = u.t.infantry ? AI.ambushChance : (u.type === 'scout' || u.type === 'medium') && all.length >= AI.perGuard * 2 ? AI.mechAmbush : 0;
       if (U.rng() >= chance) continue;

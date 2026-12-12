@@ -1,5 +1,13 @@
 # Changelog
 
+## v99 — Enemy Tactics
+- A new setting, **Enemy Tactics**, under "Choose your HQ" at New Game and in the Pause menu. It can be changed at any time, the device remembers it, and saved games keep it.
+- **Aggressive**: the enemy never retreats. It attacks in groups of at least 5. About one wave in three is a massive push of 10–14.
+- **Cautious** (the default, closest to how the enemy fought before): waves as Aggressive. A unit pulls back once its health bar is red (below 30%), a ranked one below 50%. Engineers mend them, and the finishing blow on a nearly dead foe goes to the unit closest to its next rank.
+- **Defensive**: sends two units to each free capture point. Each point it holds is fortified on the side facing you with a turret, a trench and two foxholes, with Infantry in the foxholes and Artillery deployed behind. Its waves (8 or more) go only for capture points.
+- **Rush**: every unit goes for you as soon as it is free, in ones and twos: your capture points first, then your base. No retreat, and no defences beyond the HQ's two pad turrets. It builds more light, fast units.
+- **Mixed**: a different one of the four every 10–15 minutes.
+- How combat works describes each tactic.
 ## v98 — No false error at the start of a match
 - Starting a game (seen on a Moonscape map) could bring up the error box "ResizeObserver loop completed with undelivered notifications". That is a harmless browser notice, not a crash: the game was fine underneath it.
 - The error box now ignores that notice; real errors still show.

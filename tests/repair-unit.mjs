@@ -24,7 +24,7 @@ function world() {
   hf.onChange((a, b, c, d) => w.nav.markSamples(a, b, c, d));
   w.movers = new Movers(w.nav);
   w.stamps = [];
-  w.decals = { crater: (x, z, r) => w.stamps.push({ x, z, r }) };
+  w.decals = { crater: (x, z, r) => w.stamps.push({ x, z, r }), scorch: () => {}, forestScorch: () => {} };
   w.damage = new Damage(w);
   w.units = new Units(w, w.movers, w.damage, 4);
   w.con = new Construction(w);
@@ -44,11 +44,13 @@ function world() {
   for (let n = 0; n < 120; n++) w.damage.explode((n % 3 - 1) * 0.8, ((n * 7) % 3 - 1) * 0.8, 'shell');
   let low = Infinity; for (let x = -6; x <= 6; x += 0.5) for (let z = -6; z <= 6; z += 0.5) low = Math.min(low, w.hf.heightAt(x, z));
   check(low >= -TERRAIN.maxDig - 1e-3, `120 shells in one spot go no deeper than ${TERRAIN.maxDig} (deepest ${(-low).toFixed(2)})`);
-  check(w.stamps.length === 122 && w.stamps.every(s => s.r > 1), `every cannon and shell crater stamps a crater picture (${w.stamps.length})`);
+  // (v94: only DECALS.craterChance of blasts get the crater picture; the rest a scorch mark alone.)
+  check(w.stamps.length > 30 && w.stamps.length < 95 && w.stamps.every(s => s.r > 1), `about half the cannon and shell craters stamp a crater picture (${w.stamps.length} of 122)`);
+  const n0 = w.stamps.length;
   w.damage.explode(60, 0, 'mg');
-  check(w.stamps.length === 122, 'machine-gun hits leave no crater picture');
+  check(w.stamps.length === n0, 'machine-gun hits leave no crater picture');
   w.damage.explode(60, 20, 'shell', 6);
-  check(w.stamps.length === 122, 'a burst high above the ground (on a roof) leaves none on the ground');
+  check(w.stamps.length === n0, 'a burst high above the ground (on a roof) leaves none on the ground');
 }
 
 // ---------- Builders repair ----------
