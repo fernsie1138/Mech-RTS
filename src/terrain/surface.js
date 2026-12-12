@@ -13,7 +13,11 @@
 //
 // The visible surface is derived from these: grass -> dirt -> scorched/cratered.
 
-import { ROADS } from './roads.js';   // (they import each other; each uses the other's values only inside functions)
+import { ROADS } from './roads.js';
+import { tileset } from '../config.js';
+// The WATER feature bit where rivers hold water; 0 on a dry tile set (Moonscape, v96), whose rivers are canyons: their
+// floors look like any other ground, and their walls may be cliffs.
+const wetBit = () => tileset().water ? FEATURE.WATER : 0;   // (they import each other; each uses the other's values only inside functions)
 
 export const SURFACE = { GRASS: 0, DIRT: 1, MUD: 2, ROAD: 3, RUBBLE: 4, DESERT: 5, ROCKY: 6, INDUSTRIAL: 7 };
 // Biomes the editor paints over the grass (the ground's base type).
@@ -125,7 +129,7 @@ export class Surface {
   _clearMask(i0, j0, i1, j1) {
     const V = this.hf.verts, F = this.features, B = this.base, w = i1 - i0 + 1, n = w * (j1 - j0 + 1);
     const near = new Uint8Array(n);
-    for (const [r, test] of [[CLIFF.clearRoad, k => B[k] === SURFACE.ROAD], [CLIFF.clearWater, k => F[k] & FEATURE.WATER]]) {
+    for (const [r, test] of [[CLIFF.clearRoad, k => B[k] === SURFACE.ROAD], [CLIFF.clearWater, k => F[k] & wetBit()]]) {
       const a0 = Math.max(0, i0 - r), b0 = Math.max(0, j0 - r), a1 = Math.min(V - 1, i1 + r), b1 = Math.min(V - 1, j1 + r);
       const W = a1 - a0 + 2, P = new Int32Array(W * (b1 - b0 + 2));      // P[(b+1)*W + (a+1)]: count in [a0..a, b0..b]
       for (let b = b0; b <= b1; b++) {
@@ -146,7 +150,7 @@ export class Surface {
   // Is there water or road within the clear distance of sample (i, j)? (No cliffs on river banks or road sides.)
   _nearWaterOrRoad(i, j) {
     const V = this.hf.verts, F = this.features, B = this.base;
-    for (const [r, test] of [[CLIFF.clearRoad, k => B[k] === SURFACE.ROAD], [CLIFF.clearWater, k => F[k] & FEATURE.WATER]]) {
+    for (const [r, test] of [[CLIFF.clearRoad, k => B[k] === SURFACE.ROAD], [CLIFF.clearWater, k => F[k] & wetBit()]]) {
       const a0 = Math.max(0, i - r), a1 = Math.min(V - 1, i + r), b0 = Math.max(0, j - r), b1 = Math.min(V - 1, j + r);
       for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) if (test(b * V + a)) return true;
     }
@@ -366,7 +370,7 @@ export class Surface {
   // How much of a road's own look (roads.js, the terrain shader) survives at sample k (0..1): worn by damage and
   // scorch, none under water, on rubble or on a cliff.
   roadLook(k) {
-    if ((this.features[k] & FEATURE.WATER) || this.base[k] === SURFACE.RUBBLE || this.cliff[k]) return 0;
+    if ((this.features[k] & wetBit()) || this.base[k] === SURFACE.RUBBLE || this.cliff[k]) return 0;
     return Math.max(0, 1 - this.damage[k] * 1.3) * (1 - this.scorch[k] * 0.7);
   }
 
@@ -442,7 +446,7 @@ export class Surface {
   rockWeight(i, j, slope = this.slopeAt(i, j)) {
     const k = this.hf.index(i, j), base = this.base[k], f = this.features[k];
     if (this.cliff[k]) return 0;
-    const plain = base === SURFACE.GRASS && !(f & (FEATURE.WATER | FEATURE.BUILDING));
+    const plain = base === SURFACE.GRASS && !(f & (wetBit() | FEATURE.BUILDING));
     if (!(plain || (base === SURFACE.DIRT && !f) || base === SURFACE.ROCKY)) return 0;
     const rn = fbm(i, j, GROUND.rockScale, 2), [s0, s1] = GROUND.rockSlope;
     const rk = Math.min(1, smooth01((slope - s0) / (s1 - s0)) * (0.45 + 0.9 * rn));
@@ -483,7 +487,7 @@ export class Surface {
       }
     }
     // Bare patches of earth on open grass.
-    const plain = base === SURFACE.GRASS && !(this.features[k] & (FEATURE.WATER | FEATURE.BUILDING));
+    const plain = base === SURFACE.GRASS && !(this.features[k] & (wetBit() | FEATURE.BUILDING));
     if (plain) {
       // (ragged edges: a finer noise breaks the outline, and grass shows through in tufts)
       const bn = fbm(i, j, GROUND.bareScale, 1) + (fbm(i, j, 4, 5) - 0.5) * 0.22;
@@ -512,7 +516,7 @@ export class Surface {
       if (f & FEATURE.FOREST) blend(COL.forest, 0.75);
       else if (f & FEATURE.TREES) blend(COL.forest, 0.4);
       if (f & FEATURE.BUILDING) blend(COL.lot, 0.6);
-      if (f & FEATURE.WATER) blend(COL.bed, 0.85);
+      if (f & wetBit()) blend(COL.bed, 0.85);
     }
     // Cliffs are grey rock with darker strata; they and only they are impassable. Steep ground that isn't a cliff
     // shows bare earth instead, so grey always means "can't climb this".

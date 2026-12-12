@@ -5,6 +5,7 @@
 // another building or a neighbour's yard (so neighbours share one fence). Scenery like the roadside fences
 // (roadside.js; drawn by roadsideview.js): no obstacle, no cover; blasts knock them down. Pure (no three.js).
 import { FEATURE } from '../terrain/surface.js';
+import { tileset } from '../config.js';
 import { blueprint } from './buildings.js';
 
 export const YARDS = {
@@ -17,6 +18,7 @@ export const YARDS = {
   gate: 2.6,                // gap in the front fence
   roadNear: 30,             // look this far for a road to face
   kinds: ['picket', 'rails', 'hedge', 'stone'],
+  dryKinds: ['picket', 'rails', 'stone'],   // Moonscape (v96): no hedges
   shedChance: 0.85,
 };
 
@@ -57,7 +59,7 @@ export function yardRects(hf, surface, defs, field) {
       while (!clear() && Math.abs(ext[fk]) - wall > 1.25) ext[fk] -= sg * 0.25;
     }
     out.push({ def, x: def.x, z: def.z, c, s, ...ext, front: fk, back: bk, works, fp,
-      kind: works ? 'wire' : YARDS.kinds[Math.floor(r(4) * YARDS.kinds.length)] });
+      kind: works ? 'wire' : yardKind(r(4)) });
   }
   return out;
 }
@@ -152,3 +154,6 @@ export function placeYards(hf, surface, defs, field, footprints = footprintsOf(d
   }
   return { yards, sections, sheds };
 }
+
+// A house's fence kind from a random number 0..1 (no hedges on a tile set without plants: Moonscape, v96).
+function yardKind(x) { const K = tileset().hedges ? YARDS.kinds : YARDS.dryKinds; return K[Math.floor(x * K.length)]; }

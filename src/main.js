@@ -24,7 +24,7 @@ import { Minimap } from './ui/minimap.js';
 import { Groups } from './ui/groups.js';
 import { Workshop } from './ui/workshop.js';
 import { variantsOf, clearVariants } from './units/variants.js';
-import { MAP_SIZE, setMapSize, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
+import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
 import { Construction } from './world/construction.js';
 import { SandbagView } from './world/sandbagview.js';
 import { initMobileMode } from './ui/mobile.js';
@@ -105,6 +105,7 @@ let map;
 try {
   map = await loadChosenMap();
   setMapSize(map.hf.size);          // small, medium or large (v72): everything below sizes itself from MAP_SIZE
+  setTileset(map.meta?.tileset);    // Country Farmland or Moonscape (v96)
 } catch (e) {
   if (reloadFresh(e)) { loading.textContent = 'Updating to the latest version…'; await new Promise(() => {}); }
   fatal(`Could not load the map: ${e.message}`);

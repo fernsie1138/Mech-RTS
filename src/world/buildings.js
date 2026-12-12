@@ -865,10 +865,10 @@ export function flattenFootprint(hf, def, margin = 3) {
   return y;
 }
 
-// Fit a bridge across water at (x, z): try directions, pick the shortest span; deck at the bank height.
+// Fit a bridge across water (or a dry canyon, Moonscape v96: Water.crossing) at (x, z): try directions, pick the shortest span; deck at the bank height.
 // Returns a def { type: 'bridge', x, z, rot, len, drop, y } or null if there's no water here.
 export function fitBridge(hf, water, x, z, rot = null) {
-  const wet = (px, pz) => water.levelAt(px, pz) > hf.heightAt(px, pz);
+  const wet = (px, pz) => water.crossing(px, pz);
   if (!wet(x, z)) return null;
   const span = (a) => {
     const dx = Math.cos(a), dz = -Math.sin(a);      // local +x direction for rotation a

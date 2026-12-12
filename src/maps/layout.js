@@ -19,6 +19,7 @@ import { Water } from '../terrain/water.js';
 import { blueprint, flattenFootprint, autoBridges } from '../world/buildings.js';
 import { PAD_TOP, INFRA, SPACECRAFT } from '../world/infrastructure.js';
 import { FARM_FIELDS, FARM_YARDS } from '../world/farms.js';
+import { tileset } from '../config.js';
 import { randomMap, smoothstep } from './random.js';
 
 export const LAYOUT = {
@@ -83,6 +84,8 @@ function layout(ctx) {
     return D;
   };
   const sm01 = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  // (Moonscape, v96: dry canyons instead, deeper, their walls steep enough to be cliffs; lakes are dry basins)
+  const riverDepth = tileset().water ? LAYOUT.river.depth : tileset().canyonDepth;
   for (const rv of rivers) {
     const D = distField(rv.pts, rv.W + LAYOUT.river.valley), W = rv.W;
     // The valley floor: low ground along the river (its 20th percentile), so the water lies flat all the way.
@@ -97,7 +100,7 @@ function layout(ctx) {
       else if (d < W * 1.4) h[q] += (Math.max(h[q], L) - h[q]) * (1 - sm01((d - W) / (W * 0.4)));   // (low ground beside it: banks at the floor)
       // The channel: full depth in the middle, steep banks.
       const p = 1 - sm01((d - W * 0.7) / (W * 0.4));
-      if (p > 0) h[q] = Math.min(h[q], Math.max(hf.bedrock, L - LAYOUT.river.depth * p));
+      if (p > 0) h[q] = Math.min(h[q], Math.max(hf.bedrock, L - riverDepth * p));
       if (d < W * 0.9) F[q] = (F[q] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
       if (d < W + 2) clear[q] = 1;
     }
@@ -112,7 +115,7 @@ function layout(ctx) {
       const bank = 1 - sm01((d - l.r) / 9);
       if (h[q] > lo) h[q] += (lo - h[q]) * bank;
       const p = 1 - sm01((d - l.r * 0.65) / (l.r * 0.4));
-      if (p > 0) h[q] = Math.min(h[q], Math.max(hf.bedrock, lo - 2.5 * p));
+      if (p > 0) h[q] = Math.min(h[q], Math.max(hf.bedrock, lo - 2.5 * (riverDepth / LAYOUT.river.depth) * p));
       if (d < l.r * 0.92) F[q] = (F[q] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
       if (d < l.r + 2) clear[q] = 1;
     }
@@ -236,7 +239,7 @@ function layout(ctx) {
   const spaceport = size >= 512 || (size >= 256 && R() < 0.6) ? (size >= 512 ? open(30, 60) : open(22, 12)) : null;
   if (spaceport) sites.push({ ...spaceport, r: 30, kind: 'spaceport' });
   for (let m = 0, want = size <= 128 ? 0 : size >= 512 ? 2 : (R() < 0.6 ? 1 : 0); m < want; m++) { const s = open(20); if (s) sites.push({ ...s, r: 20, kind: 'industry' }); }
-  for (let m = 0, want = Math.round((2 + R() * 3) * k); m < want; m++) { const s = open(14, 20); if (s) sites.push({ ...s, r: 14, kind: 'farm' }); }
+  for (let m = 0, want = tileset().farms ? Math.round((2 + R() * 3) * k) : 0; m < want; m++) { const s = open(14, 20); if (s) sites.push({ ...s, r: 14, kind: 'farm' }); }
   for (const s of sites) {
     // A track to the roads, ending at the site's edge.
     const r = s.kind === 'farm' ? LAYOUT.road.track : LAYOUT.road.country, rd = addRoad(route(s, toNetwork()), r, null, null);

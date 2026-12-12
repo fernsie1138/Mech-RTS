@@ -7,6 +7,7 @@
 import { Heightfield } from '../terrain/heightfield.js';
 import { Surface, FEATURE } from '../terrain/surface.js';
 import { generateTrees, FOREST } from '../world/forest.js';
+import { TILESET, tileset } from '../config.js';
 import { NavGrid } from '../nav/navgrid.js';
 import { emptyMarkers } from './format.js';
 import { TERRAIN } from '../config.js';
@@ -116,7 +117,8 @@ function attempt(seed, name, size, force = false, hook = null) {
 
   // Forests where a slow noise field is high, scattered trees round them; none on kept spots or steep ground.
   const V = hf.verts;
-  for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+  // (none on a tile set without trees: Moonscape, v96)
+  if (tileset().trees) for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
     const x = hf.wx(i), z = hf.wz(j), k = j * V + i;
     if (keep.some(o => Math.hypot(o.x - x, o.z - z) < o.r) || clear?.[k]) continue;
     const f = noise((x + 300) / 32, (z - 200) / 32, 3) + noise(x / 9, z / 9, 1) * 0.12;
@@ -150,7 +152,7 @@ function attempt(seed, name, size, force = false, hook = null) {
   markers.playerHQ = { x: Math.round(P.x), z: Math.round(P.z) };
   markers.enemyHQ = { x: Math.round(E.x), z: Math.round(E.z) };
   markers.capturePoints = caps.map(c => ({ x: Math.round(c.x), z: Math.round(c.z) }));
-  return { name, hf, surface, markers, trees, buildings: extra?.buildings || [], meta: { random: seed, ...(extra?.meta || {}) } };
+  return { name, hf, surface, markers, trees, buildings: extra?.buildings || [], meta: { random: seed, tileset: TILESET, ...(extra?.meta || {}) } };
 }
 
 // A random map. `seed` picks it (the same seed gives the same map).
