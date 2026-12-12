@@ -1,5 +1,8 @@
 # Changelog
 
+## v100 — Version number always showing
+- The version number now sits in the bottom right corner on every screen. Before, menus, the Pause screen, the end screen, How combat works, the editor's dialogs and the console in a match all covered it.
+- It has a faint dark backing so it reads over the map and the console. Taps go straight through it.
 ## v99 — Enemy Tactics
 - A new setting, **Enemy Tactics**, under "Choose your HQ" at New Game and in the Pause menu. It can be changed at any time, the device remembers it, and saved games keep it.
 - **Aggressive**: the enemy never retreats. It attacks in groups of at least 5. About one wave in three is a massive push of 10–14.
