@@ -1,5 +1,10 @@
 # Changelog
 
+## v97 — Weapon marks show how many
+- A unit carrying two (or more) of the same weapon now shows it in its marks: by its health bar, on its unit panel, and in a design's name. Two Heavy Machine Guns show **HH**, three Light Machine Guns **LLL**.
+- Marks longer than one letter get a count instead, so they stay readable: two AT Missiles show **2×AT**, two 20mm Autocannons **2×20**.
+- Since the count now shows, two designs that differ only in how many of a weapon they carry (for example **H** and **HH**) can both be saved.
+- How combat works explains the new marks.
 ## v96 — Tile sets: Moonscape
 - The editor's opening list of maps now has a **New Map** button.
 - **New map** asks for a **Tile set** first: **Country Farmland** (the usual) or **Moonscape**. The map keeps its tile set in its file, and saved games keep it too.

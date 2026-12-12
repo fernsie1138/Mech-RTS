@@ -11,7 +11,7 @@ import { ModelView, MODELS } from './modelview.js';
 import { ArtilleryView } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
-import { ORDER } from './variants.js';
+import { weaponMarks } from './variants.js';
 import { COMBAT, UNIT_TYPES, BUILD, WEAPONS, BUILDING_KINDS } from '../config.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
@@ -160,7 +160,9 @@ export class MechView {
       }
     } else if (L[0] === 'W') {               // a squad's special weapon: orange letters (AT smaller, to fit)
       const t = L.slice(1);
-      k.fillStyle = '#ff9a4a'; k.font = `bold ${t.length > 2 ? 21 : t.length > 1 ? 30 : 42}px sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(t, 32, 35);
+      k.fillStyle = '#ff9a4a'; k.font = `bold ${t.length > 2 ? 21 : t.length > 1 ? 30 : 42}px sans-serif`;
+      const tw = k.measureText(t).width; if (tw > 54) k.font = `bold ${Math.floor(21 * 54 / tw)}px sans-serif`;   // (long marks such as 2×120 shrunk to fit)
+      k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(t, 32, 35);
     } else if (L === 'AMB') { k.strokeStyle = '#7cff9a'; k.lineWidth = 4; k.strokeRect(8, 8, 48, 48); k.fillStyle = '#7cff9a'; k.font = 'bold 40px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('A', 32, 35); }
     else { k.fillStyle = L[0] === 'V' ? '#ffd25a' : '#fff'; k.font = 'bold 44px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(L[0] === 'V' ? L.slice(1) : L, 32, 35); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
@@ -343,11 +345,9 @@ export class MechView {
         // Right of the bar, in a row: an Infantry squad's special weapons (F flamethrower, M mortar, L / H light / heavy
         // machine gun, AT missile: WEAPONS[..].icon), or a mech variant's marks (calibres); then a green "A" in Ambush.
         const right = [];
-        if (u.t.infantry) { for (const wi of [...(u.weapons || [])].sort((a, b) => ORDER(a.id) - ORDER(b.id))) { const c = WEAPONS[wi.id]?.icon; if (c && !right.includes('W' + c)) right.push('W' + c); } }
-        else {
-          // A variant's marks (v88: its guns' calibres, PL, RG and equipment); a stock unit's equipment only (v74).
-          for (const wi of [...(u.weapons || [])].sort((a, b) => ORDER(a.id) - ORDER(b.id))) { const W = WEAPONS[wi.id], c = W && (u.variant || W.equip) && W.icon; if (c && !right.includes('W' + c)) right.push('W' + c); }
-        }
+        // A weapon carried twice shows twice (v97, weaponMarks: "HH", "2×AT").
+        // A mech variant's marks (v88: its guns' calibres, PL, RG and equipment); a stock mech's equipment only (v74).
+        for (const c of weaponMarks(u.weapons || [], W => u.t.infantry || u.variant || W.equip)) right.push('W' + c);
         if (u.ambush) right.push('AMB');
         right.forEach((IK, n) => {
           if (!this.icons[IK]) { this._makeIcon(IK); this.iconKeys.push(IK); ic[IK] = 0; }

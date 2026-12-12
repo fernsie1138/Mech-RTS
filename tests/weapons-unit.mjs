@@ -14,7 +14,7 @@ import { Damage } from '../src/combat/damage.js';
 import { TERRAIN, MAP_SIZE, UNIT_TYPES, TURRET_TYPE, WEAPONS } from '../src/config.js';
 import { checkLoadout, setLoadout, loadoutSize, loadoutStats, arm, usable } from '../src/units/weapons.js';
 import { BEAM_TIME } from '../src/combat/projectiles.js';
-import { addVariant, variantsOf, clearVariants, checkVariant, saveVariants, loadVariants } from '../src/units/variants.js';
+import { addVariant, variantsOf, clearVariants, checkVariant, saveVariants, loadVariants, weaponIcons, weaponMarks } from '../src/units/variants.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -162,6 +162,9 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   const dup = addVariant(0, 'assault', { loadout: ['c120'], armour: 0 });
   check(dup.error && dup.dup === 'Heavy Mech 120' && addVariant(0, 'assault', { loadout: ['mlrs75'], armour: 0 }).dup === 'Heavy Mech 75' && addVariant(0, 'medium', { loadout: ['c40'] }) === 'medium:A:0', `no duplicates: the same marks aren't saved ("${dup.error}"), whatever the armour; another unit's are its own`);
   check(addVariant(0, 'infantry', { loadout: ['rifle', 'rifle'] }).dup === 'Infantry', 'a squad with no special weapons would look like the stock squad: not saved');
+  // A weapon carried twice shows twice (v97): letters repeated, longer marks with a count.
+  const mk = [weaponIcons(['hmg', 'hmg']), weaponIcons(['rifle', 'hmg', 'rifle', 'hmg', 'etool']), weaponIcons(['atm', 'atm']), weaponIcons(['laser', 'ac20', 'ac20']), weaponIcons(['lmg', 'lmg', 'lmg']), weaponMarks([{ id: 'hmg' }, { id: 'hmg' }, { id: 'vsensor' }], W => W.equip).join()];
+  check(mk.join('|') === 'HH|HH E|2×AT|2×20 PL|LLL|S', `marks with counts: ${mk.join(' | ')}`);
   check(addVariant(0, 'assault', { loadout: [], armour: 2 }).error && addVariant(0, 'artillery', { loadout: ['how155'] }).error, 'only one unit of armour either way; only mechs and Infantry have variants');
   const ki = addVariant(0, 'infantry', { loadout: ['atm', 'lmg'] });
   check(ki === 'infantry:A:0' && !addVariant(0, 'infantry', { loadout: ['mortar', 'atm'] }).key && addVariant(0, 'infantry', { loadout: ['mortar', 'atm'] }).error, 'a squad of 5: AT Missile + LMG fits; Mortar + AT Missile (7) does not');

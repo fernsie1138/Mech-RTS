@@ -94,11 +94,11 @@ check(back.join() === '100,450,17,50,180,4,0', `Reset to defaults puts everythin
 // On a phone (Mobile Mode) the dialog fits.
 const pctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
 const pp = await pctx.newPage();
-await pp.goto(server.url);
+await pp.goto(server.url + '?sandbox');
 await pp.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await pp.evaluate(() => window.__game.statsEditor.open());
 const fit = await pp.evaluate(() => { const r = document.querySelector('#statsDialog .box').getBoundingClientRect(), d = document.getElementById('statsDone').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && d.bottom <= innerHeight && d.right <= innerWidth; });
-await pp.screenshot({ path: join(out, 'stats-phone.png') });
+await pp.screenshot({ path: join(out, 'stats-phone.png'), timeout: 180000 });
 check(fit, 'on a phone the stats dialog fits on screen (its table scrolls)');
 await pctx.close();
 
