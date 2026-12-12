@@ -361,16 +361,30 @@ export class EnemyAI {
     const m = this.match, me = m.teams[this.team].hq;
     if (this.rallyPt && m.time - this.rallyPt.t < 20) return this.rallyPt;
     const clear = p => p && !this.units.structures.some(h => h.alive && h.team === this.team && !h.isHQ && this.d2(h, p) < 14)
-      && !this.trenchSpots.some(t => this.d2(t, p) < 14);
+      && !this.trenchSpots.some(t => this.d2(t, p) < 14)
+      && this._walkable(p);
     let best = null;
     for (const a of [1.4, -1.4, 1.9, -1.9, 1.0, -1.0, 2.4, -2.4]) {
       const p = this._ground(me.x + Math.sin(me.yaw + a) * AI.rallyDist, me.z + Math.cos(me.yaw + a) * AI.rallyDist);
       if (clear(p)) { best = p; break; }
-      best ||= p;
+      if (!best && p && this._walkable(p)) best = p;
     }
     best ||= { x: me.x, z: me.z };
     this.rallyPt = { x: best.x, z: best.z, t: m.time };
     return this.rallyPt;
+  }
+  // Can units walk to p from beside the HQ by a short way? (A rally point across a river from the HQ, say, would
+  // send everyone waiting for a wave the long way round, and back again.)
+  _walkable(p) {
+    const nav = this.world.nav, F = this.units.movers?.finder, me = this.match.teams[this.team].hq;
+    if (!nav || !F) return true;
+    const s = nav.nearestPassable(2, me.x, me.z, 20);
+    if (!s) return true;
+    const path = F.find(2, s.x, s.z, p.x, p.z);
+    if (!path || !path.reached) return false;
+    let len = 0;
+    for (let i = 1; i < path.points.length; i++) len += Math.hypot(path.points[i].x - path.points[i - 1].x, path.points[i].z - path.points[i - 1].z);
+    return len <= Math.hypot(p.x - s.x, p.z - s.z) * 1.6 + 10;
   }
   // A spot on the map that every unit can stand on, near (x, z).
   _ground(x, z) {
