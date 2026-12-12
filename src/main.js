@@ -43,6 +43,7 @@ import { Spawner } from './ui/spawner.js';
 import { buildConsole } from './ui/console.js';
 import { ContextArea } from './ui/context.js';
 import { Thumbs } from './ui/thumbs.js';
+import { initDifficulty, storedDifficulty } from './ui/difficulty.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -104,7 +105,7 @@ let map;
 try {
   map = await loadChosenMap();
   setMapSize(map.hf.size);          // small, medium or large (v72): everything below sizes itself from MAP_SIZE
-  setTileset(map.meta?.tileset);    // Country Farmland or Moonscape (v95)
+  setTileset(map.meta?.tileset);    // Country Farmland or Moonscape (v96)
 } catch (e) {
   if (reloadFresh(e)) { loading.textContent = 'Updating to the latest version…'; await new Promise(() => {}); }
   fatal(`Could not load the map: ${e.message}`);
@@ -227,7 +228,7 @@ function clearUnits() {
 }
 // A new match: HQs, economy, capture points and the enemy AI (no mechs yet).
 function newMatch() {
-  match = new Match(units, map.markers, { size: MAP_SIZE });
+  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty() });
   // Turrets ordered but not started yet count against the Battle Value limit too.
   match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv
     + construction.jobs.filter(j => j.kind === 'fob' && j.team === team && !j.done && !j.structure).length * config.FOB_TYPE.bv;
@@ -851,7 +852,10 @@ function setUserPause(on, msg = '') {
   pauseScreen.style.display = on ? 'flex' : 'none';
   pauseMsg.textContent = msg;
   document.getElementById('btnPause').classList.toggle('on', on);
+  if (on) difficulty.refresh();
 }
+// Enemy Difficulty (v95): Normal / Advanced / Expert in the Pause menu (ui/difficulty.js); hidden in the sandbox.
+const difficulty = initDifficulty(document.getElementById('diffBox'), () => match);
 document.getElementById('btnPause').addEventListener('pointerup', () => setUserPause(!userPaused));
 document.getElementById('btnResume').addEventListener('pointerup', () => setUserPause(false));
 const saveParts = {
@@ -957,7 +961,7 @@ window.__game = {
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
   vision, fogView, fog, setFog, spawner, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
   pause(on = true) { paused = on; },
-  setUserPause, get userPaused() { return userPaused; }, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
+  setUserPause, get userPaused() { return userPaused; }, difficulty, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.
   step(seconds) {
     const n = Math.round(seconds / SIM.stepSeconds);

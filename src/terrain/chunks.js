@@ -18,7 +18,7 @@ export const GRASS = { url: 'assets/grass.jpg', cell: 10, tiles: 10, cols: 4, ro
 // The grass tiles (loaded once; drawn once they arrive). Off on a software renderer (no graphics chip, e.g. the
 // headless test browser), where they would halve the frame rate; ?grass=1 turns them on regardless.
 const grassUniforms = { grassMap: { value: null }, grassOn: { value: 0 }, cliffMap: { value: null }, cliffOn: { value: 0 }, groundGrey: { value: 0 } };
-// The tile set's ground (v95, TILESETS in config.js): which photo tiles plain ground is drawn with (grass, or the
+// The tile set's ground (v96, TILESETS in config.js): which photo tiles plain ground is drawn with (grass, or the
 // Moonscape's regolith), and whether the whole ground (dirt, roads, decals) is drawn in greys.
 const groundTex = new Map();
 let groundUrl = GRASS.url;
@@ -167,7 +167,7 @@ export function patchGrass(material, everywhere = false) {
           }
           diffuseColor.rgb = mix(diffuseColor.rgb, col, cover * vRoad.z);
         }`)
-      // Moonscape (v95): everything on the ground in greys, the decals (laid over just before this) included.
+      // Moonscape (v96): everything on the ground in greys, the decals (laid over just before this) included.
       .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
         if (groundGrey > 0.5) diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))) * vec3(1.0, 0.99, 0.97);`);
   };

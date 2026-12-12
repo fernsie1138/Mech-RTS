@@ -1,4 +1,4 @@
-// Moonscape tile set (v95), in Node: random layouts on the moon have no trees, no farms and no water; their rivers
+// Moonscape tile set (v96), in Node: random layouts on the moon have no trees, no farms and no water; their rivers
 // are dry canyons (deeper, cliff-walled) with bridges where the roads cross; every map can still be crossed by an
 // Assault Mech; house yards have no hedges; the tile set is kept in the map file. Run: node tests/moonscape-unit.mjs
 import { randomLayout } from '../src/maps/layout.js';

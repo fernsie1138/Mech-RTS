@@ -268,7 +268,7 @@ function replaceMap(next, label) {
   status(label);
 }
 
-// The map's tile set (v95, TILESETS in config.js): Moonscape has no trees or farms, and its rivers are dry canyons.
+// The map's tile set (v96, TILESETS in config.js): Moonscape has no trees or farms, and its rivers are dry canyons.
 function applyTileset() {
   const T = tileset();
   for (const t of ['forest', 'tree']) document.querySelector(`[data-tool="${t}"]`).style.display = T.trees ? '' : 'none';
@@ -809,7 +809,7 @@ document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('point
 $('btnNew').addEventListener('pointerup', () => { pickTileset(map.meta?.tileset || 'farm'); openDialog('dlgNew'); });
 // (v95: also from the list of maps the editor opens with)
 $('btnOpenNew').addEventListener('pointerup', () => { closeDialogs(); pickTileset(map.meta?.tileset || 'farm'); openDialog('dlgNew'); });
-// Tile set (v95): chosen first; the new map keeps it (meta.tileset).
+// Tile set (v96): chosen first; the new map keeps it (meta.tileset).
 let newTileset = 'farm';
 const TILESET_NOTES = {
   farm: 'Country Farmland: green grass, trees and forests, rivers and lakes of water, farms.',
@@ -981,7 +981,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 selectTool('raise');
-applyTileset();                                         // (v95: the opened map's tile set: Moonscape hides the tree and farm tools)
+applyTileset();                                         // (v96: the opened map's tile set: Moonscape hides the tree and farm tools)
 history.onChange();
 
 // ---------- test hook ----------

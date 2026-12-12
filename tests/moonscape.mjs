@@ -1,4 +1,4 @@
-// Moonscape tile set (v95), in the browser. The editor opens on its map list (?pick), which has New Map; New asks
+// Moonscape tile set (v96), in the browser. The editor opens on its map list (?pick), which has New Map; New asks
 // for the Tile set first (Country Farmland / Moonscape). A Moonscape random layout: the moon ground tiles, no trees,
 // the tree and farm tools hidden, the river tool called Canyon, dry canyons with cliff walls and bridges. Then Test:
 // the game on it (tile set, no water, greys). Screenshots (moon-*.png). No errors. Run: node tests/moonscape.mjs

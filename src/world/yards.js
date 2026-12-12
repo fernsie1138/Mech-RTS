@@ -18,7 +18,7 @@ export const YARDS = {
   gate: 2.6,                // gap in the front fence
   roadNear: 30,             // look this far for a road to face
   kinds: ['picket', 'rails', 'hedge', 'stone'],
-  dryKinds: ['picket', 'rails', 'stone'],   // Moonscape (v95): no hedges
+  dryKinds: ['picket', 'rails', 'stone'],   // Moonscape (v96): no hedges
   shedChance: 0.85,
 };
 
@@ -155,5 +155,5 @@ export function placeYards(hf, surface, defs, field, footprints = footprintsOf(d
   return { yards, sections, sheds };
 }
 
-// A house's fence kind from a random number 0..1 (no hedges on a tile set without plants: Moonscape, v95).
+// A house's fence kind from a random number 0..1 (no hedges on a tile set without plants: Moonscape, v96).
 function yardKind(x) { const K = tileset().hedges ? YARDS.kinds : YARDS.dryKinds; return K[Math.floor(x * K.length)]; }

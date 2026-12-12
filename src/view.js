@@ -77,7 +77,7 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     if (view.outside) scene.remove(view.outside);
     view.map = m;
     setMapSize(m.hf.size);                  // (v72: maps come in three sizes; MAP_SIZE follows the map shown)
-    setTileset(m.meta?.tileset);            // (v95: Country Farmland or Moonscape; TILESET follows the map shown)
+    setTileset(m.meta?.tileset);            // (v96: Country Farmland or Moonscape; TILESET follows the map shown)
     setGround(tileset().ground, tileset().grey);
     m.surface.cliffsLocked = !liveCliffs;   // the editor: cliffs follow the brushes; a match: fixed (only worn away)
     m.surface.findCliffs();                 // grey rock cliffs from the map's ground

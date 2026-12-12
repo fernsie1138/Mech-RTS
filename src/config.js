@@ -6,7 +6,7 @@ export const MAP_SIZES = { small: 128, medium: 256, large: 512 };
 // binding, so every module reading MAP_SIZE sees the new value).
 export let MAP_SIZE = 256;
 export function setMapSize(size) { MAP_SIZE = size; }
-// Tile sets (v95): the kind of world a map is. Kept in the map as meta.tileset (old maps: 'farm'). TILESET is a live
+// Tile sets (v96): the kind of world a map is. Kept in the map as meta.tileset (old maps: 'farm'). TILESET is a live
 // binding set by setTileset when a map is shown (view.setMap, main.js), like MAP_SIZE.
 //   ground: the photo tiles for plain ground (terrain/chunks.js)   grey: draw the whole ground in greys
 //   water: rivers and lakes hold water (else they are dry canyons)   river: what the editor calls them
@@ -264,6 +264,15 @@ export const ECONOMY = {
   bvPerPoint: 5,             // + per capture point held
   maxCredits: 2000,          // power can't be stored beyond this (income stops at the cap)
 };
+// Enemy Difficulty (v95; Pause menu, can change any time; remembered on the device, kept in saved games).
+// The enemy (team 1) gets `extra` added to baseIncome and to pointIncome (power per second for its HQ and for each
+// capture point it holds), and the same to bvStart and to bvPerPoint (Battle Value). Normal is the game as it was.
+export const DIFFICULTY = {
+  normal:   { name: 'Normal',   extra: 0 },
+  advanced: { name: 'Advanced', extra: 1 },
+  expert:   { name: 'Expert',   extra: 2 },
+};
+export const DIFFICULTY_KEYS = Object.keys(DIFFICULTY);
 // The HQ (David's model, assets/hq.gltf): produces Engineers, defends itself with its gun, and losing it loses the
 // match. Mechs come from a Mech Lab and Infantry from Barracks, which Engineers put up near the HQ (BUILD).
 // radius / height: the main building (what is shot at and repaired); the pad in front of it is open ground.

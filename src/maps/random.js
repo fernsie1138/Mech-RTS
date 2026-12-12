@@ -117,7 +117,7 @@ function attempt(seed, name, size, force = false, hook = null) {
 
   // Forests where a slow noise field is high, scattered trees round them; none on kept spots or steep ground.
   const V = hf.verts;
-  // (none on a tile set without trees: Moonscape, v95)
+  // (none on a tile set without trees: Moonscape, v96)
   if (tileset().trees) for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
     const x = hf.wx(i), z = hf.wz(j), k = j * V + i;
     if (keep.some(o => Math.hypot(o.x - x, o.z - z) < o.r) || clear?.[k]) continue;

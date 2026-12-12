@@ -84,7 +84,7 @@ function layout(ctx) {
     return D;
   };
   const sm01 = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-  // (Moonscape, v95: dry canyons instead, deeper, their walls steep enough to be cliffs; lakes are dry basins)
+  // (Moonscape, v96: dry canyons instead, deeper, their walls steep enough to be cliffs; lakes are dry basins)
   const riverDepth = tileset().water ? LAYOUT.river.depth : tileset().canyonDepth;
   for (const rv of rivers) {
     const D = distField(rv.pts, rv.W + LAYOUT.river.valley), W = rv.W;

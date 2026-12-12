@@ -15,7 +15,7 @@
 
 import { ROADS } from './roads.js';
 import { tileset } from '../config.js';
-// The WATER feature bit where rivers hold water; 0 on a dry tile set (Moonscape, v95), whose rivers are canyons: their
+// The WATER feature bit where rivers hold water; 0 on a dry tile set (Moonscape, v96), whose rivers are canyons: their
 // floors look like any other ground, and their walls may be cliffs.
 const wetBit = () => tileset().water ? FEATURE.WATER : 0;   // (they import each other; each uses the other's values only inside functions)
 

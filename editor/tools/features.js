@@ -20,7 +20,7 @@ export const RIVER_DEPTH = 3;
 const smooth01 = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 
 export function riverStamp(hf, surface, x, z, radius, before) {
-  const depth = tileset().water ? RIVER_DEPTH : tileset().canyonDepth;     // (Moonscape, v95: a dry canyon, deeper, cliff-walled)
+  const depth = tileset().water ? RIVER_DEPTH : tileset().canyonDepth;     // (Moonscape, v96: a dry canyon, deeper, cliff-walled)
   const { i0, i1, j0, j1 } = hf.rect(x, z, radius * 1.15);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const d = Math.hypot(hf.wx(i) - x, hf.wz(j) - z), k = j * hf.verts + i;
