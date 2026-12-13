@@ -58,11 +58,12 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
   markers.load().catch(e => console.warn('The HQ model did not load:', e.message));
 
   // Beyond the map edge: a black frame around the map (v73), so nothing shows past the edge of the battlefield.
-  function makeOutside(size) {
+  // (hx: half the width played; a Long map's strip is narrower than the map, v104.)
+  function makeOutside(size, hx = size / 2) {
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
     const far = 1500, half = size / 2;
     for (const [x, z, w, d] of [[0, -(half + far) / 2, 2 * far, far - half], [0, (half + far) / 2, 2 * far, far - half],
-                                [-(half + far) / 2, 0, far - half, 2 * half], [(half + far) / 2, 0, far - half, 2 * half]]) {
+                                [-(hx + far) / 2, 0, far - hx, 2 * half], [(hx + far) / 2, 0, far - hx, 2 * half]]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat);
       m.position.set(x, -0.02, z);
       g.add(m);
@@ -76,7 +77,7 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     if (view.waterMesh) { scene.remove(view.waterMesh.group); view.waterMesh.dispose(); }
     if (view.outside) scene.remove(view.outside);
     view.map = m;
-    setMapSize(m.hf.size);                  // (v72: maps come in three sizes; MAP_SIZE follows the map shown)
+    setMapSize(m.hf.size, m.hf.hx * 2);     // (v72: maps come in three sizes; MAP_SIZE follows the map shown)
     setTileset(m.meta?.tileset);            // (v96: Country Farmland or Moonscape; TILESET follows the map shown)
     setGround(tileset().ground, tileset().grey);
     m.surface.cliffsLocked = !liveCliffs;   // the editor: cliffs follow the brushes; a match: fixed (only worn away)
@@ -120,9 +121,10 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
       // Rubble chunks lying there move with the ground too.
       if (view.buildings?.chunks.some(c => c.alive && Math.abs(c.x - cx) < r + 1 && Math.abs(c.z - cz) < r + 1)) view.buildings.chunksChanged = true;
     });
-    view.outside = makeOutside(m.hf.size);
+    view.outside = makeOutside(m.hf.size, m.hf.hx);
     scene.add(view.outside);
     rts.mapSize = m.hf.size;
+    rts.mapW = m.hf.hx * 2;                 // (a Long map: the camera keeps over its strip)
     markers.set(m.markers);
   }
 

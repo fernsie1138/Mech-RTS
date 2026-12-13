@@ -5,7 +5,12 @@ export const MAP_SIZES = { small: 128, medium: 256, large: 512 };
 // World units across: the size of the map being played or edited (setMapSize, when a map loads; an ES module
 // binding, so every module reading MAP_SIZE sees the new value).
 export let MAP_SIZE = 256;
-export function setMapSize(size) { MAP_SIZE = size; }
+// The width (x) of the ground that can be played: MAP_SIZE, but on a Long map (v104, LONG_MAP) less, a strip down
+// the middle of the square (the rest is outside the map: black, impassable, not drawn). Set with MAP_SIZE.
+export let MAP_W = 256;
+export function setMapSize(size, w = size) { MAP_SIZE = size; MAP_W = Math.min(size, w || size); }
+// Long (v104, New Game -> Random Map): the length of the Large map (z, bases at either end), the width of the Medium.
+export const LONG_MAP = { size: 512, width: 256 };
 // Tile sets (v96): the kind of world a map is. Kept in the map as meta.tileset (old maps: 'farm'). TILESET is a live
 // binding set by setTileset when a map is shown (view.setMap, main.js), like MAP_SIZE.
 //   ground: the photo tiles for plain ground (terrain/chunks.js)   grey: draw the whole ground in greys
@@ -144,16 +149,16 @@ export const UNIT_TYPES = {
 // Infantry: weaponRating is the squad's size; a weapon's size is how many soldiers carry it (the rest unarmed).
 export const WEAPONS = {
   ac20:   { name: '20mm Autocannon', icon: '20', class: 'vehicle', size: 2, dmg: 4, rof: 0.22, range: 18, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg' },
-  c40:    { name: '40mm Cannon', icon: '40', class: 'vehicle', size: 3, dmg: 8, rof: 0.45, range: 21, minRange: 0, splash: 0.6, projSpeed: 75, indirect: false, proj: 'autocannon' },
+  c40:    { name: '40mm Cannon', icon: '40', class: 'vehicle', size: 3, dmg: 8, rof: 0.45, range: 25, minRange: 0, splash: 0.6, projSpeed: 75, indirect: false, proj: 'autocannon' },
   mlrs75: { name: '75mm MLRS Rack', icon: '75', class: 'vehicle', size: 8, dmg: 75, rof: 2.6, range: 32, minRange: 10, splash: 4, projSpeed: 38, indirect: true, proj: 'missile', salvo: 6, salvoGap: 0.12 },
-  c120:   { name: '120mm Cannon', icon: '120', class: 'vehicle', size: 5, dmg: 17, rof: 0.9, range: 23, minRange: 0, splash: 2, projSpeed: 60, indirect: false, proj: 'cannon' },
+  c120:   { name: '120mm Cannon', icon: '120', class: 'vehicle', size: 5, dmg: 20, rof: 0.9, range: 23, minRange: 0, splash: 2, projSpeed: 60, indirect: false, proj: 'cannon' },
   how155: { name: '155mm Howitzer', class: 'vehicle', size: 12, dmg: 200, rof: 3, range: 50, minRange: 15, splash: 5, projSpeed: 45, indirect: true, proj: 'shell', artilleryOnly: true },
   ac30:   { name: '30mm Autocannon', class: 'vehicle', size: 3, dmg: 5, rof: 0.16, range: 35, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg', turretOnly: true },
   laser:  { name: 'Pulse Laser', icon: 'PL', class: 'vehicle', size: 3, dmg: 12, rof: 1, range: 30, minRange: 3, splash: 0, projSpeed: 0, indirect: false, proj: 'laser', hitscan: true },
-  rail:   { name: 'Rail Gun', icon: 'RG', class: 'vehicle', size: 6, dmg: 50, rof: 2, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },
+  rail:   { name: 'Rail Gun', icon: 'RG', class: 'vehicle', size: 6, dmg: 50, rof: 2.5, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },
   rifle:  { name: 'Assault Rifle', class: 'infantry', size: 1, dmg: 2, rof: 0.1, range: 15, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'rifle' },
-  lmg:    { name: 'Light Machine Gun', class: 'infantry', size: 2, dmg: 2, rof: 0.1, range: 22, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'L' },
-  hmg:    { name: 'Heavy Machine Gun', class: 'infantry', size: 3, dmg: 3, rof: 0.12, range: 25, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'H' },
+  lmg:    { name: 'Light Machine Gun', class: 'infantry', size: 2, dmg: 3, rof: 0.1, range: 22, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'L' },
+  hmg:    { name: 'Heavy Machine Gun', class: 'infantry', size: 3, dmg: 4, rof: 0.1, range: 25, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'H' },
   flamer: { name: 'Flamethrower', class: 'infantry', size: 3, dmg: 150, rof: 3, range: 10, minRange: 0, splash: 2, projSpeed: 10, indirect: false, proj: 'flame', icon: 'F' },
   atm:    { name: 'AT Missile', class: 'infantry', size: 3, dmg: 100, rof: 6, range: 35, minRange: 0, splash: 3, projSpeed: 30, indirect: false, proj: 'atm', icon: 'AT' },
   mortar: { name: 'Mortar', class: 'infantry', size: 4, dmg: 75, rof: 5, range: 50, minRange: 15, splash: 4, projSpeed: 25, indirect: true, proj: 'mortar', icon: 'M' },

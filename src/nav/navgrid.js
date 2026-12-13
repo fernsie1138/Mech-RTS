@@ -162,7 +162,7 @@ export class NavGrid {
         for (let b = Math.max(0, cj - 1); b <= Math.min(V - 1, cj + 1); b++)
           for (let a = Math.max(0, ci - 1); a <= Math.min(V - 1, ci + 1); a++) cl += surface.cliff[b * V + a];
       }
-      this.cliff[k] = cl >= 4 ? 1 : 0;
+      this.cliff[k] = cl >= 4 || Math.abs(x) > hf.hx - 1 ? 1 : 0;      // (off a Long map's strip, v104: blocked like a cliff)
       this.trees[k] = 0;
     }
     if (forest) {

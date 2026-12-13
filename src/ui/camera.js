@@ -212,8 +212,8 @@ export class RTSCamera {
 
   // Place the camera from target / distance / pitch / yaw.
   _apply() {
-    const half = this.mapSize / 2;
-    this.target.x = THREE.MathUtils.clamp(this.target.x, -half, half);
+    const half = this.mapSize / 2, hx = (this.mapW || this.mapSize) / 2;
+    this.target.x = THREE.MathUtils.clamp(this.target.x, -hx, hx);
     this.target.z = THREE.MathUtils.clamp(this.target.z, -half, half);
     const h = Math.sin(this.pitch) * this.distance;
     const back = Math.cos(this.pitch) * this.distance;

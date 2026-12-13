@@ -236,7 +236,10 @@ export class TerrainMesh {
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.name = `chunk ${cx},${cz}`;
-    const chunk = { cx, cz, i0, j0, i1, j1, w, d, mesh, geo };
+    // (Off a Long map's strip, v104: never drawn or rebuilt.)
+    const off = hf.wx(i0) >= hf.hx - 1e-6 || hf.wx(i1) <= -hf.hx + 1e-6;
+    if (off) mesh.visible = false;
+    const chunk = { cx, cz, i0, j0, i1, j1, w, d, mesh, geo, off };
     this.chunks.push(chunk);
     this.group.add(mesh);
   }
@@ -258,6 +261,7 @@ export class TerrainMesh {
     this.skirt.name = 'skirt';
     this.skirt.frustumCulled = false;
     this.group.add(this.skirt);
+    if (this.hf.hx < this.hf.half) this.skirt.visible = false;   // (a Long map: its strip fades to flat at the sides)
     this.skirtDirty = true;
   }
 
@@ -314,6 +318,7 @@ export class TerrainMesh {
   }
 
   _rebuild(c) {
+    if (c.off) return;
     const hf = this.hf, sf = this.surface, H = hf.h, V = hf.verts, e2 = 2 * hf.spacing;
     const pos = c.geo.attributes.position.array, nrm = c.geo.attributes.normal.array, col = c.geo.attributes.color.array;
     const grass = c.geo.attributes.aGrass.array, cliff = c.geo.attributes.aCliff.array, rock = c.geo.attributes.aRock.array;

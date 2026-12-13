@@ -13,6 +13,7 @@ export class Heightfield {
     this.verts = cells + 1;
     this.spacing = size / cells;
     this.half = size / 2;
+    this.hx = size / 2;              // half the width that can be played (x); less on a Long map (v104, setWidth)
     this.bedrock = bedrock;          // nothing can dig below this height
     this.maxSlope = maxSlope;        // rise/run; deformation relaxes steeper slopes (material slides)
     const n = this.verts * this.verts;
@@ -29,6 +30,9 @@ export class Heightfield {
   wz(j) { return -this.half + j * this.spacing; }
 
   inside(x, z) { return x >= -this.half && x <= this.half && z >= -this.half && z <= this.half; }
+  // A Long map (v104): only a strip `w` wide (x) down the middle is played; outside it is off the map.
+  setWidth(w) { this.hx = Math.min(this.half, (w || this.size) / 2); return this; }
+  inPlay(x, z, m = 0) { return Math.abs(x) <= this.hx - m && Math.abs(z) <= this.half - m; }
 
   // Height of sample (i, j), clamped to the grid edge.
   sample(i, j) {

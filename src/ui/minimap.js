@@ -35,6 +35,7 @@ export class Minimap {
     const { hf, surface, water } = this.world, d = this.img.data, S = this.size;
     for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
       const x = ((i + 0.5) / RES - 0.5) * S, z = ((j + 0.5) / RES - 0.5) * S;
+      if (Math.abs(x) > hf.hx) { const o = (j * RES + i) * 4; d[o] = d[o + 1] = d[o + 2] = 0; d[o + 3] = 255; continue; }   // (off a Long map, v104)
       const h = hf.heightAt(x, z), k = hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)));
       const shade = Math.max(0.55, Math.min(1.35, 0.9 + h * 0.025));
       let [r, g, b] = TILESETS[TILESET].plain;                           // grass (v102: the tile set's plain ground)
