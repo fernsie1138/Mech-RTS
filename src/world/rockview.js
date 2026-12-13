@@ -36,15 +36,22 @@ function rockTexture() {
 }
 
 // A lumpy boulder about 1 unit across, flat underneath (it sits on the ground), with flat-shaded facets and
-// box-mapped uvs.
+// box-mapped uvs. (v107: a dodecahedron, 36 triangles less the hidden ones underneath, instead of an 80-triangle
+// icosahedron.)
 function rockGeometry() {
-  const g = new THREE.IcosahedronGeometry(0.5, 1), P = g.attributes.position;
+  const g = new THREE.DodecahedronGeometry(0.5, 0), P = g.attributes.position;
   const jit = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 0.78 + 0.42 * jit(+x.toFixed(3), +y.toFixed(3), +z.toFixed(3));
     P.setXYZ(i, x * k, Math.max(-0.18, y * k), z * k);
   }
-  const ng = g.toNonIndexed();
+  let ng = g.index ? g.toNonIndexed() : g;
+  {                                                       // drop the faces lying flat on the ground (never seen)
+    const A = ng.attributes.position.array, keep = [];
+    for (let t = 0; t < A.length; t += 9) if (!(A[t + 1] <= -0.179 && A[t + 4] <= -0.179 && A[t + 7] <= -0.179)) keep.push(...A.slice(t, t + 9));
+    ng = new THREE.BufferGeometry();
+    ng.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  }
   ng.computeVertexNormals();
   const Q = ng.attributes.position.array, N = ng.attributes.normal.array, uv = new Float32Array(Q.length / 3 * 2);
   for (let v = 0; v < Q.length / 3; v++) {

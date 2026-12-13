@@ -187,17 +187,18 @@ function fir() {         // a young fir: small and narrow
     part(tier(0.45, 1.0, 2.15, 7, 23), 'needle', 0xf8ffe8),
   ]);
 }
+// (v107: fewer triangles: only the oak's and birch's main crown clump is a finer icosahedron, the rest plain ones.)
 function oak() {         // a wide, lumpy crown on a stout trunk with boughs
   return build([
     part(trunk(0.22, 0.38, 2.6, -0.2), 'bark', 0xffffff),
     part(branch(1.6, 0.14, 1.9, 0.4, 0.8), 'bark', 0xffffff), part(branch(1.5, 0.13, 2.1, 2.5, 0.75), 'bark', 0xffffff),
     part(branch(1.4, 0.12, 2.0, 4.4, 0.85), 'bark', 0xffffff),
     part(clump(1.55, 1, 0, 3.7, 0, 1.15, 0.85, 1.15), 'leaf', 0xffffff, 'blob'),
-    part(clump(1.15, 1, 1.2, 3.4, 0.5, 1, 0.85, 1), 'leaf', 0xf4fcec, 'blob'),
+    part(clump(1.15, 0, 1.2, 3.4, 0.5, 1, 0.85, 1), 'leaf', 0xf4fcec, 'blob'),
     part(clump(1.1, 0, -1.0, 3.5, 0.9, 1, 0.85, 1), 'leaf', 0xfcfff4, 'blob'),
     part(clump(1.05, 0, -0.6, 3.3, -1.2, 1, 0.85, 1), 'leaf', 0xeef6e6, 'blob'),
     part(clump(0.95, 0, 0.8, 3.2, -1.0, 1, 0.85, 1), 'leaf', 0xffffff, 'blob'),
-    part(clump(0.95, 1, 0.1, 4.6, 0.2), 'leaf', 0xfaffee, 'blob'),
+    part(clump(0.95, 0, 0.1, 4.6, 0.2), 'leaf', 0xfaffee, 'blob'),
   ]);
 }
 function birch() {       // slim pale trunk, a narrow airy crown
@@ -205,14 +206,14 @@ function birch() {       // slim pale trunk, a narrow airy crown
     part(trunk(0.08, 0.15, 4.6, -0.2), 'birch', 0xffffff),
     part(branch(0.9, 0.06, 2.6, 1.0, 0.6), 'birch', 0xffffff), part(branch(0.8, 0.05, 3.1, 3.8, 0.55), 'birch', 0xffffff),
     part(clump(0.85, 1, 0.15, 3.4, 0, 1, 1.35, 1), 'leaf', 0xfff8c8, 'blob'),
-    part(clump(0.75, 1, -0.3, 4.3, 0.2, 1, 1.4, 1), 'leaf', 0xfffcd0, 'blob'),
+    part(clump(0.75, 0, -0.3, 4.3, 0.2, 1, 1.4, 1), 'leaf', 0xfffcd0, 'blob'),
     part(clump(0.6, 0, 0.35, 5.1, -0.15, 1, 1.4, 1), 'leaf', 0xffffd8, 'blob'),
     part(clump(0.55, 0, -0.5, 3.2, -0.4, 1, 1.2, 1), 'leaf', 0xfff8c8, 'blob'),
   ]);
 }
 function bush() {        // a low shrub
   return build([
-    part(clump(0.85, 1, 0, 0.55, 0, 1.2, 0.75, 1.2, 0.3), 'leaf', 0xf0f4dc, 'blob'),
+    part(clump(0.85, 0, 0, 0.55, 0, 1.2, 0.75, 1.2, 0.3), 'leaf', 0xf0f4dc, 'blob'),
     part(clump(0.6, 0, 0.6, 0.45, 0.3, 1, 0.8, 1, 0.3), 'leaf', 0xe8f0d4, 'blob'),
     part(clump(0.55, 0, -0.5, 0.4, -0.35, 1, 0.8, 1, 0.3), 'leaf', 0xf4f8e0, 'blob'),
   ]);
@@ -277,7 +278,7 @@ export class TreeView {
     this.group.add(this.flames);
     this.time = 0;
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
-    this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._c = new THREE.Color();
+    this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._c = new THREE.Color(); this._m2 = new THREE.Matrix4(); this._c2 = new THREE.Color();
     this.setForest(forest);
   }
 
@@ -311,13 +312,12 @@ export class TreeView {
       this.meshes.push(this.snags);
       for (const m of this.meshes) this.group.add(m);
     }
-    for (let k = 0; k < K; k++) this.meshes[k].count = counts[k];
-    this.stumps.count = trees.length;
-    this.snags.count = trees.length;
-    // Each tree gets a slot in its kind's mesh, and a slot in the stump mesh.
-    this.slot = new Int32Array(trees.length);
-    const next = new Array(K).fill(0);
-    trees.forEach((t, i) => { this.slot[i] = next[this.looks[i].kind]++; });
+    // Instances are packed (v107): each mesh draws only the trees that show in it (a stump only once a tree is
+    // down, a tree body only while it isn't a stump), so nothing is drawn shrunk to nothing. slotOf[m][i] is tree
+    // i's instance in mesh m (-1: none); owner[m][slot] the tree an instance belongs to.
+    this.slotOf = this.meshes.map(() => new Int32Array(trees.length).fill(-1));
+    this.owner = this.meshes.map(m => new Int32Array(m.instanceMatrix.count));
+    for (const m of this.meshes) m.count = 0;
     for (let i = 0; i < trees.length; i++) this._write(i);
     this._flush();
     forest.changed.clear();
@@ -325,11 +325,11 @@ export class TreeView {
   }
 
   _write(i) {
-    const t = this.forest.trees[i], look = this.looks[i], mesh = this.meshes[look.kind], slot = this.slot[i];
+    const t = this.forest.trees[i], look = this.looks[i], K = this.geos.length;
     const y = this.heightAt(t.x, t.z);
     // Tree body.
     if (t.state === TREE.STUMP) {
-      this._m.makeScale(0, 0, 0);
+      this._put(look.kind, i, null);
     } else if (t.state === TREE.FALLEN) {
       // Lie along `dir`: rotate the upright tree 90 degrees about the horizontal axis across that direction.
       this._e.set(Math.PI / 2 - 0.08, Math.PI / 2 - t.dir, 0);
@@ -340,19 +340,36 @@ export class TreeView {
       this._q.setFromEuler(this._e);
       this._m.compose(this._p.set(t.x, y - 0.1, t.z), this._q, this._s.set(t.s * look.size * look.wide, t.s * look.size * look.tall, t.s * look.size * look.wide));
     }
-    mesh.setMatrixAt(slot, this._m);
-    mesh.setColorAt(slot, t.burn > 0 ? BURNING : t.charred ? BURNT : this._c.setScalar(look.shade));
+    if (t.state !== TREE.STUMP) this._put(look.kind, i, this._m, t.burn > 0 ? BURNING : t.charred ? BURNT : this._c.setScalar(look.shade));
     // A bare trunk left standing (snag), else a stump once the tree is gone or lying down.
     if (t.snag && t.state === TREE.STUMP) {
       this._q.setFromAxisAngle(this._p.set(0, 1, 0), (t.x * 5.1 + t.z * 2.3) % 6.28);
       this._m.compose(this._p.set(t.x, y - 0.1, t.z), this._q, this._s.setScalar(t.s));
-    } else this._m.makeScale(0, 0, 0);
-    this.snags.setMatrixAt(i, this._m);
-    this.snags.setColorAt(i, BURNT_TRUNK);
-    if (t.state === TREE.STANDING || t.snag) this._m.makeScale(0, 0, 0);
-    else this._m.compose(this._p.set(t.x, y - 0.05, t.z), this._q.identity(), this._s.set(t.s, t.s * (t.charred ? 0.6 : 1), t.s));
-    this.stumps.setMatrixAt(i, this._m);
-    this.stumps.setColorAt(i, t.charred ? BURNT : WHITE);
+      this._put(K + 1, i, this._m, BURNT_TRUNK);
+    } else this._put(K + 1, i, null);
+    if (t.state === TREE.STANDING || t.snag) this._put(K, i, null);
+    else this._put(K, i, this._m.compose(this._p.set(t.x, y - 0.05, t.z), this._q.identity(), this._s.set(t.s, t.s * (t.charred ? 0.6 : 1), t.s)), t.charred ? BURNT : WHITE);
+  }
+
+  // Show tree i in mesh k with this matrix and colour, or (m null) take it out: the last instance moves into its
+  // place, so the mesh stays packed.
+  _put(k, i, m, col) {
+    const mesh = this.meshes[k], slots = this.slotOf[k], own = this.owner[k];
+    let s = slots[i];
+    if (!m) {
+      if (s < 0) return;
+      const last = --mesh.count, j = own[last];
+      if (s !== last) {
+        mesh.getMatrixAt(last, this._m2); mesh.setMatrixAt(s, this._m2);
+        if (mesh.instanceColor) { mesh.getColorAt(last, this._c2); mesh.setColorAt(s, this._c2); }
+        own[s] = j; slots[j] = s;
+      }
+      slots[i] = -1;
+      return;
+    }
+    if (s < 0) { s = slots[i] = mesh.count++; own[s] = i; }
+    mesh.setMatrixAt(s, m);
+    mesh.setColorAt(s, col);
   }
 
   _flush() {

@@ -1,5 +1,12 @@
 # Changelog
 
+## v108 Fewer triangles
+- Terrain detail by distance: each piece of ground far from the camera is drawn with fewer triangles (every 2nd or 4th point inside, edges always full, so no cracks). Bumpy ground (craters, cliffs, hills) keeps its detail until it is far enough away that nothing visible is lost, and a fresh crater brings the detail back. Terrain on a Medium random map at the starting view: about 524,000 triangles down to 136,000.
+- Tree stumps and charred trunks are only drawn once a tree is down (before, one of each was drawn, shrunk to nothing, under every standing tree), and gone trees are no longer drawn at all.
+- Boulders: 29 triangles each instead of 80.
+- Oaks, birches and bushes: simpler leaf clumps (oak 344 to 224 triangles, birch 234 to 174, bush 120 to 60).
+- Whole scene on a Medium random map: about 870,000 triangles down to 310,000; per frame (with shadows) about 650,000 down to 255,000.
+
 ## v107 Fence billboards
 - White picket fences removed from house yards (yards are now wooden rails, hedges or low stone walls).
 - Crash barriers, wooden road fences, wire fences and yard rails are drawn as flat picture panels (two triangles per section) instead of posts and rails built from boxes: about 40,000 fewer triangles (49,000 down to 8,000) on a Medium random map.

@@ -179,6 +179,7 @@ export function createView(canvas, map, { maxRebuildsPerFrame = TERRAIN.maxRebui
     view.roadside.update();
     view.buildingView.update(dt);
     rts.update(dt);
+    view.terrain.lod(camera);
     updateSun();
     markers.update(heightAt, dt);
   }
