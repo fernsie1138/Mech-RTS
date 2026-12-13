@@ -23,7 +23,7 @@ await page.tap('#btnOpenNew');
 await page.waitForFunction(() => document.getElementById('dlgNew').classList.contains('open'), null, { timeout: 60000 });
 const ts = await page.$$eval('#newTileset [data-tileset]', bs => bs.map(b => b.textContent + (b.classList.contains('on') ? '*' : '')));
 const first = await page.evaluate(() => document.querySelector('#dlgNew .box').children[1].id);
-check(ts.join() === 'Country Farmland*,Moonscape' && first === 'newTileset', `New Map from the opening list: Tile set first (${first}): ${ts.join(', ')}`);
+check(ts.join() === 'Country Farmland*,Moonscape,Desert' && first === 'newTileset', `New Map from the opening list: Tile set first (${first}): ${ts.join(', ')}`);
 await page.screenshot({ path: join(out, 'moon-new.png'), timeout: 120000 });
 await page.tap('#newTileset [data-tileset="moon"]');
 check(/Moonscape/.test(await page.textContent('#newTilesetNote')), `Moonscape picked: "${await page.textContent('#newTilesetNote')}"`);

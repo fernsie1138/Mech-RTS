@@ -37,7 +37,7 @@ export class Minimap {
       const x = ((i + 0.5) / RES - 0.5) * S, z = ((j + 0.5) / RES - 0.5) * S;
       const h = hf.heightAt(x, z), k = hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)));
       const shade = Math.max(0.55, Math.min(1.35, 0.9 + h * 0.025));
-      let r = 86, g = 128, b = 60;                                       // grass
+      let [r, g, b] = TILESETS[TILESET].plain;                           // grass (v102: the tile set's plain ground)
       const base = surface.base[k], f = surface.features[k];
       if (f & FEATURE.FOREST) { r = 40; g = 86; b = 38; }
       else if (f & FEATURE.TREES) { r = 62; g = 106; b = 48; }

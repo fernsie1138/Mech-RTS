@@ -1,4 +1,4 @@
-// Moonscape tile set (v96), in Node: random layouts on the moon have no trees, no farms and no water; their rivers
+// Moonscape tile set (v96) and Desert (v102), in Node: random layouts on the moon or in the desert have no trees, no farms and no water; their rivers
 // are dry canyons (deeper, cliff-walled) with bridges where the roads cross; every map can still be crossed by an
 // Assault Mech; house yards have no hedges; the tile set is kept in the map file. Run: node tests/moonscape-unit.mjs
 import { randomLayout } from '../src/maps/layout.js';
@@ -18,13 +18,13 @@ import { checker } from './harness.mjs';
 const { check, done } = checker();
 const FARM = new Set(FARMS);
 let canyons = 0, bridges = 0, cliffy = 0;
-for (const [size, seed] of [[256, 11], [256, 22], [256, 33], [512, 11], [128, 5]]) {
+for (const [size, seed, TS] of [[256, 11, 'moon'], [256, 22, 'moon'], [256, 33, 'moon'], [512, 11, 'moon'], [128, 5, 'moon'], [256, 11, 'desert'], [256, 44, 'desert'], [128, 6, 'desert']]) {
   setMapSize(size);
-  setTileset('moon');
-  const m = randomLayout(seed, 'm', size), L = m.meta.layout, hf = m.hf, sf = m.surface, tag = `${size} #${seed}`;
+  setTileset(TS);
+  const m = randomLayout(seed, 'm', size), L = m.meta.layout, hf = m.hf, sf = m.surface, tag = `${TS} ${size} #${seed}`;
   const B = m.buildings, farms = B.filter(b => FARM.has(b.type)).length, br = B.filter(b => b.type === 'bridge');
   canyons += L.rivers; bridges += br.length;
-  check(m.meta.tileset === 'moon' && !m.trees.length && !farms && !L.farms, `${tag}: tile set ${m.meta.tileset}, ${m.trees.length} trees, ${farms} farm pieces, ${L.rivers} canyons, ${L.lakes} basins, ${br.length} bridges, ${B.length} buildings`);
+  check(m.meta.tileset === TS && !m.trees.length && !farms && !L.farms, `${tag}: tile set ${m.meta.tileset}, ${m.trees.length} trees, ${farms} farm pieces, ${L.rivers} canyons, ${L.lakes} basins, ${br.length} bridges, ${B.length} buildings`);
   let forestBits = 0, canyon = 0, deep = 0, wallCliff = 0;
   for (let k = 0; k < sf.features.length; k++) { if (sf.features[k] & (FEATURE.FOREST | FEATURE.TREES)) forestBits++; if (sf.features[k] & FEATURE.WATER) canyon++; }
   const water = new Water(hf, sf);
@@ -61,7 +61,7 @@ for (const [size, seed] of [[256, 11], [256, 22], [256, 33], [512, 11], [128, 5]
   check(yards.length && !kinds.has('hedge'), `${tag}: ${yards.length} yards, fences ${[...kinds].join(', ')} (no hedge)`);
   if (seed === 11 && size === 256) {
     const back = await deserializeMap(JSON.parse(JSON.stringify(await serializeMap(m))));
-    check(back.meta.tileset === 'moon', `saved and loaded: tile set ${back.meta.tileset}`);
+    check(back.meta.tileset === TS, `saved and loaded: tile set ${back.meta.tileset}`);
   }
 }
 check(canyons >= 2 && bridges >= 2 && cliffy >= 2, `canyons (${canyons}) with bridges (${bridges}) and cliff walls (on ${cliffy} maps)`);
@@ -69,6 +69,13 @@ check(canyons >= 2 && bridges >= 2 && cliffy >= 2, `canyons (${canyons}) with br
 setMapSize(256); setTileset('moon');
 const r = randomMap(7, 'r', 256);
 check(!r.trees.length && r.meta.tileset === 'moon', `random terrain on the moon: ${r.trees.length} trees`);
+// Desert (v102): no trees on random terrain either, and no snow on the peaks (the moon and the farmland keep theirs).
+setTileset('desert');
+const d = randomMap(7, 'd', 256);
+check(!d.trees.length && d.meta.tileset === 'desert', `random terrain in the desert: ${d.trees.length} trees`);
+const white = ts => { setTileset(ts); const o = [0, 0, 0, 0, 0]; d.surface.colorAt(40, 40, 0.1, 60, o); return o; };
+const dc = white('desert'), mc = white('moon'), fc = white('farm');
+check(dc[2] < 0.6 && dc[0] > dc[2] + 0.2 && mc[2] > 0.8 && fc[2] > 0.8, `a peak at height 60: desert ${dc.slice(0, 3).map(v => v.toFixed(2))} (sand, no snow), moon ${mc.slice(0, 3).map(v => v.toFixed(2))}, farmland ${fc.slice(0, 3).map(v => v.toFixed(2))} (snow)`);
 // Country Farmland is unchanged: trees, hedges, water.
 setTileset('farm');
 const f = randomLayout(33, 'f', 256);

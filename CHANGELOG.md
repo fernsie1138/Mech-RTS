@@ -1,5 +1,10 @@
 # Changelog
 
+## v102 — Desert tile set
+- A third tile set, **Desert**, beside Country Farmland and Moonscape: pick it under "Tile set" in the editor's New map dialog.
+- Plain ground is drawn with David's ten desert tiles (sand and stones with the odd tuft), blended into each other.
+- Like the Moonscape: no trees or forests, no farms, no hedges round houses, and rivers are dry canyons with cliff walls, bridged where roads cross. Random terrain and random layouts follow these rules.
+- Unlike the Moonscape the ground keeps its own colours (not greyed), there is no snow on high ground, and the minimap shows sand.
 ## v101 — Enemy waves keep together
 - Under **Aggressive** and **Cautious** tactics, an enemy wave now gathers first at the enemy's own capture point nearest the target. It waits there for its units (up to 90 seconds), then marches on as one group at the pace of its slowest unit, so they all reach the fight together.
 - A unit that hasn't reached the gathering point when the wave sets off stays behind for the next wave, instead of trailing in alone.

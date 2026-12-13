@@ -1,13 +1,15 @@
 // Makes assets/moon.jpg (10 moon ground tiles, for the Moonscape tile set (v95), 4 x 3 cells of 256 x 256; the last two cells repeat tiles 1 and 2) from David's
-// sheet assets/moon-source.png (ten square moon ground pictures on white). The tiles are found by scanning for the
+// sheet assets/moon-source.png (ten square moon ground pictures on white). With an argument, another tile set's sheet
+// the same way: `node tools/make-moon.mjs desert` makes assets/desert.jpg from assets/desert-source.png (v102). The tiles are found by scanning for the
 // non-white areas, trimmed a little at the edges and scaled to 256 x 256. The game blends them together
 // (terrain/chunks.js), so they don't need to tile seamlessly.
-// Run: node tools/make-moon.mjs        (uses the headless Chromium that the tests use, for its canvas)
+// Run: node tools/make-moon.mjs [name]       (uses the headless Chromium that the tests use, for its canvas)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const src = 'data:image/png;base64,' + readFileSync(new URL('../assets/moon-source.png', import.meta.url)).toString('base64');
+const name = process.argv[2] || 'moon';
+const src = 'data:image/png;base64,' + readFileSync(new URL(`../assets/${name}-source.png`, import.meta.url)).toString('base64');
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const out = await page.evaluate(async src => {
@@ -34,5 +36,5 @@ const out = await page.evaluate(async src => {
   return { url: atlas.toDataURL('image/jpeg', 0.86), tiles: tiles.length, boxes: tiles.map(t => t.join(',')) };
 }, src);
 await browser.close();
-writeFileSync(new URL('../assets/moon.jpg', import.meta.url), Buffer.from(out.url.split(',')[1], 'base64'));
-console.log(`assets/moon.jpg: ${Math.min(10, out.tiles)} tiles (found ${out.tiles}: ${out.boxes.join(' | ')})`);
+writeFileSync(new URL(`../assets/${name}.jpg`, import.meta.url), Buffer.from(out.url.split(',')[1], 'base64'));
+console.log(`assets/${name}.jpg: ${Math.min(10, out.tiles)} tiles (found ${out.tiles}: ${out.boxes.join(' | ')})`);

@@ -11,9 +11,14 @@ export function setMapSize(size) { MAP_SIZE = size; }
 //   ground: the photo tiles for plain ground (terrain/chunks.js)   grey: draw the whole ground in greys
 //   water: rivers and lakes hold water (else they are dry canyons)   river: what the editor calls them
 //   trees / farms / hedges: whether they exist   canyonDepth: how deep the river tool carves
+//   snow: snow on high ground   plain: the minimap's colour for plain ground (r, g, b)
+//   ground2: plain ground's own colours, 0-1 [main, lighter], where its photo tiles fade out (default: the grass greens)
 export const TILESETS = {
-  farm: { name: 'Country Farmland', ground: 'assets/grass.jpg', grey: false, water: true, river: 'River', trees: true, farms: true, hedges: true },
-  moon: { name: 'Moonscape', ground: 'assets/moon.jpg', grey: true, water: false, river: 'Canyon', trees: false, farms: false, hedges: false, canyonDepth: 6 },
+  farm: { name: 'Country Farmland', ground: 'assets/grass.jpg', grey: false, water: true, river: 'River', trees: true, farms: true, hedges: true, snow: true, plain: [86, 128, 60] },
+  moon: { name: 'Moonscape', ground: 'assets/moon.jpg', grey: true, water: false, river: 'Canyon', trees: false, farms: false, hedges: false, canyonDepth: 6, snow: true, plain: [86, 128, 60] },
+  // (v102) David's desert tiles; dry canyons like the Moonscape's, in its own colours (not greyed), no snow.
+  desert: { name: 'Desert', ground: 'assets/desert.jpg', grey: false, water: false, river: 'Canyon', trees: false, farms: false, hedges: false, canyonDepth: 6, snow: false, plain: [190, 142, 88],
+    ground2: [[0.70, 0.52, 0.34], [0.78, 0.60, 0.40]] },
 };
 export let TILESET = 'farm';
 export function setTileset(id) { TILESET = TILESETS[id] ? id : 'farm'; return TILESET; }

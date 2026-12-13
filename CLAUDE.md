@@ -51,7 +51,7 @@ src/
   version.js          version label (bump every change)
   terrain/
     heightfield.js    height grid data, sampling, deformation
-    chunks.js         chunked terrain meshes, rebuild of dirty chunks; grass photo tiles in the shader (assets/grass.jpg, tools/make-grass.mjs; the Moonscape's assets/moon.jpg, tools/make-moon.mjs, setGround); cliff rock photo tiles on cliff faces (assets/cliff.jpg, tools/make-cliff.mjs)
+    chunks.js         chunked terrain meshes, rebuild of dirty chunks; grass photo tiles in the shader (assets/grass.jpg, tools/make-grass.mjs; the Moonscape's assets/moon.jpg and the Desert's assets/desert.jpg, tools/make-moon.mjs, setGround); cliff rock photo tiles on cliff faces (assets/cliff.jpg, tools/make-cliff.mjs)
     surface.js        surface paint layers (grass/dirt/scorch/road)
     roads.js          road classes, edge distance, centrelines and ditches from the painted road (no three.js)
     roadview.js       road centre markings: dashed lines drawn on a map-wide texture the terrain shader reads
@@ -179,6 +179,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 - A map has a **tile set** (`map.meta.tileset`, kept in map files and saved games; old maps 'farm'): `TILESETS` in config.js, a live binding `TILESET` / `tileset()` set by `setTileset` with `setMapSize` (view.setMap, main.js). The editor's New dialog asks for it first (`#newTileset`); a different tile set replaces the map outright (no undo).
 - **Country Farmland** (`farm`): everything as described elsewhere.
 - **Moonscape** (`moon`): plain ground drawn with David's moon tiles (`assets/moon.jpg`, made by `tools/make-moon.mjs` from `assets/moon-source.png`; `setGround` in chunks.js swaps the texture) and the whole ground in greys (`groundGrey` in the terrain shader, after the decals; the minimap too). No trees (random maps grow no forests; the Forest and Tree tools hidden), no farms (Farms menu hidden, none in random layouts), no hedges in yards (`YARDS.dryKinds`). Rivers are **Canyons**: the WATER feature bit stays (roads, bridges and the editor use it) but holds no water (`Water.rebuild` makes no levels; `Water.crossing` is what a bridge spans: water, or a canyon), carved `canyonDepth` (6) deep; their walls may be cliffs (no `clearWater` round them: `wetBit` in surface.js) and their floors look like any ground. Random layouts make canyons and dry basins. tests/moonscape-unit.mjs, moonscape.mjs.
+- **Desert** (`desert`, v102): David's desert tiles (`assets/desert.jpg`, made by `node tools/make-moon.mjs desert` from `assets/desert-source.png`). The Moonscape's rules (no trees, farms or hedges; dry canyons `canyonDepth` 6), but in its own colours (`grey` false), no snow (`snow` false, `Surface.colorAt`), plain ground's vertex colours sand where the tiles fade (`ground2`, else the grass greens), minimap plain ground `plain` (sand). tests/moonscape-unit.mjs (both tile sets), desert.mjs.
 
 ### 5.5 Cliffs
 - Ground steeper than `CLIFF.slope` (0.85) is a **cliff** (`surface.cliff`). It is drawn as grey rock and is impassable for every unit (nav grid). Grey means cliff and nothing else: steep ground short of a cliff is drawn as bare earth or warm brown rock (walkable).
