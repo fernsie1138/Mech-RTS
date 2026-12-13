@@ -39,7 +39,7 @@ check(Math.abs(g.P.z) > 200 && Math.abs(g.E.z) > 200 && Math.sign(g.P.z) !== Mat
 check(g.fog, 'fog of war is on: the map starts unknown');
 check(g.off === g.all / 2 && g.on === g.all / 2, `terrain off the strip not drawn (${g.off} of ${g.all} chunks hidden)`);
 // The view at the start: only round the HQ is seen.
-const dark = await page.evaluate(() => { const G = window.__game, V = G.vision; let seen = 0, n = 0; for (let z = -250; z <= 250; z += 10) for (let x = -120; x <= 120; x += 10) { n++; if V.isExplored(0, x, z) seen++; } return { seen, n, has: !!V.isExplored }; });
+const dark = await page.evaluate(() => { const G = window.__game, V = G.vision; let seen = 0, n = 0; for (let z = -250; z <= 250; z += 10) for (let x = -120; x <= 120; x += 10) { n++; if (V.isExplored(0, x, z)) seen++; } return { seen, n, has: !!V.isExplored }; });
 if (dark.has) check(dark.seen < dark.n * 0.25, `at the start the player has seen ${dark.seen} of ${dark.n} spots`);
 await page.screenshot({ path: join(out, 'randommap-long-start.png') });
 // The camera stays over the strip; a unit sent off it stops at the edge.
