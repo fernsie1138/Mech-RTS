@@ -1,8 +1,11 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED, DIFFICULTY } from '../config.js';
 import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
+import { MOVE } from '../units/movers.js';
+
+const MOVE_SPEEDS = MOVE.speeds;
 const pct = v => `${Math.round(v * 100)}%`;
 const num = v => (Math.round(v * 100) / 100).toString();
 
@@ -16,6 +19,11 @@ export function helpHTML() {
   const wrows = WEAPON_KEYS.map(k => WEAPONS[k]).map(w => `<tr><td>${w.name}</td><td>${w.size}</td><td>${w.dmg}${w.salvo ? ` (${w.salvo} missiles)` : ''}</td><td>${w.rof}</td><td>${num(w.dmg / w.rof)}</td><td>${w.range}</td><td>${w.minRange || '–'}</td><td>${w.splash || '–'}</td><td>${w.indirect ? 'yes' : ''}</td></tr>`).join('');
   const lrows = [...UNIT_KEYS.map(k => UNIT_TYPES[k]), TURRET_TYPE].filter(t => !t.unarmed)
     .map(t => `<tr><td>${t.name}</td><td>${t.weaponRating}${t.infantry ? ' soldiers' : ''}</td><td>${loadoutNames(t.loadout)} (${loadoutSize(t.loadout)})</td><td>${num(loadoutStats(t).dps)}</td></tr>`).join('');
+  // The Insectoids (v109): their units, and their leg strikes.
+  const irows = INSECT_KEYS.map(k => UNIT_TYPES[k]).map(t => {
+    const ws = t.loadout.map(id => WEAPONS[id]), melee = ws.find(w => w.melee);
+    return `<tr><td>${t.name}</td><td>${t.bv}</td><td>${t.hp}</td><td>${num(MOVE_SPEEDS[t.cls] * (t.speed || 1))}</td><td>${t.sight}</td><td>${melee ? `legs, ${num(melee.dmg / melee.rof)} damage a second` : loadoutNames(t.loadout)}</td></tr>`;
+  }).join('');
   return `
   <h2>How combat works</h2>
   <p class="sub">The numbers here are the game's current settings.</p>
@@ -52,6 +60,9 @@ export function helpHTML() {
   <p>Your HQ only makes <b>Engineers</b>. A Engineer can put up a <b>Mech Lab</b> (⚡${BUILD.mechlab.cost}; it makes mechs and Artillery) and <b>Barracks</b> (⚡${BUILD.barracks.cost}; they train Infantry), each within ${BUILD.nearHQ} of your HQ (a yellow ring shows how far). A turret on one of the two yellow pads by your HQ costs power but no Battle Value. Until you have one, those buttons are locked. Each building makes its units one at a time; with two Mech Labs you make two mechs at once. If one is destroyed, what was waiting in its queue is refunded.</p>
   <p>An Engineer can also put up a <b>Forward Operating Base</b> (FOB, ⚡${BUILD.fob.cost}, ${FOB_TYPE.bv} Battle Value) <b>anywhere</b> on the map. Once it is finished, your Infantry resupply at it as at the HQ (they go to whichever is nearer), and a turret on its octagon pad costs no Battle Value, like the HQ's pads.</p>
   <p><b>Enemy Difficulty</b> (Pause menu, change it any time): on Normal the enemy has the same income and Battle Value as you. On Advanced it gets +1 power a second and +1 Battle Value for its HQ and for each capture point it holds; on Expert +2 of each.</p>
+  <p>On Advanced and Expert the enemy's units also shoot straighter: accuracy ${DIFFICULTY.advanced.accuracy} on Advanced and ${DIFFICULTY.expert.accuracy} on Expert (instead of ${UNIT_TYPES.scout.accuracy}), still +${RANK.accuracy} for each rank.</p>
+  <p><b>Enemy Faction</b> (with the HQ choice at New Game): <b>Human</b>, like you, or the <b>Insectoids</b>. The Insectoids have only an HQ (it makes Engineers) and a Mech Lab: no Infantry, no Barracks and no turrets. Their walkers never retreat, whatever the Enemy Tactics, and they close in until they are right next to you, firing as they come. The Drone and the Buller fight with their legs: a strike lands at once when they are next to their target (with the usual hit chance).</p>
+  <table class="grid"><tr><th></th><th>BV</th><th>Strength</th><th>Speed</th><th>Sight</th><th>Weapons</th></tr>${irows}</table>
   <p><b>Enemy Tactics</b> (with the HQ choice at New Game, and in the Pause menu, change it any time):</p>
   <ul>
     <li><b>Aggressive</b>: the enemy never retreats. It attacks in groups of at least ${TACTICS.aggressive.minWave}, and about one wave in ${Math.round(1 / TACTICS.aggressive.push)} is a massive push of ${TACTICS.aggressive.pushSize[0]}–${TACTICS.aggressive.pushSize[1]}.</li>

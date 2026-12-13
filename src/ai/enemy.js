@@ -23,7 +23,10 @@
 //   then a push of 10+), Cautious (retreat in the red, mended, ranked units kept alive), Defensive (take every point
 //   and fortify it: turrets, trench, foxholes with Infantry, Artillery deployed behind), Rush (no waves: every unit
 //   goes at once in ones and twos, no retreat), Mixed (a new one of those every 10-15 minutes). this.P: the one now.
-import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, MAP_W, RESEARCH, RESEARCH_KEYS, TACTICS, MIXED } from '../config.js';
+//   Factions (v109, FACTIONS in config.js; this.F): as Insectoids it builds only its Mech Lab (no Barracks, Research
+//   Lab, turrets, trenches or Infantry), makes Drones, Bullers and Insectoid Assaults (FACTIONS.insectoid.mix), never
+//   retreats and sets no ambushes, whatever the tactic; its units close in on their own (UNIT_TYPES[..].closeIn).
+import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, MAP_W, RESEARCH, RESEARCH_KEYS, TACTICS, MIXED, FACTIONS } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { researched } from '../game/research.js';
 import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
@@ -63,7 +66,7 @@ export class EnemyAI {
     this.pushing = false;
     this.fortSpots = [];
     clearVariants(team);
-    this.makeVariants();
+    if (this.F.infantry) this.makeVariants();          // (the Insectoids design no variants yet)
   }
 
   // Its own variants (units/variants.js), as the player designs them in the Mech Lab and Barracks: for some units a
@@ -86,6 +89,29 @@ export class EnemyAI {
   }
 
   get world() { return this.units.world; }
+  // Its faction (v109): what it can make and build.
+  get F() { return FACTIONS[this.match.factions?.[this.team]] || FACTIONS.human; }
+  // Can it make any armed unit now (it has the building for one)?
+  _canMakeAny() { const m = this.match; return this.F.units.some(k => k !== 'builder' && m.canMake(this.team, k)); }
+  // A unit to build: the faction's mix (Insectoids), else the tactic's or its own.
+  _pick(P, late, all) {
+    const m = this.match, rng = this.units.rng, r = rng(), F = this.F;
+    if (F.mix) {
+      const mix = F.mix[late ? 1 : 0], keys = Object.keys(mix), total = keys.reduce((a, k) => a + mix[k], 0);
+      let acc = 0, pick = keys[keys.length - 1];
+      for (const k of keys) { acc += mix[k] / total; if (r < acc) { pick = k; break; } }
+      if (!late && this._unclaimed(all).length && (all.length < AI.claimFirst || rng() < 0.7)) pick = F.claim;
+      return m.canMake(this.team, pick) ? pick : F.claim;
+    }
+    let pick = P.mix ? this._fromMix(P.mix, r) : late ? (r < 0.15 ? 'scout' : r < 0.27 ? 'infantry' : r < 0.42 ? 'medium' : r < 0.65 ? 'assault' : r < 0.87 ? 'titan' : 'artillery')
+      : (r < 0.3 ? 'scout' : r < 0.45 ? 'infantry' : r < 0.65 ? 'medium' : r < 0.88 ? 'assault' : 'titan');
+    // (Light Mechs first, fast enough to claim every capture point, until it has a claim on all of them.)
+    if (!late && this._unclaimed(all).length && (all.length < AI.claimFirst || rng() < 0.7)) pick = 'scout';
+    if (!m.canMake(this.team, pick)) pick = m.canMake(this.team, 'scout') ? 'scout' : 'infantry';
+    const vs = variantsOf(this.team, pick);                       // sometimes one of its own variants of it
+    if (vs.length && rng() < AI.useVariant) pick = vs[Math.floor(rng() * vs.length)];
+    return pick;
+  }
   d2(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
   step(dt) {
@@ -109,22 +135,15 @@ export class EnemyAI {
 
     // Keep two units in the queues (of the kinds it has a building for).
     const queued = T.queue;
-    if (queued.filter(k => k !== 'builder').length < 2 && (m.canMake(this.team, 'scout') || m.canMake(this.team, 'infantry'))) {
-      const r = rng(), late = m.time > AI.lateGame;
-      let pick = P.mix ? this._fromMix(P.mix, r) : late ? (r < 0.15 ? 'scout' : r < 0.27 ? 'infantry' : r < 0.42 ? 'medium' : r < 0.65 ? 'assault' : r < 0.87 ? 'titan' : 'artillery')
-        : (r < 0.3 ? 'scout' : r < 0.45 ? 'infantry' : r < 0.65 ? 'medium' : r < 0.88 ? 'assault' : 'titan');
-      // (Light Mechs first, fast enough to claim every capture point, until it has a claim on all of them.)
-      if (!late && this._unclaimed(all).length && (all.length < AI.claimFirst || rng() < 0.7)) pick = 'scout';
-      if (!m.canMake(this.team, pick)) pick = m.canMake(this.team, 'scout') ? 'scout' : 'infantry';
-      const vs = variantsOf(this.team, pick);                       // sometimes one of its own variants of it
-      if (vs.length && rng() < AI.useVariant) pick = vs[Math.floor(rng() * vs.length)];
+    if (queued.filter(k => k !== 'builder').length < 2 && this._canMakeAny()) {
+      const pick = this._pick(P, m.time > AI.lateGame, all);
       // (Keeping back the Battle Value its base turrets still need, and the power for its defences.)
       const keep = this._turretsOwed();
       const res = keep && m.bvLeft(this.team) - (UNIT_TYPES[pick].bv || 0) < keep ? 'bv'
         : T.credits - this._reserve() < UNIT_TYPES[pick].cost ? 'saving' : m.enqueue(this.team, pick);
       // At the Battle Value limit: something smaller, if it fits.
-      if (res === 'bv') { for (const k of ['medium', 'infantry', 'scout']) if (k !== pick && m.bvLeft(this.team) - (UNIT_TYPES[k].bv || 0) >= keep && m.enqueue(this.team, k) === true) break; }
-      else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, m.canMake(this.team, 'scout') ? 'scout' : 'infantry');
+      if (res === 'bv') { for (const k of this.F.infantry ? ['medium', 'infantry', 'scout'] : ['ibuller', 'idrone']) if (k !== pick && m.bvLeft(this.team) - (UNIT_TYPES[k].bv || 0) >= keep && m.enqueue(this.team, k) === true) break; }
+      else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, !this.F.infantry ? this.F.claim : m.canMake(this.team, 'scout') ? 'scout' : 'infantry');
     }
 
     // The attack pool: Engineers stay at home, and guards, retreating units, ambushers and expanders have their own jobs.
@@ -156,7 +175,7 @@ export class EnemyAI {
     // Attack in waves, as formations: a full wave, or every AI.attackEvery seconds once most of one is waiting, or when
     // it can't build more and most of its army is waiting (so it never waits for a wave it can't field).
     const idle = mine.filter(u => u.order === 'idle');
-    const capped = m.bvLeft(this.team) < 2 || !(m.canMake(this.team, 'scout') || m.canMake(this.team, 'infantry'));
+    const capped = m.bvLeft(this.team) < 2 || !this._canMakeAny();
     const due = m.time - this.lastWave >= AI.attackEvery;
     const minWave = P.minWave ?? AI.minWave;
     const minNow = this.pushing ? P.pushSize[0] : Math.max(minWave, Math.ceil(this.waveSize * AI.minShare));
@@ -218,7 +237,14 @@ export class EnemyAI {
     if (now !== this.tacticNow) { const was = this.tacticNow; this.tacticNow = now; this._switch(was); }
     return this.P;
   }
-  get P() { return TACTICS[this.tacticNow] || TACTICS.cautious; }
+  get P() {
+    const P = TACTICS[this.tacticNow] || TACTICS.cautious, F = this.F;
+    if (F.infantry && F.turrets) return P;
+    // (v109) The Insectoids: never retreat, no ambushes, no defences or forts (no turrets, no Infantry), their own mix.
+    const key = this.tacticNow + ':' + F.name;
+    if (this._pKey !== key) { this._pKey = key; this._pF = { ...P, retreat: F.retreat ?? P.retreat, ambush: false, defences: false, fortify: false, posts: 0, mix: null }; }
+    return this._pF;
+  }
   // A new tactic: waves sized to it; units on jobs it doesn't have go back to the pool.
   _switch(was) {
     const P = this.P, U = this.units;
@@ -614,7 +640,7 @@ export class EnemyAI {
       || C.jobs.some(j => !j.done && j.team === this.team && j.kind === kind);
     let free = builders.filter(u => u.order === 'idle' || (u.order === 'repair' && !u.repairTarget));
     let saving = false;
-    for (const kind of ['mechlab', 'barracks']) {
+    for (const kind of ['mechlab', 'barracks'].filter(k => this.F.buildings.includes(k))) {
       if (has(kind)) continue;
       if (T.credits < BUILD[kind].cost) { saving = true; break; }   // save up for it first (_reserve), still mending
       const site = this._site(kind);
@@ -625,12 +651,12 @@ export class EnemyAI {
     }
     // A Research Lab (v86) once both stand and its army is going, with power to spare.
     const army = this.units.list.filter(u => u.alive && u.team === this.team && !u.t.unarmed).length;
-    if (!saving && free.length && !has('reslab') && !C.missing('reslab', this.team).length && army >= AI.researchArmy && T.credits >= BUILD.reslab.cost + AI.saveFor) {
+    if (!saving && free.length && this.F.buildings.includes('reslab') && !has('reslab') && !C.missing('reslab', this.team).length && army >= AI.researchArmy && T.credits >= BUILD.reslab.cost + AI.saveFor) {
       const site = this._site('reslab');
       if (site && C.order(free.slice(0, 1), [site]).jobs.length) return;
     }
     // Then always a turret on each yellow pad by the HQ (power is kept back for them: _reserve).
-    if (free.length && !saving) {
+    if (free.length && !saving && this.F.turrets) {
       for (const q of this._pads()) {
         const p = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0];
         if (!p.pad || !p.ok) continue;
@@ -708,7 +734,7 @@ export class EnemyAI {
   // Defences, one thing at a time with a free Engineer: HQ pad turrets, turrets in front of the HQ, trenches.
   _defences(builder) {
     const m = this.match, T = m.teams[this.team], C = this.construction, me = T.hq;
-    if (!this.units.structures.some(h => h.alive && h.team === this.team && h.type === 'mechlab' && h.built >= 1)) return;
+    if (!this.F.turrets || !this.units.structures.some(h => h.alive && h.team === this.team && h.type === 'mechlab' && h.built >= 1)) return;
     const spare = T.credits - AI.saveFor;                          // (keep some power for units)
     const order = plan => C.order([builder], [plan]).jobs.length > 0;
     // 1. A turret on each yellow pad by the HQ (no Battle Value).
@@ -751,6 +777,7 @@ export class EnemyAI {
     if (!started('mechlab')) return 0;
     const army = this.units.list.filter(u => u.alive && u.team === this.team && !u.t.unarmed).length;
     // (Its Mech Lab is started: two Light Mechs first, to go and claim capture points, then the Barracks.)
+    if (!this.F.turrets) return 0;                                  // (the Insectoids: nothing to save up for once the Mech Lab is going)
     if (!started('barracks')) return army + this.match.teams[this.team].queue.filter(k => k !== 'builder').length >= AI.claimFirst ? BUILD.barracks.cost : 0;
     const pads = this._pads().filter(q => { const p = C.plan('turret', q.x, q.z, null, null, 0, this.team)[0]; return p.pad && p.ok; }).length;
     if (pads) return pads * BUILD.turret.cost;
@@ -771,7 +798,7 @@ export class EnemyAI {
   // How many of the turrets it wants in front of its HQ are neither built nor started.
   _turretsOwed() {
     const me = this.match.teams[this.team].hq, C = this.construction;
-    if (!C) return 0;
+    if (!C || !this.F.turrets) return 0;
     const around = this.units.structures.filter(h => h.alive && h.team === this.team && h.type === 'turret' && !h.free && this.d2(h, me) < AI.turretDist + 12).length
       + C.jobs.filter(j => !j.done && !j.structure && j.team === this.team && j.kind === 'turret' && !j.pad).length;
     return Math.max(0, this.turretsWanted - around);

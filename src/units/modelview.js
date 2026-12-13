@@ -19,9 +19,11 @@ import { paintedMaterial } from './mediummech.js';
 import { buildingMaterial } from '../world/buildingpaint.js';
 import { WeaponMounts } from './weaponview.js';
 import { militaryMaterial, milMesh, edgeData, MIL } from './milpaint.js';
+import { chitinMaterial } from './insectpaint.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
+const SHELL = new THREE.Color(0x4a3f30);
 
 // Specs. height: the model's height in world units (or scale: world units per model unit); origin: model point that
 // stands on the unit's position; yaw: turn the model so its front faces +z; parts: key -> [node name (or node
@@ -118,6 +120,47 @@ export const MODELS = {
     },
     military: { kind: { tower: 'FRAME', head: 'CAMO', gun0: 'DARK', gun1: 'DARK' }, marks: { head: { roundel: { dz: -0.15 } }, tower: { ring: 0.8 } } },
     torsoPivot: 'head',
+  },
+  // The Insectoids (v109): many-legged walkers. legs: each leg's parts from the body out (they swing together about the
+  // leg's hip, its inner upper end); gait: each leg's place in the step cycle (radians); walk.swing / walk.lift: how far
+  // a leg swings round and lifts its foot; strike: how high the front leg rears up to strike (melee). Drawn in chitin
+  // (units/insectpaint.js): the carapace in the team colour mixed into the shell's own (carapace: 'team' parts), the
+  // legs dark. No torso: the whole body turns (UNIT_TYPES[..].noTorso).
+  // The Drone: four legs in a cross (one ahead), the body four plates round the middle.
+  idrone: {
+    url: 'assets/insectoid-drone.gltf', scale: 1.5, origin: [0, 0.02, -1.42], yaw: 0, material: 'chitin',
+    parts: {
+      b1: ['body_1', 'body', 'team'], b2: ['body_2', 'body', 'team'], b3: ['body_3', 'body', 'team'], b4: ['body_4', 'body', 'team'],
+      l1: ['Leg_1', 'leg', 0x5a5246], l2: ['Leg_2', 'leg', 0x5a5246], l3: ['Leg_3', 'leg', 0x5a5246], l4: ['Leg_4', 'leg', 0x5a5246],
+      f1: ['Foot_1', 'leg', 0x2a2622], f2: ['Foot_2', 'leg', 0x2a2622], f3: ['Foot_3', 'leg', 0x2a2622], f4: ['Foot_4', 'leg', 0x2a2622],
+    },
+    legs: [['l1', 'f1'], ['l2', 'f2'], ['l3', 'f3'], ['l4', 'f4']], gait: [0, Math.PI, Math.PI, 0],
+    walk: { bob: 0.08, swing: 0.32, lift: 0.4, strike: 0.9 },
+  },
+  // The Buller: a tripod, its lone leg ahead (the model's +x).
+  ibuller: {
+    url: 'assets/insectoid-buller.gltf', scale: 5.5, origin: [0, -0.43, 0], yaw: -Math.PI / 2, material: 'chitin',
+    parts: {
+      body: ['Body', 'body', 'team'],
+      s1: ['shoulder_1', 'leg', 'team'], s2: ['shoulder_2', 'leg', 'team'], s3: ['shoulder_3', 'leg', 'team'],
+      l1: ['leg_1', 'leg', 0x5a5246], l2: ['leg_2', 'leg', 0x5a5246], l3: ['leg_3', 'leg', 0x5a5246],
+      f1: ['Foot_1', 'leg', 0x2a2622], f2: ['Foot_2', 'leg', 0x2a2622], f3: ['Foot_3', 'leg', 0x2a2622],
+    },
+    legs: [['s1', 'l1', 'f1'], ['s2', 'l2', 'f2'], ['s3', 'l3', 'f3']], gait: [0, Math.PI * 2 / 3, Math.PI * 4 / 3],
+    walk: { bob: 0.16, swing: 0.28, lift: 0.3, strike: 0.75 },
+  },
+  // The Assault: four legs at the corners under armoured shoulders; three weapon attach points (units/mounts.js).
+  // Its front is the model's +x (the cockpit bulge under the body), hence yaw.
+  iassault: {
+    url: 'assets/insectoid-assault.gltf', scale: 4.2, origin: [0, -0.629, 0], yaw: -Math.PI / 2, material: 'chitin',
+    parts: {
+      body: ['Body', 'body', 'team'], upper: ['Upper_Torso', 'body', 0x6b5e4c], box: ['Box', 'body', 0x8a7a5c],
+      sh1: ['Shoulder_1', 'body', 'team'], sh2: ['Shoulder_2', 'body', 'team'], sh3: ['Shoulder_3', 'body', 'team'], sh4: ['Shoulder_4', 'body', 'team'],
+      l1: ['Leg_1', 'leg', 0x4a4339], l2: ['Leg_2', 'leg', 0x4a4339], l3: ['Leg_3', 'leg', 0x4a4339], l4: ['Leg_4', 'leg', 0x4a4339],
+    },
+    legs: [['l1'], ['l2'], ['l3'], ['l4']], gait: [0, Math.PI, 0, Math.PI],
+    walk: { bob: 0.22, swing: 0.22, lift: 0.22, strike: 0 },
+    attach: ['Attach_Point_1', 'Attach_Point_2', 'Attach_Point_3'], mounts: 'iassault',
   },
   // Buildings: every part stays put. Their front (+z) faces the middle of the map (units come out that way).
   // The HQ: the main building on a big pad that spreads out in front of it (the pad is open ground).
@@ -241,7 +284,7 @@ export class ModelView {
     this.max = max;
     this.ready = false;
     this.meshes = {};
-    this.material = paintedMaterial();
+    this.material = spec.material === 'chitin' ? chitinMaterial() : paintedMaterial();
     this._t = new THREE.Matrix4(); this._rm = new THREE.Matrix4(); this._c = new THREE.Color(); this._e = new THREE.Euler(); this._e2 = new THREE.Euler();
     this._p = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3();
     this.g = {};
@@ -292,6 +335,26 @@ export class ModelView {
     const tb = new THREE.Box3();
     for (const [key, [, grp]] of Object.entries(S.parts)) if (grp === 'torso' && (!S.torsoPivot || key === S.torsoPivot)) tb.union(this.meshes[key].geometry.boundingBox || (this.meshes[key].geometry.computeBoundingBox(), this.meshes[key].geometry.boundingBox));
     this.torsoPivot = tb.isEmpty() ? new THREE.Vector3() : tb.getCenter(new THREE.Vector3());
+    // Many legs (spec.legs): each leg's hip, the middle of its first part's innermost points in its upper half (seen
+    // from the middle of the body), and the way it points out (for the lift).
+    if (S.legs) {
+      const mid = new THREE.Box3();
+      for (const [key, [, grp]] of Object.entries(S.parts)) if (grp !== 'leg') mid.union(geos[key].boundingBox);
+      const c = mid.getCenter(new THREE.Vector3());
+      this.hips = S.legs.map(chain => {
+        const geo = geos[chain[0]], b = geo.boundingBox, pos = geo.attributes.position, half = (b.min.y + b.max.y) / 2;
+        const o = b.getCenter(new THREE.Vector3()).sub(c).setY(0).normalize();
+        let lo = Infinity;
+        for (let k = 0; k < pos.count; k++) if (pos.getY(k) >= half) lo = Math.min(lo, (pos.getX(k) - c.x) * o.x + (pos.getZ(k) - c.z) * o.z);
+        const h = new THREE.Vector3(); let n = 0, span = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+        for (let k = 0; k < pos.count; k++) if (pos.getY(k) >= half && (pos.getX(k) - c.x) * o.x + (pos.getZ(k) - c.z) * o.z <= lo + span * 0.12) { h.x += pos.getX(k); h.y += pos.getY(k); h.z += pos.getZ(k); n++; }
+        return { at: h.divideScalar(n), out: o, axis: new THREE.Vector3(-o.z, 0, o.x) };
+      });
+      this.front = this.hips.reduce((best, h, i) => (h.out.z > this.hips[best].out.z ? i : best), 0);   // (the leg that rears up to strike)
+      this.legOf = {};
+      S.legs.forEach((chain, i) => { for (const key of chain) this.legOf[key] = i; });
+      this.legM = S.legs.map(() => new THREE.Matrix4());
+    }
     this.scale = K;
     this.ready = true;
   }
@@ -309,7 +372,7 @@ export class ModelView {
     g.body.multiplyMatrices(g.root, T.makeTranslation(0, -Math.abs(Math.cos(s.phase || 0)) * (W.bob || 0) * amp - (C.drop || 0) * cr, 0));
     const P = this.torsoPivot;
     g.torso.copy(g.body).multiply(T.makeTranslation(P.x, 0, P.z)).multiply(this._r(0, s.torsoYaw || 0)).multiply(T.makeTranslation(-P.x, 0, -P.z));
-    if (W.hip) for (const k of [0, 1]) {
+    if (W.hip && !S.legs) for (const k of [0, 1]) {
       const ph = (s.phase || 0) + k * Math.PI;
       const hip = -Math.sin(ph) * W.hip * amp - (C.hip || 0) * cr;                     // + swings the foot back
       const knee = (0.15 + Math.max(0, Math.cos(ph))) * W.knee * amp + (C.knee || 0) * cr;
@@ -317,11 +380,22 @@ export class ModelView {
       this._joint(g[`calf${k}`], g[`thigh${k}`], this.joints[`calf${k}`], knee);
       this._joint(g[`foot${k}`], g[`calf${k}`], this.joints[`foot${k}`], -(hip + knee));    // foot stays flat
     }
+    // Many legs: each swings round its hip and lifts its foot in turn (gait); the front one rears up to strike.
+    if (S.legs) {
+      const st = s.strike > 0 ? Math.sin((1 - s.strike) * Math.PI) : 0;
+      this.hips.forEach((h, k) => {
+        const ph = (s.phase || 0) + S.gait[k];
+        const swing = Math.sin(ph) * (W.swing || 0) * amp, lift = Math.max(0, Math.cos(ph)) * (W.lift || 0) * amp + (k === this.front ? st * (W.strike || 0) : 0) - 0.25 * cr;
+        const M = this.legM[k], a = h.at;
+        M.copy(g.body).multiply(T.makeTranslation(a.x, a.y, a.z)).multiply(this._rm.makeRotationY(swing)).multiply(T.makeRotationAxis(h.axis, lift)).multiply(T.makeTranslation(-a.x, -a.y, -a.z));
+      });
+    }
     const flash = s.flash || 0;
     for (const [key, [, grp, color]] of Object.entries(S.parts)) {
       const mesh = this.meshes[key];
-      mesh.setMatrixAt(i, grp === 'leg' ? g[key] : g[grp]);
+      mesh.setMatrixAt(i, grp === 'leg' ? (S.legs ? this.legM[this.legOf[key]] : g[key]) : g[grp]);
       this._c.setHex(color === 'team' ? TEAM[team] : color);
+      if (color === 'team' && S.material === 'chitin') this._c.lerp(SHELL, 0.6);     // (an Insectoid's carapace: the team colour in the shell's own)
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
       mesh.setColorAt(i, this._c);

@@ -17,8 +17,8 @@ export function initDifficulty(box, getMatch) {
   const row = box.querySelector('.diffRow'), note = box.querySelector('.diffNote');
   const NOTES = {
     normal: 'The enemy gets the same power and Battle Value as you.',
-    advanced: 'The enemy gets +1 power a second and +1 Battle Value for its HQ and for each capture point it holds.',
-    expert: 'The enemy gets +2 power a second and +2 Battle Value for its HQ and for each capture point it holds.',
+    advanced: 'The enemy gets +1 power a second and +1 Battle Value for its HQ and for each capture point it holds. Its units aim better: accuracy 0.6, +0.1 a rank.',
+    expert: 'The enemy gets +2 power a second and +2 Battle Value for its HQ and for each capture point it holds. Its units aim better: accuracy 0.7, +0.1 a rank.',
   };
   const show = k => {
     for (const [key, b] of Object.entries(btns)) b.classList.toggle('on', key === k);

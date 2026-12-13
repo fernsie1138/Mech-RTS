@@ -47,6 +47,7 @@ import { ContextArea } from './ui/context.js';
 import { Thumbs } from './ui/thumbs.js';
 import { initDifficulty, storedDifficulty } from './ui/difficulty.js';
 import { initTactics, storedTactics } from './ui/tactics.js';
+import { initFaction, storedFaction } from './ui/faction.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -245,7 +246,7 @@ function clearUnits() {
 }
 // A new match: HQs, economy, capture points and the enemy AI (no mechs yet).
 function newMatch() {
-  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics() });
+  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics(), faction: storedFaction() });
   // Turrets ordered but not started yet count against the Battle Value limit too.
   match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv
     + construction.jobs.filter(j => j.kind === 'fob' && j.team === team && !j.done && !j.structure).length * config.FOB_TYPE.bv;
@@ -260,7 +261,8 @@ function startUnits() {
     nav.flush();                                // the HQs block movement before anything spawns
     for (const T of match.teams) {
       // A squad and a Engineer (to put up a Mech Lab and Barracks: only Engineers come from the HQ).
-      const sq = spawnSquad(T.team, T.rally.x, T.rally.z, START_SQUAD);
+      // (Each side's faction its own: v109, FACTIONS[..].start; the Insectoids have no Infantry.)
+      const sq = spawnSquad(T.team, T.rally.x, T.rally.z, config.FACTIONS[match.factions[T.team]].start || START_SQUAD);
       if (T.team === 0) sq.forEach(u => selected.add(u));
     }
     game.endAt = null;
@@ -346,6 +348,7 @@ function simStep(dt) {
   if (match) { match.step(dt); if (!game.aiOff) ai.step(dt); }
   for (const e of units.events) {
     if (e.type === 'fire') {
+      if (e.kind === 'melee') { effects.dust(e.x, e.y, e.z, 0.45); continue; }   // (an Insectoid's leg striking: dust where it lands, sparks if it hits)
       effects.muzzle(e.x, e.y, e.z, MUZZLE_FLASH[e.kind] ?? 1.3);
       // Flamethrower: a stream of fire out to its full range, lasting until the fire reaches the target.
       if (e.kind === 'flame' && e.p) {
@@ -354,7 +357,7 @@ function simStep(dt) {
       }
     }
     else if (e.type === 'hit') {
-      effects.sparksAt(e.x, e.y, e.z, e.kind === 'rifle' ? 1 : e.kind === 'mg' ? 3 : 8);
+      effects.sparksAt(e.x, e.y, e.z, e.kind === 'rifle' ? 1 : e.kind === 'mg' ? 3 : e.kind === 'melee' ? 5 : 8);
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
     else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); groups?.update(); }   // (its kill count; group sizes)
@@ -742,6 +745,8 @@ const hqMenu = document.getElementById('hqMenu');
 // Enemy Tactics (v99, ui/tactics.js): in the Pause menu, and with the HQ choice at New Game (hqTactics).
 const tactics = initTactics(document.getElementById('tacticsBox'), () => match);
 const hqTactics = initTactics(document.getElementById('hqTactics'), () => match, 'hqtac');
+// The enemy's faction (v109, ui/faction.js): chosen with the HQ at New Game only (the match starts again with it).
+const hqFaction = initFaction(document.getElementById('hqFaction'));
 const compass = (p, o) => { const dx = p.x - o.x, dz = p.z - o.z; return Math.abs(dz) >= Math.abs(dx) * 0.6 ? (dz < 0 ? 'North' : 'South') + (Math.abs(dx) > Math.abs(dz) * 0.6 ? (dx < 0 ? '-West' : '-East') : '') : dx < 0 ? 'West' : 'East'; };
 function swapHQs() {
   const m = map.markers;
@@ -752,6 +757,7 @@ function swapHQs() {
 }
 function chooseHQ(k) {
   if (k === 1) swapHQs();
+  else if (match && match.faction !== storedFaction()) { startUnits(); lookFromHQ(); }   // (another enemy faction: start again)
   hqMenu.style.display = 'none';
   hud.startNow();
 }
@@ -763,6 +769,7 @@ function askHQ() {
   for (const id of ['titleMenu', 'mapMenu', 'instructions']) document.getElementById(id).style.display = 'none';
   hqMenu.style.display = '';
   hqTactics.refresh();
+  hqFaction.refresh();
   const mid = { x: (P.x + E.x) / 2, z: (P.z + E.z) / 2 };
   const box = document.getElementById('hqChoices');
   box.textContent = '';

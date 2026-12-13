@@ -47,6 +47,7 @@ export class WeaponMounts {
     }
     geo.applyMatrix4(new THREE.Matrix4().makeRotationZ(P.roll));
     geo.applyMatrix4(new THREE.Matrix4().makeScale(P.s, P.s, P.s));
+    if (P.yaw) geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-P.yaw));   // (laid out facing the model's front)
     geo.applyMatrix4(new THREE.Matrix4().makeTranslation(P.a[0], P.a[1], P.a[2]));
     geo.applyMatrix4(this.place);
     const flat = geo.toNonIndexed();
