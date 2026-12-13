@@ -507,7 +507,12 @@ export class Units {
   // Insectoids (v109, t.closeIn) never hang back: with a target they keep walking in, firing as they come, until they
   // are right next to it (closeDist from their middle to its edge: their own radius + 1, or just outside their guns'
   // minimum range). True while walking in (false: close enough, or on a move order, or holding fire).
-  closeDist(u) { return Math.max(u.radius + 1, ...guns(u).map(wi => (wi.w.minRange || 0) + 1)); }
+  // (v110: u.standOff, an Insectoid Assault in a Bombardment: it stops at its shortest gun's range - 1, the Pulse
+  // Lasers', and comes no closer.)
+  closeDist(u) {
+    const gs = guns(u), d = Math.max(u.radius + 1, ...gs.map(wi => (wi.w.minRange || 0) + 1));
+    return u.standOff && gs.length ? Math.max(d, Math.min(...gs.map(wi => wi.w.range)) - 1) : d;
+  }
   _closeIn(u, e, dt) {
     if (u.order === 'move' || u.holdFire || e.isGround) return false;
     if (Math.hypot(e.x - u.x, e.z - u.z) - (e.radius || 0) <= this.closeDist(u)) { if (u.mover.state !== 'idle' && u.closing) { this.movers.stop(u.mover); u.closing = false; } return false; }
@@ -551,6 +556,7 @@ export class Units {
       if (art) this._artillery(u, target, dt);
       // Movement decisions.
       const close = u.t.closeIn && target && !art ? this._closeIn(u, target, dt) : false;   // (an Insectoid: on until right next to it)
+      m.planted = !!u.standOff && m.state === 'idle';      // (v110: standing off, it isn't shoved forward by those going in)
       if (close) { /* walking in on its target */ }
       else if (u.order === 'attack' && u.attackTarget) {
         if (target === u.attackTarget) { if (m.state !== 'idle') this.movers.stop(m); }

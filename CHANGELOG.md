@@ -1,5 +1,13 @@
 # Changelog
 
+## v110 Insectoid strategies
+- The Insectoids no longer use Enemy Tactics (it is hidden while they are the enemy). Every 5 to 10 minutes they change to another of their own three strategies:
+  - **Rush**: packs of 10-15 Drones with a few Bullers. Each pack first gathers at a jump-off point near your forces, just out of range of every one of your weapons, then charges.
+  - **Bombardment**: 4-5 Insectoid Assaults (fewer while their Battle Value is short) with Bullers. The Assaults stop at their Pulse Lasers' range and come no closer (the others flow round them rather than shoving them forward); the Bullers go right in.
+  - **Divert**: every kind of unit. The slower units attack your front line (your capture point nearest them) from a jump-off point, while the faster ones sneak round by a waypoint off to one side, out of your units' sight where they can, and attack your base (your buildings round your HQ, or the HQ).
+- Each strategy builds its own mix of units. An Insectoid fighting next to its target no longer walks back to its rally point when its wave is over.
+- The faction note at New Game and the How combat works page describe the strategies.
+
 ## v109 The Insectoids
 - A new enemy faction, the **Insectoids**. Choose the enemy's faction under "Choose your HQ" at New Game (Enemy Faction: Human or Insectoids). The old red team is "Human". The choice is remembered on the device and kept in saved games.
 - Three Insectoid units (David's models), built at their Mech Lab:

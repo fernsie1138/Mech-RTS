@@ -232,8 +232,29 @@ export const FACTIONS = {
     start: ['scout', 'assault', 'titan', 'builder'], claim: 'scout' },
   insectoid: { name: 'Insectoids', units: [...INSECT_KEYS, 'builder'], buildings: ['mechlab'], turrets: false, infantry: false, retreat: false,
     start: ['idrone', 'ibuller', 'iassault', 'builder'], claim: 'idrone',
-    mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.4, iassault: 0.3 }] },
+    mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.4, iassault: 0.3 }],
+    tactics: 'insect' },
 };
+// The Insectoids' strategies (v110, ai/enemy.js _insectWaves): they don't use Enemy Tactics; they change strategy
+// every INSECT_MIXED.every seconds (never the same twice running). Each has its own build mix (`mix`) and waves:
+//   rush: groups of `drones` [min, max] Drones with up to `bullers` Bullers; they gather at a jump-off point out of
+//     range of every player weapon (each player unit's and turret's own reach + `jumpMargin`) near the target, then
+//     attack. (At the Battle Value limit, `cappedDrones` Drones will do.)
+//   bombard: `assaults` [min, max] Insectoid Assaults with the Bullers waiting; jump-off as Rush. The Assaults stand
+//     off at their Pulse Lasers' range (their shortest gun's range - 1, Units.closeDist with u.standOff) and come no
+//     closer; the Bullers go right in. (At the Battle Value limit, `cappedAssaults` will do.)
+//   divert: every kind; a wave of `size` [min, max] splits: `front` of it (the slower units first) attacks the player's
+//     front line (its capture point nearest the Insectoids' HQ, else its units nearest), from a jump-off point; the
+//     rest sneak round (move orders: they don't stop to fight) by a waypoint off to one side of the map, out of sight of
+//     the player's units where it can (sight + `sneakMargin`), then attack the player's base (its other buildings
+//     first, then the HQ).
+export const INSECT_TACTICS = {
+  rush: { name: 'Rush', mix: { idrone: 0.8, ibuller: 0.2 }, drones: [10, 15], bullers: 3, cappedDrones: 6 },
+  bombard: { name: 'Bombardment', mix: { iassault: 0.5, ibuller: 0.5 }, assaults: [4, 5], cappedAssaults: 2, bullers: 6 },
+  divert: { name: 'Divert', mix: { idrone: 0.45, ibuller: 0.35, iassault: 0.2 }, size: [8, 12], cappedSize: 5, front: 0.55, sneakMargin: 10 },
+};
+export const INSECT_TACTICS_KEYS = Object.keys(INSECT_TACTICS);
+export const INSECT_MIXED = { every: [300, 600], jumpMargin: 6 };
 export const FACTION_KEYS = Object.keys(FACTIONS);
 // Which faction a unit type belongs to ('builder' to both).
 export const factionOf = type => UNIT_TYPES[String(type).split(':')[0]]?.faction || 'human';
@@ -435,6 +456,7 @@ export const AI = {
   firstWave: 5,              // mechs in the first attack wave; each wave adds one, up to maxWave
   maxWave: 16,
   defendRadius: 42,          // enemies this close to its HQ make it defend
+  baseRadius: 60,            // (v110) the player's base: their buildings this close to their HQ (an Insectoid Divert's target)
   lateGame: 180,             // seconds: after this it builds more Assaults and Titans
   // Base defences (once its Mech Lab and Barracks are up): a turret on each HQ pad, 2-3 turrets in front of the HQ
   // (`turretDist` from it), and `trenches` 10-unit trench sections across the approach (`trenchDist` out), manned by

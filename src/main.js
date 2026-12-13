@@ -746,7 +746,9 @@ const hqMenu = document.getElementById('hqMenu');
 const tactics = initTactics(document.getElementById('tacticsBox'), () => match);
 const hqTactics = initTactics(document.getElementById('hqTactics'), () => match, 'hqtac');
 // The enemy's faction (v109, ui/faction.js): chosen with the HQ at New Game only (the match starts again with it).
-const hqFaction = initFaction(document.getElementById('hqFaction'));
+// (v110) Enemy Tactics is the Human enemy's: hidden while the Insectoids are chosen (they have their own strategies).
+const showTactics = () => { document.getElementById('hqTactics').style.display = storedFaction() === 'insectoid' ? 'none' : ''; };
+const hqFaction = initFaction(document.getElementById('hqFaction'), 'fac', showTactics);
 const compass = (p, o) => { const dx = p.x - o.x, dz = p.z - o.z; return Math.abs(dz) >= Math.abs(dx) * 0.6 ? (dz < 0 ? 'North' : 'South') + (Math.abs(dx) > Math.abs(dz) * 0.6 ? (dx < 0 ? '-West' : '-East') : '') : dx < 0 ? 'West' : 'East'; };
 function swapHQs() {
   const m = map.markers;
@@ -769,6 +771,7 @@ function askHQ() {
   for (const id of ['titleMenu', 'mapMenu', 'instructions']) document.getElementById(id).style.display = 'none';
   hqMenu.style.display = '';
   hqTactics.refresh();
+  showTactics();
   hqFaction.refresh();
   const mid = { x: (P.x + E.x) / 2, z: (P.z + E.z) / 2 };
   const box = document.getElementById('hqChoices');
@@ -889,7 +892,7 @@ function setUserPause(on, msg = '') {
   pauseScreen.style.display = on ? 'flex' : 'none';
   pauseMsg.textContent = msg;
   document.getElementById('btnPause').classList.toggle('on', on);
-  if (on) { difficulty.refresh(); tactics.refresh(); }
+  if (on) { difficulty.refresh(); tactics.refresh(); document.getElementById('tacticsBox').style.display = match?.faction === 'insectoid' ? 'none' : ''; }
 }
 // Enemy Difficulty (v95): Normal / Advanced / Expert in the Pause menu (ui/difficulty.js); hidden in the sandbox.
 const difficulty = initDifficulty(document.getElementById('diffBox'), () => match);
