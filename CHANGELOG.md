@@ -1,5 +1,14 @@
 # Changelog
 
+## v105 — Worn buildings
+- Every building, bridge and spaceport piece now has a well-worn but working look, like the mechs:
+  - Painted metal: faded, mottled paint; grime and rust streaks running down from the tops; dirt on the roofs; mud splashed up near the ground; paint chipped off the edges down to bare steel; scratches.
+  - Concrete and stone (bunkers, walls, floors, bridges, pads): grain, pits, water stains, damp patches, lighter chipped edges, oil stains on top.
+  - Glass: darker and shiny, with dust.
+  - Pad rings and stripes: faded and worn through. Lights stay bright. Crops, animals and bales stay plain.
+- Each building's wear is different. Blast marks, holes and burning still show on top.
+- Mech Lab, Barracks, HQ and FOB keep their own painted look.
+
 ## v104 — Weapon changes, Random Map, Long maps
 - Weapon numbers changed to David's values:
   - 40mm Cannon: range 21 → 25.
