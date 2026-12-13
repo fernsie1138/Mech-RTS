@@ -268,7 +268,7 @@ function replaceMap(next, label) {
   status(label);
 }
 
-// The map's tile set (v96, TILESETS in config.js): Moonscape has no trees or farms, and its rivers are dry canyons.
+// The map's tile set (v96, TILESETS in config.js): Moonscape and Desert (v102) have no trees or farms, and their rivers are dry canyons.
 function applyTileset() {
   const T = tileset();
   for (const t of ['forest', 'tree']) document.querySelector(`[data-tool="${t}"]`).style.display = T.trees ? '' : 'none';
@@ -814,6 +814,7 @@ let newTileset = 'farm';
 const TILESET_NOTES = {
   farm: 'Country Farmland: green grass, trees and forests, rivers and lakes of water, farms.',
   moon: 'Moonscape: grey moon ground, no trees, no farms; rivers are dry canyons with cliff walls, bridged where roads cross.',
+  desert: 'Desert: sand and stony ground, no trees, no farms; rivers are dry canyons with cliff walls, bridged where roads cross.',
 };
 function pickTileset(t) {
   newTileset = TILESETS[t] ? t : 'farm';

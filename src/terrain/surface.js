@@ -71,6 +71,7 @@ const COL = {
 
 const _bw = [0, 0, 0], _bc = [0, 0, 0];
 const BASE_COL = [COL.grass, COL.dirt, COL.mud, COL.road, COL.rubble, COL.sand, COL.gravel, COL.slab];
+const PLAIN = [COL.grass, COL.grass2];
 
 function hash(i, j) {
   let h = (i * 374761393 + j * 668265263) | 0;
@@ -462,12 +463,14 @@ export class Surface {
     const base = this.base[k];
     const biome = base >= SURFACE.DESERT;
     // The ground itself (under a road: grass; a biome starts as grass and is blended in below).
-    let c = BASE_COL[base === SURFACE.ROAD || biome ? SURFACE.GRASS : base];
+    // (A tile set's own plain ground, v102: the Desert's sand rather than green where its photo tiles fade out.)
+    const own = tileset().ground2 || PLAIN;
+    let c = base === SURFACE.GRASS || base === SURFACE.ROAD || biome ? own[0] : BASE_COL[base];
     let r = c[0], g = c[1], b = c[2];
     let gw = base === SURFACE.GRASS || base === SURFACE.ROAD || biome ? 1 : 0;     // grass left showing
     if (base === SURFACE.GRASS || base === SURFACE.ROAD || biome) {
       const t = hash(i >> 3, j >> 3) * 0.6 + n * 0.4;       // patchy light/dark grass
-      r += (COL.grass2[0] - r) * t; g += (COL.grass2[1] - g) * t; b += (COL.grass2[2] - b) * t;
+      r += (own[1][0] - r) * t; g += (own[1][1] - g) * t; b += (own[1][2] - b) * t;
     }
     // Biomes painted over the grass (desert, rocky, industrial), blended at their edges.
     if (base === SURFACE.GRASS || base === SURFACE.ROAD || biome) {
@@ -533,7 +536,7 @@ export class Surface {
       const rk = this.rockWeight(i, j, slope);
       if (rk > 0) { r += (COL.outcrop[0] - r) * rk; g += (COL.outcrop[1] - g) * rk; b += (COL.outcrop[2] - b) * rk; gw *= 1 - rk; rock = rk; }
     }
-    const snow = smooth01((height - GROUND.snowFrom - 4 * fbm(i, j, 14, 4)) / GROUND.snowWidth) * (this.cliff[k] ? 0.3 : 1) * (1 - smooth01((slope - 0.6) / 0.4) * 0.6);
+    const snow = !tileset().snow ? 0 : smooth01((height - GROUND.snowFrom - 4 * fbm(i, j, 14, 4)) / GROUND.snowWidth) * (this.cliff[k] ? 0.3 : 1) * (1 - smooth01((slope - 0.6) / 0.4) * 0.6);
     rock *= 1 - snow;
     if (snow > 0) { r += (COL.snow[0] - r) * snow; g += (COL.snow[1] - g) * snow; b += (COL.snow[2] - b) * snow; gw *= 1 - snow; }
 
