@@ -1,5 +1,5 @@
 // Milestone 8 browser test: a whole match through the UI. Start screen, HUD, building mechs, capture points,
-// minimap, the Dev tools, attacking the enemy HQ, victory and defeat screens, Play again; no errors.
+// minimap, the Dev tools, attacking the enemy HQ, victory and defeat screens, the end screen's Main Menu button; no errors.
 // Run: node tests/match.mjs
 import { serve, outDir, playwright, checker, watchPage, newGame, tapCard, showBuild } from './harness.mjs';
 import { join } from 'node:path';
@@ -143,10 +143,17 @@ const endTxt = await page.textContent('#endTitle');
 check(win.over?.winner === 0 && !win.alive && await visible('#endScreen') && endTxt === 'VICTORY', `destroying the enemy HQ wins: "${endTxt}"`);
 await page.screenshot({ path: join(out, 'match-victory.png') });
 
-// ---------- play again, then a defeat ----------
-await page.tap('#btnAgain');
-const again = await g(() => { const G = window.__game; return { over: G.match.over, hqs: G.units.structures.map(h => h.alive), n: G.units.list.length, t: G.match.time }; });
-check(!(await visible('#endScreen')) && again.over === null && again.hqs.every(Boolean) && again.n === 8 && again.t === 0, `Play again starts a fresh match (both HQs back, a squad and a Builder each: ${again.n})`);
+// ---------- the end screen's Main Menu (v103: no Play Again), then a defeat ----------
+const endBtns = await page.$$eval('#endScreen .btn', bs => bs.map(b => b.id + ':' + b.textContent));
+check(endBtns.join() === 'btnEndMenu:Main Menu', `the end screen has one button, Main Menu (${endBtns.join(', ')})`);
+await Promise.all([page.waitForNavigation({ timeout: 60000 }), page.tap('#btnEndMenu')]);
+await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
+await page.waitForTimeout(300);
+const title = await page.evaluate(() => ({ url: location.search, title: getComputedStyle(document.getElementById('startScreen')).display !== 'none' }));
+check(title.url === '' && title.title, `Main Menu goes back to the title screen (url "${title.url}", title showing ${title.title})`);
+await page.screenshot({ path: join(out, 'match-mainmenu.png') });
+await newGame(page);
+await page.waitForFunction(() => window.__game.match && !window.__game.match.over, null, { timeout: 60000 });
 const lose = await g(() => { const G = window.__game, H = G.units.structures[0]; H.hp = 1; G.damage.hitUnit(H, 10); G.step(4); return G.match.over; });
 await page.waitForTimeout(400);
 check(lose?.winner === 1 && (await page.textContent('#endTitle')) === 'DEFEAT', 'losing your HQ ends the match in defeat');
