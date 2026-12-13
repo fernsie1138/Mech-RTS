@@ -11,7 +11,7 @@
 // Battle Value (BV): every mech and turret has one (bigger ones more). A side's mechs alive and queued, and its
 // turrets (standing, being built, or ordered), may add up to bvStart + bvPerPoint x capture points held. Losing a
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
-import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH, DIFFICULTY, TACTICS } from '../config.js';
+import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH, DIFFICULTY, TACTICS, FACTIONS } from '../config.js';
 import { researched, addResearch, clearResearch } from './research.js';
 
 // A queue item: a unit type, or research (v86: RESEARCH, at a Research Lab). Its price and how long it takes.
@@ -41,9 +41,13 @@ export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks', res
 
 export class Match {
   // units: Units   markers: { playerHQ, enemyHQ, capturePoints }
-  constructor(units, markers, { size = 256, difficulty = 'normal', tactics = 'cautious' } = {}) {
+  constructor(units, markers, { size = 256, difficulty = 'normal', tactics = 'cautious', faction = 'human' } = {}) {
     this.units = units;
     this.difficulty = difficulty;
+    // Factions (v109, FACTIONS): the player is Human; the enemy is the one chosen at New Game (kept in saved games).
+    this.factions = ['human', FACTIONS[faction] ? faction : 'human'];
+    // (v109) On Advanced and Expert the enemy's units fire with a better accuracy (DIFFICULTY[..].accuracy, + rank).
+    units.accuracyBase = team => (team === 1 ? DIFFICULTY[this._difficulty]?.accuracy ?? null : null);
     this.tactics = tactics;                // Enemy Tactics (v99, TACTICS): how the enemy AI fights
     this.time = 0;
     this.over = null;                    // { winner, time } once an HQ falls
@@ -96,7 +100,10 @@ export class Match {
     return this.units.structures.filter(h => h.alive && h.team === team && h.type === kind && h.built >= 1);
   }
   // Can this side make this unit type now (has the building for it)?
-  canMake(team, type) { return this.producersOf(team, PRODUCER[type]).length > 0; }
+  canMake(team, type) { return this.allows(team, type) && this.producersOf(team, PRODUCER[type]).length > 0; }
+  // Is this unit type (or a variant of one) one of this side's faction's?
+  allows(team, type) { return !UNIT_TYPES[type] || FACTIONS[this.factions[team]].units.includes(String(type).split(':')[0]); }
+  get faction() { return this.factions[1]; }
   // Everything this side has queued, in all its buildings: units (and with research true, research too).
   queued(team, research = false) { return this.producers.filter(h => h.alive && h.team === team).flatMap(h => research ? h.queue : h.queue.filter(k => UNIT_TYPES[k])); }
 
@@ -129,6 +136,7 @@ export class Match {
   enqueue(team, type) {
     const T = this.teams[team], cost = UNIT_TYPES[type].cost;
     if (this.over || !T.hq.alive) return 'over';
+    if (!this.allows(team, type)) return 'faction';
     const kind = PRODUCER[type] || 'hq', ps = this.producersOf(team, kind).map(h => this._prod(h));
     if (!ps.length) return NEEDS[kind];
     const h = ps.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));

@@ -13,8 +13,8 @@ import { checkLoadout, offered } from '../src/units/weapons.js';
 import { MOUNT_MODELS, WEAPON_MODELS, WEAPON_K, mountCount, mountPlace, mountPoint } from '../src/units/mounts.js';
 
 const { check, done } = checker();
-const NAME = { scout: 'Light', medium: 'Medium', assault: 'Heavy', titan: 'Assault' };
-const FILE = { scout: 'light-mech', medium: 'medium-mech', assault: 'heavy-mech', titan: 'assault-mech' };
+const NAME = { scout: 'Light', medium: 'Medium', assault: 'Heavy', titan: 'Assault', iassault: 'Insectoid Assault' };
+const FILE = { scout: 'light-mech', medium: 'medium-mech', assault: 'heavy-mech', titan: 'assault-mech', iassault: 'insectoid-assault' };
 
 // ---------- a glTF reader (node transforms applied) ----------
 function gltf(path) {
@@ -39,16 +39,16 @@ for (const [id, M] of Object.entries(WEAPON_MODELS)) {
 for (const [type, M] of Object.entries(MOUNT_MODELS)) {
   const F = gltf(`assets/${FILE[type]}.gltf`), parts = F.g.nodes.filter(n => n.mesh != null && !/Attach/.test(n.name));
   const tris = parts.flatMap(n => F.tris(n)), aps = F.g.nodes.filter(n => /^Attach_Point_\d+$/.test(n.name)).sort((a, b) => a.name.localeCompare(b.name));
-  check(aps.length === M.attach.length && M.attach.length === UNIT_TYPES[type].mounts, `${NAME[type]} Mech: ${aps.length} attach points in the file, ${M.attach.length} in mounts.js, carries at most ${UNIT_TYPES[type].mounts} weapons`);
+  check(aps.length === M.attach.length && M.attach.length === UNIT_TYPES[type].mounts, `${NAME[type]}${type[0] === 'i' ? '' : ' Mech'}: ${aps.length} attach points in the file, ${M.attach.length} in mounts.js, carries at most ${UNIT_TYPES[type].mounts} weapons`);
   aps.forEach((n, k) => {
     const c = F.box(F.tris(n)).getCenter(new THREE.Vector3());
     let best = Infinity, nrm = null;
     for (const t of tris) { if (t.getArea() < 1e-9) continue; const d = t.closestPointToPoint(c, new THREE.Vector3()).distanceTo(c); if (d < best - 1e-6) { best = d; nrm = t.getNormal(new THREE.Vector3()); } }
     const d = c.distanceTo(new THREE.Vector3(...M.attach[k])), dn = nrm.distanceTo(new THREE.Vector3(...M.normal[k]).normalize());
-    check(d < 1e-4 && dn < 0.02, `${NAME[type]} Mech attach point ${k + 1}: at (${c.toArray().map(v => v.toFixed(2))}), on a face pointing (${nrm.toArray().map(v => v.toFixed(2))}) as mounts.js says`);
+    check(d < 1e-4 && dn < 0.02, `${NAME[type]}${type[0] === 'i' ? '' : ' Mech'} attach point ${k + 1}: at (${c.toArray().map(v => v.toFixed(2))}), on a face pointing (${nrm.toArray().map(v => v.toFixed(2))}) as mounts.js says`);
   });
   const all = F.box(tris);
-  check(Math.abs(all.min.y - M.origin[1]) < 0.01 * (all.max.y - all.min.y), `${NAME[type]} Mech: its origin is at its feet (${all.min.y.toFixed(3)})`);
+  check(Math.abs(all.min.y - M.origin[1]) < 0.01 * (all.max.y - all.min.y), `${NAME[type]}${type[0] === 'i' ? '' : ' Mech'}: its origin is at its feet (${all.min.y.toFixed(3)})`);
 }
 check(WEAPON_K === MOUNT_MODELS.titan.K, 'the weapons are at the Assault Mech model\'s scale');
 // How each weapon sits on each kind of face.
@@ -69,7 +69,7 @@ check(!checkLoadout(UNIT_TYPES.scout, ['ac20', 'ac20', 'ac20']).ok && !checkLoad
 check(['scout', 'medium', 'assault', 'titan'].every(t => checkLoadout(UNIT_TYPES[t], UNIT_TYPES[t].loadout).ok), 'every stock loadout fits its mounts');
 check(!checkLoadout(T, ['how155']).ok && !offered(WEAPONS.how155, T) && offered(WEAPONS.how155, UNIT_TYPES.artillery), 'the 155mm Howitzer is for the Artillery only');
 check(!checkLoadout(T, ['ac30']).ok && !offered(WEAPONS.ac30, T) && !offered(WEAPONS.ac30, UNIT_TYPES.scout), 'the 30mm Autocannon is for turrets only');
-const vehicleWeapons = Object.keys(WEAPONS).filter(id => offered(WEAPONS[id], T));
+const vehicleWeapons = Object.keys(WEAPONS).filter(id => offered(WEAPONS[id], T) && !WEAPONS[id].equip);
 check(vehicleWeapons.every(id => WEAPON_MODELS[id]), `every weapon a mech can carry has a model (${vehicleWeapons.join(', ')})`);
 
 // ---------- in the game ----------
@@ -121,9 +121,9 @@ for (const [type, loadouts] of Object.entries(LOADOUTS)) {
     return out;
   }, [type, loadouts]);
   const want = [...new Set(loadouts.flatMap(l => l.map((id, k) => `${id}@${k + 1}`)))].sort();
-  check(r.meshes.join() === want.join(), `${NAME[type]} Mech: each weapon drawn on its own attach point (${r.meshes.join(', ')})`);
-  check(Math.abs(r.h - r.want) < r.want * 0.15, `${NAME[type]} Mech: ${r.h.toFixed(2)} tall with its stock weapons (unit height ${r.want.toFixed(2)})`);
-  check(r.muzzles.every(m => m.d < 0.3), `${NAME[type]} Mech: shots leave from each weapon's barrel (${r.muzzles.map(m => `${m.id}@${m.k + 1} ${m.d.toFixed(2)}`).join(', ')})`);
+  check(r.meshes.join() === want.join(), `${NAME[type]}${type[0] === 'i' ? '' : ' Mech'}: each weapon drawn on its own attach point (${r.meshes.join(', ')})`);
+  check(Math.abs(r.h - r.want) < r.want * 0.15, `${NAME[type]}${type[0] === 'i' ? '' : ' Mech'}: ${r.h.toFixed(2)} tall with its stock weapons (unit height ${r.want.toFixed(2)})`);
+  check(r.muzzles.every(m => m.d < 0.3), `${NAME[type]}${type[0] === 'i' ? '' : ' Mech'}: shots leave from each weapon's barrel (${r.muzzles.map(m => `${m.id}@${m.k + 1} ${m.d.toFixed(2)}`).join(', ')})`);
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(out, `weapons-models-${type}.png`) });
 }

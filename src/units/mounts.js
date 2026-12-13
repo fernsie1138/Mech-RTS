@@ -43,6 +43,11 @@ export const MOUNT_MODELS = {
     attach: [[-0.882472, 0.330112, -0.043512], [0.88212, 0.330112, -0.043512], [0.468743, 0.805483, -0.302791], [-0.468743, 0.805483, -0.302791]],
     normal: [[-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 1, 0]],
   },
+  iassault: {      // Insectoid Assault (v109): on top of the upper torso, on top of the post on its right, under the body (left)
+    origin: [0, -0.629, 0], K: 4.2,
+    attach: [[-0.123112, 0.75, -0.198905], [-0.563248, 0.847458, 0.123014], [0.379202, 0.217725, 0.125056]],
+    normal: [[0, 1, 0], [0, 1, 0], [0, -0.92, -0.38]],
+  },
 };
 
 // Weapon models: the weapon's node, its attach point's node, the face its attach point is on ([x, y]: side or

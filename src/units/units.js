@@ -52,7 +52,7 @@ import { NAV_CLASSES } from '../nav/navgrid.js';
 import { lineOfSight, coverAt, inFoxhole } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
-import { arm, rerank, reach, minReach, anyIndirect, usable, hasEquip } from './weapons.js';
+import { arm, rerank, reach, minReach, anyIndirect, usable, hasEquip, guns } from './weapons.js';
 import { mountMuzzle, mountCount } from './mounts.js';
 import { researchedType, bonusFor, fillLoadout } from '../game/research.js';
 
@@ -440,8 +440,10 @@ export class Units {
   _findTargets(u) {
     // Nearest shootable enemy in range, and nearest visible enemy within chase distance.
     let best = null, bd = Infinity, near = null, nd = Infinity;
-    const range = reach(u), minR = minReach(u), indirect = anyIndirect(u), far = range + COMBAT.chaseRange;
-    const sight0 = this.sightOf(u), sensor = hasEquip(u, 'sensor'), blipR = sensor ? this.stockSight(u) : 0;
+    const range = reach(u), minR = minReach(u), indirect = anyIndirect(u), sight0 = this.sightOf(u);
+    // (An Insectoid, closeIn: it goes after anything its side has spotted within its sight.)
+    const far = u.t.closeIn ? Math.max(range + COMBAT.chaseRange, sight0) : range + COMBAT.chaseRange;
+    const sensor = hasEquip(u, 'sensor'), blipR = sensor ? this.stockSight(u) : 0;
     for (let li = 0; li < 2; li++) for (const e of li ? this.structures : this.list) {
       if (!e.alive || e.team === u.team) continue;
       const d = Math.hypot(e.x - u.x, e.z - u.z) - e.radius;
@@ -502,6 +504,17 @@ export class Units {
     if (m.state !== 'idle' && g && Math.hypot(g.x - x, g.z - z) < 4) return;
     this.movers.order([m], x, z);
   }
+  // Insectoids (v109, t.closeIn) never hang back: with a target they keep walking in, firing as they come, until they
+  // are right next to it (closeDist from their middle to its edge: their own radius + 1, or just outside their guns'
+  // minimum range). True while walking in (false: close enough, or on a move order, or holding fire).
+  closeDist(u) { return Math.max(u.radius + 1, ...guns(u).map(wi => (wi.w.minRange || 0) + 1)); }
+  _closeIn(u, e, dt) {
+    if (u.order === 'move' || u.holdFire || e.isGround) return false;
+    if (Math.hypot(e.x - u.x, e.z - u.z) - (e.radius || 0) <= this.closeDist(u)) { if (u.mover.state !== 'idle' && u.closing) { this.movers.stop(u.mover); u.closing = false; } return false; }
+    u.closing = true;
+    if ((u.chaseT -= dt) <= 0) { u.chaseT = 0.6; this._goTo(u, e.x, e.z); }
+    return true;
+  }
 
   // ---------- simulation ----------
   step(dt) {
@@ -537,7 +550,9 @@ export class Units {
       const art = !!u.t.deploy;
       if (art) this._artillery(u, target, dt);
       // Movement decisions.
-      if (u.order === 'attack' && u.attackTarget) {
+      const close = u.t.closeIn && target && !art ? this._closeIn(u, target, dt) : false;   // (an Insectoid: on until right next to it)
+      if (close) { /* walking in on its target */ }
+      else if (u.order === 'attack' && u.attackTarget) {
         if (target === u.attackTarget) { if (m.state !== 'idle') this.movers.stop(m); }
         else if ((u.chaseT -= dt) <= 0) {
           u.chaseT = 1;
@@ -551,7 +566,7 @@ export class Units {
       } else if (u.order === 'amove' || u.order === 'idle') {
         const home = u.order === 'amove' ? u.goal : u.guard;
         if (target) { if (m.state !== 'idle') this.movers.stop(m); }
-        else if (u.near && !u.hold && !art && !u.holdFire && (u.order === 'amove' || Math.hypot(u.near.x - u.guard.x, u.near.z - u.guard.z) < COMBAT.guardRadius)) {
+        else if (u.near && (!u.hold || u.t.closeIn) && !art && !u.holdFire && (u.order === 'amove' || Math.hypot(u.near.x - u.guard.x, u.near.z - u.guard.z) < COMBAT.guardRadius)) {
           if ((u.chaseT -= dt) <= 0) { u.chaseT = 1; this._goTo(u, u.near.x, u.near.z); }
         } else if (home && Math.hypot(home.x - u.x, home.z - u.z) > (u.order === 'amove' ? 2.5 : 3) && !doneWith(m, home)) {
           if (m.state === 'idle' && (u.chaseT -= dt) <= 0) { u.chaseT = 1; this.movers.order([m], home.x, home.z); }
@@ -563,10 +578,16 @@ export class Units {
       // Facing: legs follow the walk; the torso turns toward the target independently.
       const moving = m.state === 'moving' && m.speedNow > 0.1;
       const aim = target ? Math.atan2(target.x - u.x, target.z - u.z) : u.yaw + u.torsoYaw;
-      if (moving) u.yaw = turnToward(u.yaw, m.heading, u.t.turn * dt);
-      else if (target && !(art && u.deploy > 0)) u.yaw = turnToward(u.yaw, aim, u.t.turn * 0.5 * dt);   // a deployed gun's hull is anchored
-      const rel = Math.max(-2.3, Math.min(2.3, wrap(aim - u.yaw)));
-      u.torsoYaw = turnToward(u.torsoYaw, target && (!art || u.deploy >= 1) ? rel : 0, u.t.turn * 1.5 * dt);   // Artillery: turret locked in Travel
+      if (u.t.noTorso) {
+        // (An Insectoid, v109: no torso; the whole body turns to face its target, walking sideways if need be.)
+        u.yaw = turnToward(u.yaw, target ? aim : moving ? m.heading : u.yaw, u.t.turn * dt);
+        u.torsoYaw = 0;
+      } else {
+        if (moving) u.yaw = turnToward(u.yaw, m.heading, u.t.turn * dt);
+        else if (target && !(art && u.deploy > 0)) u.yaw = turnToward(u.yaw, aim, u.t.turn * 0.5 * dt);   // a deployed gun's hull is anchored
+        const rel = Math.max(-2.3, Math.min(2.3, wrap(aim - u.yaw)));
+        u.torsoYaw = turnToward(u.torsoYaw, target && (!art || u.deploy >= 1) ? rel : 0, u.t.turn * 1.5 * dt);   // Artillery: turret locked in Travel
+      }
       // Firing: each weapon on its own, when the torso is on target (Artillery: fully deployed).
       this._fireWeapons(u, target && (!art || u.deploy >= 1) && Math.abs(wrap(aim - u.yaw - u.torsoYaw)) < 0.2 ? target : null, dt);
       // Titans flatten trees as they walk.
@@ -576,7 +597,7 @@ export class Units {
       // Walk animation state.
       const sp = moving ? m.speedNow : 0;
       u.amp += (Math.min(1, sp / 3) - u.amp) * Math.min(1, dt * 6);
-      u.phase += dt * sp / (2.4 * u.t.scale) * Math.PI * 2;
+      u.phase += dt * sp / (u.t.stride || 2.4 * u.t.scale) * Math.PI * 2;
       if (u.hitT > 0) u.hitT -= dt;
       u.crouch = (u.crouch || 0) + ((u.defend ? 1 : 0) - (u.crouch || 0)) * Math.min(1, dt * 5);
     }
@@ -628,11 +649,18 @@ export class Units {
     return { x: u.x + (mz[0] * c + mz[2] * sn) * s, y: u.y + (TORSO_Y + mz[1]) * s, z: u.z + (-mz[0] * sn + mz[2] * c) * s };
   }
 
+  // A unit's accuracy: its own (with rank), or for the enemy on a harder Enemy Difficulty (v109, DIFFICULTY[..].accuracy,
+  // given by the game: accuracyBase(team)) that at rank 0, plus RANK.accuracy per rank. Turrets and HQs keep their own.
+  accuracyBase() { return null; }
+  accuracyOf(u) {
+    const b = u.isStructure ? null : this.accuracyBase(u.team);
+    return b == null ? u.t.accuracy : Math.min(1, Math.max(u.t.accuracy, b + RANK.accuracy * (u.rank || 0)));
+  }
   // Chance that a direct shot from u hits e.
   hitChance(u, e) {
     const cover = coverAt(this.world, e.x, e.z, !!e.t?.infantry);
     const high = Math.max(-1, Math.min(2, (u.y - e.y) / 4)) * COMBAT.highGround;
-    const p = u.t.accuracy * (1 - cover) + high;
+    const p = this.accuracyOf(u) * (1 - cover) + high;
     return Math.max(0.03, Math.min(0.98, e.defend ? p * COMBAT.defendHit : p));
   }
 
@@ -658,8 +686,25 @@ export class Units {
   // apart, from the unit's barrels in turn; together they do its damage.
   _fire(u, wi, e) {
     const w = wi.w;
+    if (w.melee) { this._strike(u, wi, e); return; }
     if (w.salvo > 1) { wi.salvo = { left: w.salvo, t: 0, target: e, x: e.x, z: e.z }; this._salvoStep(u, wi, 0); return; }
     this._shoot(u, e, w.dmg, w, u.weapons.indexOf(wi));
+  }
+  // Melee (v109, an Insectoid's legs): a strike lands at once (the unit's hit chance), no shot in the air. A squad in a
+  // building is safe: the strike hits the building. u.strikeT: when it struck (the leg lunge, units/modelview.js).
+  _strike(u, wi, e) {
+    const w = wi.w, y = e.isGround ? this.world.hf.heightAt(e.x, e.z) : this.centre(e) - (e.height || 0) * 0.3;
+    const dx = u.x - e.x, dz = u.z - e.z, l = Math.hypot(dx, dz) || 1, r = Math.min(e.radius || 0, l * 0.8);
+    const x = e.x + dx / l * r, z = e.z + dz / l * r;              // (the near side of the target)
+    u.strikeT = this.time; u.firedT = this.time + COMBAT.fireReveal;
+    this.stats.shots++;
+    this.events.push({ type: 'fire', kind: 'melee', x, y, z, unit: u });
+    if (e.isGround) { this.damage.explode(e.x, e.z, 'melee', y, null); return; }
+    if (e.garrison != null) { this.springAmbush(e); this.damage.explode(x, z, 'melee', y, null); return; }
+    if (this.rng() >= this.hitChance(u, e)) return;
+    this.stats.hits++;
+    this.damage.hitUnit(e, w.dmg, u);
+    this.events.push({ type: 'hit', kind: 'melee', x, y, z, unit: e, team: u.team });
   }
   _salvoStep(u, wi, dt) {
     const s = wi.salvo, w = wi.w;

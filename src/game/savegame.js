@@ -80,7 +80,7 @@ export async function captureSave(G) {
       return o;
     }),
     match: match && {
-      time: r3(match.time), over: match.over, difficulty: match.difficulty, tactics: match.tactics,      // (Enemy Difficulty, v95)
+      time: r3(match.time), over: match.over, difficulty: match.difficulty, tactics: match.tactics, factions: match.factions,      // (Enemy Difficulty, v95)
       teams: match.teams.map(T => ({ credits: r2(T.credits), built: T.built, lost: T.lost })),     // (queues: with their buildings)
       points: match.points.map(p => ({ control: r3(p.control), owner: p.owner })),
     },
@@ -156,7 +156,11 @@ export async function applySave(G, save) {
   let mt = null;
   if (save.match) {
     G.world.keepGround = true;                  // (the saved ground is already as it was: don't level the HQ pads again)
+    // The enemy's faction (v109; older saves: Human), before the new match and its AI are made with it.
+    const faction = save.match.factions?.[1] || 'human';
+    try { localStorage.setItem('mechrts.faction', faction); } catch { /* not remembered */ }
     const m = mt = G.newMatch();
+    m.factions = ['human', faction];
     G.world.keepGround = false;
     // Research (v86): before the variants (their loadouts may use it) and the units (whose stats follow it).
     if (save.research) { loadResearch(0, save.research[0]); loadResearch(1, save.research[1]); }

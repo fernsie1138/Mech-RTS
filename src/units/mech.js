@@ -89,7 +89,9 @@ export class MechView {
     const mo = { military: opts.military };
     this.models = { scout: new ModelView(this.group, MODELS.light, 200, mo), assault: new ModelView(this.group, MODELS.heavy, 200, mo), titan: new ModelView(this.group, MODELS.assault, 200, mo), turret: new ModelView(this.group, MODELS.turret, 120, mo),
       mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24), fob: new ModelView(this.group, MODELS.fob, 24),
-      reslab: new ModelView(this.group, MODELS.reslab, 24), builder: new ModelView(this.group, MODELS.engineer, 200, mo) };
+      reslab: new ModelView(this.group, MODELS.reslab, 24), builder: new ModelView(this.group, MODELS.engineer, 200, mo),
+      // The Insectoids (v109).
+      idrone: new ModelView(this.group, MODELS.idrone, 200), ibuller: new ModelView(this.group, MODELS.ibuller, 120), iassault: new ModelView(this.group, MODELS.iassault, 80) };
     this.group.name = 'mechs';
     scene.add(this.group);
     this.parts = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), MAX_PARTS);
@@ -205,6 +207,7 @@ export class MechView {
   }
 
   _pose(n, type, team, s) {
+    if (!PARTS[type]) return n;                          // (a model still loading with no box stand-in: the Insectoids)
     const g = this._g, sc = scaleOf(type);
     // Root: position, legs yaw (+ wreck tilt), scale.
     this._e.set(s.tiltX || 0, s.yaw, s.tiltZ || 0, 'YXZ');
@@ -254,7 +257,9 @@ export class MechView {
       if (u.type === 'medium') { this.medium.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons }); continue; }
       if (u.type === 'artillery') { this.artillery.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
       const mv = this._model(u.type);
-      if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons }); continue; }
+      // (strike: an Insectoid's leg lunge, counting down from its last melee strike)
+      if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons,
+        strike: u.strikeT != null ? Math.max(0, 1 - (units.time - u.strikeT) / 0.35) : 0 }); continue; }
       n = this._pose(n, u.type, u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch });
     }
     for (const h of units.structures || []) {

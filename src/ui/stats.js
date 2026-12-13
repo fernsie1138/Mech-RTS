@@ -1,15 +1,15 @@
 // Dev tools: change the stats of every unit and weapon while playing (for testing and balancing), and try out
 // weapon loadouts. Changes apply at once, to units already on the map too, and are remembered on this device
 // until "Reset to defaults". "Copy" puts the changed values on the clipboard as text (to paste into a message).
-import { UNIT_TYPES, UNIT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK, WEAPONS } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK, WEAPONS } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponDps, offered, fits } from '../units/weapons.js';
 
 const KEY = 'mechrts.stats', LOADOUT_KEY = 'mechrts.loadouts';
 const WCOLS = Object.keys(WEAPONS).filter(id => !WEAPONS[id].equip);                    // (the HQ's own gun too, so it can be tuned)
 const LOADOUT_UNITS = UNIT_KEYS.filter(k => !UNIT_TYPES[k].unarmed);     // (the turret's loadout is fixed)
-const TYPES = { ...Object.fromEntries(UNIT_KEYS.map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
-const COLS = [...UNIT_KEYS, 'turret', 'hq'];
+const TYPES = { ...Object.fromEntries([...UNIT_KEYS, ...INSECT_KEYS].map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
+const COLS = [...UNIT_KEYS, 'turret', 'hq', ...INSECT_KEYS];     // (the Insectoids last, v109; their loadouts aren't edited here)
 
 // Rows of the unit table: [label, key, hint]. 'speed' is units per second; 'cost' / 'build' of a turret are the
 // Engineer's turret job (BUILD.turret.cost / work).
@@ -27,7 +27,7 @@ const ROWS = [
   ['Deploy time (s)', 'deploy', 'Artillery: seconds to deploy, or to pack up for travel'],
   ['Repair (hp/s)', 'repair', 'how fast a Engineer mends a damaged unit'],
 ];
-const MOVING = new Set(UNIT_KEYS);
+const MOVING = new Set([...UNIT_KEYS, ...INSECT_KEYS]);
 const ARMED = k => !TYPES[k].unarmed;
 // Rows of the weapons table.
 const WROWS = [
@@ -195,7 +195,7 @@ export class StatsEditor {
     };
     const weaponRows = WROWS.map(([label, key, hint]) => `<tr><th title="${hint}">${label}</th>${WCOLS.map(k => wcell(k, key)).join('')}</tr>` +
       (key === 'rof' ? `<tr class="dps"><th title="damage / fire every">DPS</th>${WCOLS.map(k => `<td class="calc" data-wdps="${k}"></td>`).join('')}</tr>` : '')).join('');
-    const wname = k => `${WEAPONS[k].name}<span class="cls">${WEAPONS[k].internal ? 'HQ only' : WEAPONS[k].class}</span>`;
+    const wname = k => `${WEAPONS[k].name}<span class="cls">${WEAPONS[k].melee ? 'melee' : WEAPONS[k].internal ? 'HQ only' : WEAPONS[k].class}</span>`;
     const jobRows = [['Cost (⚡)', 'cost'], ['Build time (s)', 'work']].map(([label, key]) =>
       `<tr><th>${label}</th>${['wall', 'trench', 'foxhole'].map(k => cell(k, key)).join('')}</tr>`).join('');
     const rankRows = this.fields.filter(f => f.k === 'rank').map(f => `<tr><th>${f.label}</th><td><input type="number" inputmode="decimal" step="any" data-id="${f.id}"></td></tr>`).join('');

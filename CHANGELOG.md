@@ -1,5 +1,17 @@
 # Changelog
 
+## v109 The Insectoids
+- A new enemy faction, the **Insectoids**. Choose the enemy's faction under "Choose your HQ" at New Game (Enemy Faction: Human or Insectoids). The old red team is "Human". The choice is remembered on the device and kept in saved games.
+- Three Insectoid units (David's models), built at their Mech Lab:
+  - **Insectoid Drone**: a small quad walker. BV 2, built in 4 s, speed 9, strength 150, sight 50, turn 10. No guns: it strikes with its legs (30 damage a second) when right next to its target.
+  - **Insectoid Buller**: a tripod about the size of a Heavy Mech. BV 6, 12 s, speed 7.5, strength 500, sight 45, turn 4. Leg strikes, 60 damage a second.
+  - **Insectoid Assault**: a big quadruped, taller than the Assault Mech. BV 8, 15 s, speed 4, strength 1200, sight 36, turn 2, weapon rating 12: a Rail Gun and two Pulse Lasers.
+  - All have detection 100% and accuracy 0.5. Power costs (not given) are 100, 260 and 520.
+- How they fight: they never retreat, and they keep walking in on their target, firing as they come, until they are right next to it. A move order still moves them. Their whole body turns to face the target (no torso).
+- The Insectoid enemy builds only its HQ and Mech Lab: no Barracks, Research Lab, turrets, trenches or Infantry, and no ambushes.
+- Insect look: a dark, mottled chitin shell with growth bands, legs that step in turn, and a lunge with the front leg on each strike.
+- **Enemy Difficulty**: on Advanced the enemy's units aim at accuracy 0.6, on Expert 0.7, each +0.1 a rank (at most 1). Normal is unchanged (0.5, +0.1 a rank). Your units and the enemy's turrets are unchanged.
+
 ## v108 Fewer triangles
 - Terrain detail by distance: each piece of ground far from the camera is drawn with fewer triangles (every 2nd or 4th point inside, edges always full, so no cracks). Bumpy ground (craters, cliffs, hills) keeps its detail until it is far enough away that nothing visible is lost, and a fresh crater brings the detail back. Terrain on a Medium random map at the starting view: about 524,000 triangles down to 136,000.
 - Tree stumps and charred trunks are only drawn once a tree is down (before, one of each was drawn, shrunk to nothing, under every standing tree), and gone trees are no longer drawn at all.

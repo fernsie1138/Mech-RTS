@@ -79,6 +79,7 @@ export const TERRAIN_DAMAGE = {
   flame:  { radius: 2,   depth: 0,    rim: 0,   erode: 0,    wear: 0.3,  scorch: 1,    wearRadius: 1.3, fxSize: 0.5,  treeFall: 0,   ignite: 0.9 },    // Flamethrower: scorches, sets trees alight
   atm:    { radius: 1.6, depth: 0.25, rim: 0.25, erode: 0.15, wear: 0.9, scorch: 0.35, wearRadius: 1.6, fxSize: 1,   treeFall: 2.5, ignite: 0.2 },
   mortar: { radius: 2.2, depth: 0.4,  rim: 0.3, erode: 0.3,  wear: 1.2,  scorch: 0.35, wearRadius: 1.7, fxSize: 1.3,  treeFall: 3.5, ignite: 0.2 },
+  melee:  { radius: 0.6, depth: 0.02, rim: 0,   erode: 0,    wear: 0.3,  scorch: 0,    wearRadius: 1.3, fxSize: 0.3,  treeFall: 0,   ignite: 0 },      // (v109) Insectoid legs striking
 };
 
 export const RENDER = {
@@ -134,6 +135,14 @@ export const UNIT_TYPES = {
   infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 30, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, sight: 36, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true, weaponRating: 5, loadout: ['rifle', 'rifle', 'rifle', 'rifle', 'rifle'] },
   // Engineer: unarmed. Builds walls, turrets and buildings, digs trenches, repairs (BUILD). Spots like any mech.
   builder: { name: 'Engineer', short: 'Engineer', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, sight: 30, scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25, weaponRating: 0, loadout: [] },   // repair: hp per second it mends
+  // The Insectoids (v109, FACTIONS): David's models (units/modelview.js MODELS.idrone / ibuller / iassault). Quad and
+  // tripod walkers that never retreat and close in until they are right next to their enemy (closeIn). The Drone and
+  // Buller fight only with their legs (melee weapons); the Assault carries a Rail Gun and two Pulse Lasers.
+  //   stride: world units walked per step cycle (the walk animation; others 2.4 x scale). noTorso: no torso of its own: the
+  //   whole body turns to face what it fights (walking sideways if need be).
+  idrone:   { name: 'Insectoid Drone', short: 'Drone', faction: 'insectoid', cls: 0, detect: 100, bv: 2, cost: 100, build: 4, hp: 150, sight: 50, scale: 0.5, turn: 10, accuracy: 0.5, speed: 1, stride: 2.6, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['claw'] },
+  ibuller:  { name: 'Insectoid Buller', short: 'Buller', faction: 'insectoid', cls: 1, detect: 100, bv: 6, cost: 260, build: 12, hp: 500, sight: 45, scale: 0.83, turn: 4, accuracy: 0.5, speed: 7.5 / 6, stride: 4.2, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['ram'] },
+  iassault: { name: 'Insectoid Assault', short: 'Insect Assault', faction: 'insectoid', cls: 2, detect: 100, bv: 8, cost: 520, build: 15, hp: 1200, sight: 36, scale: 1.78, turn: 2, accuracy: 0.5, speed: 4 / 3.6, stride: 5.5, closeIn: true, noTorso: true, weaponRating: 12, mounts: 3, loadout: ['rail', 'laser', 'laser'] },
 };
 
 // Weapons (units/weapons.js). class: 'vehicle' (mechs, Artillery, turrets) or 'infantry'. size: how much of a
@@ -172,6 +181,10 @@ export const WEAPONS = {
   sensor:  { name: 'Sensor Unit', class: 'infantry', size: 4, equip: 'sensor', icon: 'S', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
   vsensor: { name: 'Sensor Unit', class: 'vehicle', size: 3, equip: 'sensor', icon: 'S', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
   ecm:     { name: 'ECM', class: 'vehicle', size: 3, equip: 'ecm', icon: 'ECM', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
+  // Melee (v109): an Insectoid's legs. Strikes a target within `range` (from its middle to the target's edge: right
+  // next to it) and hits at once, with the unit's hit chance; damage per second = dmg / rof.
+  claw:   { name: 'Leg Strike (Drone)', class: 'vehicle', size: 0, dmg: 15, rof: 0.5, range: 3, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: 'melee', melee: true, internal: true },
+  ram:    { name: 'Leg Strike (Buller)', class: 'vehicle', size: 0, dmg: 30, rof: 0.5, range: 3.6, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: 'melee', melee: true, internal: true },
   hqgun:  { name: 'HQ gun', class: 'vehicle', size: 0, dmg: 26, rof: 0.7, range: 26, minRange: 0, splash: 1.5, projSpeed: 60, indirect: false, proj: 'cannon', internal: true },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].internal && !WEAPONS[k].equip);
@@ -206,6 +219,24 @@ export const RESEARCH_KEYS = Object.keys(RESEARCH);
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
 export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder', 'infantry'];
+// The Insectoids' units (v109).
+export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault'];
+// Factions (v109). The player is always Human; the enemy's faction is chosen with the HQ at New Game (remembered on the
+// device, kept in saved games).
+//   units: what it can make (the Engineer from the HQ, the rest from its Mech Lab).   buildings: what its Engineers put up.
+//   turrets: whether it builds turrets (and other defences).   infantry: whether it has Infantry.
+//   start: its units at the start of a match.   retreat: false, never retreats (whatever the Enemy Tactics).
+//   mix: its build chances [early, late] per unit type.   claim: the fast unit it sends first to take capture points.
+export const FACTIONS = {
+  human: { name: 'Human', units: [...UNIT_KEYS], buildings: ['mechlab', 'barracks', 'reslab', 'fob'], turrets: true, infantry: true,
+    start: ['scout', 'assault', 'titan', 'builder'], claim: 'scout' },
+  insectoid: { name: 'Insectoids', units: [...INSECT_KEYS, 'builder'], buildings: ['mechlab'], turrets: false, infantry: false, retreat: false,
+    start: ['idrone', 'ibuller', 'iassault', 'builder'], claim: 'idrone',
+    mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.4, iassault: 0.3 }] },
+};
+export const FACTION_KEYS = Object.keys(FACTIONS);
+// Which faction a unit type belongs to ('builder' to both).
+export const factionOf = type => UNIT_TYPES[String(type).split(':')[0]]?.faction || 'human';
 // Infantry squads (UNIT_TYPES.infantry).
 //   resupply: next to their HQ (within `resupplyRange` of its edge) they get a lost soldier back every
 //   `resupplyTime` seconds (free). capacity: squads that fit in a building of each type; inside, they can't be
@@ -277,10 +308,12 @@ export const ECONOMY = {
 // Enemy Difficulty (v95; Pause menu, can change any time; remembered on the device, kept in saved games).
 // The enemy (team 1) gets `extra` added to baseIncome and to pointIncome (power per second for its HQ and for each
 // capture point it holds), and the same to bvStart and to bvPerPoint (Battle Value). Normal is the game as it was.
+// (v109) accuracy: the enemy's units fire with this accuracy at rank 0 (instead of their own, 0.5), plus RANK.accuracy
+// per rank as usual (Advanced 0.6, 0.7, 0.8, 0.9; Expert 0.7 ... 1.0).
 export const DIFFICULTY = {
-  normal:   { name: 'Normal',   extra: 0 },
-  advanced: { name: 'Advanced', extra: 1 },
-  expert:   { name: 'Expert',   extra: 2 },
+  normal:   { name: 'Normal',   extra: 0, accuracy: null },
+  advanced: { name: 'Advanced', extra: 1, accuracy: 0.6 },
+  expert:   { name: 'Expert',   extra: 2, accuracy: 0.7 },
 };
 export const DIFFICULTY_KEYS = Object.keys(DIFFICULTY);
 // Enemy Tactics (v99, ai/enemy.js, ui/tactics.js): how the enemy AI fights. Chosen with the HQ at New Game and in the
@@ -351,7 +384,8 @@ export const RESLAB_TYPE = { name: 'Research Lab', cls: 2, detect: 100, hp: 2500
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.6, height: 6, unarmed: true, needs: ['mechlab', 'barracks'],
   blockers: [[-1.6, -4.2, 2.4], [-1.6, 3.6, 2.6], [4.4, 4.4, 2.2], [-1.3, -9.5, 2.3]] };
 // Which building makes each unit type.
-export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab' };
+export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab',
+  idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100, bv: 1, hp: 700, sight: 30, weaponRating: 6, loadout: ['ac30', 'ac30'],
   scale: 1, turn: 3, accuracy: 0.5, radius: 1.7, height: 3.4 };
