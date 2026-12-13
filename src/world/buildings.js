@@ -37,14 +37,16 @@ export const BUILDING_DAMAGE = {
   atm: { power: 60, radius: 3 }, mortar: { power: 70, radius: 4 },
 };
 
-// Sci-fi palette: pale armour panels, darker trim, roof plates, orange / teal accents.
-const C = {
-  panel: [0xb9c1c8, 0xaab3bb, 0xc6cbcd, 0xb4b8ae], trim: 0x56606a, roof: [0x7f8a94, 0x737e88, 0x8a8f92], door: 0x3c444c,
-  accent: [0xe08a2a, 0x3fb6c4, 0xd9b33a], floor: 0x5e636a, hangar: [0x8d9aa5, 0x7d8b97], concrete: 0x8f948f, steel: 0x6d7378,
+// Military palette (v106): close greys, grey-greens and stone, a darker trim, muted ochre / olive / khaki accents
+// and dark smoked glass. Nothing bright: the detail (ribs, pipes, hatches, windows) is painted in by the shader
+// (buildingview.js), which also works out each piece's material from these colours.
+export const C = {
+  panel: [0x969a93, 0x8e938d, 0x9c9a91, 0x91968e], trim: 0x6a6f6a, roof: [0x787d79, 0x72786f, 0x7e7f7a], door: 0x4d534f,
+  accent: [0x7d7458, 0x67705e, 0x847a5f], floor: 0x5e636a, hangar: [0x868b85, 0x7e847e], concrete: 0x8f948f, steel: 0x6d7378,
   stone: 0x9aa0a2, deck: 0x6b6258, pillar: 0x7c7a74,
-  tank: [0xd8dcd6, 0xc9d2d6, 0xe2ddd0], glass: 0x8fcfd6, hazard: 0xe8b02a, fence: 0x8b9196, pad: 0x737a80,
-  crate: [0x8a6a3c, 0x5f7a8c, 0xb5562f, 0x6d7d4a, 0x9a8f6a], crop: [[0x6f9a3a, 0x7fa843], [0xc9b04a, 0xb89d3e], [0x5d8a3a, 0x8aa84a]],
-  crane: [0xe0a32a, 0xd9b33a, 0xc9762e],
+  tank: [0xb2b3ab, 0xaaada6, 0xb5b1a5], glass: 0x3c474c, hazard: 0xc49a3c, fence: 0x8b9196, pad: 0x737a80,
+  crate: [0x7a654a, 0x5d6a6e, 0x7d5a45, 0x66704d, 0x8a8268], crop: [[0x6f9a3a, 0x7fa843], [0xc9b04a, 0xb89d3e], [0x5d8a3a, 0x8aa84a]],
+  crane: [0xb08a42, 0xa8904e, 0x9c7448],
 };
 // Move the pieces added since index `from` by (dx, dz) (to build a building from parts side by side).
 function shift(out, from, dx, dz) { for (let k = from; k < out.length; k++) { out[k].x += dx; out[k].z += dz; } }

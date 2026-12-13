@@ -19,7 +19,7 @@ export const INFRA_NAMES = {
 // piece(o): a piece with defaults (buildings.js)   C: the building palette   pick(rng, list)
 export function infraBlueprints({ piece, C, pick }) {
   const add = (out, o) => out.push(piece(o)) - 1;
-  const WHITE = 0xe4e7e8, DARK = 0x2e3439, GLOW = 0x5fe3ff, FOIL = 0xc9a24a;
+  const WHITE = 0xc2c4bf, DARK = 0x2e3439, GLOW = 0x6a7c7b, FOIL = 0xa88c4e;     // (v106: muted)
 
   // A lattice tower: n sections of four corner legs with cross braces on every face. Returns each section's legs.
   function lattice(out, { x = 0, z = 0, y0 = 0, w, h, n, color, hp = 60, leg = 0.32, base = [] }) {

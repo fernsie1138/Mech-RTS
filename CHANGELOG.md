@@ -1,5 +1,15 @@
 # Changelog
 
+## v106 — Building detail, quieter colours
+- Buildings now carry structural detail painted onto every wall and roof, different on each panel:
+  - Metal walls: rivets along the edges, plus ribbed cladding, hatches (hinges, handle, stencil band), pipe runs with flanges and brackets, louvred service boxes with conduits, rows of slit windows, or inset access panels.
+  - Roofs: plates with seams, and vents, hatches or grilled units, sometimes a pipe.
+  - Concrete (bunkers, walls): board marks, tie holes, expansion joints, gun slits, pipes and vents.
+  - Glass: framed panes with a glint of sky, a few lit faintly from inside.
+  - Tanks, silos and other round parts: hoops with rivets.
+- The bright blue and orange panels are gone: accents are now muted ochre, olive and khaki, glass is dark smoked glass, and the spaceport's cyan glow is a dull grey-teal.
+- The base colours sit much closer together (greys, grey-greens and stone, a trim only a little darker). Rust is softer.
+
 ## v105 — Worn buildings
 - Every building, bridge and spaceport piece now has a well-worn but working look, like the mechs:
   - Painted metal: faded, mottled paint; grime and rust streaks running down from the tops; dirt on the roofs; mud splashed up near the ground; paint chipped off the edges down to bare steel; scratches.
