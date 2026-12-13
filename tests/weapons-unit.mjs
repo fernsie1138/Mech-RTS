@@ -31,11 +31,11 @@ function world() {
 
 // ---------- the numbers ----------
 const spec = {
-  ac20: [2, 4, 0.22, 18, 0, 0, 90, false, 'mg'], c40: [3, 8, 0.45, 21, 0, 0.6, 75, false, 'autocannon'],
-  mlrs75: [8, 75, 2.6, 32, 10, 4, 38, true, 'missile'], c120: [5, 17, 0.9, 23, 0, 2, 60, false, 'cannon'],
+  ac20: [2, 4, 0.22, 18, 0, 0, 90, false, 'mg'], c40: [3, 8, 0.45, 25, 0, 0.6, 75, false, 'autocannon'],
+  mlrs75: [8, 75, 2.6, 32, 10, 4, 38, true, 'missile'], c120: [5, 20, 0.9, 23, 0, 2, 60, false, 'cannon'],
   how155: [12, 200, 3, 50, 15, 5, 45, true, 'shell'], ac30: [3, 5, 0.16, 35, 0, 0, 90, false, 'mg'], rifle: [1, 2, 0.1, 15, 0, 0, 100, false, 'rifle'],
-  laser: [3, 12, 1, 30, 3, 0, 0, false, 'laser'], rail: [6, 50, 2, 45, 5, 0, 100, false, 'rail'],
-  lmg: [2, 2, 0.1, 22, 0, 0, 100, false, 'mg'], hmg: [3, 3, 0.12, 25, 0, 0, 100, false, 'mg'], flamer: [3, 150, 3, 10, 0, 2, 10, false, 'flame'],
+  laser: [3, 12, 1, 30, 3, 0, 0, false, 'laser'], rail: [6, 50, 2.5, 45, 5, 0, 100, false, 'rail'],
+  lmg: [2, 3, 0.1, 22, 0, 0, 100, false, 'mg'], hmg: [3, 4, 0.1, 25, 0, 0, 100, false, 'mg'], flamer: [3, 150, 3, 10, 0, 2, 10, false, 'flame'],
   atm: [3, 100, 6, 35, 0, 3, 30, false, 'atm'], mortar: [4, 75, 5, 50, 15, 4, 25, true, 'mortar'],
 };
 const bad = Object.entries(spec).filter(([id, v]) => { const w = WEAPONS[id]; return !w || JSON.stringify([w.size, w.dmg, w.rof, w.range, w.minRange, w.splash, w.projSpeed, w.indirect, w.proj]) !== JSON.stringify(v); });

@@ -23,7 +23,7 @@
 //   then a push of 10+), Cautious (retreat in the red, mended, ranked units kept alive), Defensive (take every point
 //   and fortify it: turrets, trench, foxholes with Infantry, Artillery deployed behind), Rush (no waves: every unit
 //   goes at once in ones and twos, no retreat), Mixed (a new one of those every 10-15 minutes). this.P: the one now.
-import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, RESEARCH, RESEARCH_KEYS, TACTICS, MIXED } from '../config.js';
+import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, MAP_W, RESEARCH, RESEARCH_KEYS, TACTICS, MIXED } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { researched } from '../game/research.js';
 import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
@@ -388,8 +388,8 @@ export class EnemyAI {
   }
   // A spot on the map that every unit can stand on, near (x, z).
   _ground(x, z) {
-    const h = MAP_SIZE / 2 - 10;
-    x = Math.max(-h, Math.min(h, x)); z = Math.max(-h, Math.min(h, z));
+    const h = MAP_SIZE / 2 - 10, hx = MAP_W / 2 - 10;   // (a Long map's strip, v104)
+    x = Math.max(-hx, Math.min(hx, x)); z = Math.max(-h, Math.min(h, z));
     const nav = this.world.nav;
     return nav ? nav.nearestPassable(2, x, z, 6) : { x, z };
   }

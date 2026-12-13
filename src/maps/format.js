@@ -201,7 +201,7 @@ export async function deserializeMap(json) {
   json = upgrade(json);
   const { size, cells } = json;
   if (!(size > 0) || !Number.isInteger(cells) || cells < 8 || cells > 2048) throw new Error(`bad map size ${size} / cells ${cells}`);
-  const hf = new Heightfield({ size, cells, bedrock: json.bedrock ?? TERRAIN.bedrock, maxSlope: TERRAIN.maxSlope });
+  const hf = new Heightfield({ size, cells, bedrock: json.bedrock ?? TERRAIN.bedrock, maxSlope: TERRAIN.maxSlope }).setWidth(json.meta?.width);   // (a Long map: v104)
   const surface = new Surface(hf);
   const n = hf.verts * hf.verts;
   const [h, base, feats, treeList] = await Promise.all([

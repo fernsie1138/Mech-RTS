@@ -32,13 +32,13 @@ const HOUSES = [['house', 3], ['house2', 2], ['house3', 2], ['house4', 1], ['hou
 const weighted = (R, list) => { let t = R() * list.reduce((a, [, w]) => a + w, 0); for (const [v, w] of list) if ((t -= w) <= 0) return v; return list[0][0]; };
 
 function layout(ctx) {
-  const { hf, surface, R, rand, noise, P, E, caps, keep, half, k, size } = ctx;
+  const { hf, surface, R, rand, noise, P, E, caps, keep, half, hx, k, size } = ctx;   // (hx: half the width played, v104)
   const V = hf.verts, N = V * V, h = hf.h, F = surface.features, B = surface.base;
   const clear = new Uint8Array(N);                 // no trees here (roads, water, buildings and round them)
   const buildings = [];                            // placed defs (bridges added at the end)
   const placed = [];                               // { x, z, r } of every building, for spacing
   const idx = (x, z) => hf.index(Math.max(0, Math.min(V - 1, Math.round(hf.gx(x)))), Math.max(0, Math.min(V - 1, Math.round(hf.gz(z)))));
-  const inMap = (x, z, m = 0) => Math.abs(x) < half - m && Math.abs(z) < half - m;
+  const inMap = (x, z, m = 0) => Math.abs(x) < hx - m && Math.abs(z) < half - m;
   const wet = (x, z) => !!(F[idx(x, z)] & FEATURE.WATER);
   const markClear = (x, z, r) => { const { i0, i1, j0, j1 } = hf.rect(x, z, r); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(hf.wx(i) - x, hf.wz(j) - z) <= r) clear[j * V + i] = 1; };
   const dir = { x: E.x - P.x, z: E.z - P.z }, dPE = Math.hypot(dir.x, dir.z); dir.x /= dPE; dir.z /= dPE;
@@ -66,7 +66,7 @@ function layout(ctx) {
   // Lakes: a round pond or two in open ground (medium and large maps).
   const lakes = [];
   for (let tries = 0; lakes.length < (size >= 512 ? 2 : size >= 256 ? (R() < 0.5 ? 1 : 0) : 0) && tries < 40; tries++) {
-    const l = { x: rand(-half + 30, half - 30), z: rand(-half + 30, half - 30), r: rand(6, 12) };
+    const l = { x: rand(-hx + 30, hx - 30), z: rand(-half + 30, half - 30), r: rand(6, 12) };
     if (keep.every(o => Math.hypot(o.x - l.x, o.z - l.z) > o.r + l.r + 14) && rivers.every(rv => rv.pts.every(p => Math.hypot(p.x - l.x, p.z - l.z) > l.r + 30))) lakes.push(l);
   }
   // Distance from each sample to a polyline (rasterised segment by segment, within `reach`).
@@ -144,7 +144,7 @@ function layout(ctx) {
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;
         const a = ci + di, b = cj + dj;
-        if (a < 1 || b < 1 || a >= n - 1 || b >= n - 1) continue;
+        if (a < 1 || b < 1 || a >= n - 1 || b >= n - 1 || Math.abs(cellX(a)) > hx - C) continue;   // (on the map: a Long map's strip)
         const q = b * n + a, len = Math.hypot(di, dj) * C, grade = Math.abs(H[q] - H[c]) / len;
         let cost = len * (1 + 14 * grade + (grade > 0.45 ? 60 : 0)) + (Wt[q] ? 45 : 0) + (hqNear(cellX(a), cellX(b)) ? 400 : 0);
         if (onRoad[q]) cost *= 0.55;                                     // (join the roads already there)
@@ -186,7 +186,7 @@ function layout(ctx) {
     // A spot near a road, or (for every other town) somewhere new, joined to the roads by a country road.
     let c;
     if (towns.length % 2 === 0 || tries > 60) { const rp = roadPts(); c = rp[Math.floor(R() * rp.length)]; c = c && { x: c.x + rand(-12, 12), z: c.z + rand(-12, 12) }; }
-    else c = { x: rand(-half + 30, half - 30), z: rand(-half + 30, half - 30) };
+    else c = { x: rand(-hx + 30, hx - 30), z: rand(-half + 30, half - 30) };
     if (!c || !inMap(c.x, c.z, 26 * Math.min(1, k)) || wet(c.x, c.z) || hf.slopeAt(c.x, c.z) > 0.3) continue;
     if (!keep.every(o => Math.hypot(o.x - c.x, o.z - c.z) > o.r + 22 * Math.min(1, k)) || !towns.every(t => Math.hypot(t.x - c.x, t.z - c.z) > 70 * Math.min(1, k))) continue;
     if (!onRoad[cellOf(c.x, c.z)]) addRoad(route(c, toNetwork()), LAYOUT.road.country, c, null);
@@ -226,7 +226,7 @@ function layout(ctx) {
   // Farms, industry and the spaceport: their spots first (so a track can reach them), built after the roads.
   const open = (r, away = 30) => {
     for (let tries = 0; tries < 150; tries++) {
-      const c = { x: rand(-half + r + 10, half - r - 10), z: rand(-half + r + 10, half - r - 10) };
+      const c = { x: rand(-hx + r + 10, hx - r - 10), z: rand(-half + r + 10, half - r - 10) };
       if (wet(c.x, c.z) || hf.slopeAt(c.x, c.z) > 0.2) continue;
       if (!keep.every(o => Math.hypot(o.x - c.x, o.z - c.z) > o.r + r + away * 0.5) || !towns.every(t => Math.hypot(t.x - c.x, t.z - c.z) > t.r + r + 10)) continue;
       if (rivers.some(rv => rv.pts.some(p => Math.hypot(p.x - c.x, p.z - c.z) < r + rv.W + 6)) || lakes.some(l => Math.hypot(l.x - c.x, l.z - c.z) < l.r + r + 6)) continue;
@@ -388,6 +388,7 @@ function layout(ctx) {
 }
 
 // A random map with everything on it. `seed` picks it (the same seed gives the same map); `size` as randomMap.
-export function randomLayout(seed = Math.floor(Math.random() * 1e9), name = 'Random layout', size = 256) {
-  return randomMap(seed, name, size, layout);
+// `width`: the width played, less than `size` on a Long map (v104).
+export function randomLayout(seed = Math.floor(Math.random() * 1e9), name = 'Random layout', size = 256, width = size) {
+  return randomMap(seed, name, size, layout, width);
 }

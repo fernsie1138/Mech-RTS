@@ -1,5 +1,19 @@
 # Changelog
 
+## v104 — Weapon changes, Random Map, Long maps
+- Weapon numbers changed to David's values:
+  - 40mm Cannon: range 21 → 25.
+  - 120mm Cannon: damage 17 → 20.
+  - Rail Gun: fires every 2 s → 2.5 s.
+  - Light Machine Gun: damage 2 → 3.
+  - Heavy Machine Gun: damage 3 → 4, fires every 0.12 s → 0.1 s.
+- **Random Map** at the top of New Game's map list:
+  - You pick only its size: Small, Medium, Large or **Long**.
+  - Everything else is random: the land, the tile set (Country Farmland, Moonscape or Desert) and the layout (rivers or canyons, roads, towns, farms, industry, spaceport).
+  - Every Random Map is new. It isn't shown before the match, and the fog of war hides it until your units explore. A saved game keeps it.
+- **Long** maps are as wide as a Medium map (256) and as long as a Large one (512). The HQs are at either end of the long side.
+  - Beyond the sides is black, like the edge of any map. Units can't go there, and the camera stays over the map.
+  - The minimap shows the strip down its middle.
 ## v103 — Main Menu at the end of a match; detailed random mountains
 - When a match ends, the end screen has one button, **Main Menu**, which takes you back to the title screen. There is no Play Again button any more.
 - Random maps (Random terrain and Random layout in the editor's New dialog) no longer make long, plain mountains:

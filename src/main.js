@@ -24,7 +24,9 @@ import { Minimap } from './ui/minimap.js';
 import { Groups } from './ui/groups.js';
 import { Workshop } from './ui/workshop.js';
 import { variantsOf } from './units/variants.js';
-import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
+import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE, MAP_SIZES, LONG_MAP, TILESETS } from './config.js';
+import { randomLayout } from './maps/layout.js';
+import { rng } from './maps/random.js';
 import { Construction } from './world/construction.js';
 import { SandbagView } from './world/sandbagview.js';
 import { initMobileMode } from './ui/mobile.js';
@@ -85,6 +87,20 @@ const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 async function loadChosenMap() {
   if (resumeSave) return saveMap(resumeSave);
   if (mapParam === '@procedural') return proceduralMap();
+  if (mapParam === '@random') {
+    // Random Map (v104, New Game): a random layout on a random tile set, of the size the player picked (Long: a
+    // strip the Medium map's width and the Large map's length, LONG_MAP). Made here; saved games keep it.
+    const sz = params.get('size') in MAP_SIZES || params.get('size') === 'long' ? params.get('size') : 'medium';
+    const seed = (+params.get('seed') >>> 0) || Math.floor(Math.random() * 1e9), R = rng(seed + 31);
+    const sets = Object.keys(TILESETS), ts = sets[Math.floor(R() * sets.length) % sets.length];
+    const size = sz === 'long' ? LONG_MAP.size : MAP_SIZES[sz], width = sz === 'long' ? LONG_MAP.width : size;
+    loading.textContent = 'Making a random map…';
+    await new Promise(r => setTimeout(r, 30));          // (let the message show)
+    setTileset(ts); setMapSize(size, width);
+    const m = randomLayout(seed, 'Random map', size, width);
+    m.meta.randomMap = sz;
+    return deserializeMap(await serializeMap(m));
+  }
   if (testArea) {
     // (v88: a plain flat map, HQs at either end, three capture points across the middle; v77-87: a random map)
     const m = blankMap('Testing Area', 256);
@@ -105,7 +121,7 @@ async function loadChosenMap() {
 let map;
 try {
   map = await loadChosenMap();
-  setMapSize(map.hf.size);          // small, medium or large (v72): everything below sizes itself from MAP_SIZE
+  setMapSize(map.hf.size, map.hf.hx * 2);   // small, medium, large (v72) or Long (v104): everything below sizes itself from MAP_SIZE
   setTileset(map.meta?.tileset);    // Country Farmland or Moonscape (v96)
 } catch (e) {
   if (reloadFresh(e)) { loading.textContent = 'Updating to the latest version…'; await new Promise(() => {}); }
@@ -805,6 +821,13 @@ hud.onNewGame = async () => {
   await fillMapMenu();
 };
 document.getElementById('btnMapBack').addEventListener('pointerup', () => showMapMenu(false));
+// Random Map (v104): tap, then a size; a new seed every time.
+document.getElementById('btnRandomMap').addEventListener('pointerup', () => {
+  const r = document.getElementById('randomSizes'); r.style.display = r.style.display === 'none' ? '' : 'none';
+});
+for (const b of document.querySelectorAll('#randomSizes [data-rsize]')) b.addEventListener('pointerup', () => {
+  location.href = `${location.pathname}?map=@random&size=${b.dataset.rsize}&seed=${Math.floor(Math.random() * 1e9)}&start=1`;
+});
 // A map file from the device: kept in the saved maps too, then played.
 document.getElementById('fileMapStart').addEventListener('change', async e => {
   const f = e.target.files[0], msg = document.getElementById('startMsg');

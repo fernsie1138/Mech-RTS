@@ -36,7 +36,7 @@
 // Demolish: a Engineer ordered to take down one of its side's turrets or walls (ones Engineers made) walks over and
 // takes it apart (BUILD.demolish x its build time; several Engineers share the work). It is gone without rubble or
 // a wreck, and BUILD.refund of its cost comes back. An unfinished turret can be taken down too.
-import { BUILD, MAP_SIZE, SITE_KINDS, POINT_KINDS, HQ_TYPE } from '../config.js';
+import { BUILD, MAP_SIZE, MAP_W, SITE_KINDS, POINT_KINDS, HQ_TYPE } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
 import { flattenFootprint, BRIDGE_REPAIR } from './buildings.js';
 import { STRUCTURE_TYPES, structureBlockers, faceMiddle } from '../units/units.js';
@@ -117,13 +117,13 @@ export class Construction {
 
   // Can this be built here? Not in water, not off the map, not on buildings, HQs, turrets or other sites.
   _siteOk(kind, x, z, ax = x, az = z, bx = x, bz = z) {
-    const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3;
+    const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3, LX = MAP_W / 2 - 3;   // (LX: a Long map's strip, v104)
     const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
     // (A foxhole: its middle and points round its sandbag ring.)
     const R = BUILD.foxhole.radius + 0.6, pts = kind === 'foxhole' ? [[x, z], ...[...Array(8)].map((_, k) => [x + Math.cos(k * Math.PI / 4) * R, z + Math.sin(k * Math.PI / 4) * R])]
       : [...Array(n + 1)].map((_, k) => [ax + (bx - ax) * k / n, az + (bz - az) * k / n]);
     for (const [px, pz] of pts) {
-      if (Math.abs(px) > L || Math.abs(pz) > L) return false;
+      if (Math.abs(px) > LX || Math.abs(pz) > L) return false;
       if (water && water.depthAt(px, pz) > 0.05) return false;
       if (kind !== 'trench' && buildings && buildings.blockedAt(px, pz, 0.5)) return false;
       if (nav?._blocker(px, pz)) return false;
@@ -168,7 +168,7 @@ export class Construction {
       if (!hq) return 'nohq';
       if (Math.hypot(x - hq.x, z - hq.z) > BUILD.nearHQ) return 'far';
     }
-    const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3;
+    const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3, LX = MAP_W / 2 - 3;   // (LX: a Long map's strip, v104)
     const circles = structureBlockers(STRUCTURE_TYPES[kind], x, z, rot);
     // Keep clear of where the HQ's units come out. (Other structures: their nav blockers, below.)
     const exit = [];
@@ -180,7 +180,7 @@ export class Construction {
       if (exit.some(e => Math.hypot(c.x - e.x, c.z - e.z) < c.r + e.r)) return 'site';
       const pts = [[c.x, c.z], ...[...Array(8)].map((_, k) => [c.x + Math.cos(k * Math.PI / 4) * c.r, c.z + Math.sin(k * Math.PI / 4) * c.r])];
       for (const [px, pz] of pts) {
-        if (Math.abs(px) > L || Math.abs(pz) > L) return 'site';
+        if (Math.abs(px) > LX || Math.abs(pz) > L) return 'site';
         if (water && water.depthAt(px, pz) > 0.05) return 'site';
         if (buildings && buildings.blockedAt(px, pz, 0.5)) return 'site';
         if (buildings?.bridgeAt?.(px, pz, 2)) return 'site';

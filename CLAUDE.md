@@ -137,6 +137,7 @@ tests/                headless test scripts (see §11)
 
 The game opens on a black title screen (main menu):
 - **New Game**: a map list (maps saved in this browser, then the built-in ones) plus **Load Map** (a map file from the device), then which of its two HQs is yours.
+- **Random Map** (v104, `#btnRandomMap` at the top of New Game's map list, then `#randomSizes`: Small / Medium / Large / Long): `?map=@random&size=<s>&seed=<n>` (`loadChosenMap` in main.js): a random tile set (seeded) and `randomLayout(seed, 'Random map', size, width)`, `meta.randomMap` = the size; then the HQ choice as usual. **Long** (`LONG_MAP` in config.js: 512 long, 256 wide): a 512 square grid of which only a strip `width` wide (x) down the middle is played: `hf.hx` (half the width played, `Heightfield.setWidth`, from `meta.width` in the map file, so saved games keep it; `inPlay`), the live binding `MAP_W` (`setMapSize(size, width)`). Off the strip: the generator leaves flat empty ground (random.js `attempt(.., width)`: HQs always at the z ends, everything placed by `hx`; layout.js routes roads inside it), the nav grid blocks it (counted as cliff), terrain chunks there are hidden and never rebuilt (`chunk.off`), no skirt, the outside planes start at `hx` (`makeOutside`), the camera clamps x to it (`rts.mapW`), the minimap draws it black, building sites and the AI's spots keep inside (`MAP_W`). The editor never makes one. tests/longmap-unit.mjs, randommap.mjs.
 - **Continue Game**: the game left with Main Menu, kept in the browser (IndexedDB key `continue`, `?continue`); greyed out when there is none, cleared when a match ends.
 - **Load Game**: a saved game file (`?resume`).
 - **Map Editor**: opens `editor.html?pick`, which first asks for a map (saved in the browser, built-in, or a map file), or New Map (v96, `#btnOpenNew`: the New dialog).
@@ -392,7 +393,7 @@ Each milestone should end with something David can test on the iPad.
 ## 13. Open decisions
 
 - Final game name.
-- Map size in world units and the height-grid resolution. Three sizes since v72: 128, 256 (default, 512 × 512 cells, 64 chunks) and 512 (1024 × 1024 cells, 256 chunks), 0.5 units per cell; Large to be confirmed on the iPad.
+- Map size in world units and the height-grid resolution. Three sizes since v72: 128, 256 (default, 512 × 512 cells, 64 chunks) and 512 (1024 × 1024 cells, 256 chunks), 0.5 units per cell, plus Long (v104, Random Map only: 512 × 256, a strip of the 512 grid, 128 chunks drawn); Large and Long to be confirmed on the iPad.
 - Art direction: realistic, stylised, or the low-poly look of the prototype.
 - Whether terrain damage should cost the attacker anything, or be purely a side effect.
 - Multiplayer (assumed out of scope for now).
