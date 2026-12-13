@@ -25,8 +25,11 @@
 //   goes at once in ones and twos, no retreat), Mixed (a new one of those every 10-15 minutes). this.P: the one now.
 //   Factions (v109, FACTIONS in config.js; this.F): as Insectoids it builds only its Mech Lab (no Barracks, Research
 //   Lab, turrets, trenches or Infantry), makes Drones, Bullers and Insectoid Assaults (FACTIONS.insectoid.mix), never
-//   retreats and sets no ambushes, whatever the tactic; its units close in on their own (UNIT_TYPES[..].closeIn).
-import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, MAP_W, RESEARCH, RESEARCH_KEYS, TACTICS, MIXED, FACTIONS } from '../config.js';
+//   retreats and sets no ambushes; its units close in on their own (UNIT_TYPES[..].closeIn).
+//   Insectoid strategies (v110, INSECT_TACTICS): the Insectoids ignore Enemy Tactics and change between Rush (packs of
+//   Drones), Bombardment (Insectoid Assaults standing off at Pulse Laser range, Bullers going in) and Divert (one part
+//   at the front line, the rest sneaking round to the player's base) every 5-10 minutes (_insectWaves).
+import { AI, BUILD, HQ_TYPE, UNIT_TYPES, WEAPONS, VARIANT, RANK, MAP_SIZE, MAP_W, RESEARCH, RESEARCH_KEYS, TACTICS, MIXED, FACTIONS, INSECT_TACTICS, INSECT_TACTICS_KEYS, INSECT_MIXED } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { researched } from '../game/research.js';
 import { addVariant, clearVariants, variantsOf, variantType } from '../units/variants.js';
@@ -97,7 +100,7 @@ export class EnemyAI {
   _pick(P, late, all) {
     const m = this.match, rng = this.units.rng, r = rng(), F = this.F;
     if (F.mix) {
-      const mix = F.mix[late ? 1 : 0], keys = Object.keys(mix), total = keys.reduce((a, k) => a + mix[k], 0);
+      const mix = P.imix || F.mix[late ? 1 : 0], keys = Object.keys(mix), total = keys.reduce((a, k) => a + mix[k], 0);
       let acc = 0, pick = keys[keys.length - 1];
       for (const k of keys) { acc += mix[k] / total; if (r < acc) { pick = k; break; } }
       if (!late && this._unclaimed(all).length && (all.length < AI.claimFirst || rng() < 0.7)) pick = F.claim;
@@ -165,6 +168,8 @@ export class EnemyAI {
 
     // Rush: no waves, no waiting; every free unit goes at once, in ones and twos.
     if (P.rush) { this._rush(mine.filter(u => u.order === 'idle')); return; }
+    // The Insectoids' own strategies (v110).
+    if (P.insect) this._insectWaves(mine);
 
     // Hold the capture points it owns: pool units resting on one crouch in Defend stance.
     for (const u of mine) {
@@ -179,7 +184,8 @@ export class EnemyAI {
     const due = m.time - this.lastWave >= AI.attackEvery;
     const minWave = P.minWave ?? AI.minWave;
     const minNow = this.pushing ? P.pushSize[0] : Math.max(minWave, Math.ceil(this.waveSize * AI.minShare));
-    if (idle.length >= this.waveSize || (idle.length >= minNow && due)
+    if (P.insect) { /* (above) */ }
+    else if (idle.length >= this.waveSize || (idle.length >= minNow && due)
       || (capped && idle.length >= Math.max(minWave, Math.ceil(mine.length * AI.cappedShare)))) {
       const go = this._pickWave(idle);
       {
@@ -210,6 +216,7 @@ export class EnemyAI {
     const rally = this._rally();
     for (const u of mine) {
       if (u.order !== 'idle' || d2(u, rally) < AI.rallyRadius || (u.rallyT && m.time - u.rallyT < 20)) continue;
+      if (u.t.closeIn && u.target?.alive) continue;          // (an Insectoid in a fight stays in it)
       if (d2(u, me) > HQ_TYPE.radius + 12 && m.points.some(p => p.owner === this.team && d2(u, p) < 12)) continue;
       const a = rng() * Math.PI * 2, r = rng() * AI.rallyRadius * 0.6;
       u.rallyT = m.time;
@@ -224,7 +231,19 @@ export class EnemyAI {
   _tactics() {
     const m = this.match, set = TACTICS[m.tactics] ? m.tactics : 'cautious', rng = this.units.rng;
     let now = set;
-    if (TACTICS[set].mixed) {
+    if (this.F.tactics === 'insect') {
+      // (v110) The Insectoids: a new strategy of their own every INSECT_MIXED.every seconds, never the same twice.
+      const cur = String(this.mixedNow || '').slice(2);
+      if (!INSECT_TACTICS[cur] || !String(this.mixedNow).startsWith('i:') || m.time >= this.mixedUntil) {
+        const opts = INSECT_TACTICS_KEYS.filter(k => k !== cur);
+        this.mixedNow = 'i:' + opts[Math.floor(rng() * opts.length)];
+        const [a, b] = INSECT_MIXED.every;
+        this.mixedUntil = m.time + a + rng() * (b - a);
+        this.waveWant = null;
+        this.events.push({ type: 'tactic', tactic: this.mixedNow });
+      }
+      now = this.mixedNow;
+    } else if (TACTICS[set].mixed) {
       if (!TACTICS[this.mixedNow] || m.time >= this.mixedUntil) {
         const opts = MIXED.pick.filter(k => k !== this.mixedNow);
         this.mixedNow = opts[Math.floor(rng() * opts.length)];
@@ -238,7 +257,19 @@ export class EnemyAI {
     return this.P;
   }
   get P() {
-    const P = TACTICS[this.tacticNow] || TACTICS.cautious, F = this.F;
+    const F = this.F;
+    if (F.tactics === 'insect') {
+      // (v110) An Insectoid strategy: their own waves (_insectWaves) and build mix (imix); no retreat, ambushes,
+      // defences, forts, posts or finishing blows.
+      const k = String(this.tacticNow || '').slice(2), I = INSECT_TACTICS[k] || INSECT_TACTICS.rush;
+      if (this._pKey !== this.tacticNow) {
+        this._pKey = this.tacticNow;
+        this._pF = { ...I, insect: INSECT_TACTICS[k] ? k : 'rush', imix: I.mix, mix: null, retreat: false, ambush: false, defences: false,
+          fortify: false, posts: 0, finish: false, assemble: false, sameType: 0, push: 0 };
+      }
+      return this._pF;
+    }
+    const P = TACTICS[this.tacticNow] || TACTICS.cautious;
     if (F.infantry && F.turrets) return P;
     // (v109) The Insectoids: never retreat, no ambushes, no defences or forts (no turrets, no Infantry), their own mix.
     const key = this.tacticNow + ':' + F.name;
@@ -380,6 +411,120 @@ export class EnemyAI {
     return pts.length ? this._ground(pts[0].x, pts[0].z) : null;
   }
 
+  // ---------- the Insectoids' strategies (v110) ----------
+  // Waves by the strategy in force (P.insect): Rush, Bombardment or Divert (INSECT_TACTICS). this.waveWant: the size
+  // the next wave waits for (picked at random in the strategy's range). At the Battle Value limit, with too few of the
+  // strategy's units to go, everyone waiting goes for the front line instead (so it never sits capped).
+  _insectWaves(mine) {
+    const m = this.match, P = this.P, rng = this.units.rng;
+    const idle = mine.filter(u => u.order === 'idle');
+    const capped = m.bvLeft(this.team) < 2 || !this._canMakeAny();
+    const of = k => idle.filter(u => u.type === k);
+    const want = r => (this.waveWant ??= r[0] + Math.floor(rng() * (r[1] - r[0] + 1)));
+    let groups = null;
+    if (P.insect === 'rush') {
+      const dr = of('idrone'), need = capped ? Math.min(P.cappedDrones, want(P.drones)) : want(P.drones);
+      if (dr.length >= need) {
+        const go = [...dr.slice(0, Math.max(need, Math.min(dr.length, P.drones[1]))), ...of('ibuller').slice(0, P.bullers)];
+        const dest = this._frontDest();
+        groups = [{ units: go, dest, stage: this._jumpOff(dest), kind: 'front' }];
+      }
+    } else if (P.insect === 'bombard') {
+      const as = of('iassault'), need = capped ? Math.min(P.cappedAssaults, want(P.assaults)) : want(P.assaults);
+      if (as.length >= need) {
+        const go = [...as.slice(0, Math.max(need, Math.min(as.length, P.assaults[1]))), ...of('ibuller').slice(0, P.bullers)];
+        const dest = this._frontDest();
+        groups = [{ units: go, dest, stage: this._jumpOff(dest), kind: 'front', standOff: true }];
+      }
+    } else if (P.insect === 'divert') {
+      const need = capped ? Math.min(P.cappedSize, want(P.size)) : want(P.size);
+      if (idle.length >= need) {
+        // The slower units hold the front; the faster ones sneak round.
+        const go = idle.slice().sort((a, b) => this._speed(a) - this._speed(b)).slice(0, Math.max(need, Math.min(idle.length, P.size[1])));
+        const nf = go.length < 2 ? go.length : Math.min(go.length - 1, Math.max(1, Math.round(go.length * P.front)));
+        const front = go.slice(0, nf), sneak = go.slice(nf);
+        const fd = this._frontDest(), bd = this._baseDest();
+        groups = [{ units: front, dest: fd, stage: this._jumpOff(fd), kind: 'front' }];
+        if (sneak.length) groups.push({ units: sneak, dest: bd, stage: this._sneakPoint(bd), kind: 'base', sneak: true });
+      }
+    }
+    // (Capped, with not enough of what the strategy wants: everyone waiting goes for the front line.)
+    if (!groups && capped && idle.length >= (P.cappedSize ?? 5)) {
+      const dest = this._frontDest();
+      groups = [{ units: idle, dest, stage: this._jumpOff(dest), kind: 'front' }];
+    }
+    if (!groups) return;
+    const wave = this.wave, U = this.units;
+    for (const G of groups) {
+      const st = G.stage || this._ground(G.dest.x, G.dest.z) || G.dest;
+      const g = { id: this.nextGroup++, wave, x: G.dest.x, z: G.dest.z, kind: G.kind, legs: [{ x: st.x, z: st.z }], leg: 0, t: 0, ready: false,
+        at: 'jump', wait: G.sneak ? 120 : 60, standOff: !!G.standOff, sneak: !!G.sneak, tactic: P.insect };
+      this.groups.push(g);
+      for (const u of G.units) {
+        u.aiRole = 'wave'; u.waveG = g.id; u.stageTry = 0; u.stageT = null; u.standOff = false;
+        if (u.defend) U.defend([u], false);
+      }
+      U.order(G.units, G.sneak ? 'move' : 'amove', st.x, st.z);
+      this.events.push({ type: 'wave', tactic: P.insect, target: G.kind === 'base' ? 'base' : 'point', x: G.dest.x, z: G.dest.z, size: G.units.length,
+        jump: { x: st.x, z: st.z }, sneak: !!G.sneak, types: [...new Set(G.units.map(u => u.type))] });
+    }
+    this.wave++;
+    this.lastWave = m.time;
+    this.waveWant = null;
+  }
+  // The player's front line: their capture point nearest this HQ, else a point nobody holds, else their buildings, HQ.
+  _frontDest() {
+    const m = this.match, me = m.teams[this.team].hq, foe = 1 - this.team, U = this.units;
+    const near = list => list.sort((a, b) => this.d2(a, me) - this.d2(b, me))[0];
+    return near(m.points.filter(p => p.owner === foe)) || near(m.points.filter(p => p.owner == null))
+      || near(U.structures.filter(h => h.alive && h.team === foe && !h.isHQ)) || m.teams[foe].hq;
+  }
+  // The player's base: their buildings round their HQ (within AI.baseRadius; producers first: Mech Lab, Barracks,
+  // Research Lab, then the rest, nearest this HQ first), else the HQ itself.
+  _baseDest() {
+    const m = this.match, me = m.teams[this.team].hq, foe = 1 - this.team, home = m.teams[foe].hq;
+    const near = this.units.structures.filter(h => h.alive && h.team === foe && !h.isHQ && this.d2(h, home) < (AI.baseRadius ?? 60))
+      .sort((a, b) => (a.t.unarmed ? 0 : 1) - (b.t.unarmed ? 0 : 1) || this.d2(a, me) - this.d2(b, me));
+    return near[0] || home;
+  }
+  // The player's armed units and structures, each with its reach and sight.
+  _foes() {
+    const foe = 1 - this.team;
+    return [...this.units.list, ...this.units.structures].filter(f => f.alive && f.team === foe && !f.t.unarmed && f.weapons)
+      .map(f => ({ x: f.x, z: f.z, reach: reach(f), sight: f.t.sight || 0 }));
+  }
+  // A jump-off point for an attack on dest: on the way from this side's rally point, as near dest as it can be while
+  // out of range of every player weapon (each one's own reach, + INSECT_MIXED.jumpMargin and a unit's width).
+  _jumpOff(dest) {
+    const from = this._rally(), foes = this._foes(), margin = INSECT_MIXED.jumpMargin + 3;
+    let dx = from.x - dest.x, dz = from.z - dest.z;
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    for (let d = 8; d < L; d += 3) {
+      const p = this._ground(dest.x + dx * d, dest.z + dz * d);
+      if (p && foes.every(f => Math.hypot(f.x - p.x, f.z - p.z) > f.reach + margin)) return { x: p.x, z: p.z };
+    }
+    return { x: from.x, z: from.z };
+  }
+  // Where the sneaking part of a Divert goes first: off to one side of the line from this HQ to the player's base, as
+  // far from the player's units' sight as it can be (the side and the spot that keep it most hidden).
+  _sneakPoint(dest) {
+    const me = this.match.teams[this.team].hq, foes = this._foes(), P = this.P;
+    let dx = dest.x - me.x, dz = dest.z - me.z;
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    let best = null, bestS = -Infinity;
+    for (const f of [0.65, 0.75, 0.55])
+      for (const side of [1, -1])
+        for (const off of [0.36, 0.28, 0.2]) {
+          const w = off * MAP_W;
+          const p = this._ground(me.x + dx * L * f + dz * side * w, me.z + dz * L * f - dx * side * w);
+          if (!p) continue;
+          const hid = foes.length ? Math.min(...foes.map(e => Math.hypot(e.x - p.x, e.z - p.z) - e.sight)) : 99;
+          const sc = Math.min(hid, P.sneakMargin ?? 10) + off * 10;     // (hidden enough, then further out to the side)
+          if (sc > bestS) { bestS = sc; best = p; }
+        }
+    return best ? { x: best.x, z: best.z } : this._ground(dest.x, dest.z);
+  }
+
   // ---------- formations ----------
   // Where units wait for the next wave: AI.rallyDist from the HQ, off to one side (clear of the turrets and trenches
   // in front of it, and of its other buildings). Looked for again every 20 s.
@@ -483,9 +628,11 @@ export class EnemyAI {
   _groupsStep(all) {
     const U = this.units, m = this.match;
     const members = g => all.filter(u => u.aiRole === 'wave' && u.waveG === g.id);
-    const release = list => { for (const u of list) { u.aiRole = null; u.waveG = null; if (u.mover) u.mover.pace = null; } };
+    const release = list => { for (const u of list) { u.aiRole = null; u.waveG = null; u.standOff = false; if (u.mover) u.mover.pace = null; } };
     for (const g of this.groups) {
       g.units = members(g);
+      // (v110: a Bombardment's Insectoid Assaults, the units with guns, stand off at their Pulse Lasers' range.)
+      for (const u of g.units) u.standOff = !!g.standOff && u.weapons.some(wi => !wi.w.melee);
       g.t += AI.think;
       if (g.leg === 0) {
         const st = g.legs[0];
@@ -494,7 +641,7 @@ export class EnemyAI {
         for (const u of g.units) {
           if (u.order !== 'idle' || this.d2(u, st) <= AI.stageRadius || (u.stageTry || 0) >= 2 || m.time - (u.stageT || -99) < 10) continue;
           u.stageTry = (u.stageTry || 0) + 1; u.stageT = m.time;
-          U.order([u], 'amove', st.x, st.z);
+          U.order([u], g.sneak ? 'move' : 'amove', st.x, st.z);     // (sneaking round: on, not stopping to fight)
         }
         const there = g.units.filter(u => this.d2(u, st) < AI.stageRadius || (u.order === 'idle' && (u.stageTry || 0) >= 2)).length;
         if (!g.ready && (there >= Math.ceil(g.units.length * AI.formShare) || g.t > (g.wait ?? AI.stageWait))) { g.ready = true; g.readyT = 0; }
@@ -512,7 +659,7 @@ export class EnemyAI {
       for (const g of gs) {
         // (Gathered at its own capture point: a unit that hasn't got there stays behind for the next wave, rather than
         // trailing in alone after the rest.)
-        if (g.at === 'point') {
+        if (g.at === 'point' || g.at === 'jump') {
           const st = g.legs[0], late = g.units.filter(u => this.d2(u, st) > AI.stageRadius * 1.5);
           if (late.length < g.units.length) { release(late); g.units = g.units.filter(u => !late.includes(u)); }
         }

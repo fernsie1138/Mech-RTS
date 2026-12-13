@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED, DIFFICULTY } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, INSECT_TACTICS, INSECT_MIXED, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED, DIFFICULTY } from '../config.js';
 import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
 import { MOVE } from '../units/movers.js';
@@ -62,6 +62,7 @@ export function helpHTML() {
   <p><b>Enemy Difficulty</b> (Pause menu, change it any time): on Normal the enemy has the same income and Battle Value as you. On Advanced it gets +1 power a second and +1 Battle Value for its HQ and for each capture point it holds; on Expert +2 of each.</p>
   <p>On Advanced and Expert the enemy's units also shoot straighter: accuracy ${DIFFICULTY.advanced.accuracy} on Advanced and ${DIFFICULTY.expert.accuracy} on Expert (instead of ${UNIT_TYPES.scout.accuracy}), still +${RANK.accuracy} for each rank.</p>
   <p><b>Enemy Faction</b> (with the HQ choice at New Game): <b>Human</b>, like you, or the <b>Insectoids</b>. The Insectoids have only an HQ (it makes Engineers) and a Mech Lab: no Infantry, no Barracks and no turrets. Their walkers never retreat, whatever the Enemy Tactics, and they close in until they are right next to you, firing as they come. The Drone and the Buller fight with their legs: a strike lands at once when they are next to their target (with the usual hit chance).</p>
+  <p><b>Insectoid strategies</b> (Enemy Tactics doesn't apply to them): every ${INSECT_MIXED.every[0] / 60} to ${INSECT_MIXED.every[1] / 60} minutes they change to another of three. <b>${INSECT_TACTICS.rush.name}</b>: packs of ${INSECT_TACTICS.rush.drones.join('-')} Drones with a few Bullers gather at a jump-off point near your forces, just out of range of every one of your weapons, then charge. <b>${INSECT_TACTICS.bombard.name}</b>: ${INSECT_TACTICS.bombard.assaults.join('-')} Insectoid Assaults (fewer while their Battle Value is short) with Bullers; the Assaults stop at their Pulse Lasers' range and come no closer, the Bullers go right in. <b>${INSECT_TACTICS.divert.name}</b>: every kind of unit; the slower ones attack your front line (your capture point nearest them) while the faster ones sneak round, out of your units' sight where they can, and hit your base.</p>
   <table class="grid"><tr><th></th><th>BV</th><th>Strength</th><th>Speed</th><th>Sight</th><th>Weapons</th></tr>${irows}</table>
   <p><b>Enemy Tactics</b> (with the HQ choice at New Game, and in the Pause menu, change it any time):</p>
   <ul>

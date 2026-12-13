@@ -268,6 +268,8 @@ export class Movers {
       const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2, ux = d2 ? dx / d : 1, uz = d2 ? dz / d : 0;
       // Moving units shove idle ones more than the other way round.
       let wa = A.state === 'moving' && B.state !== 'moving' ? 0.3 : B.state === 'moving' && A.state !== 'moving' ? 1.7 : 1;
+      // (v110) A planted unit (an Insectoid Assault standing off) is hardly pushed: the others go round it.
+      if (A.planted !== B.planted) wa = A.planted ? 0.05 : 1.95;
       // One on much harder ground (deep mud, a flooded crater wall) is barely pushed: it can hardly move, and being
       // shoved back by a mech pressing against it would undo what little progress it makes, so it would never get out.
       if (wa === 1) {

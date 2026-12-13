@@ -12,10 +12,10 @@ export function storeFaction(k) { try { localStorage.setItem(KEY, FACTIONS[k] ? 
 
 export const FACTION_NOTES = {
   human: 'Mechs, Infantry, Artillery and turrets, like yours.',
-  insectoid: 'Drones, Bullers and Insectoid Assaults: quad and tripod walkers that never retreat and close in until they are right next to you. No Infantry, no Barracks, no turrets.',
+  insectoid: 'Drones, Bullers and Insectoid Assaults: quad and tripod walkers that never retreat and close in until they are right next to you. No Infantry, no Barracks, no turrets. They change strategy every 5 to 10 minutes: Rush (packs of Drones), Bombardment (Insectoid Assaults standing off) or Divert (an attack at the front while others sneak round to your base).',
 };
 
-export function initFaction(box, id = 'fac') {
+export function initFaction(box, id = 'fac', onChange = null) {
   const btns = {};
   box.classList.add('optBox');
   box.innerHTML = '<div class="diffLabel">Enemy Faction</div><div class="diffRow"></div><div class="diffNote"></div>';
@@ -24,7 +24,7 @@ export function initFaction(box, id = 'fac') {
     for (const [key, b] of Object.entries(btns)) b.classList.toggle('on', key === k);
     note.textContent = FACTION_NOTES[k];
   };
-  const set = k => { storeFaction(k); show(storedFaction()); };
+  const set = k => { storeFaction(k); show(storedFaction()); onChange?.(storedFaction()); };
   for (const k of FACTION_KEYS) {
     const b = document.createElement('div');
     b.className = 'btn diffBtn';

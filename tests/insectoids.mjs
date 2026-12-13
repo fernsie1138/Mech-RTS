@@ -32,6 +32,10 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   check(r.every(b => b.left >= 0 && b.right <= vp.width && b.top >= 0 && b.bottom <= vp.height) && (r[0].right <= r[1].left + 1 || r[0].bottom <= r[1].top + 1), `${label}: both buttons on screen, not overlapping`);
   await page.tap('#fac-insectoid');
   check((await lit()).join() === 'insectoid' && await g(() => localStorage.getItem('mechrts.faction')) === 'insectoid', `${label}: tap Insectoids: lit and remembered`);
+  check(!await page.isVisible('#hqTactics') && /Rush.*Bombardment.*Divert/.test(await page.textContent('#hqFaction .diffNote')), `${label}: Enemy Tactics hidden (the Insectoids' own strategies named in the note)`);
+  await page.tap('#fac-human');
+  check(await page.isVisible('#hqTactics'), `${label}: back to Human: Enemy Tactics shows again`);
+  await page.tap('#fac-insectoid');
   await page.screenshot({ path: join(out, `insectoids-${label}-hq.png`) });
   await page.locator('#hqChoices .btn.go').scrollIntoViewIfNeeded();
   await page.tap('#hqChoices .btn.go');
@@ -40,6 +44,11 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   check(st.f.join() === 'human,insectoid', `${label}: the match: you Human, the enemy Insectoids (${st.f})`);
   check(st.e.join() === 'builder,iassault,ibuller,idrone', `${label}: the enemy starts with a Drone, a Buller, an Insectoid Assault and an Engineer (${st.e})`);
   check(!st.p.some(k => k[0] === 'i' && k !== 'infantry'), `${label}: you start with your usual squad (${st.p})`);
+  await page.tap('#btnPause');
+  check(await page.isVisible('#diffBox') && !await page.isVisible('#tacticsBox'), `${label}: the Pause menu has Enemy Difficulty but not Enemy Tactics`);
+  await g(() => window.__game.setUserPause(false));
+  const strat = await g(() => { const A = window.__game.ai; A.timer = 0; A.step(0.01); return A.tacticNow; });
+  check(/^i:(rush|bombard|divert)$/.test(strat), `${label}: the enemy AI is on an Insectoid strategy (${strat})`);
 
   if (label === 'iPad') {
     // The models are drawn: put them in front of the camera, fog off.
