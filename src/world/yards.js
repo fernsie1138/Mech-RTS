@@ -1,7 +1,7 @@
 // Yards round houses (v71): each house on the map gets a fenced yard, a garden shed in a back corner, and a gate on
 // the side facing the nearest road; factories get a wire fence round their works. Placed from the map's building
-// list alone (map files hold nothing new): the same map always gets the same yards. Fence kinds per house: white
-// picket, wooden rails, a hedge or a low stone wall. Fences are cut where they would cross a road, water, a cliff,
+// list alone (map files hold nothing new): the same map always gets the same yards. Fence kinds per house: wooden
+// rails, a hedge or a low stone wall (white picket fences removed in v107). Fences are cut where they would cross a road, water, a cliff,
 // another building or a neighbour's yard (so neighbours share one fence). Scenery like the roadside fences
 // (roadside.js; drawn by roadsideview.js): no obstacle, no cover; blasts knock them down. Pure (no three.js).
 import { FEATURE } from '../terrain/surface.js';
@@ -17,8 +17,8 @@ export const YARDS = {
   seg: 2.2,                 // fence section length (at most)
   gate: 2.6,                // gap in the front fence
   roadNear: 30,             // look this far for a road to face
-  kinds: ['picket', 'rails', 'hedge', 'stone'],
-  dryKinds: ['picket', 'rails', 'stone'],   // Moonscape (v96): no hedges
+  kinds: ['rails', 'hedge', 'stone'],
+  dryKinds: ['rails', 'stone'],   // Moonscape (v96): no hedges
   shedChance: 0.85,
 };
 
