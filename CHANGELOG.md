@@ -1,5 +1,13 @@
 # Changelog
 
+## v103 — Main Menu at the end of a match; detailed random mountains
+- When a match ends, the end screen has one button, **Main Menu**, which takes you back to the title screen. There is no Play Again button any more.
+- Random maps (Random terrain and Random layout in the editor's New dialog) no longer make long, plain mountains:
+  - A mountain is now a cluster of 3 to 7 peaks, each its own height, size and shape.
+  - A ridge winds as it goes, rising to peaks and dipping to saddles along its length, with spurs branching off its sides.
+  - Mesas have ragged outlines, cracked tops, and sometimes a second step on top.
+  - Every slope gets crests and gullies running down it, so no two faces look alike.
+  - Mountains keep further back from the HQs and capture points.
 ## v102 — Desert tile set
 - A third tile set, **Desert**, beside Country Farmland and Moonscape: pick it under "Tile set" in the editor's New map dialog.
 - Plain ground is drawn with David's ten desert tiles (sand and stones with the odd tuft), blended into each other.

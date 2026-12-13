@@ -8,7 +8,7 @@ const fmtTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStar
 
 export class Hud {
   // getMatch(): the current Match.   onBuild(type) / onUnbuild(type): queue or un-queue a mech.
-  constructor({ getMatch, onBuild, onUnbuild, onStart, onAgain }) {
+  constructor({ getMatch, onBuild, onUnbuild, onStart, onMenu }) {
     Object.assign(this, { getMatch, onBuild, onUnbuild });
     this.el = { res: $('res'), credits: $('credits'), income: $('income'), points: $('points'), army: $('army'), clock: $('clock'),
       build: $('build'), banner: $('banner'), start: $('startScreen'), end: $('endScreen'), endTitle: $('endTitle'), endText: $('endText') };
@@ -18,7 +18,8 @@ export class Hud {
     // New Game: the game may first ask which map (onNewGame); startNow() starts the match on the map loaded.
     this.onStart = onStart;
     $('btnStart').addEventListener('pointerup', () => { if (this.onNewGame) this.onNewGame(); else this.startNow(); });
-    $('btnAgain').addEventListener('pointerup', () => { this.el.end.style.display = 'none'; onAgain(); });
+    // (v103: the end screen's one button goes back to the title screen; there is no Play Again.)
+    $('btnEndMenu').addEventListener('pointerup', () => onMenu());
     this.bannerT = 0;
     this.t = 1;
   }

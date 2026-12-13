@@ -23,7 +23,7 @@ import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { Groups } from './ui/groups.js';
 import { Workshop } from './ui/workshop.js';
-import { variantsOf, clearVariants } from './units/variants.js';
+import { variantsOf } from './units/variants.js';
 import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE } from './config.js';
 import { Construction } from './world/construction.js';
 import { SandbagView } from './world/sandbagview.js';
@@ -691,7 +691,7 @@ const hud = new Hud({
   onBuild: type => { if (!match) return; const r = match.enqueue(0, type); if (r !== true) hud.refused(r); },
   onUnbuild: type => match?.dequeue(0, type),
   onStart: () => { game.started = true; hud.banner('Build mechs and take the capture points'); },
-  onAgain: () => { clearVariants(0); hud.clearVariantCards(); resetTerrain(); game.started = true; },     // (a new game: stock units only)
+  onMenu: () => toMainMenu(),                 // (the end screen, v103: back to the title screen)
 });
 costsReady = true;
 refreshCosts();
@@ -721,7 +721,7 @@ const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
 const minimap = new Minimap(document.getElementById('minimap'), { world, rts, units, size: MAP_SIZE, getMatch: () => match, selected, fog: { vision, on: () => fog.on } });
 // The title screen (or straight into the match when New Game picked this map: ?start).
 // Which HQ (v75): after choosing a map, the player picks one of its two HQs (the map's own player HQ, or the other:
-// the markers are swapped, so the match, the save and Play Again all follow). ?hq=0 / ?hq=1 picks it without asking.
+// the markers are swapped, so the match and the save follow). ?hq=0 / ?hq=1 picks it without asking.
 const hqMenu = document.getElementById('hqMenu');
 // Enemy Tactics (v99, ui/tactics.js): in the Pause menu, and with the HQ choice at New Game (hqTactics).
 const tactics = initTactics(document.getElementById('tacticsBox'), () => match);
