@@ -74,7 +74,7 @@ src/
     decals.js         crater, scorch, forest scorch and rubble pictures (assets/craters.png, scorch.png, forest-scorch.png, rubble.png; tools/make-craters.mjs, make-scorch.mjs, make-forest-scorch.mjs, make-rubble.mjs) baked into a ground texture; every stamp logged for saves
     props.js          rocks, debris, wrecks
     rocks.js          boulders placed from the ground: outcrops, scree under cliffs, lone field boulders (no three.js)
-    rockview.js       instanced boulders (one InstancedMesh, canvas rock texture)
+    rockview.js       instanced boulders (one InstancedMesh, canvas rock texture; v108: a jittered dodecahedron, 29 triangles)
     roadside.js       fences and barriers along the roads: guardrails, wooden and wire fences, concrete blocks (no three.js)
     roadsideview.js   instanced roadside and yard fences (billboards: one textured upright panel per section, v107), hedges, stone walls, blocks and sheds; knocked down by blasts
     yards.js          yards round houses: fence kind, gate toward the road, shed at the back; wire round factories (no three.js)
@@ -158,6 +158,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 ### 5.1 Heightfield
 - The terrain is a **height grid** (for example 512 × 512 samples over the map area; resolution is tunable).
 - It is drawn as **chunks** (for example 32 × 32 samples each). Deformation marks chunks as dirty, and only dirty chunks are rebuilt, at most a few per frame.
+- **Detail by distance** (v108, `TERRAIN_LOD` / `gridIndex` / `TerrainMesh.lod(camera)` in chunks.js, called from view.js `update`): every chunk keeps all its vertices, but is drawn with one of three shared index buffers: full, every 2nd or every 4th vertex inside, its edges always at full detail and zipped to the coarse inside, so chunks at different detail meet without cracks. A chunk goes coarser only while the height it would lose (`c.err`, worked out on each rebuild by `_lodError`) is under `tol` (0.0025) x its distance from the camera, and never within `near` (40). `terrain.fullDetail = true` turns it off.
 - Every system (units, projectiles, trees, buildings, water) samples height through one function: `heightAt(x, z)`.
 
 ### 5.2 Destruction
@@ -202,7 +203,7 @@ Keep files focused. **All damage**, to units or to the world, goes through `comb
 
 ### 6.1 Trees and forests
 - Drawn with **InstancedMesh** to allow thousands of trees.
-- **Look** (v68, `trees.js`): six kinds, `TREE_KINDS` (conifers: tall pine, spruce, young fir; broadleaf: oak, birch, bush), picked per tree from its position by `treeLook` (also size, height, spread, lean and shade), so map files keep only conifer / broadleaf (`t`). Foliage and wood are textured with tiling leaf, needle, bark and birch-bark pictures drawn on canvases at start-up (box-mapped in world units); each kind is one InstancedMesh with two groups (wood, foliage), so two draw calls. About 40-300 triangles a tree.
+- **Look** (v68, `trees.js`): six kinds, `TREE_KINDS` (conifers: tall pine, spruce, young fir; broadleaf: oak, birch, bush), picked per tree from its position by `treeLook` (also size, height, spread, lean and shade), so map files keep only conifer / broadleaf (`t`). Foliage and wood are textured with tiling leaf, needle, bark and birch-bark pictures drawn on canvases at start-up (box-mapped in world units); each kind is one InstancedMesh with two groups (wood, foliage), so two draw calls. About 40-225 triangles a tree (v108: only the oak's and birch's main crown clump is a finer icosahedron). Instances are packed (v108, `TreeView._put`, `slotOf` / `owner`): a tree body only while it isn't a stump, a stump or snag only once the tree is down.
 - Damage states: standing → knocked flat → burning → stump/ash. About a third of trees (`FOREST.snagChance`, fixed per tree: `isSnag`) are left by blasts as a **snag**: a bare charred trunk still standing (a STUMP with `snag`, no obstacle or cover; a close hit breaks it down).
 - Large mechs (Titans) flatten trees by walking through them.
 - Forests give **cover** (concealment and/or reduced accuracy against units inside).
@@ -361,6 +362,7 @@ The targets below are starting points, to be confirmed on the real device:
 - Shadows from one directional light, with the shadow area following the camera.
 - Device pixel ratio capped at 2.
 - Add a debug overlay (fps, draw calls, triangles) that can be toggled from the UI.
+- Triangle budget (v108, Medium random map, starting view): about 310,000 in the scene, 255,000 drawn a frame with shadows. Biggest shares: terrain (about 136,000), buildings (55,000), boulders (30,000), trees (about 65,000). Fences are billboards (v107).
 
 ---
 

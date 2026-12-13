@@ -2,6 +2,10 @@
 // Changes to the heightfield or surface mark chunks dirty; update() rebuilds at most a few per frame.
 // Rebuilds write into the existing vertex buffers (no new geometry), and normals come from the
 // global heightfield, so chunk seams stay invisible.
+// Detail by distance (v107, TERRAIN_LOD): every chunk keeps its full grid of vertices, but a chunk far from the camera
+// is drawn with a coarser index (every 2nd or 4th vertex inside, its edges still at full detail, zipped to the coarse
+// inside), so neighbouring chunks at different detail always meet without cracks. Swapping is only an index change
+// (the index buffers are shared by every chunk of the same size), so it costs nothing to rebuild.
 // Grass is drawn from photo tiles (assets/grass.jpg: ten 256 x 256 tiles from David's sheet, tools/make-grass.mjs):
 // each vertex says how much plain grass shows there (aGrass, from Surface.colorAt), and the shader lays the tiles
 // over the ground in GRASS.cell-unit cells, a random tile per cell. Four grids of cells offset by half a cell are
@@ -175,6 +179,53 @@ export function patchGrass(material, everywhere = false) {
 }
 
 
+// A chunk is drawn coarser only while what that would lose (its largest height error, worked out on every rebuild,
+// so a fresh crater brings the detail back) over its distance from the camera stays under `tol` (about 2-3 screen
+// pixels on an iPad); never closer than `near`.
+export const TERRAIN_LOD = { tol: 0.0025, near: 40 };
+
+// Index for a w x d vertex grid drawn every `s` vertices inside, full detail round the edge (s = 1: the full grid).
+// Triangles wound as the full grid's (a, c, b: clockwise seen from above in (i, j)).
+const lodCache = new Map();
+function gridIndex(w, d, s) {
+  const key = `${w},${d},${s}`;
+  if (lodCache.has(key)) return lodCache.get(key);
+  const N = w - 1, M = d - 1, idx = [], v = (i, j) => j * w + i;
+  const tri = (p, q, r) => {
+    const cr = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    if (cr === 0) return;
+    if (cr < 0) idx.push(v(...p), v(...q), v(...r)); else idx.push(v(...p), v(...r), v(...q));
+  };
+  if (s === 1 || N % s || M % s || N < 2 * s || M < 2 * s) {
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      const a = [i, j], b = [i + 1, j], c = [i, j + 1], e = [i + 1, j + 1];
+      if ((i + j) & 1) { tri(a, c, b); tri(b, c, e); } else { tri(a, c, e); tri(a, e, b); }
+    }
+  } else {
+    for (let j = s; j < M - s; j += s) for (let i = s; i < N - s; i += s) {     // coarse inside
+      const a = [i, j], b = [i + s, j], c = [i, j + s], e = [i + s, j + s];
+      if (((i + j) / s) & 1) { tri(a, c, b); tri(b, c, e); } else { tri(a, c, e); tri(a, e, b); }
+    }
+    // Each side: zip the full-detail edge to the first coarse row inside (corners shared with the next side).
+    const side = (outer, inner) => {
+      let a = 0, b = 0;
+      while (a < outer.length - 1 || b < inner.length - 1) {
+        if (a < outer.length - 1 && (b >= inner.length - 1 || outer[a + 1].t <= inner[b + 1].t)) { tri(outer[a].p, outer[a + 1].p, inner[b].p); a++; }
+        else { tri(outer[a].p, inner[b].p, inner[b + 1].p); b++; }
+      }
+    };
+    const run = (n, f) => { const o = []; for (let k = 0; k <= n; k++) o.push(f(k)); return o; };
+    const step = (from, to, f) => { const o = []; for (let k = from; k <= to; k += s) o.push(f(k)); return o; };
+    side(run(N, i => ({ t: i, p: [i, 0] })), step(s, N - s, i => ({ t: i, p: [i, s] })));
+    side(run(N, i => ({ t: i, p: [i, M] })), step(s, N - s, i => ({ t: i, p: [i, M - s] })));
+    side(run(M, j => ({ t: j, p: [0, j] })), step(s, M - s, j => ({ t: j, p: [s, j] })));
+    side(run(M, j => ({ t: j, p: [N, j] })), step(s, M - s, j => ({ t: j, p: [N - s, j] })));
+  }
+  const attr = w * d > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1);
+  lodCache.set(key, attr);
+  return attr;
+}
+
 export class TerrainMesh {
   constructor(hf, surface, { chunkCells, maxRebuildsPerFrame }) {
     this.hf = hf;
@@ -214,12 +265,6 @@ export class TerrainMesh {
       const k = (j * w + i) * 3;
       pos[k] = hf.wx(i0 + i); pos[k + 2] = hf.wz(j0 + j);
     }
-    const idx = [];
-    for (let j = 0; j < d - 1; j++) for (let i = 0; i < w - 1; i++) {
-      const a = j * w + i, b = a + 1, c = a + w, e = c + 1;
-      // Alternate the diagonal for a less directional look.
-      if ((i0 + i + j0 + j) & 1) idx.push(a, c, b, b, c, e); else idx.push(a, c, e, a, e, b);
-    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3).setUsage(THREE.DynamicDrawUsage));
@@ -228,7 +273,7 @@ export class TerrainMesh {
     geo.setAttribute('aCliff', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(w * d), 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(w * d * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setIndex(w * d > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+    geo.setIndex(gridIndex(w, d, 1));
     geo.boundingBox = new THREE.Box3();
     geo.boundingSphere = new THREE.Sphere();
     const mesh = new THREE.Mesh(geo, this.material);
@@ -239,7 +284,7 @@ export class TerrainMesh {
     // (Off a Long map's strip, v104: never drawn or rebuilt.)
     const off = hf.wx(i0) >= hf.hx - 1e-6 || hf.wx(i1) <= -hf.hx + 1e-6;
     if (off) mesh.visible = false;
-    const chunk = { cx, cz, i0, j0, i1, j1, w, d, mesh, geo, off };
+    const chunk = { cx, cz, i0, j0, i1, j1, w, d, mesh, geo, off, lod: 1, err: [0, 1e9, 1e9] };
     this.chunks.push(chunk);
     this.group.add(mesh);
   }
@@ -296,6 +341,22 @@ export class TerrainMesh {
     for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) this.dirty.add(cz * n + cx);
     const v = this.hf.verts - 1;
     if (i0 <= 0 || j0 <= 0 || i1 >= v || j1 >= v) this.skirtDirty = true;
+  }
+
+  // Draw each chunk at the detail its distance from the camera calls for (TERRAIN_LOD). Returns the triangle count.
+  lod(camera) {
+    const p = camera.position, L = TERRAIN_LOD;
+    let tris = 0;
+    for (const c of this.chunks) {
+      if (c.off) continue;
+      const b = c.geo.boundingBox;
+      const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dy = Math.max(b.min.y - p.y, 0, p.y - b.max.y), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
+      const dist = Math.max(Math.hypot(dx, dy, dz), 1), e = c.err;
+      const s = this.fullDetail || dist < L.near ? 1 : e[2] < L.tol * dist ? 4 : e[1] < L.tol * dist ? 2 : 1;
+      if (s !== c.lod) { c.lod = s; c.geo.setIndex(gridIndex(c.w, c.d, s)); }
+      tris += c.geo.index.count / 3;
+    }
+    return tris;
   }
 
   rebuildAll() {
@@ -370,11 +431,29 @@ export class TerrainMesh {
     g.boundingBox.min.set(hf.wx(c.i0), minY, hf.wz(c.j0));
     g.boundingBox.max.set(hf.wx(c.i1), maxY, hf.wz(c.j1));
     g.boundingBox.getBoundingSphere(g.boundingSphere);
+    c.err = [0, this._lodError(c, 2), this._lodError(c, 4)];
     this.rebuildCount++;
   }
 
+  // The largest height a chunk would lose drawn every `s` vertices: each sample against the plane through the
+  // corners of its coarse cell (bilinear).
+  _lodError(c, s) {
+    const N = c.w - 1, M = c.d - 1;
+    if (N % s || M % s || N < 2 * s || M < 2 * s) return 1e9;
+    const P = c.geo.attributes.position.array, y = (i, j) => P[(j * c.w + i) * 3 + 1];
+    let err = 0;
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+      if (i % s === 0 && j % s === 0) continue;
+      const i0 = Math.min(N - s, i - i % s), j0 = Math.min(M - s, j - j % s), u = (i - i0) / s, v = (j - j0) / s;
+      const b = (y(i0, j0) * (1 - u) + y(i0 + s, j0) * u) * (1 - v) + (y(i0, j0 + s) * (1 - u) + y(i0 + s, j0 + s) * u) * v;
+      const e = Math.abs(y(i, j) - b);
+      if (e > err) err = e;
+    }
+    return err;
+  }
+
   dispose() {
-    for (const c of this.chunks) c.geo.dispose();
+    for (const c of this.chunks) { c.geo.index = null; c.geo.dispose(); }
     this.material.dispose();
   }
 }
