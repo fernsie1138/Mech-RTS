@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { SHAPES, SHAPE_KINDS, frameGeometry } from './shapes.js';
 import { loadGltf } from '../units/modelview.js';
+import { NOISE } from '../units/milpaint.js';
 import { wallStage } from './buildings.js';
 
 // The wall segment model: three copies side by side (x 0, 1.8, 3.5), one per damage state, each 1 x 1.975 x 1 with
@@ -30,19 +31,31 @@ const HOLE = `
     return length( q ) - brk.z * jag;     // < 0: inside the hole
   }`;
 
+// Worn paint (v105), the mechs' look (units/milpaint.js) on every piece, by its material (aPaint.x, paintClass):
+//   0 painted metal: faded paint, metal grain, grime and rust running down from the tops, dirt toward the ground,
+//     paint chipped off the edges down to bare steel, scratches;  1 concrete / stone: grain, stains, chipped edges;
+//   2 glass: smooth and shiny, dusty;  3 lights: kept bright;  4 crops, animals and the like: plain;
+//   5 painted markings (pad rings, stripes): faded and worn through.
+// aPaint.y: the ground's height under the piece; aPaint.z: a seed per building (so no two look alike).
 function patchPieces(m) {
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aMark0; attribute vec4 aMark1; attribute vec4 aMark2; attribute vec4 aMark3; attribute vec4 aBreak;
-        varying vec3 vLocal; varying vec3 vUnit; varying vec4 vM0; varying vec4 vM1; varying vec4 vM2; varying vec4 vM3; varying vec4 vBreak;`)
+        attribute vec4 aMark0; attribute vec4 aMark1; attribute vec4 aMark2; attribute vec4 aMark3; attribute vec4 aBreak; attribute vec4 aPaint;
+        varying vec3 vLocal; varying vec3 vUnit; varying vec3 vScale; varying vec3 vWorld; varying vec4 vPaint;
+        varying vec4 vM0; varying vec4 vM1; varying vec4 vM2; varying vec4 vM3; varying vec4 vBreak;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 sc = vec3( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 1 ].xyz ), length( instanceMatrix[ 2 ].xyz ) );
-        vUnit = position; vLocal = position * sc;
+        vUnit = position; vLocal = position * sc; vScale = sc; vPaint = aPaint;
+        vWorld = ( modelMatrix * instanceMatrix * vec4( position, 1.0 ) ).xyz;
         vM0 = aMark0; vM1 = aMark1; vM2 = aMark2; vM3 = aMark3; vBreak = aBreak;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vLocal; varying vec3 vUnit; varying vec4 vM0; varying vec4 vM1; varying vec4 vM2; varying vec4 vM3; varying vec4 vBreak;
+        varying vec3 vLocal; varying vec3 vUnit; varying vec3 vScale; varying vec3 vWorld; varying vec4 vPaint;
+        varying vec4 vM0; varying vec4 vM1; varying vec4 vM2; varying vec4 vM3; varying vec4 vBreak;
+        float gRough; float gMetal;
+        ${NOISE}
+        float bfbm( vec3 p ) { return 0.5 * mvn( p ) + 0.3 * mvn( p * 2.03 ) + 0.2 * mvn( p * 4.1 ); }
         ${HOLE}
         float soot( vec4 M ) {
           if ( M.w <= 0.0 ) return 0.0;
@@ -58,20 +71,122 @@ function patchPieces(m) {
           if ( hd < 0.0 ) discard;
           edge = 1.0 - smoothstep( 0.0, 0.28, hd );
         }
+        float cls = vPaint.x;
         // Panel seams at the piece's edges, and panel lines across it.
         vec3 au = abs( vUnit );
         float seam = vBreak.w < 0.0 ? max( step( 0.485, au.x ), step( 0.485, au.z ) ) : max( step( 0.488, au.x ), step( 0.485, au.y ) * step( au.z, 0.49 ) );
         vec2 pl = vBreak.w < 0.0 ? vLocal.xz : vLocal.xy;
         float line = max( 1.0 - smoothstep( 0.0, 0.035, abs( fract( pl.x / 0.95 + 0.5 ) - 0.5 ) * 0.95 ),
                           1.0 - smoothstep( 0.0, 0.03, abs( fract( pl.y / 0.8 ) - 0.5 ) * 0.8 ) );
+        if ( cls > 3.5 ) { seam = 0.0; line = 0.0; }
+        {
+          vec3 base = diffuseColor.rgb;
+          vec3 p = vWorld + vPaint.z;
+          // the face's normal (piece frame) and the distance to the piece's nearest edge on that face
+          vec3 nl = abs( normalize( cross( dFdx( vLocal ), dFdy( vLocal ) ) ) );
+          vec3 dd = ( 0.5 - au ) * vScale;
+          float ed = nl.x > max( nl.y, nl.z ) ? min( dd.y, dd.z ) : nl.y > nl.z ? min( dd.x, dd.z ) : min( dd.x, dd.y );
+          float wall = 1.0 - smoothstep( 0.35, 0.6, nl.y );               // a side face (not a top)
+          float up = vWorld.y - vPaint.y;                                  // height above the ground
+          float down = 1.0 - smoothstep( 0.0, 1.6, up );
+          float fine = mvn( p * vec3( 30.0, 6.0, 30.0 ) );
+          float streak = bfbm( vec3( p.x * 2.6, p.y * 0.22, p.z * 2.6 ) );
+          float fromTop = 1.0 - smoothstep( 0.0, 2.2, dd.y );               // just under the piece's top
+          float dirt = smoothstep( 0.3, 0.7, bfbm( p * 1.7 + 9.0 ) );
+          float wear = 0.0;
+          if ( cls < 0.5 ) {
+            // painted metal: faded, mottled paint
+            base = mix( vec3( dot( base, vec3( 0.3, 0.55, 0.15 ) ) ), base, 0.78 ) * vec3( 0.84, 0.83, 0.79 );
+            float fade = bfbm( p * 0.45 + 3.0 );
+            base *= 0.86 + 0.26 * fade + 0.06 * fine;
+            base = mix( base, vec3( 0.5, 0.5, 0.47 ), smoothstep( 0.62, 0.8, fade ) * 0.18 );
+            // weathering big enough to read from the game's camera: dark patches, walls darker toward their foot
+            base *= 1.0 - 0.22 * smoothstep( 0.42, 0.72, bfbm( p * 0.18 + 31.0 ) );
+            base *= 0.84 + 0.16 * smoothstep( 0.0, 4.0, up ) * wall + 0.16 * ( 1.0 - wall );
+            // grime running down, heaviest under the tops; rust streaks here and there
+            base *= 1.0 - wall * ( 0.12 + 0.2 * fromTop ) * smoothstep( 0.42, 0.78, streak );
+            float rust = smoothstep( 0.58, 0.74, bfbm( vec3( p.x * 4.5, p.y * 0.35, p.z * 4.5 ) + 20.0 ) ) * wall * ( 0.35 + 0.65 * fromTop );
+            base = mix( base, vec3( 0.29, 0.17, 0.09 ) * ( 0.8 + 0.4 * fine ), rust * 0.45 );
+            // dirt on the roofs, gathered in patches
+            base = mix( base, vec3( 0.2, 0.19, 0.16 ), ( 1.0 - wall ) * dirt * 0.35 );
+            // worn edges and scratches: bare steel
+            float chip = bfbm( p * 9.0 + 5.0 );
+            wear = ( 1.0 - smoothstep( 0.01, 0.05 + 0.12 * chip, ed ) ) * smoothstep( 0.44, 0.64, chip );
+            float scr = mvn( vec3( p.x * 2.0 + p.y * 22.0, p.y * 2.0, p.z * 2.0 - p.y * 22.0 ) );
+            wear = max( wear, smoothstep( 0.93, 0.97, scr ) * step( 0.55, mvn( p * 1.3 + 11.0 ) ) * 0.7 );
+            base = mix( base, vec3( 0.42, 0.41, 0.39 ) * ( 0.85 + 0.3 * fine ), wear * 0.85 );
+            gRough = 0.78 - 0.1 * fine - 0.3 * wear + 0.15 * dirt * ( 1.0 - wall );
+            gMetal = 0.12 + 0.3 * wear;
+          } else if ( cls < 1.5 ) {
+            // concrete / stone: grain and pits, water stains, lighter chipped edges
+            base *= 0.84 + 0.24 * bfbm( p * 1.3 ) + 0.1 * ( mvn( p * 22.0 ) - 0.5 );
+            base *= 0.92 + 0.12 * fine;
+            float cst = bfbm( vec3( p.x * 4.5, p.y * 0.5, p.z * 4.5 ) + 6.0 );
+            base *= 1.0 - wall * ( 0.2 + 0.25 * fromTop ) * smoothstep( 0.38, 0.72, cst );
+            base *= 1.0 - 0.3 * smoothstep( 0.8, 0.9, mvn( p * 7.0 + 3.0 ) );          // pits and spalls
+            // weathering that reads from the game's camera: damp dark patches, moss-dark feet, rust bleeding from fixings
+            base *= 1.0 - 0.24 * smoothstep( 0.42, 0.72, bfbm( p * 0.2 + 17.0 ) );
+            base *= 0.8 + 0.2 * smoothstep( 0.0, 3.0, up ) * wall + 0.2 * ( 1.0 - wall );
+            base = mix( base, vec3( 0.18, 0.2, 0.13 ), wall * down * 0.35 * dirt );
+            float bleed = smoothstep( 0.62, 0.76, bfbm( vec3( p.x * 3.0, p.y * 0.3, p.z * 3.0 ) + 40.0 ) ) * wall * fromTop;
+            base = mix( base, vec3( 0.3, 0.2, 0.12 ), bleed * 0.35 );
+            float chip = bfbm( p * 7.0 + 2.0 );
+            wear = ( 1.0 - smoothstep( 0.02, 0.06 + 0.12 * chip, ed ) ) * smoothstep( 0.45, 0.65, chip );
+            base = mix( base, base * 1.22 + 0.03, wear * 0.7 );
+            // tops: dirt, oil stains and tyre-dark patches
+            base = mix( base, vec3( 0.2, 0.19, 0.17 ), ( 1.0 - wall ) * dirt * 0.3 );
+            base *= 1.0 - ( 1.0 - wall ) * 0.35 * smoothstep( 0.66, 0.78, bfbm( p * 0.5 + 7.0 ) );
+            gRough = 0.95; gMetal = 0.0;
+          } else if ( cls < 2.5 ) {
+            // glass: dark and shiny, dust streaks
+            base *= 0.75;
+            base = mix( base, vec3( 0.36, 0.34, 0.3 ), wall * smoothstep( 0.45, 0.8, streak ) * 0.3 + dirt * 0.12 );
+            gRough = 0.22 + 0.3 * dirt; gMetal = 0.35;
+          } else if ( cls < 3.5 ) {
+            gRough = 0.5; gMetal = 0.0;                                     // lights: as they are
+          } else if ( cls > 4.5 ) {
+            // painted markings: faded, scuffed and worn through in places
+            base *= 0.8 + 0.2 * bfbm( p * 1.5 );
+            float gone = smoothstep( 0.52, 0.75, bfbm( p * 1.6 + 13.0 ) );
+            base = mix( base, vec3( dot( base, vec3( 0.3, 0.55, 0.15 ) ) ) * 0.8, gone * 0.7 );
+            base = mix( base, vec3( 0.2, 0.19, 0.17 ), dirt * 0.3 );
+            gRough = 0.85; gMetal = 0.0;
+          } else {
+            base *= 0.9 + 0.16 * bfbm( p * 2.0 );
+            gRough = 0.9; gMetal = 0.0;
+          }
+          // dust and mud splashed up from the ground
+          if ( cls < 2.5 ) {
+            float mud = down * ( 0.45 + 0.55 * smoothstep( 0.3, 0.65, bfbm( p * 3.0 + 4.0 ) ) );
+            base = mix( base, vec3( 0.2, 0.17, 0.12 ), mud * 0.55 );
+            gRough = mix( gRough, 0.95, mud );
+          }
+          diffuseColor.rgb = base;
+        }
         diffuseColor.rgb *= ( 1.0 - 0.28 * seam ) * ( 1.0 - 0.13 * line );
         float burn = max( max( soot( vM0 ), soot( vM1 ) ), max( soot( vM2 ), soot( vM3 ) ) );
         diffuseColor.rgb *= 1.0 - 0.9 * max( burn, edge * 0.9 );
+        gRough = mix( gRough, 1.0, burn );
         diffuseColor.rgb += vec3( 0.25, 0.08, 0.0 ) * edge * edge * 0.6;          // hot edge
-        if ( !gl_FrontFacing ) diffuseColor.rgb *= 0.28;                      // the dark inside, seen through a hole`);
+        if ( !gl_FrontFacing ) diffuseColor.rgb *= 0.28;                      // the dark inside, seen through a hole`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gMetal;');
   };
-  m.customProgramCacheKey = () => 'buildingPieces1';
+  m.customProgramCacheKey = () => 'buildingPieces2';
   return m;
+}
+
+// Which paint a piece gets (aPaint.x): see patchPieces.
+const GLASS = new Set([0x8fcfd6]);
+const CONCRETE = new Set([0x5e636a, 0x8f948f, 0x9aa0a2, 0x6b6258, 0x7c7a74, 0x737a80]);
+const PLAIN_ROLES = new Set(['crop', 'animal', 'fruit', 'bale', 'trunk', 'cloth', 'water', 'canopy', 'feed', 'hat']);
+export function paintClass(p) {
+  if (p.role === 'light') return 3;
+  if (p.role === 'mark') return 5;
+  if (PLAIN_ROLES.has(p.role)) return 4;
+  if (p.role === 'window' || GLASS.has(p.color)) return 2;
+  if (CONCRETE.has(p.color) || p.role === 'floor' || p.role === 'deck' || p.role === 'pillar') return 1;
+  return 0;
 }
 
 // Shadows: the same holes.
@@ -90,7 +205,7 @@ function depthMaterial() {
   return m;
 }
 
-const ATTRS = ['aMark0', 'aMark1', 'aMark2', 'aMark3', 'aBreak'];
+const ATTRS = ['aMark0', 'aMark1', 'aMark2', 'aMark3', 'aBreak', 'aPaint'];
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class BuildingView {
@@ -100,7 +215,7 @@ export class BuildingView {
     this.group.name = 'buildings';
     scene.add(this.group);
     this.geos = Object.fromEntries(SHAPE_KINDS.map(k => [k, SHAPES[k]()]));
-    this.mat = patchPieces(new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide }));
+    this.mat = patchPieces(new THREE.MeshStandardMaterial({ flatShading: true, side: THREE.DoubleSide, roughness: 0.8, metalness: 0.1 }));
     this.depthMat = depthMaterial();
     this.meshes = [];
     this.anims = [];
@@ -232,6 +347,9 @@ export class BuildingView {
     const b = p.brk, ab = g.aBreak;
     if (b) ab.setXYZW(n, b[0], b[1], b[2], b[3]); else ab.setXYZW(n, 0, 0, 0, p.flat ? -1 : 1);
     ab.needsUpdate = true;
+    const ap = g.aPaint;
+    ap.setXYZW(n, paintClass(p), this.heightAt(p.px, p.pz), (p.b * 37.17) % 97, 0);
+    ap.needsUpdate = true;
   }
 
   // Framework in every broken piece still standing.

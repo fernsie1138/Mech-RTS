@@ -82,7 +82,7 @@ export function milState(mesh, i, team, wreck, flash) {
   a.needsUpdate = true;
 }
 
-const NOISE = `
+export const NOISE = `
   float mh31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float mvn(vec3 x) {
     vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
