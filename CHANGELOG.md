@@ -1,5 +1,9 @@
 # Changelog
 
+## v107 Fence billboards
+- White picket fences removed from house yards (yards are now wooden rails, hedges or low stone walls).
+- Crash barriers, wooden road fences, wire fences and yard rails are drawn as flat picture panels (two triangles per section) instead of posts and rails built from boxes: about 40,000 fewer triangles (49,000 down to 8,000) on a Medium random map.
+
 ## v106 — Building detail, quieter colours
 - Buildings now carry structural detail painted onto every wall and roof, different on each panel:
   - Metal walls: rivets along the edges, plus ribbed cladding, hatches (hinges, handle, stencil band), pipe runs with flanges and brackets, louvred service boxes with conduits, rows of slit windows, or inset access panels.
