@@ -11,7 +11,8 @@
 // than turned upside down), on top it sits upright.
 //
 // The weapons are modelled at the Assault Mech's scale and are the same size in the world on every vehicle; each
-// vehicle's file has its own units (K: world units per model unit). Numbers are in the files' own units. The view
+// vehicle's file has its own units (K: world units per model unit). Numbers are in the files' own units. A model whose
+// front isn't +z has `yaw` (as MODELS[..].yaw in modelview.js): the weapons are laid out facing its front. The view
 // (units/weaponview.js) draws the shapes from the file; the numbers here are for the game rules too (where a shot
 // leaves: the muzzle) and are checked against the files by tests/weapons-models.mjs.
 
@@ -43,8 +44,9 @@ export const MOUNT_MODELS = {
     attach: [[-0.882472, 0.330112, -0.043512], [0.88212, 0.330112, -0.043512], [0.468743, 0.805483, -0.302791], [-0.468743, 0.805483, -0.302791]],
     normal: [[-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 1, 0]],
   },
-  iassault: {      // Insectoid Assault (v109): on top of the upper torso, on top of the post on its right, under the body (left)
-    origin: [0, -0.629, 0], K: 4.2,
+  iassault: {      // Insectoid Assault (v109): on top of the upper torso, on top of the post, under the cockpit (the bulge
+                   // under the body, at the front: its front is the model's +x, so yaw turns it to face +z)
+    origin: [0, -0.629, 0], K: 4.2, yaw: -Math.PI / 2,
     attach: [[-0.123112, 0.75, -0.198905], [-0.563248, 0.847458, 0.123014], [0.379202, 0.217725, 0.125056]],
     normal: [[0, 1, 0], [0, 1, 0], [0, -0.92, -0.38]],
   },
@@ -71,20 +73,27 @@ export const mountCount = type => MOUNT_MODELS[type]?.attach.length ?? null;
 export function mountPlace(type, k, id) {
   const M = MOUNT_MODELS[type], W = WEAPON_MODELS[id];
   if (!M || !W || k == null || k >= M.attach.length) return null;
-  const a = M.attach[k];
-  let [nx, ny] = M.normal[k];
+  const a = M.attach[k], yaw = M.yaw || 0, af = turnY(a, yaw);   // (af, nx, ny: in the frame facing its front)
+  let [nx, ny] = turnY(M.normal[k], yaw);
   const L = Math.hypot(nx, ny);
-  if (L < 0.3) { nx = a[0] > 0 ? 1 : -1; ny = 0; } else { nx /= L; ny /= L; }   // (a face to the front or back: as a side)
+  if (L < 0.3) { nx = af[0] > 0 ? 1 : -1; ny = 0; } else { nx /= L; ny /= L; }   // (a face to the front or back: as a side)
   const ang = (fx, fy) => { let r = Math.atan2(-ny, -nx) - Math.atan2(fy, fx); while (r > Math.PI) r -= 2 * Math.PI; while (r <= -Math.PI) r += 2 * Math.PI; return r; };
   let mirror = false, roll = ang(W.face[0], W.face[1]);
   if (Math.abs(roll) > Math.PI * 0.56) { mirror = true; roll = ang(-W.face[0], W.face[1]); }   // not upside down: mirrored
-  return { a, s: WEAPON_K / M.K, mirror, roll, c: Math.cos(roll), sn: Math.sin(roll) };
+  return { a, s: WEAPON_K / M.K, mirror, roll, c: Math.cos(roll), sn: Math.sin(roll), yaw };
+}
+// A point turned by `yaw` about y (as three.js makeRotationY).
+export function turnY(p, yaw) {
+  if (!yaw) return p;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
 }
 
 // A weapon point (relative to its attach point, weapon model units) on the vehicle, in vehicle model units.
 export function mountPoint(P, p) {
   const x = P.mirror ? -p[0] : p[0], y = p[1];
-  return [P.a[0] + P.s * (x * P.c - y * P.sn), P.a[1] + P.s * (x * P.sn + y * P.c), P.a[2] + P.s * p[2]];
+  const r = turnY([P.s * (x * P.c - y * P.sn), P.s * (x * P.sn + y * P.c), P.s * p[2]], -(P.yaw || 0));
+  return [P.a[0] + r[0], P.a[1] + r[1], P.a[2] + r[2]];
 }
 
 // Where a shot from the weapon on attach point `slot` leaves, in the unit's torso frame as units.js MUZZLES are
@@ -93,5 +102,6 @@ export function mountMuzzle(type, slot, id, torsoY) {
   const P = mountPlace(type, slot, id);
   if (!P) return null;
   const M = MOUNT_MODELS[type], q = mountPoint(P, WEAPON_MODELS[id].tip), k = M.K / UNIT_TYPES[type].scale;
-  return [(q[0] - M.origin[0]) * k, (q[1] - M.origin[1]) * k - torsoY, (q[2] - M.origin[2]) * k];
+  const d = turnY([q[0] - M.origin[0], q[1] - M.origin[1], q[2] - M.origin[2]], M.yaw || 0);
+  return [d[0] * k, d[1] * k - torsoY, d[2] * k];
 }

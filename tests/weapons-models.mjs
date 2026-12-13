@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import * as THREE from '../lib/three.module.js';
 import { UNIT_TYPES, WEAPONS } from '../src/config.js';
 import { checkLoadout, offered } from '../src/units/weapons.js';
-import { MOUNT_MODELS, WEAPON_MODELS, WEAPON_K, mountCount, mountPlace, mountPoint } from '../src/units/mounts.js';
+import { MOUNT_MODELS, WEAPON_MODELS, WEAPON_K, mountCount, mountPlace, mountPoint, mountMuzzle, turnY } from '../src/units/mounts.js';
 
 const { check, done } = checker();
 const NAME = { scout: 'Light', medium: 'Medium', assault: 'Heavy', titan: 'Assault', iassault: 'Insectoid Assault' };
@@ -61,6 +61,18 @@ check(deg(P('titan', 0, 'mlrs75')) === 90, 'the MLRS rack on a side: turned with
 const len = (type, k) => { const p = P(type, k, 'c120'), K = MOUNT_MODELS[type].K, a = mountPoint(p, [0, 0, 0]), b = mountPoint(p, WEAPON_MODELS.c120.tip); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * K; };
 check(['scout', 'medium', 'assault', 'titan'].every(t => Math.abs(len(t, 0) - len('titan', 0)) < 1e-6), `a 120mm Cannon is as long on every mech (${len('scout', 0).toFixed(2)} from attach point to muzzle)`);
 // Loadouts.
+// The Insectoid Assault's front is the model's +x (the cockpit bulge under its body): each of its weapons points that way.
+{
+  const F = gltf('assets/insectoid-assault.gltf'), body = F.tris(F.g.nodes.find(n => n.name === 'Body'));
+  const low = body.flatMap(t => [t.a, t.b, t.c]).filter(v => v.y < 0.3), bulge = low.reduce((s, v) => s + v.x, 0) / low.length;
+  const fwd = turnY([1, 0, 0], MOUNT_MODELS.iassault.yaw);
+  const dirs = ['rail', 'laser', 'laser'].map((id, k) => { const p = P('iassault', k, id), a = mountPoint(p, [0, 0, 0]), b = mountPoint(p, WEAPON_MODELS[id].tip); return turnY([b[0] - a[0], b[1] - a[1], b[2] - a[2]], MOUNT_MODELS.iassault.yaw); });
+  check(bulge > 0.3 && Math.abs(fwd[2] - 1) < 1e-9, `Insectoid Assault: the cockpit bulge is at the model's +x (${bulge.toFixed(2)}), turned to face forward (+z)`);
+  check(dirs.every(d => d[2] > 0.9 * Math.hypot(...d)), `Insectoid Assault: every barrel points forward (${dirs.map(d => d.map(v => v.toFixed(2)).join(',')).join(' | ')})`);
+  const M = MOUNT_MODELS.iassault, k = M.K / UNIT_TYPES.iassault.scale;
+  const mz = ['rail', 'laser', 'laser'].map((id, j) => mountMuzzle('iassault', j, id, 0)[2] - turnY(M.attach[j].map((v, i) => v - M.origin[i]), M.yaw)[2] * k);
+  check(mz.every(d => d > 0.5), `Insectoid Assault: its shots leave ahead of each weapon's attach point (${mz.map(d => d.toFixed(2)).join(', ')} further forward)`);
+}
 const T = UNIT_TYPES.titan;
 check(checkLoadout(T, ['ac20', 'ac20', 'ac20', 'ac20']).ok, 'four 20mm Autocannons fit the Assault Mech (rating 10, 4 mounts)');
 const five = checkLoadout(T, ['ac20', 'ac20', 'ac20', 'ac20', 'ac20']);

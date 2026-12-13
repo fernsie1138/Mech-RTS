@@ -5,7 +5,7 @@
 - Three Insectoid units (David's models), built at their Mech Lab:
   - **Insectoid Drone**: a small quad walker. BV 2, built in 4 s, speed 9, strength 150, sight 50, turn 10. No guns: it strikes with its legs (30 damage a second) when right next to its target.
   - **Insectoid Buller**: a tripod about the size of a Heavy Mech. BV 6, 12 s, speed 7.5, strength 500, sight 45, turn 4. Leg strikes, 60 damage a second.
-  - **Insectoid Assault**: a big quadruped, taller than the Assault Mech. BV 8, 15 s, speed 4, strength 1200, sight 36, turn 2, weapon rating 12: a Rail Gun and two Pulse Lasers.
+  - **Insectoid Assault**: a big quadruped, taller than the Assault Mech. BV 8, 15 s, speed 4, strength 1200, sight 36, turn 2, weapon rating 12: a Rail Gun and two Pulse Lasers. The bulge under its body is its cockpit and faces forward, and all its weapons point that way.
   - All have detection 100% and accuracy 0.5. Power costs (not given) are 100, 260 and 520.
 - How they fight: they never retreat, and they keep walking in on their target, firing as they come, until they are right next to it. A move order still moves them. Their whole body turns to face the target (no torso).
 - The Insectoid enemy builds only its HQ and Mech Lab: no Barracks, Research Lab, turrets, trenches or Infantry, and no ambushes.

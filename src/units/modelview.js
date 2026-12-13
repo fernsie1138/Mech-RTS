@@ -150,8 +150,9 @@ export const MODELS = {
     walk: { bob: 0.16, swing: 0.28, lift: 0.3, strike: 0.75 },
   },
   // The Assault: four legs at the corners under armoured shoulders; three weapon attach points (units/mounts.js).
+  // Its front is the model's +x (the cockpit bulge under the body), hence yaw.
   iassault: {
-    url: 'assets/insectoid-assault.gltf', scale: 4.2, origin: [0, -0.629, 0], yaw: 0, material: 'chitin',
+    url: 'assets/insectoid-assault.gltf', scale: 4.2, origin: [0, -0.629, 0], yaw: -Math.PI / 2, material: 'chitin',
     parts: {
       body: ['Body', 'body', 'team'], upper: ['Upper_Torso', 'body', 0x6b5e4c], box: ['Box', 'body', 0x8a7a5c],
       sh1: ['Shoulder_1', 'body', 'team'], sh2: ['Shoulder_2', 'body', 'team'], sh3: ['Shoulder_3', 'body', 'team'], sh4: ['Shoulder_4', 'body', 'team'],
