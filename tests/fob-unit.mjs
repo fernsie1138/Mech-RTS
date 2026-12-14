@@ -139,4 +139,34 @@ check(BUILD.fob.cost === 1000 && !FOB_TYPE.bv && FOB_TYPE.supply && FOB_TYPE.one
   }
   check(!bad.length, `Infantry never get stuck on a FOB (${n - bad.length}/${n} got where they were sent${bad.length ? ': ' + bad.join('; ') : ''})`);
 }
+// ---------- units standing on the site when it goes up all get away (v114) ----------
+// (The FOB's crates and building wall in little pockets of open ground; units put there as it went up, or Medium
+// and big mechs on their own one-cell patches, could never path out, and blocked the courtyard for the rest.)
+{
+  const types = ['infantry', 'scout', 'medium', 'assault', 'titan', 'artillery', 'builder', 'minf'];
+  const bad = [], pockets = [];
+  let total = 0;
+  for (let trial = 0; trial < 4; trial++) {
+    const w = world(), C = w.construction; w.match.teams[0].credits = 5000;
+    const fx = 10, fz = 40, rot = trial * 1.6 + 0.3;
+    const b = w.units.spawn('builder', 0, fx + 8, fz + 8), us = [];
+    for (let k = 0; k < 24; k++) { const a = k * 2.4 + trial, r = 2 + (k % 6) * 2.5; us.push(w.units.spawn(types[k % types.length], 0, fx + Math.sin(a) * r, fz + Math.cos(a) * r)); }
+    C.order([b], C.plan('fob', fx, fz, null, null, rot, rot));
+    const fob = () => w.units.structures.find(h => h.type === 'fob');
+    w.run(120, () => fob()?.built >= 1);
+    // No walled-in patch of open ground is left round it, for any size of unit.
+    const N = w.nav, n = N.n;
+    for (let cls = 0; cls < N.cost.length; cls++) {
+      const seen = new Uint8Array(n * n), q = [N.idx(fx + 40, fz + 40)]; seen[q[0]] = 1;
+      while (q.length) { const k = q.pop(), i = k % n, j = (k - i) / n; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const kk = (j + c) * n + i + a; if (seen[kk] || N.cost[cls][kk] === Infinity || Math.abs(N.cx(i + a) - fx) > 45 || Math.abs(N.cz(j + c) - fz) > 45) continue; seen[kk] = 1; q.push(kk); } }
+      for (let z = fz - 20; z <= fz + 20; z++) for (let x = fx - 20; x <= fx + 20; x++) { const k = N.idx(x, z); if (N.cost[cls][k] < Infinity && !seen[k]) pockets.push(`class ${cls} at ${x - fx}, ${z - fz}`); }
+    }
+    const tgt = [{ x: fx - 60, z: fz }, { x: fx + 60, z: fz }, { x: fx, z: fz - 60 }];
+    [...us, b].forEach((u, i) => { u.goTo = tgt[i % 3]; w.units.order([u], 'move', u.goTo.x, u.goTo.z); });
+    w.run(60);
+    for (const u of [...us, b]) { total++; if (Math.hypot(u.x - u.goTo.x, u.z - u.goTo.z) > 12) bad.push(`${u.type} at ${(u.x - fx).toFixed(1)}, ${(u.z - fz).toFixed(1)}`); }
+  }
+  check(!pockets.length, `no walled-in pockets of open ground round a finished FOB${pockets.length ? ': ' + pockets.slice(0, 6).join('; ') : ''}`);
+  check(!bad.length, `units standing on the site as it went up all get away from it (${total - bad.length}/${total}${bad.length ? ': ' + bad.join('; ') : ''})`);
+}
 done();

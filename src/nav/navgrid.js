@@ -25,6 +25,7 @@ export const NAV_CLASSES = [
 ];
 export const NAV = {
   cell: 1,                 // world units per cell
+  pocket: 40,              // a walled-in patch of at most this many open cells is closed (_pockets, v114)
   roadMult: 0.6,           // intact road
   shallowMult: 2.5,        // shallow water
   slopeCost: 1.5,          // cost x (1 + slope * slopeCost)
@@ -116,7 +117,7 @@ export class NavGrid {
     const pad = Math.max(...NAV_CLASSES.map(c => Math.max(c.clear, c.treeClear))) + 1;   // + tree-cost neighbourhood
     const a0 = Math.max(0, i0 - pad), b0 = Math.max(0, j0 - pad), a1 = Math.min(n - 1, i1 + pad), b1 = Math.min(n - 1, j1 + pad);
     this.tick++;
-    for (let c = 0; c < NAV_CLASSES.length; c++) this._costs(c, a0, b0, a1, b1);
+    for (let c = 0; c < NAV_CLASSES.length; c++) { this._costs(c, a0, b0, a1, b1); this._pockets(c, a0, b0, a1, b1); }
     return (a1 - a0 + 1) * (b1 - b0 + 1);
   }
 
@@ -198,6 +199,35 @@ export class NavGrid {
         v *= 1 + cls.treeCost * Math.min(tn, 4);
       }
       if (cost[k] !== v) { cost[k] = v; this.stamp[k] = this.tick; }
+    }
+  }
+
+  // Pockets (v114): a little patch of open cells walled in all round (e.g. between a FOB's crates and its building)
+  // is closed too. A unit there (put there when a structure went up round it) can't path out, yet stood on passable
+  // ground it never escaped; closed, it escapes to ground that joins the rest of the map. A patch is followed out
+  // past the updated rectangle, and given up on as soon as it has more than NAV.pocket cells.
+  _pockets(c, i0, j0, i1, j1) {
+    const n = this.n, cost = this.cost[c], mark = this._mark ||= new Uint32Array(n * n), stack = [], comp = [];
+    const pass = (this._markT || 0) + 1;                   // (marks from this call are >= pass)
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k0 = j * n + i;
+      if (cost[k0] === Infinity || mark[k0] >= pass) continue;
+      const m = this._markT = (this._markT || 0) + 1;      // (a new mark per patch: a big one is left part-followed)
+      mark[k0] = m; stack.length = 0; comp.length = 0; stack.push(k0);
+      let big = false;
+      while (stack.length) {
+        const k = stack.pop(), ci = k % n, cj = (k - ci) / n;
+        comp.push(k);
+        if (comp.length > NAV.pocket || ci === 0 || cj === 0 || ci === n - 1 || cj === n - 1) { big = true; break; }
+        for (let d = 0; d < 4; d++) {
+          const ii = ci + (d === 0 ? 1 : d === 1 ? -1 : 0), jj = cj + (d === 2 ? 1 : d === 3 ? -1 : 0), kk = jj * n + ii;
+          if (mark[kk] === m || cost[kk] === Infinity) continue;
+          if (mark[kk] >= pass) { big = true; break; }     // (met a patch already found big this call)
+          mark[kk] = m; stack.push(kk);
+        }
+        if (big) break;
+      }
+      if (!big) for (const k of comp) { cost[k] = Infinity; this.stamp[k] = this.tick; }
     }
   }
 

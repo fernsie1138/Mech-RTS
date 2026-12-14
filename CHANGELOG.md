@@ -1,5 +1,8 @@
 # Changelog
 
+## v114 Units no longer stuck on a FOB
+- Units standing where a FOB was built could be left trapped in the little gaps between its crates and its building, and then blocked the way out for others. Such walled-in gaps (of any structure) are now closed ground: units in one step out to open ground that joins the rest of the map, and no one is sent into one.
+
 ## v113 Mobile Infantry
 - **Mobile Infantry** (Humans only; David's model with jump packs): research **Mobile Infantry** at a Research Lab first (⚡1500, 60 s). Until then its Barracks card shows a lock. Then the Barracks makes them for ⚡200, Battle Value 3. They have Infantry's other stats, come in squads of 5 (6 with the Squad Size research) and can have their own variants (loadouts) in the Barracks designer.
 - **Jump**: select them, tap **Jump**, then where to land, at most 40 away (a tap further away takes them as far as they can go). Their jump packs fire and they fly there in an arc, over rivers, cliffs and walls. They can't shoot or take orders in the air. Afterwards the packs recharge for 10 s (the button counts down). Several squads land spread round the spot. Kept in saved games.
