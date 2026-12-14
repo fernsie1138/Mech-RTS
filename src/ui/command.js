@@ -114,6 +114,15 @@ export class Commander {
       this.onPlaced?.({ jobs: [], refused: ok ? null : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
       return;
     }
+    if (this.placing === 'jump') {
+      // Jump (v113): the selected Mobile Infantry fly to the spot tapped (a marker where each lands).
+      const g = this.view.pickGround(cx, cy);
+      this.setPlacing(null);
+      const r = g ? this.units.jump([...this.selected], g.x, g.z) : { sent: [], wait: 0 };
+      for (const u of r.sent) this.effects.orderMarker(u.jump.x1, u.jump.y1, u.jump.z1, 'move');
+      this.onPlaced?.({ jobs: [], ...r }, 'jump');
+      return;
+    }
     if (this.placing === 'bridge') {
       // Lay Bridge (v111): the selected Bridging Tank nearest the spot goes to lay a bridge across the water there.
       const g = this.view.pickGround(cx, cy);
@@ -239,7 +248,7 @@ export class Commander {
   boxStart(cx, cy) {
     if (this.state.weapon !== 'move') return;
     // Repair mode: a press that lasts a moment or drifts a little (easy with a finger) is still a tap on the mech.
-    if (['repair', 'demolish', 'ground', 'smoke', 'bridge'].includes(this.placing)) { this.repairPress = { cx, cy }; return; }
+    if (['repair', 'demolish', 'ground', 'smoke', 'bridge', 'jump'].includes(this.placing)) { this.repairPress = { cx, cy }; return; }
     if (this.placing && this.construction && BUILD[this.placing]) {
       const a = this.view.pickGround(cx, cy);
       if (a) { this.line = { a }; this.mechView.preview = this._plan(a, null, cx, cy); }

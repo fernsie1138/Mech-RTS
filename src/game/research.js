@@ -22,7 +22,7 @@ export function bonusFor(team, base) {
   const b = { rating: 0, speed: 0, squad: 0 };
   for (const id of done[team] || []) {
     const r = RESEARCH[id];
-    if (!r || r.unit !== base) continue;
+    if (!r || !(r.units || [r.unit]).includes(base)) continue;
     b.rating += r.rating || 0;
     b.speed += r.speed || 0;
     if (r.squad) b.squad = Math.max(b.squad, r.squad);

@@ -364,6 +364,7 @@ function simStep(dt) {
     else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else effects.burn(e.x, hf.heightAt(e.x, e.z) + 0.2, e.z, FLAME_FIRE.size, FLAME_FIRE.secs); }   // the Flamethrower leaves a fire burning on the ground
     else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
+    else if (e.type === 'jumpOff' || e.type === 'jumpLand') { effects.dust(e.x, e.y + 0.2, e.z, 1.3); effects.smokePuff(e.x, e.y + 0.4, e.z, 0.8, 0.5); }   // (Mobile Infantry's jump packs, v113)
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);
     else if (e.type === 'squadUp' && e.unit.team === 0) hud.banner(`Squad of ${e.unit.t.squad}: resupplying the new soldier`, '#9dffb0', 1.8);
@@ -504,6 +505,7 @@ function setPlacing(kind) {
   document.getElementById('btnTarget')?.classList.remove('on');
   document.getElementById('btnSmoke')?.classList.remove('on');
   document.getElementById('btnBridge')?.classList.remove('on');
+  document.getElementById('btnJump')?.classList.remove('on');
   document.getElementById('btnRepair')?.classList.remove('on');
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
@@ -547,6 +549,13 @@ commander.onPlaced = (r, kind) => {
   if (!r.keep) { setPlacing(null); commander.onPending(null); }
   if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : 'Tap one of your mechs to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
   if (kind === 'ground') { hud.banner(r.sent.length ? `${r.sent.length > 1 ? r.sent.length + ' units' : r.sent[0].t.name} firing at the ground` : 'Tap the ground to fire at', '#ff9a7a', 1.5); return; }
+  if (kind === 'jump') {
+    if (r.sent.length) hud.banner(`Jump packs lit: ${r.sent.length > 1 ? r.sent.length + ' squads' : 'Mobile Infantry'} in the air`, '#ffb45a', 1.5);
+    else if (r.none) hud.banner("Nowhere to land there", '#ffd25a', 1.8);
+    else if (r.wait > 0) hud.banner(`Jump ready in ${Math.ceil(r.wait)} s`, '#ffd25a', 1.8);
+    else hud.banner('Tap where to land', '#ffd25a', 1.5);
+    return;
+  }
   if (kind === 'bridge') {
     hud.banner(r.unit ? 'Bridging Tank on its way to lay the bridge'
       : r.error === 'wide' ? `Too wide to bridge there (${Math.round(r.gap)} across; ${DECK.maxGap} at most)`
@@ -642,10 +651,12 @@ btnResupply.addEventListener('pointerup', () => {
 });
 // Target Ground: tap a spot; the selected armed units fire at it. Smoke (Artillery): the same, with a smoke shell.
 // Lay Bridge (Bridging Tank, v111): tap a river or canyon; the tank drives to the near bank and lays a bridge across.
-const btnTarget = document.getElementById('btnTarget'), btnSmoke = document.getElementById('btnSmoke'), btnBridge = document.getElementById('btnBridge');
+// Jump (Mobile Infantry, v113): tap where to land, within JUMP.range.
+const btnTarget = document.getElementById('btnTarget'), btnSmoke = document.getElementById('btnSmoke'), btnBridge = document.getElementById('btnBridge'), btnJump = document.getElementById('btnJump');
+const selectedJumpers = () => [...selected].filter(u => u.alive && u.t.jump && !u.jump);
 const selectedBridgers = () => [...selected].filter(u => u.alive && u.t.bridger && !units.committed(u));
 for (const [btn, kind, hint] of [[btnTarget, 'ground', 'Tap the ground to fire at'], [btnSmoke, 'smoke', 'Tap where the smoke shell should land'],
-  [btnBridge, 'bridge', `Tap the river or canyon to bridge (at most ${DECK.maxGap} across)`]]) {
+  [btnBridge, 'bridge', `Tap the river or canyon to bridge (at most ${DECK.maxGap} across)`], [btnJump, 'jump', `Tap where to land (at most ${config.JUMP.range} away)`]]) {
   btn.addEventListener('pointerup', () => {
     selectWeapon('move');
     const on = commander.placing !== kind;
@@ -663,9 +674,16 @@ function updateTargetBtns() {
     if (btnSmoke.textContent !== txt) btnSmoke.textContent = txt;
     btnSmoke.classList.toggle('wait', w > 0);
   }
-  const brs = selectedBridgers();
+  const brs = selectedBridgers(), jps = selectedJumpers();
   btnBridge.style.display = brs.length ? '' : 'none';
-  if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length) || (commander.placing === 'bridge' && !brs.length)) setPlacing(null);
+  btnJump.style.display = jps.length ? '' : 'none';
+  if (jps.length) {
+    // The countdown until the first squad's jump packs are ready again.
+    const w = Math.min(...jps.map(u => u.jumpCool || 0)), txt = w > 0 ? `Jump ${Math.ceil(w)}s` : 'Jump';
+    if (btnJump.textContent !== txt) btnJump.textContent = txt;
+    btnJump.classList.toggle('wait', w > 0);
+  }
+  if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length) || (commander.placing === 'bridge' && !brs.length) || (commander.placing === 'jump' && !jps.length)) setPlacing(null);
 }
 // Up / Down: squads inside a multi-storey house move between its storeys.
 const btnUp = document.getElementById('btnUp'), btnDown = document.getElementById('btnDown');

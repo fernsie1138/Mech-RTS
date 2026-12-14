@@ -75,7 +75,7 @@ export class EnemyAI {
   makeVariants() {
     const rng = this.units.rng;
     for (const base of [...VARIANT.mechs, ...VARIANT.infantry]) {
-      if (rng() > AI.variantChance) continue;
+      if (UNIT_TYPES[base].research || rng() > AI.variantChance) continue;     // (not Mobile Infantry: it doesn't use them yet)
       const armour = VARIANT.mechs.includes(base) ? Math.floor(rng() * 3) - 1 : 0;
       const T = variantType(base, '?', this.team, { loadout: [], armour });
       const pool = Object.keys(WEAPONS).filter(id => !WEAPONS[id].equip && offered(WEAPONS[id], T));   // (no equipment: v74)
@@ -765,7 +765,7 @@ export class EnemyAI {
   _research() {
     const m = this.match, T = m.teams[this.team];
     if (m.queued(this.team, true).some(k => RESEARCH[k]) || !m.producersOf(this.team, 'reslab').length) return;
-    const left = RESEARCH_KEYS.filter(id => !researched(this.team, id) && T.credits >= RESEARCH[id].cost + AI.researchSpare);
+    const left = RESEARCH_KEYS.filter(id => !RESEARCH[id].unlock && !researched(this.team, id) && T.credits >= RESEARCH[id].cost + AI.researchSpare);
     if (left.length) m.research(this.team, left[Math.floor(this.units.rng() * left.length)]);
   }
 

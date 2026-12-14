@@ -138,6 +138,9 @@ export const UNIT_TYPES = {
   // before them); a weapon with fewer soldiers left than its size can't fire. Can't be repaired: they get soldiers back by resupplying at
   // their HQ (INFANTRY). They can go into buildings (INFANTRY.capacity).
   infantry: { name: 'Infantry', short: 'Infantry', cls: 0, detect: 30, bv: 2, cost: 150, build: 5, hp: 500, squad: 5, sight: 36, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true, weaponRating: 5, loadout: ['rifle', 'rifle', 'rifle', 'rifle', 'rifle'] },
+  // Mobile Infantry (v113): Infantry's stats with jump packs (JUMP): researched first (research: the RESEARCH id that
+  // unlocks it), then made at the Barracks. Its own unit (its own variants), drawn with assets/mobile-infantry.gltf.
+  minf: { name: 'Mobile Infantry', short: 'Mobile Inf', cls: 0, detect: 30, bv: 3, cost: 200, build: 5, hp: 500, squad: 5, sight: 36, scale: 1 / 3, turn: 10, accuracy: 0.5, speed: 4 / 9, infantry: true, jump: true, research: 'mobileinf', weaponRating: 5, loadout: ['rifle', 'rifle', 'rifle', 'rifle', 'rifle'] },
   // Engineer: unarmed. Builds walls, turrets and buildings, digs trenches, repairs (BUILD). Spots like any mech.
   builder: { name: 'Engineer', short: 'Engineer', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, sight: 30, scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25, weaponRating: 0, loadout: [] },   // repair: hp per second it mends
   // The Insectoids (v109, FACTIONS): David's models (units/modelview.js MODELS.idrone / ibuller / iassault). Quad and
@@ -204,7 +207,7 @@ export const SENSORS = {
 // Variants (units/variants.js): a player (or the enemy AI) builds its own versions of the mechs in the Mech Lab and of
 // the Infantry squad in the Barracks: their own loadout, and for mechs up to maxArmour units of armour traded for
 // weapon rating (each: armourHp strength for 1 weapon rating, either way). Named A, B, C... per unit.
-export const VARIANT = { armourHp: 75, maxArmour: 1, mechs: ['scout', 'medium', 'assault', 'titan'], infantry: ['infantry'] };
+export const VARIANT = { armourHp: 75, maxArmour: 1, mechs: ['scout', 'medium', 'assault', 'titan'], infantry: ['infantry', 'minf'] };
 
 // Research (v86, game/research.js): upgrades a Research Lab works on, one at a time, for its side. cost: power, paid
 // when ordered (refunded if the lab falls first). time: seconds. unit: the unit type it improves (its variants too).
@@ -213,7 +216,9 @@ export const VARIANT = { armourHp: 75, maxArmour: 1, mechs: ['scout', 'medium', 
 //   rating: + weapon rating (for designing variants in the Mech Lab, and Dev loadouts).   speed: + world units a second.
 // Done is done: losing the lab takes nothing away.
 export const RESEARCH = {
-  squad6: { name: 'Infantry Squad Size', short: 'Squad Size', cost: 750, time: 40, unit: 'infantry', squad: 6, what: '6 soldiers, strength 600' },
+  squad6: { name: 'Infantry Squad Size', short: 'Squad Size', cost: 750, time: 40, unit: 'infantry', units: ['infantry', 'minf'], squad: 6, what: '6 soldiers, strength 600 (Mobile Infantry too)' },
+  // unlock: makes its unit (UNIT_TYPES[..].research) buildable. (Research ids must not be unit keys: queues hold both.)
+  mobileinf: { name: 'Mobile Infantry', short: 'Mobile Inf', cost: 1500, time: 60, unit: 'minf', unlock: true, what: 'jump-pack squads at the Barracks' },
 };
 for (const k of VARIANT.mechs) {
   const n = UNIT_TYPES[k].short;
@@ -223,7 +228,7 @@ for (const k of VARIANT.mechs) {
 export const RESEARCH_KEYS = Object.keys(RESEARCH);
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
-export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'builder', 'infantry'];
+export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'builder', 'infantry', 'minf'];
 // The Insectoids' units (v109).
 export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault'];
 // Factions (v109). The player is always Human; the enemy's faction is chosen with the HQ at New Game (remembered on the
@@ -275,6 +280,9 @@ export const INFANTRY = {
   windowHeight: 1.6,         // soldiers inside fire (and are seen) from windows this high above the floor
   storeySight: 0.07,         // in a multi-storey house: +7% sight for each storey up
 };
+// Mobile Infantry's jump (v113, Units.jump): range (world units, to the landing spot), flight time base + per unit
+// of distance, apex height base + per unit (at most maxHeight), cooldown (seconds after landing before the next).
+export const JUMP = { range: 40, time: 0.6, timePer: 0.045, height: 3, heightPer: 0.22, maxHeight: 12, cooldown: 10, spread: 3.2 };
 export const COMBAT_KEYS = ['scout', 'medium', 'assault', 'titan'];
 
 // Rank: a unit that did more than `share` of the damage to an enemy unit that dies gets the kill. At kills[0], [1]
@@ -411,7 +419,7 @@ export const RESLAB_TYPE = { name: 'Research Lab', cls: 2, detect: 100, hp: 2500
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.6, height: 6, unarmed: true, needs: ['mechlab', 'barracks'],
   blockers: [[-1.6, -4.2, 2.4], [-1.6, 3.6, 2.6], [4.4, 4.4, 2.2], [-1.3, -9.5, 2.3]] };
 // Which building makes each unit type.
-export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab', bridger: 'mechlab',
+export const PRODUCER = { builder: 'hq', infantry: 'barracks', minf: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab', bridger: 'mechlab',
   idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100, bv: 1, hp: 700, sight: 30, weaponRating: 6, loadout: ['ac30', 'ac30'],

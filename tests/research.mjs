@@ -96,7 +96,7 @@ const shown = await g(() => {
     lab: !!document.getElementById('btnLab').offsetParent };
 });
 check(shown.drawn >= 1, 'the Research Lab is drawn with its model');
-check(shown.title === 'Research Lab' && shown.cards.length === 9 && !shown.units && !shown.lab, `a tap on it shows its research (${shown.cards.length} cards, no unit buttons, no Lab button)`);
+check(shown.title === 'Research Lab' && shown.cards.length === 10 && !shown.units && !shown.lab, `a tap on it shows its research (${shown.cards.length} cards, no unit buttons, no Lab button)`);
 const txt = id => shown.text[shown.cards.indexOf(id)] || '';
 check(/Infantry Squad Size/.test(txt('squad6')) && /750/.test(txt('squad6')) && /40 s/.test(txt('squad6')), `"${txt('squad6')}"`);
 check(/Light Mech Weapon Upgrade/.test(txt('weapon:scout')) && /1200/.test(txt('weapon:scout')) && /60 s/.test(txt('weapon:scout')) && /rating \+1/.test(txt('weapon:scout')), `"${txt('weapon:scout')}"`);

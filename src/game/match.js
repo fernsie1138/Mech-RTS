@@ -100,7 +100,9 @@ export class Match {
     return this.units.structures.filter(h => h.alive && h.team === team && h.type === kind && h.built >= 1);
   }
   // Can this side make this unit type now (has the building for it)?
-  canMake(team, type) { return this.allows(team, type) && this.producersOf(team, PRODUCER[type]).length > 0; }
+  canMake(team, type) { return this.allows(team, type) && !this.locked(team, type) && this.producersOf(team, PRODUCER[type]).length > 0; }
+  // A unit type (or a variant of one) still waiting for its research (v113: Mobile Infantry).
+  locked(team, type) { const r = UNIT_TYPES[String(type).split(':')[0]]?.research; return !!r && !researched(team, r); }
   // Is this unit type (or a variant of one) one of this side's faction's?
   allows(team, type) { return !UNIT_TYPES[type] || FACTIONS[this.factions[team]].units.includes(String(type).split(':')[0]); }
   get faction() { return this.factions[1]; }
@@ -137,6 +139,7 @@ export class Match {
     const T = this.teams[team], cost = UNIT_TYPES[type].cost;
     if (this.over || !T.hq.alive) return 'over';
     if (!this.allows(team, type)) return 'faction';
+    if (this.locked(team, type)) return 'research';
     const kind = PRODUCER[type] || 'hq', ps = this.producersOf(team, kind).map(h => this._prod(h));
     if (!ps.length) return NEEDS[kind];
     const h = ps.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
