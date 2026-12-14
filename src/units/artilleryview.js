@@ -5,15 +5,18 @@
 // vertices), plus a small per-vertex correction so it lands exactly on the Deployed shape. A unit's `deploy`
 // (0 = Travel .. 1 = Deployed) poses every part in between, so deploying and packing up are animated.
 // The turret and barrel turn with the unit's torso (aim); the rest with the hull.
+// The Bridging Tank (v111, BRIDGE_TANK below) is drawn the same way from its own file: Travel with the six bridge
+// plates stacked on its back, Deployed with them laid end to end as a bridge.
 import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 import { milMesh, milState, MIL } from './milpaint.js';
+import { BRIDGING } from '../world/bridging.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
-const DX = 1.77669966;                     // the Deployed copy's offset in the file (Chassis_Copy)
 export const ARTILLERY = {
   url: 'assets/artillery.gltf',
+  shift: 1.77669966,                       // the Deployed copy's offset in the file (Chassis_Copy), added back
   K: 3.4,                                  // model units -> world units (about 5.3 long, 3.4 wide in Travel)
   origin: [0, -0.5563, 0],                 // model point that stands on the unit's position (bottom of the treads)
   // part: [travel node, deployed node (node indices in the file), turns with the turret?, colour]
@@ -30,6 +33,30 @@ export const ARTILLERY = {
   military: {
     kind: { chassis: 'CAMO', turret: 'CAMO', barrel: 'FRAME', cyl0: 'FRAME', cyl1: 'FRAME', pad0: 'DARK', pad1: 'DARK', pad2: 'DARK', pad3: 'DARK' },
     marks: { turret: { twin: { off: 1.18, w: 0.13 } }, chassis: { ring: 0.7 } },
+  },
+};
+
+// The Bridging Tank (v111): David's model (assets/bridging-tank.gltf). Travel copy at x = 0, Deployed copy 2.29 to
+// the side. Its front is +z (the exhausts are at the back). Deployed, the six plates lie end to end along z: a ramp
+// down behind the hull, four flat over and ahead of it, a ramp down onto the far bank (world/bridging.js has the
+// same shape for the nav grid). Each plate turns about its own middle as it moves (pivot 'centre'), and they go one
+// after another, the top one (to the far end) first: [.., from, to] = the share of the laying time it moves in.
+const PLATE = 0x6d7064;
+export const BRIDGE_TANK = {
+  url: 'assets/bridging-tank.gltf',
+  shift: 2.29473376,
+  K: BRIDGING.K, origin: BRIDGING.origin, pivot: 'centre',
+  parts: {
+    chassis: [1, 18, false, 'team'],
+    tread0: [2, 16, false, 0x2e3338], tread1: [3, 22, false, 0x2e3338], tread2: [4, 13, false, 0x2e3338], tread3: [5, 23, false, 0x2e3338],
+    exhaust0: [6, 17, false, 0x59616a, 0, 0.3], exhaust1: [8, 15, false, 0x59616a, 0, 0.3],
+    plate1: [7, 14, false, PLATE, 0.45, 1], plate2: [9, 20, false, PLATE, 0.36, 0.91], plate3: [10, 21, false, PLATE, 0.27, 0.82],
+    plate4: [11, 19, false, PLATE, 0.18, 0.73], plate5: [12, 24, false, PLATE, 0.09, 0.64], plate6: [25, 26, false, PLATE, 0, 0.55],
+  },
+  military: {
+    kind: { chassis: 'CAMO', tread0: 'DARK', tread1: 'DARK', tread2: 'DARK', tread3: 'DARK', exhaust0: 'FRAME', exhaust1: 'FRAME',
+      plate1: 'CAMO', plate2: 'CAMO', plate3: 'CAMO', plate4: 'CAMO', plate5: 'CAMO', plate6: 'CAMO' },
+    marks: { chassis: { ring: 0.7 }, plate6: { twin: { off: 1.5, w: 0.16 } } },
   },
 };
 
@@ -59,9 +86,10 @@ function rigidFit(A, B) {
 }
 
 export class ArtilleryView {
-  // opts.military: military paint (the Testing Area).
-  constructor(group, max = 60, opts = {}) {
+  // opts.military: military paint (the Testing Area). spec: ARTILLERY or BRIDGE_TANK.
+  constructor(group, max = 60, opts = {}, spec = ARTILLERY) {
     this.group = group;
+    this.spec = spec;
     this.mil = !!opts.military;
     this.max = max;
     this.ready = false;
@@ -75,7 +103,7 @@ export class ArtilleryView {
   }
 
   async load(base = '') {
-    const S = ARTILLERY, g = await (await fetch(base + S.url)).json();
+    const S = this.spec, g = await (await fetch(base + S.url)).json();
     const bin = Uint8Array.from(atob(g.buffers[0].uri.split(',')[1]), c => c.charCodeAt(0)).buffer;
     const acc = i => {
       const a = g.accessors[i], bv = g.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
@@ -97,7 +125,7 @@ export class ArtilleryView {
     };
     const turretPivot = new THREE.Vector3();
     for (const [key, [travel, deployed]] of Object.entries(S.parts)) {
-      const A = bake(travel, 0), B = bake(deployed, DX);
+      const A = bake(travel, 0), B = bake(deployed, S.shift);
       if (A.pos.length !== B.pos.length) throw new Error(`${S.url}: "${travel}" and "${deployed}" differ`);
       // Rigid move A -> B, and what is left over (in A's frame, so it turns with the part).
       const fit = rigidFit(A.pos, B.pos), qi = fit.q.clone().invert();
@@ -107,6 +135,11 @@ export class ArtilleryView {
         b.sub(fit.t).applyQuaternion(qi).sub(a);                       // q^-1 (B - t) - A
         delta[i] = b.x; delta[i + 1] = b.y; delta[i + 2] = b.z;
       }
+      // (pivot 'centre': it turns about its own middle, which slides straight to where it ends up)
+      const c = new THREE.Vector3();
+      for (let i = 0; i < A.pos.length; i += 3) c.add(a.set(A.pos[i], A.pos[i + 1], A.pos[i + 2]));
+      fit.centre = c.multiplyScalar(3 / A.pos.length);
+      fit.to = fit.centre.clone().applyQuaternion(fit.q).add(fit.t);
       this.moves[key] = fit;
       let geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(A.pos, 3));
@@ -116,7 +149,7 @@ export class ArtilleryView {
       geo.computeVertexNormals();
       if (key === 'turret') { geo.computeBoundingBox(); geo.boundingBox.getCenter(turretPivot); }
       geo.setAttribute('aDeploy', new THREE.InstancedBufferAttribute(new Float32Array(this.max), 1).setUsage(THREE.DynamicDrawUsage));
-      const mesh = this.mil ? milMesh(geo, MIL[ARTILLERY.military.kind[key]], ARTILLERY.military.marks[key], this.max, { deploy: true }) : new THREE.InstancedMesh(geo, this.material, this.max);
+      const mesh = this.mil ? milMesh(geo, MIL[S.military.kind[key]], S.military.marks[key], this.max, { deploy: true }) : new THREE.InstancedMesh(geo, this.material, this.max);
       mesh.count = 0;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -134,18 +167,22 @@ export class ArtilleryView {
   // s: { x, y, z, yaw, torsoYaw, deploy (0..1), flash, tiltX, tiltZ, sink, wreck, phase, amp }
   pose(team, s) {
     if (!this.ready || this.n >= this.max) return;
-    const i = this.n++, k = Math.max(0, Math.min(1, s.deploy || 0)), P = this.turretPivot;
+    const i = this.n++, k0 = Math.max(0, Math.min(1, s.deploy || 0)), P = this.turretPivot, S = this.spec;
     this._e.set(s.tiltX || 0, s.yaw, s.tiltZ || 0, 'YXZ');
     // A slight rock as it drives (tracked vehicles bob less than walkers).
     const bob = (s.amp || 0) * Math.sin((s.phase || 0) * 2) * 0.04;
     this.root.compose(this._p.set(s.x, s.y - (s.sink || 0) + bob, s.z), this._q.setFromEuler(this._e), this._s.set(1, 1, 1));
     this.turretM.copy(this.root).multiply(this._t.makeTranslation(P.x, 0, P.z)).multiply(this._r.makeRotationY(s.torsoYaw || 0)).multiply(this._t.makeTranslation(-P.x, 0, -P.z));
     const flash = s.flash || 0;
-    for (const [key, [, , turns, color]] of Object.entries(ARTILLERY.parts)) {
-      const mv = this.moves[key], mesh = this.meshes[key];
+    for (const [key, [, , turns, color, from = 0, to = 1]] of Object.entries(S.parts)) {
+      const mv = this.moves[key], mesh = this.meshes[key], k = Math.max(0, Math.min(1, (k0 - from) / (to - from)));
       // Rigid part of the move, k of the way: turn k of the angle round the hinge and slide k of the way (a part
       // that barely turns just slides).
-      if (mv.hinge) {
+      if (S.pivot === 'centre') {
+        this._qi.identity().slerp(mv.q, k);
+        const c = mv.centre;
+        this._m.makeTranslation(c.x + (mv.to.x - c.x) * k, c.y + (mv.to.y - c.y) * k, c.z + (mv.to.z - c.z) * k).multiply(this._r.makeRotationFromQuaternion(this._qi)).multiply(this._t.makeTranslation(-c.x, -c.y, -c.z));
+      } else if (mv.hinge) {
         this._qi.setFromAxisAngle(mv.axis, mv.angle * k);
         const h = mv.hinge;
         this._m.makeTranslation(h.x + mv.slide.x * k, h.y + mv.slide.y * k, h.z + mv.slide.z * k).multiply(this._r.makeRotationFromQuaternion(this._qi)).multiply(this._t.makeTranslation(-h.x, -h.y, -h.z));

@@ -68,7 +68,7 @@ export async function captureSave(G) {
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
-      selected: G.selected.has(u), kills: u.kills || 0, ...(u.big ? { big: 1 } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
+      selected: G.selected.has(u), kills: u.kills || 0, ...(u.big ? { big: 1 } : {}), ...(u.lay ? { lay: { ...u.lay } } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null, pp: u.postPt ?? null } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
@@ -239,6 +239,10 @@ export async function applySave(G, save) {
     // Infantry inside a building, or on their way in.
     if (s.garrison != null && view.buildings.list[s.garrison]) { units._garrison(u, s.garrison); u.floor = s.floor || 0; }
     else if (s.order === 'enter' && s.enterB != null) units.enter([u], s.enterB);
+    // A Bridging Tank (v111): its bridge down, being laid, or on its way to lay it.
+    if (s.lay?.state === 'laid') units.restoreBridge(u, s.lay);
+    else if (s.lay?.state === 'go') units.layBridge([u], s.lay.tx, s.lay.tz);
+    else if (s.lay) { u.lay = { ...s.lay }; u.order = 'lay'; u.deploy = s.deploy || 0; }
   }
   units.events.length = 0;
   // Smoke screens still hanging.

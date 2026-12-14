@@ -152,20 +152,6 @@ check(ECONOMY.baseIncome === 4 && ECONOMY.pointIncome === 2, `income ${ECONOMY.b
   check(m.points.every(p => p.owner === 1), `it takes both capture points (${t.toFixed(0)} s)`);
 }
 {
-  // A broken bridge, with no foe near it: a spare Engineer rebuilds it.
-  const w = world([{ type: 'bridge', x: 40, z: -70, rot: 0, len: 20, drop: 4, y: 0.3 }]), m = w.match, U = w.units, B = w.buildings, b = B.list[0];
-  w.nav.flush();
-  m.teams[1].credits = 0; w.ai.waveSize = 99;
-  for (let k = 0; k < 12; k++) w.damage.explode(40, -70, 'shell', 1);
-  const down = B.piecesOf(b).filter(p => !p.alive).length;
-  U.spawn('builder', 1, 10, -90); U.spawn('builder', 1, 14, -90);
-  w.ai.bridgeT = 0;
-  const t = w.run(60, () => U.list.some(u => u.alive && u.team === 1 && u.repairTarget?.bridge === b));
-  check(down > 0 && U.list.some(u => u.alive && u.team === 1 && u.repairTarget?.bridge === b), `an Engineer is sent to rebuild a broken bridge (${down} pieces down, ${t.toFixed(0)} s)`);
-  w.run(300, () => !B.needsRepair(b));
-  check(!B.needsRepair(b), 'and the bridge is whole again');
-}
-{
   // A wounded enemy within reach of two units: the one nearest its next rank finishes it.
   const w = world(), m = w.match, U = w.units;
   m.teams[1].credits = 0; w.ai.waveSize = 99;

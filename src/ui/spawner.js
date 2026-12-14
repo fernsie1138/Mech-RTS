@@ -6,7 +6,7 @@ import { UNIT_TYPES, BUILD, INSECT_KEYS } from '../config.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
 import { variantsOf } from '../units/variants.js';
 
-const UNITS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'infantry', 'builder', ...INSECT_KEYS];   // (and the Insectoids', v109)
+const UNITS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'infantry', 'builder', ...INSECT_KEYS];   // (and the Insectoids', v109)
 const BUILDINGS = Object.keys(STRUCTURE_TYPES).filter(k => k !== 'hq');
 
 export class Spawner {

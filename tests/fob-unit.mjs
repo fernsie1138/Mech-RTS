@@ -1,6 +1,7 @@
-// The Forward Operating Base (v75): an Engineer builds it anywhere for 1000 power (6 Battle Value); once finished it
-// is a resupply point for Infantry (they go to the nearer of it and the HQ) and its octagon takes a turret free of
-// Battle Value, as the HQ's pads. Run: node tests/fob-unit.mjs
+// The Forward Operating Base (v75): an Engineer builds it anywhere for 1000 power (no Battle Value since v111; one a
+// side at a time); once finished it is a resupply point for Infantry (they go to the nearer of it and the HQ) and its
+// octagon takes a turret free of Battle Value, as the HQ's pads. An Engineer can demolish it (its pad turret goes too)
+// and build it again elsewhere (v111). Run: node tests/fob-unit.mjs
 import { Heightfield } from '../src/terrain/heightfield.js';
 import { Surface } from '../src/terrain/surface.js';
 import { Water } from '../src/terrain/water.js';
@@ -28,7 +29,7 @@ function world() {
   w.units = new Units(w, w.movers, w.damage, 5);
   w.match = new Match(w.units, { playerHQ: { x: 0, z: 100 }, enemyHQ: { x: 0, z: -100 }, capturePoints: [] });
   const T = w.match.teams;
-  w.construction = new Construction(w, { pay: (team, cost) => { if (T[team].credits < cost) return false; T[team].credits -= cost; return true; } });
+  w.construction = new Construction(w, { pay: (team, cost) => { if (T[team].credits < cost) return false; T[team].credits -= cost; return true; }, refund: (team, a) => { T[team].credits += a; } });
   w.nav.flush();
   w.run = (secs, until = () => false) => {
     let t = 0;
@@ -39,7 +40,7 @@ function world() {
 }
 
 
-check(BUILD.fob.cost === 1000 && FOB_TYPE.bv === 6 && FOB_TYPE.supply, 'a FOB costs 1000 power, is worth 6 Battle Value and is a resupply point');
+check(BUILD.fob.cost === 1000 && !FOB_TYPE.bv && FOB_TYPE.supply && FOB_TYPE.one, 'a FOB costs 1000 power, no Battle Value, one a side, and is a resupply point');
 
 // ---------- anywhere on the map, built by an Engineer ----------
 {
@@ -55,10 +56,14 @@ check(BUILD.fob.cost === 1000 && FOB_TYPE.bv === 6 && FOB_TYPE.supply, 'a FOB co
   // No pad to build a turret on until it is finished.
   w.run(40, () => fob() && fob().built > 0.3);
   check(fob() && fob().built < 1 && !C.turretPads(0).some(p => p.on === fob()), `while it is going up (${((fob()?.built || 0) * 100).toFixed(0)}%) its pad takes no turret`);
+  T.credits = 1500;
+  const r2 = C.order([b], C.plan('fob', -40, 20, null, null, 0, 0));
+  check(!r2.jobs.length && r2.refused === 'onefob' && T.credits === 1500, `a second FOB is refused while the first is going up (${r2.refused}), nothing paid`);
   const bvHalf = w.match.bvUsed(0);
   w.run(120, () => fob().built >= 1);
   check(fob().built >= 1, 'the Engineer finishes it');
-  check(w.match.bvUsed(0) === bvHalf && bvHalf >= 6 + 3, `it counts 6 Battle Value (a side's total with its Engineer: ${w.match.bvUsed(0)})`);
+  check(w.match.bvUsed(0) === bvHalf && bvHalf === 3, `it costs no Battle Value (the side's total, its Engineer: ${w.match.bvUsed(0)})`);
+  check(C.order([b], C.plan('fob', -40, 20, null, null, 0, 0)).refused === 'onefob', 'nor while it stands');
 
   // ---------- a free turret on its octagon ----------
   const pad = C.turretPads(0).find(p => p.on === fob());
@@ -84,6 +89,24 @@ check(BUILD.fob.cost === 1000 && FOB_TYPE.bv === 6 && FOB_TYPE.supply, 'a FOB co
   check(Math.hypot(near.x - fob().x, near.z - fob().z) < 16 && Math.hypot(far.x - hq.x, far.z - hq.z) < 16, `each goes to its nearest one (FOB ${Math.hypot(near.x - fob().x, near.z - fob().z).toFixed(1)}, HQ ${Math.hypot(far.x - hq.x, far.z - hq.z).toFixed(1)} away)`);
   w.run(INFANTRY.resupplyTime * 6);
   check(near.hp === near.maxHp && far.hp === far.maxHp, `and both get their soldiers back (${near.hp.toFixed(0)}/${near.maxHp}, ${far.hp.toFixed(0)}/${far.maxHp})`);
+
+  // ---------- demolished (v111): its turret goes with it; then a FOB can go up elsewhere ----------
+  {
+    const f = fob(), cr = T.credits = 0;
+    check(C.canDemolish(f, 0) && !C.canDemolish(f, 1), 'its own side can demolish its FOB, the enemy cannot');
+    check(C.demolish([b], f), 'an Engineer is sent to take it down');
+    const t = w.run(80, () => !f.alive);
+    check(!f.alive && !w.units.structures.includes(f), `it is taken down (${t.toFixed(0)} s)`);
+    check(!tur.alive && !w.units.structures.includes(tur), 'its pad turret goes with it');
+    const back = T.credits - t * 4;                  // (less the base income meanwhile)
+    check(Math.abs(back - BUILD.fob.cost * BUILD.refund) < 30, `half its cost comes back (${back.toFixed(0)} besides income)`);
+    check(!w.units.supplyPoints(0).some(h => h.type === 'fob'), 'no FOB to resupply at any more');
+    T.credits = 1000;
+    const r3 = C.order([b], C.plan('fob', -40, 20, null, null, 0, 0));
+    check(r3.jobs.length === 1, 'a new FOB can be ordered elsewhere');
+    w.run(150, () => fob()?.built >= 1);
+    check(fob()?.built >= 1 && Math.hypot(fob().x + 40, fob().z - 20) < 1, 'and is built there');
+  }
 
   // An unfinished FOB is no supply point; a destroyed one neither.
   check(w.units.supplyPoints(1).every(h => h.isHQ), "the enemy has only its HQ (our FOB is not theirs)");

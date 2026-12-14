@@ -1,5 +1,6 @@
 // In the game (v75): choosing either HQ at the start, and an Engineer putting up a Forward Operating Base with the
-// build panel (1000 power, refused over the Battle Value limit), the model, and a turret on its octagon. Screenshots.
+// build panel (1000 power, no Battle Value, one at a time: v111), the model, a turret on its octagon, then
+// demolishing it with the turret (v111). Screenshots.
 // No errors. Run: node tests/fob.mjs
 import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
 import { join } from 'node:path';
@@ -66,13 +67,13 @@ await page.screenshot({ path: join(out, 'fob-place.png') });
 await page.evaluate(([sx, sy]) => { const G = window.__game; G.commander.boxEnd(sx, sy); G.commander.confirmPending(); }, [spot.sx, spot.sy]);
 const job = await page.evaluate(() => { const G = window.__game, j = G.construction.jobs.find(j => j.kind === 'fob' && j.team === 0); return j ? { x: j.x, z: j.z, credits: G.match.teams[0].credits } : null; });
 check(job && job.credits === 1000, `placed: a FOB job, 1000 paid (${job?.credits} left)`);
-const bvOut = await page.evaluate(() => { const G = window.__game; return G.match.bvUsed(0); });
-check(bvOut >= 9, `its 6 Battle Value is held while it waits to be started (${bvOut} in use)`);
+const bvOut = await page.evaluate(() => { const G = window.__game; return G.match.pendingBV ? G.match.pendingBV(0) : -1; });
+check(bvOut === 0, `it holds no Battle Value while it waits to be started (${bvOut} pending)`);
 
-// ---- over the Battle Value limit: refused ----
+// ---- a second one while the first is planned: refused (one at a time, v111) ----
 const refused = await page.evaluate(async () => {
   const G = window.__game; G.match.teams[0].credits = 2000;
-  const cap = G.match.bvCap; G.match.bvCap = () => G.match.bvUsed(0) + 5;
+  const cap = G.match.bvCap;
   for (const k of [0, 1]) { await new Promise(r => setTimeout(r, 0)); void k; }
   const before = G.construction.jobs.filter(j => j.kind === 'fob').length;
   document.querySelector('[data-build="fob"]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
@@ -85,7 +86,7 @@ const refused = await page.evaluate(async () => {
   G.match.bvCap = cap;
   return r;
 });
-check(refused.jobs === 0 && refused.credits === 2000 && /Battle Value|BV/i.test(refused.banner), `a second FOB over the Battle Value limit is refused, nothing paid ("${refused.banner}")`);
+check(refused.jobs === 0 && refused.credits === 2000 && /one FOB/i.test(refused.banner), `a second FOB is refused, nothing paid ("${refused.banner}")`);
 
 // ---- built, then a turret on its octagon ----
 const fob = await page.evaluate(() => {
@@ -109,6 +110,26 @@ for (const [i, [d, p, yaw]] of [[34, 0.55, 0.4], [26, 0.9, 2.6]].entries()) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(out, `fob-${i}.png`) });
 }
+
+// ---- demolished with the Demolish button (v111): the turret goes with it, half the cost back ----
+const demo = await page.evaluate(() => {
+  const G = window.__game, f = G.units.structures.find(h => h.type === 'fob' && h.team === 0), b = G.units.list.find(u => u.team === 0 && u.type === 'builder');
+  G.selected.clear(); G.selected.add(b); G.commander.onSelect?.();
+  G.match.teams[0].credits = 0;
+  document.getElementById('btnDemolish').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  G.rts.target.set(f.x, G.heightAt(f.x, f.z), f.z); G.rts.distance = 60; G.rts.pitch = 0.9; G.rts.update(0); G.render();
+  const p = new G.THREE.Vector3(f.x, G.heightAt(f.x, f.z) + 2, f.z).project(G.camera), sx = (p.x + 1) / 2 * innerWidth, sy = (1 - p.y) / 2 * innerHeight;
+  G.commander.boxStart(sx, sy); G.commander.boxEnd(sx, sy);
+  const banner = document.getElementById('banner').textContent, ordered = b.order === 'demolish' && b.demolishTarget === f;
+  let t = 0;
+  for (; t < 200 && f.alive; t++) G.step(1);
+  return { banner, ordered, t, gone: !f.alive && !G.units.structures.includes(f), turrets: G.units.structures.filter(h => h.type === 'turret' && h.team === 0 && h.free && h.lift).length, credits: G.match.teams[0].credits,
+    again: G.construction.plan('fob', f.x + 0, f.z + 0, null, null, 0, 0)[0].ok };
+});
+check(demo.ordered && /FOB/.test(demo.banner), `Demolish, then a tap on the FOB: the Engineer goes to take it down ("${demo.banner}")`);
+check(demo.gone && demo.turrets === 0, `it is taken down (${demo.t} s) and its turret with it`);
+check(demo.credits >= 500, `half its cost comes back (${demo.credits.toFixed(0)} power, with income)`);
+check(demo.again, 'and a FOB can be planned again');
 
 check(!w.errors.length, `no errors${w.errors.length ? ': ' + w.errors.join(' | ') : ''}`);
 await browser.close(); await server.close();

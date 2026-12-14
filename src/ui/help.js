@@ -1,6 +1,7 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
 import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, INSECT_TACTICS, INSECT_MIXED, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED, DIFFICULTY } from '../config.js';
+import { DECK } from '../world/bridging.js';
 import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
 import { MOVE } from '../units/movers.js';
@@ -58,7 +59,8 @@ export function helpHTML() {
 
   <h3>Making units</h3>
   <p>Your HQ only makes <b>Engineers</b>. A Engineer can put up a <b>Mech Lab</b> (⚡${BUILD.mechlab.cost}; it makes mechs and Artillery) and <b>Barracks</b> (⚡${BUILD.barracks.cost}; they train Infantry), each within ${BUILD.nearHQ} of your HQ (a yellow ring shows how far). A turret on one of the two yellow pads by your HQ costs power but no Battle Value. Until you have one, those buttons are locked. Each building makes its units one at a time; with two Mech Labs you make two mechs at once. If one is destroyed, what was waiting in its queue is refunded.</p>
-  <p>An Engineer can also put up a <b>Forward Operating Base</b> (FOB, ⚡${BUILD.fob.cost}, ${FOB_TYPE.bv} Battle Value) <b>anywhere</b> on the map. Once it is finished, your Infantry resupply at it as at the HQ (they go to whichever is nearer), and a turret on its octagon pad costs no Battle Value, like the HQ's pads.</p>
+  <p>An Engineer can also put up a <b>Forward Operating Base</b> (FOB, ⚡${BUILD.fob.cost}, no Battle Value) <b>anywhere</b> on the map, one at a time. Once it is finished, your Infantry resupply at it as at the HQ (they go to whichever is nearer), and a turret on its octagon pad costs no Battle Value, like the HQ's pads. To move it, an Engineer can <b>Demolish</b> it (half its cost back; the turret on its pad goes with it) and build it again elsewhere.</p>
+  <p><b>Bridging Tank</b> (Mech Lab, ⚡${UNIT_TYPES.bridger.cost}, ${UNIT_TYPES.bridger.bv} Battle Value; the Artillery's chassis, unarmed): select it, tap <b>Lay Bridge</b>, then a river or canyon at most ${DECK.maxGap} across. It drives to the near bank, turns to face across and lays its bridge in ${UNIT_TYPES.bridger.layTime} s. Then any unit, yours or the enemy's, can cross on it both ways, and the tank can never move again. If it is destroyed its bridge goes with it. (Bridges can't be repaired.) The Insectoids have none.</p>
   <p><b>Enemy Difficulty</b> (Pause menu, change it any time): on Normal the enemy has the same income and Battle Value as you. On Advanced it gets +1 power a second and +1 Battle Value for its HQ and for each capture point it holds; on Expert +2 of each.</p>
   <p>On Advanced and Expert the enemy's units also shoot straighter: accuracy ${DIFFICULTY.advanced.accuracy} on Advanced and ${DIFFICULTY.expert.accuracy} on Expert (instead of ${UNIT_TYPES.scout.accuracy}), still +${RANK.accuracy} for each rank.</p>
   <p><b>Enemy Faction</b> (with the HQ choice at New Game): <b>Human</b>, like you, or the <b>Insectoids</b>. The Insectoids have only an HQ (it makes Engineers) and a Mech Lab: no Infantry, no Barracks and no turrets. Their walkers never retreat, whatever the Enemy Tactics, and they close in until they are right next to you, firing as they come. The Drone and the Buller fight with their legs: a strike lands at once when they are next to their target (with the usual hit chance).</p>
@@ -74,7 +76,7 @@ export function helpHTML() {
     <li><b>Mixed</b>: a different one of the four every ${MIXED.every[0] / 60}–${MIXED.every[1] / 60} minutes.</li>
   </ul>
   <p>Once your Mech Lab and Barracks stand, an Engineer can put up a <b>Research Lab</b> (⚡${BUILD.reslab.cost}, ${BUILD.reslab.work} s, near your HQ). Tap it to research upgrades, one at a time: ${RESEARCH_KEYS.filter(k => k === 'squad6' || k.endsWith(':scout')).map(k => `<b>${RESEARCH[k].name.replace('Light Mech ', '')}</b> (⚡${RESEARCH[k].cost}, ${RESEARCH[k].time} s: ${RESEARCH[k].what})`).join(', ')}; the Weapon and Engine Upgrades are bought for each mech on its own. Weapon and Engine Upgrades apply to that mech's units at once (the extra weapon rating is for designing variants in the Mech Lab). New squads have the bigger squad; squads already in the field get it when they next resupply. Losing the lab takes nothing researched away, but you need a new one to research more.</p>
-  <p><b>Repair</b> (Engineers): tap one of your mechs, turrets or the HQ, or a bridge, to send the selected Engineers to mend it (${UNIT_TYPES.builder.repair} strength a second each; free). A broken bridge is rebuilt section by section from the banks, so units can cross it again.</p>
+  <p><b>Repair</b> (Engineers): tap one of your mechs, turrets or the HQ to send the selected Engineers to mend it (${UNIT_TYPES.builder.repair} strength a second each; free).</p>
 
   <h3>Walls</h3>
   <p>A wall is five segments. Each shows its damage: below two thirds of its strength it is battered, below a third it is knocked down to half height, low enough to see and shoot over (but still in the way).</p>
