@@ -149,6 +149,19 @@ export const MODELS = {
     legs: [['s1', 'l1', 'f1'], ['s2', 'l2', 'f2'], ['s3', 'l3', 'f3']], gait: [0, Math.PI * 2 / 3, Math.PI * 4 / 3],
     walk: { bob: 0.16, swing: 0.28, lift: 0.3, strike: 0.75 },
   },
+  // The Insectoid Engineer (v112, assets/insectoid-engineer.gltf): the Buller's tripod with a raised hump on top (the
+  // Body_Copy node). An Insectoid side's Engineers (type 'builder') are drawn with it (units/mech.js viewOf).
+  iengineer: {
+    url: 'assets/insectoid-engineer.gltf', scale: 4.8, origin: [0, -0.43, 0], yaw: -Math.PI / 2, material: 'chitin',
+    parts: {
+      body: ['Body', 'body', 'team'], hump: ['Body_Copy', 'body', 0x8a7a5c],
+      s1: ['shoulder_1', 'leg', 'team'], s2: ['shoulder_2', 'leg', 'team'], s3: ['shoulder_3', 'leg', 'team'],
+      l1: ['leg_1', 'leg', 0x5a5246], l2: ['leg_2', 'leg', 0x5a5246], l3: ['leg_3', 'leg', 0x5a5246],
+      f1: ['Foot_1', 'leg', 0x2a2622], f2: ['Foot_2', 'leg', 0x2a2622], f3: ['Foot_3', 'leg', 0x2a2622],
+    },
+    legs: [['s1', 'l1', 'f1'], ['s2', 'l2', 'f2'], ['s3', 'l3', 'f3']], gait: [0, Math.PI * 2 / 3, Math.PI * 4 / 3],
+    walk: { bob: 0.12, swing: 0.3, lift: 0.3, strike: 0 },
+  },
   // The Assault: four legs at the corners under armoured shoulders; three weapon attach points (units/mounts.js).
   // Its front is the model's +x (the cockpit bulge under the body), hence yaw.
   iassault: {

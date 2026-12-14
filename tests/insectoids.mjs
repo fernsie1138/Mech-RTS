@@ -52,16 +52,19 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
 
   if (label === 'iPad') {
     // The models are drawn: put them in front of the camera, fog off.
-    await page.waitForFunction(() => ['idrone', 'ibuller', 'iassault'].every(k => window.__game.mechView.models[k]?.ready), null, { timeout: 30000 });
+    await page.waitForFunction(() => ['idrone', 'ibuller', 'iassault', 'ibuilder'].every(k => window.__game.mechView.models[k]?.ready), null, { timeout: 30000 });
     await g(() => {
-      const G = window.__game, P = G.match.teams[0].hq, E = G.units.list.filter(u => u.team === 1 && u.type !== 'builder');
+      const G = window.__game, P = G.match.teams[0].hq, E = G.units.list.filter(u => u.team === 1);
       G.setFog(false);
-      E.forEach((u, k) => { u.mover.x = P.x - 12 + k * 12; u.mover.z = P.z - 26; });
+      E.forEach((u, k) => { u.mover.x = P.x - 15 + k * 10; u.mover.z = P.z - 26; });
       G.game.aiOff = true;
       G.rts.target.set(P.x, 0, P.z - 22); G.rts.distance = 45;
     });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: join(out, 'insectoids-models.png') });
+    // The Insectoids' Engineer has its own model (v112); yours keeps the Engineer's.
+    const eng = await g(() => { const V = window.__game.mechView; return [V.viewOf('builder', 1), V.viewOf('builder', 0), V.models.ibuilder.n]; });
+    check(eng[0] === 'ibuilder' && eng[1] === 'builder' && eng[2] >= 1, `the Insectoids' Engineer is drawn with its own model, yours with the Engineer's (${eng})`);
     // A fight: the enemy's insects attack-move on your units, which hold fire.
     const res = await g(async () => {
       const G = window.__game, U = G.units, mine = U.list.filter(u => u.team === 0 && u.type !== 'builder');

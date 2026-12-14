@@ -92,7 +92,9 @@ export class MechView {
       mechlab: new ModelView(this.group, MODELS.mechlab, 24), barracks: new ModelView(this.group, MODELS.barracks, 24), fob: new ModelView(this.group, MODELS.fob, 24),
       reslab: new ModelView(this.group, MODELS.reslab, 24), builder: new ModelView(this.group, MODELS.engineer, 200, mo),
       // The Insectoids (v109).
-      idrone: new ModelView(this.group, MODELS.idrone, 200), ibuller: new ModelView(this.group, MODELS.ibuller, 120), iassault: new ModelView(this.group, MODELS.iassault, 80) };
+      idrone: new ModelView(this.group, MODELS.idrone, 200), ibuller: new ModelView(this.group, MODELS.ibuller, 120), iassault: new ModelView(this.group, MODELS.iassault, 80),
+      ibuilder: new ModelView(this.group, MODELS.iengineer, 60) };   // (an Insectoid side's Engineer, v112: viewOf)
+    this.factionOf = () => 'human';                      // (the game: each side's faction, match.factions)
     this.group.name = 'mechs';
     scene.add(this.group);
     this.parts = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), MAX_PARTS);
@@ -245,6 +247,8 @@ export class MechView {
   }
   // The model view drawing a type, if its model is loaded.
   _model(type) { const m = this.models[type]; return m && m.ready ? m : null; }
+  // The model key a unit (or wreck) of this type and side is drawn with: an Insectoid side's Engineers have their own.
+  viewOf(type, team) { return type === 'builder' && this.factionOf(team) === 'insectoid' ? 'ibuilder' : type; }
 
   update(units, selected, camera) {
     let n = 0;
@@ -258,7 +262,7 @@ export class MechView {
       if (u.t.infantry) { this.infantry.squad(u, units.time); continue; }
       if (u.type === 'medium') { this.medium.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons }); continue; }
       if (u.type === 'artillery' || u.type === 'bridger') { this[u.type].pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
-      const mv = this._model(u.type);
+      const mv = this._model(this.viewOf(u.type, u.team));
       // (strike: an Insectoid's leg lunge, counting down from its last melee strike)
       if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons,
         strike: u.strikeT != null ? Math.max(0, 1 - (units.time - u.strikeT) / 0.35) : 0 }); continue; }
@@ -288,7 +292,7 @@ export class MechView {
       else if (w.type === 'medium') this.medium.pose(w.team, ws);
       else if (w.type === 'artillery') this.artillery.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
       else if (w.type === 'bridger') this.bridger.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * (w.deploy ? 0.05 : 0.3), tiltZ: ws.tiltZ * (w.deploy ? 0.05 : 0.3) });
-      else if (this._model(w.type)) this.models[w.type].pose(w.team, ws);
+      else if (this._model(this.viewOf(w.type, w.team))) this._model(this.viewOf(w.type, w.team)).pose(w.team, ws);
       else n = this._pose(n, w.type, w.team, ws);
     }
     this.parts.count = n;

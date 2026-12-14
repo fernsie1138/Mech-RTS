@@ -222,6 +222,7 @@ const seesEnemy = u => !fog.on || u.team === 0 || vision.sees(0, u);
 mechView.shown = u => seesEnemy(u) || (u.isStructure && u.known);
 mechView.blipped = u => fog.on && u.team !== 0 && !u.isStructure && units.blip(0, u);   // (sensor blips: v74)
 mechView.inView = (x, z, explored) => !fog.on || vision.isVisible(0, x, z) || (explored && vision.isExplored(0, x, z));
+mechView.factionOf = team => match?.factions?.[team] || 'human';   // (an Insectoid side's Engineers: their own model, v112)
 const game = { started: sandbox, endAt: null, hqWarnT: -99, aiOff: testArea };      // (the Testing Area's enemy AI: off to start with, v88)
 function resetFog() {
   vision.clear();
