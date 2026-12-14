@@ -1,5 +1,8 @@
 # Changelog
 
+## v112 Insectoid Engineer
+- The Insectoids' Engineers are drawn with David's new Insectoid Engineer model (a three-legged walker with a hump on its back, in the Insectoids' chitin shell) instead of the human Engineer. They work as before; your Engineers are unchanged.
+
 ## v111 Bridging Tank; FOB changes
 - **Bridging Tank** (Humans only, built at the Mech Lab; David's model): the Artillery's chassis with the same strength, speed, cost, build time and sight, but Battle Value 2 and no gun. Select it, tap **Lay Bridge**, then a river or canyon (at most 13 across). It drives to the near bank, turns to face across and lays its six plates end to end as a bridge (animated, 3 s). Any unit, either side, can then cross both ways. Once laid it never moves again. If it is destroyed, its bridge goes with it. Kept in saved games.
 - Bridges can no longer be repaired: the Engineers' Repair no longer takes a bridge, and the enemy AI no longer sends Engineers to rebuild bridges.
