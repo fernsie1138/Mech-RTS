@@ -165,7 +165,7 @@ async function run(name, device, mobile) {
   check(ws, `${tag} the Lab button opens the variant designer`);
   await page.mouse.click(labs.b.x, labs.b.y); await page.waitForTimeout(300);
   V = await prodView();
-  check(V.ttl === 'Barracks' && V.lab && V.cards.length >= 1 && V.cards.every(c => c.k.split(':')[0] === 'infantry'), `${tag} tap the Barracks: Infantry (${V.cards.map(c => c.k)})`);
+  check(V.ttl === 'Barracks' && V.lab && V.cards.length >= 1 && V.cards.every(c => ['infantry', 'minf'].includes(c.k.split(':')[0])), `${tag} tap the Barracks: Infantry (${V.cards.map(c => c.k)})`);
   labs.hq = await page.evaluate(() => { const G = window.__game, h = G.match.teams[0].hq; G.rts.target.set(h.x, h.y, h.z); G.rts.distance = 60; G.rts.update(0); G.render(); return G.commander.screen(h); });
   if (labs.hq) { await page.mouse.click(labs.hq.x, labs.hq.y); await page.waitForTimeout(300); V = await prodView(); }
   const hqDbg = await page.evaluate(() => [...window.__game.selected].map(u => u.type).join());
