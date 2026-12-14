@@ -17,7 +17,7 @@ import { soldierCount } from '../units/infantry.js';
 import { arm } from '../units/weapons.js';
 import { saveVariants, loadVariants } from '../units/variants.js';
 import { saveResearch, loadResearch } from './research.js';
-import { ECONOMY, UNIT_TYPES } from '../config.js';
+import { ECONOMY, UNIT_TYPES, JUMP } from '../config.js';
 
 export const SAVE_KIND = 'mech-rts-save';
 export const SAVE_VERSION = 1;
@@ -63,11 +63,12 @@ export async function captureSave(G) {
     research: [saveResearch(0), saveResearch(1)],             // what each side has researched (v86, game/research.js)
     structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known, ...(h.free ? { free: 1, lift: h.lift } : {}),
       ...(h.queue ? { queue: [...h.queue], prog: r3(h.prog) } : {}) })),
+    // (Mobile Infantry in the air: saved where it lands, its jump packs recharging.)
     units: units.list.filter(u => u.alive).map(u => ({
-      id: idOf(u), type: u.vkey || u.type, team: u.team, x: r2(u.x), z: r2(u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
+      id: idOf(u), type: u.vkey || u.type, team: u.team, x: r2(u.jump ? u.jump.x1 : u.x), z: r2(u.jump ? u.jump.z1 : u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
-      attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
+      attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), ...(u.jumpCool > 0 || u.jump ? { jumpCool: r2(u.jump ? JUMP.cooldown : u.jumpCool) } : {}), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
       selected: G.selected.has(u), kills: u.kills || 0, ...(u.big ? { big: 1 } : {}), ...(u.lay ? { lay: { ...u.lay } } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null, pp: u.postPt ?? null } } : {}),
     })),
@@ -210,6 +211,7 @@ export async function applySave(G, save) {
     u.holdFire = !!s.holdFire; u.ambush = !!s.ambush;
     if (s.ai) { u.aiRole = s.ai.role; u.guardSlot = s.ai.slot; u.ambushSpot = s.ai.spot; u.ambushSprung = s.ai.sprung; u.lieLow = s.ai.lie; u.expandPoint = s.ai.pt ?? null; u.waveG = s.ai.wg ?? null; u.postPt = s.ai.pp ?? null; }
     u.smokeCool = s.smokeCool || 0;
+    if (s.jumpCool) u.jumpCool = s.jumpCool;                    // (Mobile Infantry's jump recharging, v113)
     if (s.weapons) arm(u, s.weapons, units.rng);                // its own loadout (it may differ from the stock one)
     if (u.t.infantry) u.soldiers = soldierCount(u);              // (no soldiers falling just for being loaded)
     if (s.guard) u.guard = { ...s.guard };

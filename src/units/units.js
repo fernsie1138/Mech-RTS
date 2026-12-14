@@ -21,7 +21,7 @@
 // the building being reduced to rubble ('exposed').
 import { nameUnit } from './names.js';
 import { snapPlaces } from './dugin.js';
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, RESLAB_TYPE, INFANTRY, SMOKE, RANK, SENSORS } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, RESLAB_TYPE, INFANTRY, SMOKE, RANK, SENSORS, JUMP } from '../config.js';
 import { soldierCount, soldierPos, soldierWeapons, weaponMuzzle } from './infantry.js';
 
 // A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
@@ -106,7 +106,7 @@ export class Units {
   // type (its model and muzzles), `vkey` the variant, `t` the variant's stats.
   // Its side's research applies (game/research.js): an Infantry squad built after the squad-size upgrade is big.
   spawn(type, team, x, z, yaw = team === 0 ? Math.PI : 0) {
-    const t0 = UNIT_TYPES[type], big = !!t0.infantry && bonusFor(team, 'infantry').squad > (t0.squad || 0);
+    const t0 = UNIT_TYPES[type], big = !!t0.infantry && bonusFor(team, type.split(':')[0]).squad > (t0.squad || 0);
     const t = researchedType(t0, type, team, big), nav = this.world.nav, vkey = type.includes(':') ? type : null;
     type = type.split(':')[0];
     const p = nav.nearestPassable(t.cls, x, z, 30) || { x, z };
@@ -239,9 +239,67 @@ export class Units {
   holdFire(units, on = true) { for (const u of units) if (u.alive && !u.isStructure && !u.t.unarmed) u.holdFire = on; }
   stop(units) { for (const u of units) { if (this.committed(u)) continue; u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; u.enterB = null; if (u.mover) this.movers.stop(u.mover); } }
 
+  // ---------- Mobile Infantry's jump (v113, JUMP in config.js) ----------
+  // Jump the selected Mobile Infantry squads to (x, z): each one ready (not in the air, its jump recharged) flies in
+  // an arc to a spot round it (spread like a move order), at most JUMP.range from where it is (a further tap: as far
+  // as it can toward it), on ground it can stand on (cliffs, water and walls in between don't matter). Returns
+  // { sent, wait, none }: the squads jumping, the seconds until the first of the others is ready, none: no squad
+  // could land anywhere there.
+  jump(units, x, z) {
+    const sq = units.filter(u => u.alive && u.t.jump && !u.jump);
+    const ready = sq.filter(u => !(u.jumpCool > 0)), sent = [];
+    const nav = this.world.nav, hf = this.world.hf;
+    ready.forEach((u, k) => {
+      // Spots on rings round the tap (1, 6, 12, ...), as movers.order spreads a group.
+      let ring = 0, first = 0, size = 1;
+      while (k >= first + size) { first += size; ring++; size = ring * 6; }
+      const a = ring ? (k - first) / size * Math.PI * 2 : 0;
+      let gx = x + Math.cos(a) * ring * JUMP.spread, gz = z + Math.sin(a) * ring * JUMP.spread;
+      if (u.garrison != null) this._exit(u, gx, gz);
+      const d = Math.hypot(gx - u.x, gz - u.z);
+      if (d > JUMP.range) { gx = u.x + (gx - u.x) / d * JUMP.range; gz = u.z + (gz - u.z) / d * JUMP.range; }
+      let p = nav ? nav.nearestPassable(u.t.cls, gx, gz, 6) : { x: gx, z: gz };
+      if (p && Math.hypot(p.x - u.x, p.z - u.z) > JUMP.range + 0.5) p = null;
+      if (!p || Math.hypot(p.x - u.x, p.z - u.z) < 1) return;
+      const dist = Math.hypot(p.x - u.x, p.z - u.z), y1 = nav ? nav.standHeight(p.x, p.z) : hf.heightAt(p.x, p.z);
+      u.jump = { x0: u.x, z0: u.z, y0: u.y, x1: p.x, z1: p.z, y1, t: 0, T: JUMP.time + JUMP.timePer * dist,
+        h: Math.min(JUMP.maxHeight, JUMP.height + JUMP.heightPer * dist) };
+      u.yaw = Math.atan2(p.x - u.x, p.z - u.z); u.torsoYaw = 0;
+      u.order = 'idle'; u.goal = null; u.attackTarget = null; u.target = u.near = null; u.defend = false; u.hold = true;
+      if (u.mover) { this.movers.stop(u.mover); this.movers.remove(u.mover); }       // (back on the ground when it lands)
+      this.events.push({ type: 'jumpOff', unit: u, x: u.x, y: u.y, z: u.z });
+      sent.push(u);
+    });
+    const waiting = sq.filter(u => u.jumpCool > 0).map(u => u.jumpCool);
+    return { sent, wait: waiting.length ? Math.min(...waiting) : 0, none: !sent.length && ready.length > 0 };
+  }
+  // Each step for a squad in the air: along its arc (no walking, no shooting). True while it flies.
+  _jumping(u, dt) {
+    const J = u.jump;
+    if (u.hitT > 0) u.hitT -= dt;
+    J.t = Math.min(J.T, J.t + dt);
+    const k = J.t / J.T, e = k * k * (3 - 2 * k);           // (eased along the ground: a slow lift-off and landing)
+    u.x = J.x0 + (J.x1 - J.x0) * e; u.z = J.z0 + (J.z1 - J.z0) * e;
+    u.y = J.y0 + (J.y1 - J.y0) * e + 4 * J.h * k * (1 - k);
+    u.amp = 0; u.target = u.near = null;
+    if (J.t < J.T) return true;
+    this._land(u);
+    return false;
+  }
+  _land(u) {
+    const J = u.jump, m = u.mover;
+    u.jump = null; u.jumpCool = JUMP.cooldown;
+    u.x = m.x = J.x1; u.z = m.z = J.z1; u.y = m.y = J.y1;
+    m.goal = null; m.path = null; m.state = 'idle';
+    if (!this.movers.list.includes(m)) this.movers.list.push(m);
+    this.movers.stop(m);
+    u.guard = { x: u.x, z: u.z };
+    this.events.push({ type: 'jumpLand', unit: u, x: u.x, y: u.y, z: u.z });
+  }
+
   // ---------- Bridging Tank (v111, world/bridging.js) ----------
   // Laying its bridge, or laid: it takes no more orders and never moves again.
-  committed(u) { return !!u.lay && u.lay.state !== 'go'; }
+  committed(u) { return (!!u.lay && u.lay.state !== 'go') || !!u.jump; }       // (or Mobile Infantry in the air)
   // Lay a bridge across the water or canyon at (x, z): the selected tank nearest it (not one already laying) drives to
   // the near bank, faces across and lays it. Returns { unit, plan } or { error: 'none' | 'nowater' | 'wide' | 'bank', gap }.
   layBridge(units, x, z) {
@@ -338,7 +396,7 @@ export class Units {
   // Order infantry into building bi: they walk to its wall nearest them, then go in.
   enter(units, bi) {
     const b = this.world.buildings?.list[bi];
-    const inf = units.filter(u => u.alive && u.t.infantry);
+    const inf = units.filter(u => u.alive && u.t.infantry && !u.jump);     // (not in the air)
     if (!b || !this.capacity(b) || !inf.length) return false;
     for (const u of inf) {
       if (u.garrison === bi) continue;
@@ -614,6 +672,8 @@ export class Units {
     for (const u of this.list) {
       if (!u.alive) continue;
       if (u.smokeCool > 0) u.smokeCool = Math.max(0, u.smokeCool - dt);
+      if (u.jumpCool > 0) u.jumpCool = Math.max(0, u.jumpCool - dt);
+      if (u.jump && this._jumping(u, dt)) { if (u.t.infantry) this._squad(u, dt); continue; }   // (Mobile Infantry in the air)
       if (u.t.infantry) this._squad(u, dt);
       if (u.garrison != null && this._garrisonStep(u, dt)) continue;
       if (u.lay && this._bridger(u, dt)) continue;          // (a Bridging Tank turning, laying or laid)
@@ -899,7 +959,7 @@ export class Units {
   // An Infantry squad of a side with the squad-size upgrade, resupplying: it takes the bigger squad (the new places
   // are empty: it gets the soldiers as it resupplies), and rifles for them.
   grow(u) {
-    if (u.big || !u.t.infantry || bonusFor(u.team, 'infantry').squad <= (u.t.squad || 0)) return false;
+    if (u.big || !u.t.infantry || bonusFor(u.team, u.type).squad <= (u.t.squad || 0)) return false;
     u.big = true;
     this.retype(u);
     arm(u, fillLoadout(u.weapons.map(wi => wi.id), u.t.weaponRating), this.rng);

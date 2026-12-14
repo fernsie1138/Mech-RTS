@@ -19,6 +19,10 @@ const PARTS = {
   arm0: ['Left_Arm', 'team', 'shoulder'], arm1: ['Right_Arm', 'team', 'shoulder'],
 };
 const SOLDIER_ATTACH = 'Attach_Point_Soldier';
+// Mobile Infantry (v113, assets/mobile-infantry.gltf): the same soldier with two jump-pack cylinders on its back. Its
+// soldiers are drawn from that file (the weapons are the Infantry file's: the attach point is in the same place).
+const MOBILE_URL = 'mobile-infantry.gltf';
+const JETS = { jet0: ['Cylinder', 0x3a3f45], jet1: ['Cylinder_Copy', 0x3a3f45] };
 // Weapon models: their attach point and parts [node, colour]. The weapon id -> model (the Flamethrower uses the LMG's).
 const WEAPON_MODELS = {
   rifle: { attach: 'Attach_Point_Assault_Rifle_Copy', parts: [['Assault_Rifle', 0x23272b]] },
@@ -41,6 +45,7 @@ export class InfantryView {
   }
 
   async load(url) {
+    const parse = async url => {
     const g = await (await fetch(url)).json();
     const bin = Uint8Array.from(atob(g.buffers[0].uri.split(',')[1]), c => c.charCodeAt(0)).buffer;
     const acc = i => {
@@ -58,6 +63,10 @@ export class InfantryView {
       geo.computeBoundingBox();
       return geo;
     };
+    return nodeGeo;
+    };
+    const nodeGeo = await parse(url);
+    const mobileGeo = await parse(url.replace(/[^/]*$/, MOBILE_URL));
     const centre = name => nodeGeo(name).boundingBox.getCenter(new THREE.Vector3());
     const geos = {}, all = new THREE.Box3();
     for (const [key, [name]] of Object.entries(PARTS)) {
@@ -84,6 +93,10 @@ export class InfantryView {
       this.group.add(mesh);
       return mesh;
     };
+    // Mobile Infantry's soldier: its own parts (the same shapes) and the jump packs, fitted the same way.
+    const mgeos = {};
+    for (const [key, [name]] of Object.entries(PARTS)) mgeos[key] = mobileGeo(name).applyMatrix4(fit);
+    for (const [key, [name]] of Object.entries(JETS)) mgeos[key] = mobileGeo(name).applyMatrix4(fit);
     for (const [key, geo] of Object.entries(geos)) {
       geo.applyMatrix4(fit);
       geo.computeBoundingBox();
@@ -93,6 +106,11 @@ export class InfantryView {
       merged.push(geo);
       this.meshes[key] = instanced(geo);
     }
+    this.mobile = {};
+    for (const [key, geo] of Object.entries(mgeos)) this.mobile[key] = instanced(geo);
+    // The jets' nozzles (the bottom middle of each cylinder), where the flames come out in a jump.
+    this.nozzles = ['jet0', 'jet1'].map(k => { mgeos[k].computeBoundingBox(); const b = mgeos[k].boundingBox; return new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2); });
+    this.nm = 0;
     // Weapon parts: { mesh, colour, n } per part, listed per model.
     this.weapons = {};
     for (const [m, def] of Object.entries(WEAPON_MODELS)) {
@@ -118,6 +136,15 @@ export class InfantryView {
       return mesh;
     });
     this.nf = 0;
+    // Jump-pack flames (Mobile Infantry in the air): the same cones pointing down, longer.
+    this.jets = [[cone(0.16, 1.4), 0xff8a2a], [cone(0.08, 0.85), 0xfff0a0]].map(([geo, c]) => {
+      const mesh = new THREE.InstancedMesh(geo.clone().rotateX(Math.PI / 2).scale(this.height / 1.8, this.height / 1.8, this.height / 1.8), fmat(c), this.max * 2);
+      mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 5;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.group.add(mesh);
+      return mesh;
+    });
+    this.nj = 0;
     // Outlines for squads inside buildings: the whole soldier as one shape, drawn through walls. A slightly grown
     // copy (back faces, bright) behind a dark see-through fill gives a glowing outline.
     const one = mergeGeometries(merged);
@@ -149,7 +176,7 @@ export class InfantryView {
   }
 
   begin() {
-    this.n = 0; this.no = 0; this.nf = 0;
+    this.n = 0; this.no = 0; this.nf = 0; this.nm = 0; this.nj = 0;
     if (this.weapons) for (const parts of Object.values(this.weapons)) for (const p of parts) p.n = 0;
   }
 
@@ -158,10 +185,13 @@ export class InfantryView {
     if (!this.ready) return;
     const carry = soldierWeapons(u);
     for (let k = 0; k < u.soldiers; k++) {
-      const p = soldierPos(u, k, time), y = this.heightAt(p.x, p.z);
+      const p = soldierPos(u, k, time), fly = u.jump;
+      // (In a jump the squad flies as one, each soldier a little above or below the others.)
+      const y = fly ? u.y + Math.sin(k * 2.3 + u.id) * 0.25 : this.heightAt(p.x, p.z);
       if (u.garrison != null) { this._outline(u.team, p.x, u.y, p.z, p.yaw); continue; }
       const ph = u.phase * 1.15 + k * 1.7;
-      this._soldier(u.team, { x: p.x, y, z: p.z, yaw: p.yaw, phase: ph, amp: u.amp, flash: u.hitT, crouch: u.crouch || 0, weapon: carry[k]?.id, time, seed: u.id * 7 + k });
+      this._soldier(u.team, { x: p.x, y, z: p.z, yaw: p.yaw, phase: ph, amp: u.amp, flash: u.hitT, crouch: fly ? 0.35 : u.crouch || 0, weapon: carry[k]?.id, time, seed: u.id * 7 + k,
+        mobile: !!u.t.jump, jets: fly ? 1 : 0 });
     }
   }
   // A fallen soldier (a wreck of type 'soldier'): face down, fading into the ground at the end.
@@ -173,12 +203,13 @@ export class InfantryView {
 
   _soldier(team, s) {
     if (this.n >= this.max) return;
-    const i = this.n++, T = this._t, H = this.height;
+    const mobile = s.mobile && this.mobile, i = mobile ? this.nm++ : this.n++, T = this._t, H = this.height;
+    if (mobile && i >= this.max) return;
     this._e.set(s.tiltX || 0, s.yaw, 0, 'YXZ');
     const bob = -Math.abs(Math.cos(s.phase)) * 0.05 * H * s.amp - 0.22 * H * (s.crouch || 0);
     this._m.compose(this._p.set(s.x, s.y + bob, s.z), this._q.setFromEuler(this._e), this._s.set(1, 1, 1));
-    for (const [key, [, color, joint]] of Object.entries(PARTS)) {
-      const mesh = this.meshes[key];
+    for (const [key, [, color, joint]] of mobile ? Object.entries({ ...PARTS, ...JETS }) : Object.entries(PARTS)) {
+      const mesh = (mobile ? this.mobile : this.meshes)[key];
       if (joint) {
         const side = key.endsWith('0') ? 0 : 1, sw = Math.sin(s.phase + side * Math.PI);
         // Legs swing as it walks (and bend forward when crouched); arms swing a little against them.
@@ -201,6 +232,16 @@ export class InfantryView {
       if (s.flash > 0) this._c.lerp(WHITE, Math.min(1, s.flash * 6));
       p.mesh.setColorAt(p.n++, this._c);
     }
+    if (s.jets && this.nj < this.max * 2 - 1) {
+      // Jump packs burning: a long flickering flame down from each nozzle.
+      const t = (s.time || 0) * 23 + (s.seed || 0);
+      for (const [k, N] of this.nozzles.entries()) {
+        const f = 0.8 + 0.25 * Math.sin(t + k * 2.1) + 0.12 * Math.sin(t * 2.9 + k), w = 0.9 + 0.12 * Math.sin(t * 3.3 + k);
+        T.copy(this._m).multiply(this._r.makeTranslation(N.x, N.y, N.z)).multiply(this._r.makeScale(w, f, w));
+        for (const m of this.jets) m.setMatrixAt(this.nj, T);
+        this.nj++;
+      }
+    }
     if (s.weapon === 'flamer' && this.nf < this.max) {
       // A pilot flame at the muzzle: flickers in length and width.
       const t = (s.time || 0) * 17 + (s.seed || 0), f = 0.75 + 0.18 * Math.sin(t) + 0.12 * Math.sin(t * 2.7 + 1.3), w = 0.85 + 0.15 * Math.sin(t * 3.1);
@@ -220,6 +261,8 @@ export class InfantryView {
 
   end() {
     if (!this.ready) return;
+    for (const mesh of Object.values(this.mobile)) { mesh.count = this.nm; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    for (const m of this.jets) { m.count = this.nj; m.instanceMatrix.needsUpdate = true; }
     for (const mesh of Object.values(this.meshes)) { mesh.count = this.n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
     for (const parts of Object.values(this.weapons)) for (const p of parts) { p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; }
     for (const m of this.flames) { m.count = this.nf; m.instanceMatrix.needsUpdate = true; }
