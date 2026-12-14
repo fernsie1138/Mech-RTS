@@ -153,7 +153,7 @@ async function run(name, device, mobile) {
   await page.mouse.click(labs.m.x, labs.m.y); await page.waitForTimeout(300);
   await page.waitForFunction(() => [...document.querySelectorAll('#ctxCards .card')].filter(c => getComputedStyle(c).display !== 'none').every(c => c.querySelector('img.pic')?.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
   let V = await prodView();
-  check(/mode-prod/.test(V.mode) && V.ttl === 'Mech Lab' && V.lab && V.cards.map(c => c.k).join() === 'scout,medium,assault,titan,artillery' && V.cards.every(c => c.img > 0 && /^⏱ \d+(\.\d+)? s$/.test(c.tm)),
+  check(/mode-prod/.test(V.mode) && V.ttl === 'Mech Lab' && V.lab && V.cards.map(c => c.k).join() === 'scout,medium,assault,titan,artillery,bridger' && V.cards.every(c => c.img > 0 && /^⏱ \d+(\.\d+)? s$/.test(c.tm)),
     `${tag} tap the Mech Lab: its build buttons with pictures and build times, and a Lab button (${V.cards.map(c => c.k)})`);
   await page.screenshot({ path: join(out, `console-${name}-mechlab.png`) });
   const q0 = await page.evaluate(() => window.__game.match.teams[0].queue.length);
