@@ -18,7 +18,7 @@
 //   it can't build more), they attack-move to the nearest capture point the player holds (else one it doesn't),
 //   and every third wave goes for the player's HQ. Waves grow by one each time.
 //   Ranks up: a nearly dead enemy is finished off by the unit nearest its next rank; ranked units pull back early to
-//   be mended. Engineers mend any hurt unit, turret or building near the base, and rebuild fallen bridges.
+//   be mended. Engineers mend any hurt unit, turret or building near the base.
 //   Enemy Tactics (v99, TACTICS in config.js, the match's `tactics`): Aggressive (no retreat, waves of 5+, now and
 //   then a push of 10+), Cautious (retreat in the red, mended, ranked units kept alive), Defensive (take every point
 //   and fortify it: turrets, trench, foxholes with Infantry, Artillery deployed behind), Rush (no waves: every unit
@@ -55,8 +55,6 @@ export class EnemyAI {
     this.trenchSpots = [];               // trench sections ordered: { x, z, ax, az, bx, bz, job }
     this.seen = new Set();               // units already considered for an ambush
     this.lastWave = 0;                   // match time of the last wave
-    this.bridgeT = AI.bridgeCheck;       // seconds to the next look at the bridges
-    this.bridgeJob = null;               // the bridge its Engineer is rebuilding
     // Attack groups (formations) out on a wave: { id, wave, x, z, kind, legs: [{ x, z }], leg, t, ready }. Their units
     // have aiRole 'wave' and waveG = the group's id.
     this.groups = [];
@@ -779,7 +777,7 @@ export class EnemyAI {
     const queuedB = T.queue.filter(k => k === 'builder').length;
     // Two Engineers once the Mech Lab stands: one can mend units while the other builds the defences.
     const labUp = this.units.structures.some(h => h.alive && h.team === this.team && h.type === 'mechlab' && h.built >= 1);
-    const want = (labUp || (T.credits > 900 && m.time > 120) ? 2 : 1) + (labUp && this._brokenBridge() ? 1 : 0);   // (a third for a bridge)
+    const want = labUp || (T.credits > 900 && m.time > 120) ? 2 : 1;
     if (builders.length + queuedB < want) m.enqueue(this.team, 'builder');
     if (!builders.length) return;
     // What it has, or has started, of each building.
@@ -816,8 +814,6 @@ export class EnemyAI {
     if (left && free.length) { C.assign(free, [left]); return; }
     // Mend the HQ when it is hurt, then units that came back to be repaired (the most costly first).
     if (me.hp < me.maxHp * 0.6 && free.length) { C.repair(free, me); return; }
-    // Bridges: an Engineer rebuilds a fallen bridge near its routes when no enemy is near it.
-    free = this._bridges(builders, free);
     // Then any of its units, turrets or buildings that is hurt near the base: retreating ones first, then veterans
     // and the most costly.
     const home = this._home();
@@ -825,57 +821,13 @@ export class EnemyAI {
       && (u.built ?? 1) >= 1 && u.hp < u.maxHp * (u.aiRole === 'retreat' ? 1 : AI.repairAt) && this.d2(u, u.aiRole === 'retreat' ? home : me) < (u.aiRole === 'retreat' ? 25 : AI.repairRadius))
       .sort((a, b) => (b.aiRole === 'retreat') - (a.aiRole === 'retreat') || (b.rank || 0) - (a.rank || 0) || (b.t.cost || 0) - (a.t.cost || 0));
     if (hurt.length) {
-      const busy = builders.filter(b => b.order === 'repair' && (b.repairTarget?.alive || b.repairTarget?.bridge));
+      const busy = builders.filter(b => b.order === 'repair' && b.repairTarget?.alive);
       const idleB = builders.filter(b => !busy.includes(b) && (b.order === 'idle' || b.order === 'build'));
       const target = hurt.find(h => !busy.some(b => b.repairTarget === h));
       if (idleB.length && target) { C.repair(idleB.slice(0, 1), target); free = free.filter(b => b !== idleB[0]); }
     }
     if (!free.length || saving) return;
     this._defences(free[0]);
-  }
-
-  // ---------- bridges ----------
-  // A fallen bridge (a piece blown away) it would want back: no enemy within AI.bridgeSafe of it. The nearest to the
-  // line from its HQ to the capture points it doesn't hold and the player's HQ first.
-  _brokenBridge() {
-    const B = this.world.buildings, U = this.units, m = this.match, me = m.teams[this.team].hq;
-    if (!B) return null;
-    const goals = [...m.points.filter(p => p.owner !== this.team), m.teams[1 - this.team].hq];
-    const offLine = b => Math.min(...goals.map(g => {
-      const dx = g.x - me.x, dz = g.z - me.z, L = Math.hypot(dx, dz) || 1, t = Math.max(0, Math.min(1, ((b.def.x - me.x) * dx + (b.def.z - me.z) * dz) / (L * L)));
-      return Math.hypot(me.x + dx * t - b.def.x, me.z + dz * t - b.def.z);
-    }));
-    let best = null, bd = Infinity;
-    for (const b of B.list) {
-      if (b.def.type !== 'bridge') continue;
-      let fallen = false;
-      for (let i = b.first; i < b.first + b.count; i++) if (!B.pieces[i].alive) { fallen = true; break; }
-      if (!fallen) continue;
-      if (U.list.some(e => e.alive && e.team !== this.team && Math.hypot(e.x - b.def.x, e.z - b.def.z) < AI.bridgeSafe)) continue;
-      const d = offLine(b);
-      if (d < bd) { bd = d; best = b; }
-    }
-    return best;
-  }
-  // Every AI.bridgeCheck s: a free Engineer (not the last one at home while the base still needs building) goes to
-  // rebuild it. Called off if the enemy comes near. Returns the Engineers still free.
-  _bridges(builders, free) {
-    const C = this.construction;
-    if (this.bridgeJob) {
-      const on = builders.filter(b => b.order === 'repair' && b.repairTarget?.bridge === this.bridgeJob);
-      const unsafe = this.units.list.some(e => e.alive && e.team !== this.team && Math.hypot(e.x - this.bridgeJob.def.x, e.z - this.bridgeJob.def.z) < AI.bridgeSafe * 0.6);
-      if (!on.length || !this.world.buildings.needsRepair(this.bridgeJob)) this.bridgeJob = null;
-      else if (unsafe) { this.units.stop(on); this.bridgeJob = null; }
-      else return free.filter(b => !on.includes(b));
-    }
-    if ((this.bridgeT -= AI.think) > 0) return free;
-    this.bridgeT = AI.bridgeCheck;
-    if (builders.length < 2 || !free.length) return free;
-    const b = this._brokenBridge();
-    if (!b) return free;
-    const who = free.slice().sort((a, c) => Math.hypot(a.x - b.def.x, a.z - b.def.z) - Math.hypot(c.x - b.def.x, c.z - b.def.z))[0];
-    if (C.repair([who], { bridge: b })) { this.bridgeJob = b; return free.filter(x => x !== who); }
-    return free;
   }
 
   // Defences, one thing at a time with a free Engineer: HQ pad turrets, turrets in front of the HQ, trenches.

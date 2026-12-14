@@ -58,8 +58,8 @@ export class Commander {
   }
 
   // Selected units that can build: Engineers, and Infantry with Entrenching Tools (trenches and foxholes only, v74).
-  builders() { return [...this.selected].filter(u => u.alive && (u.t.unarmed || this.construction?.canDig(u))); }
-  engineers() { return [...this.selected].filter(u => u.alive && u.t.unarmed); }
+  builders() { return [...this.selected].filter(u => u.alive && (u.t.repair || this.construction?.canDig(u))); }
+  engineers() { return [...this.selected].filter(u => u.alive && u.t.repair); }
 
   setPlacing(kind) { this.placing = kind; this.line = null; this.pending = null; this.mechView.preview = null; this.onPending?.(null); }
 
@@ -105,14 +105,22 @@ export class Commander {
     // The Testing Area's spawn menu (v88): a unit or building put down where tapped.
     if (this.spawnTap) { const g = this.view.pickGround(cx, cy); if (g) this.spawnTap(g); return; }
     if (this.placing === 'repair' && this.construction) {
-      // Repair: tap one of your mechs, turrets or the HQ, or a bridge (on it, or where it was); the selected
-      // Engineers go and mend it.
-      const t = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team, true) || this.bridgeTargetAt(cx, cy) || this.nearestOnScreen(cx, cy, this.team);
+      // Repair: tap one of your mechs, turrets or the HQ; the selected Engineers go and mend it.
+      const t = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team, true) || this.nearestOnScreen(cx, cy, this.team);
       const kind = this.placing;
       this.setPlacing(null);
       const ok = !!t && this.construction.repair(this.engineers(), t);
       if (ok) { const m = this.repairMark(t); this.effects.orderMarker(m.x, m.y, m.z, 'repair'); }
-      this.onPlaced?.({ jobs: [], refused: ok ? null : t?.bridge ? 'whole' : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
+      this.onPlaced?.({ jobs: [], refused: ok ? null : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
+      return;
+    }
+    if (this.placing === 'bridge') {
+      // Lay Bridge (v111): the selected Bridging Tank nearest the spot goes to lay a bridge across the water there.
+      const g = this.view.pickGround(cx, cy);
+      this.setPlacing(null);
+      const r = g ? this.units.layBridge([...this.selected], g.x, g.z) : { error: 'nowater' };
+      if (r.plan) this.effects.orderMarker(r.plan.x, this.units.world.hf.heightAt(r.plan.x, r.plan.z), r.plan.z, 'move');
+      this.onPlaced?.({ jobs: [], ...r }, 'bridge');
       return;
     }
     if (this.placing === 'ground' || this.placing === 'smoke') {
@@ -201,17 +209,8 @@ export class Commander {
   }
 
   // Your turret or Engineer-made wall under the screen point, as a demolish target, or null.
-  // A bridge under a tap: a piece of it, or the ground on or beside it (a broken one has gaps). { bridge } or null.
-  bridgeTargetAt(cx, cy) {
-    const B = this.view.buildings;
-    if (!B) return null;
-    const h = this.view.pickBuilding(cx, cy);
-    if (h) { const b = B.list[B.pieces[h.piece].b]; return b.def.type === 'bridge' ? { bridge: b } : null; }
-    const g = this.view.pickGround(cx, cy), b = g && B.bridgeAt(g.x, g.z, 2);
-    return b ? { bridge: b } : null;
-  }
-  // Where the repair marker goes: over a unit, or the middle of a bridge's deck.
-  repairMark(t) { return t.bridge ? { x: t.bridge.def.x, y: t.bridge.y + 1, z: t.bridge.def.z } : { x: t.x, y: t.y + (t.height || 2) * 0.5, z: t.z }; }
+  // Where the repair marker goes: over the unit.
+  repairMark(t) { return { x: t.x, y: t.y + (t.height || 2) * 0.5, z: t.z }; }
 
   demolishTargetAt(cx, cy) {
     const ray = this.rts.screenRay(cx, cy), C = this.construction;
@@ -240,7 +239,7 @@ export class Commander {
   boxStart(cx, cy) {
     if (this.state.weapon !== 'move') return;
     // Repair mode: a press that lasts a moment or drifts a little (easy with a finger) is still a tap on the mech.
-    if (['repair', 'demolish', 'ground', 'smoke'].includes(this.placing)) { this.repairPress = { cx, cy }; return; }
+    if (['repair', 'demolish', 'ground', 'smoke', 'bridge'].includes(this.placing)) { this.repairPress = { cx, cy }; return; }
     if (this.placing && this.construction && BUILD[this.placing]) {
       const a = this.view.pickGround(cx, cy);
       if (a) { this.line = { a }; this.mechView.preview = this._plan(a, null, cx, cy); }

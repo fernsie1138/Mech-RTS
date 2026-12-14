@@ -55,6 +55,7 @@ import { Projectiles } from '../combat/projectiles.js';
 import { arm, rerank, reach, minReach, anyIndirect, usable, hasEquip, guns } from './weapons.js';
 import { mountMuzzle, mountCount } from './mounts.js';
 import { researchedType, bonusFor, fillLoadout } from '../game/research.js';
+import { planBridge, spanAt, spanReach } from '../world/bridging.js';
 
 // The mover already finished a path to this goal (arrived, or stopped as close as it could get), and is still
 // near it: one shoved well away since (by mechs walking past) goes back. One that gave the goal up (it couldn't get
@@ -120,8 +121,9 @@ export class Units {
     mover.unit = u;
     mover.speedMult = t.speed || 1;
     arm(u, t.loadout, this.rng);                    // its weapons (units/weapons.js)
-    if (t.unarmed) u.jobs = [];
+    if (t.unarmed && !t.bridger) u.jobs = [];         // (an Engineer; not a Bridging Tank)
     if (t.deploy) { u.deploy = 0; u.deployWant = false; u.idleT = 0; }    // Artillery: 0 = Travel .. 1 = Deployed
+    if (t.bridger) { u.deploy = 0; u.lay = null; }                          // Bridging Tank: 0 = Travel .. 1 = bridge laid
     if (t.infantry) { u.soldiers = t.squad; u.garrison = null; u.big = big; }
     nameUnit(u, this.usedPortraits[team] ||= new Set());   // its name and portrait (an Infantry squad's commander's)
     this.list.push(u);
@@ -168,7 +170,7 @@ export class Units {
   // ---------- orders ----------
   // opts.snap (the player's orders): on or next to a foxhole or trench, the units take places in it (units/dugin.js).
   order(units, kind, x, z, opts = {}) {
-    const live = units.filter(u => u.alive);
+    const live = units.filter(u => u.alive && !this.committed(u));        // (a Bridging Tank laying or laid stays put)
     for (const u of live) if (u.garrison != null) this._exit(u, x, z);      // infantry leave the building
     for (const u of live) { u.order = kind; u.goal = { x, z }; u.attackTarget = null; u.hold = false; u.defend = false; if (u.t.deploy) { u.deployWant = false; u.idleT = 0; } }
     const seats = opts.snap && live.length ? snapPlaces(this.world, live, x, z, this.list.filter(o => o.team === live[0].team && o.garrison == null && !live.includes(o))) : null;
@@ -235,7 +237,91 @@ export class Units {
   }
   // Hold fire on or off: the units keep their orders but don't shoot (an attack order lifts it).
   holdFire(units, on = true) { for (const u of units) if (u.alive && !u.isStructure && !u.t.unarmed) u.holdFire = on; }
-  stop(units) { for (const u of units) { u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; u.enterB = null; if (u.mover) this.movers.stop(u.mover); } }
+  stop(units) { for (const u of units) { if (this.committed(u)) continue; u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; u.enterB = null; if (u.mover) this.movers.stop(u.mover); } }
+
+  // ---------- Bridging Tank (v111, world/bridging.js) ----------
+  // Laying its bridge, or laid: it takes no more orders and never moves again.
+  committed(u) { return !!u.lay && u.lay.state !== 'go'; }
+  // Lay a bridge across the water or canyon at (x, z): the selected tank nearest it (not one already laying) drives to
+  // the near bank, faces across and lays it. Returns { unit, plan } or { error: 'none' | 'nowater' | 'wide' | 'bank', gap }.
+  layBridge(units, x, z) {
+    const tanks = units.filter(u => u.alive && u.t.bridger && !this.committed(u)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    if (!tanks.length) return { error: 'none' };
+    let fail = null;
+    for (const u of tanks) {
+      const plan = planBridge(this.world, u, x, z, u.t.cls);
+      if (plan.error) { fail ||= plan; if (plan.error !== 'bank') return plan; continue; }
+      u.order = 'lay'; u.goal = { x: plan.x, z: plan.z }; u.attackTarget = null; u.hold = false; u.defend = false;
+      u.lay = { x: plan.x, z: plan.z, yaw: plan.yaw, gap: plan.gap, tx: x, tz: z, state: 'go', tries: 0 };
+      this.movers.goTo(u.mover, plan.x, plan.z);
+      return { unit: u, plan };
+    }
+    return fail;
+  }
+  // Each step for a Bridging Tank with a bridge to lay. Returns true when it has nothing else to do this step
+  // (turning, laying or laid: no walking, no targets).
+  _bridger(u, dt) {
+    const L = u.lay;
+    if (u.hitT > 0) u.hitT -= dt;
+    if (L.state === 'laid') { u.amp = 0; return true; }
+    const m = u.mover;
+    if (L.state === 'go') {
+      if (u.order !== 'lay') { u.lay = null; return false; }           // (given another order on the way)
+      const d = Math.hypot(L.x - m.x, L.z - m.z);
+      if (d < 1 || (d < 2.5 && m.state === 'idle')) { this.movers.stop(m); L.state = 'turn'; }
+      else {
+        if (m.state === 'idle') {
+          if (++L.tries > 3 || m.gaveUp) { u.lay = null; this.stop([u]); this.events.push({ type: 'layFailed', unit: u, x: u.x, y: u.y, z: u.z }); }
+          else this.movers.goTo(m, L.x, L.z);
+        }
+        return false;
+      }
+    }
+    // Onto the spot (it may have stopped a little short), round to face across, then lay the plates.
+    m.planted = true; m.speedMult = 0;
+    const k = Math.min(1, dt * 2);
+    m.x += (L.x - m.x) * k; m.z += (L.z - m.z) * k;
+    u.x = m.x; u.z = m.z; u.y = m.y;
+    u.torsoYaw = 0; u.target = u.near = null;
+    u.amp += ((L.state === 'turn' ? 0.3 : 0) - u.amp) * Math.min(1, dt * 6);
+    if (L.state === 'turn') {
+      u.yaw = turnToward(u.yaw, L.yaw, u.t.turn * dt);
+      if (Math.abs(wrap(L.yaw - u.yaw)) < 1e-3 && Math.hypot(L.x - m.x, L.z - m.z) < 0.2) { L.state = 'laying'; this.events.push({ type: 'laying', unit: u, x: u.x, y: u.y, z: u.z }); }
+    } else {
+      u.deploy = Math.min(1, u.deploy + dt / (u.t.layTime || 3));
+      if (u.deploy >= 1) this._laid(u);
+    }
+    return true;
+  }
+  // The bridge is down: the tank stays where it is for good (no mover), and its deck is a way across (nav grid).
+  _laid(u, fromSave = false) {
+    const L = u.lay;
+    L.state = 'laid';
+    if (u.mover) { this.movers.remove(u.mover); u.mover = null; }
+    u.x = L.x; u.z = L.z; u.yaw = L.yaw; u.torsoYaw = 0; u.deploy = 1; u.amp = 0;
+    u.y = this.world.hf.heightAt(u.x, u.z);
+    u.order = 'idle'; u.goal = null; u.hold = true; u.guard = { x: u.x, z: u.z };
+    u.span = spanAt(this.world.hf, u.x, u.z, u.yaw);
+    this.world.buildings?.spans.push(u.span);
+    const r = spanReach(u.span);
+    this.world.nav?.markDirty(r.x, r.z, r.r);
+    if (!fromSave) this.events.push({ type: 'bridgeLaid', unit: u, x: u.x, y: u.y, z: u.z });
+  }
+  // A laid tank in a loaded game: straight to its bridge.
+  restoreBridge(u, lay) {
+    if (u.mover) { this.movers.remove(u.mover); u.mover = null; }
+    u.lay = { ...lay };
+    this._laid(u, true);
+  }
+  // It was destroyed: its bridge goes with it (units on it drop off: movers.js steps them out of the water).
+  _unspan(u) {
+    const B = this.world.buildings;
+    if (B) B.spans = B.spans.filter(s => s !== u.span);
+    const r = spanReach(u.span);
+    this.world.nav?.markDirty(r.x, r.z, r.r);
+    this.events.push({ type: 'bridgeLost', unit: u, x: u.x, y: u.y, z: u.z });
+    u.span = null;
+  }
 
   // ---------- infantry: buildings and resupply ----------
   // Can squads go into this building (an entry of world.buildings.list)? Houses, factories and bunkers that still
@@ -530,6 +616,7 @@ export class Units {
       if (u.smokeCool > 0) u.smokeCool = Math.max(0, u.smokeCool - dt);
       if (u.t.infantry) this._squad(u, dt);
       if (u.garrison != null && this._garrisonStep(u, dt)) continue;
+      if (u.lay && this._bridger(u, dt)) continue;          // (a Bridging Tank turning, laying or laid)
       const m = u.mover;
       u.x = m.x; u.z = m.z; u.y = m.y;
       for (const wi of u.weapons) if (wi.salvo) this._salvoStep(u, wi, dt);          // a missile salvo still launching
@@ -852,6 +939,7 @@ export class Units {
     u.alive = false; u.hp = 0;
     this.stats.kills++;
     if (u.mover) this.movers.remove(u.mover);
+    if (u.span) this._unspan(u);
     if (u.t.infantry) {
       // The last soldier falls where he stood.
       const p = soldierPos(u, 0, this.time);

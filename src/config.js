@@ -127,6 +127,11 @@ export const UNIT_TYPES = {
   // Artillery (David's model, assets/artillery.gltf): a tracked gun with two states. Travel: it drives but can't fire.
   // Deployed (anchors down, barrel raised; `deploy` seconds to change): it fires long-range shells but can't move.
   artillery: { name: 'Artillery', short: 'Artillery', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 300, sight: 40, scale: 1, turn: 2, accuracy: 0.5, speed: 3 / 3.6, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['how155'] },
+  // Bridging Tank (v111, David's model, assets/bridging-tank.gltf): the Artillery's chassis and stats (BV 2), unarmed.
+  // Ordered to lay a bridge (units.js layBridge, world/bridging.js) it drives to the near bank, faces across and lays
+  // its plates over the water or canyon in `layTime` s; then it is a bridge anyone can cross, both ways, and never
+  // moves again. Humans only.
+  bridger: { name: 'Bridging Tank', short: 'Bridger', cls: 2, detect: 100, bv: 2, cost: 500, build: 12, hp: 300, sight: 40, scale: 1, turn: 2, accuracy: 0.5, speed: 3 / 3.6, layTime: 3, vehicle: true, unarmed: true, bridger: true, weaponRating: 0, loadout: [] },
   // Infantry: a squad of `squad` soldiers moved and ordered as one unit. hp is the whole squad's (hp / squad per
   // soldier: a soldier falls at every 20% of the bar). The loadout is the squad's: a weapon of size n needs n
   // soldiers (weaponRating = the squad), the rest are unarmed. Soldiers fall smallest weapons first (the unarmed
@@ -218,7 +223,7 @@ for (const k of VARIANT.mechs) {
 export const RESEARCH_KEYS = Object.keys(RESEARCH);
 // Internal keys stay as they were (saved stats, tests); the names shown are in `name` / `short`:
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
-export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'builder', 'infantry'];
+export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'builder', 'infantry'];
 // The Insectoids' units (v109).
 export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault'];
 // Factions (v109). The player is always Human; the enemy's faction is chosen with the HQ at New Game (remembered on the
@@ -392,8 +397,9 @@ export const BARRACKS_TYPE = { name: 'Barracks', cls: 2, detect: 100, hp: 2000, 
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.8, height: 5, unarmed: true, blockers: [[-5.3, 0.35, 1.4], [-4.2, 4.2, 1.9]] };
 // Forward Operating Base (v75; David's model, assets/fob.gltf): put up by Engineers anywhere on the map. Infantry
 // resupply at it as at the HQ (whichever is nearer), and a turret on its octagon (turretPads, in its frame) costs no
-// Battle Value. The FOB itself counts `bv` against the side's Battle Value. Makes no units.
-export const FOB_TYPE = { name: 'FOB', cls: 2, detect: 100, bv: 6, hp: 4000, sight: 32, weaponRating: 0, loadout: [],
+// Battle Value. Since v111 it costs no Battle Value, a side may have only one (`one`: standing or being built), and
+// its Engineers can demolish it (its pad turret goes with it) to build it again elsewhere. Makes no units.
+export const FOB_TYPE = { name: 'FOB', cls: 2, detect: 100, bv: 0, one: true, hp: 4000, sight: 32, weaponRating: 0, loadout: [],
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.6, height: 7, unarmed: true, supply: true,
   blockers: [[0, 3.6, 3.3], [0, -3.4, 3.3], [-4.2, 0.2, 1.1], [10.1, -3.0, 1.2], [12.8, 0.6, 1.2], [7.4, 5.1, 1.0], [-5.9, 4.7, 1.0], [4.85, 8.1, 1.0]],
   turretPads: [[5.8, 0.2]], padTop: 1.05 };
@@ -405,7 +411,7 @@ export const RESLAB_TYPE = { name: 'Research Lab', cls: 2, detect: 100, hp: 2500
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.6, height: 6, unarmed: true, needs: ['mechlab', 'barracks'],
   blockers: [[-1.6, -4.2, 2.4], [-1.6, 3.6, 2.6], [4.4, 4.4, 2.2], [-1.3, -9.5, 2.3]] };
 // Which building makes each unit type.
-export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab',
+export const PRODUCER = { builder: 'hq', infantry: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab', bridger: 'mechlab',
   idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100, bv: 1, hp: 700, sight: 30, weaponRating: 6, loadout: ['ac30', 'ac30'],
@@ -431,7 +437,7 @@ export const BUILD = {
   reslab:   { name: 'Research Lab', cost: 1200, work: 50 },   // near the HQ, once a Mech Lab and Barracks stand (RESLAB_TYPE)
   nearHQ: 100,               // a Mech Lab or Barracks must stand within this of its HQ (middle to middle)
   reach: 3,                  // a Engineer works from this close to the site
-  demolish: 0.5,             // taking down your own turret or wall takes this x its build time (Engineer-seconds)
+  demolish: 0.5,             // taking down your own turret, wall or FOB takes this x its build time (Engineer-seconds)
   refund: 0.5,               // ... and gives back this much of its cost
 };
 export const BUILD_KEYS = ['wall', 'turret', 'trench', 'foxhole', 'mechlab', 'barracks', 'fob', 'reslab'];
@@ -489,9 +495,6 @@ export const AI = {
   // Until it has a claim on every neutral point, its first mechs are Light Mechs.
   claimFirst: 2,       // units made (Light Mechs, to claim capture points) before it saves for its Barracks
   expanders: 1, expandersHeld: 0, expandMax: 5, expandGiveUp: 90,
-  // Bridges: every `bridgeCheck` s an Engineer goes to rebuild a fallen bridge near its routes, if no enemy is within
-  // `bridgeSafe` of it (a third Engineer is made for it).
-  bridgeCheck: 15, bridgeSafe: 30,
   // Repairs: Engineers mend any of its units, turrets or buildings below `repairAt` of their health within
   // `repairRadius` of the HQ. (Under Cautious and Defensive ranked units pull back early: TACTICS retreatRanked.)
   repairAt: 0.8, repairRadius: 45,

@@ -1,5 +1,10 @@
 # Changelog
 
+## v111 Bridging Tank; FOB changes
+- **Bridging Tank** (Humans only, built at the Mech Lab; David's model): the Artillery's chassis with the same strength, speed, cost, build time and sight, but Battle Value 2 and no gun. Select it, tap **Lay Bridge**, then a river or canyon (at most 13 across). It drives to the near bank, turns to face across and lays its six plates end to end as a bridge (animated, 3 s). Any unit, either side, can then cross both ways. Once laid it never moves again. If it is destroyed, its bridge goes with it. Kept in saved games.
+- Bridges can no longer be repaired: the Engineers' Repair no longer takes a bridge, and the enemy AI no longer sends Engineers to rebuild bridges.
+- **FOB**: costs no Battle Value now, and a side can have only one (standing or being built). An Engineer can Demolish your FOB (half its cost back); the turret on its pad goes with it. Then you can build it again elsewhere.
+
 ## v110 Insectoid strategies
 - The Insectoids no longer use Enemy Tactics (it is hidden while they are the enemy). Every 5 to 10 minutes they change to another of their own three strategies:
   - **Rush**: packs of 10-15 Drones with a few Bullers. Each pack first gathers at a jump-off point near your forces, just out of range of every one of your weapons, then charges.

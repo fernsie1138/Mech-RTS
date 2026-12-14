@@ -6,7 +6,7 @@
 const TABS = ['btnPause', 'btnRanges', 'btnNav', 'btnDebug'];
 // The command grid, in reading order. Hidden buttons (not for this selection) take no cell, so the rest pack up.
 const COMMANDS = ['btnKind', 'btnStop', 'btnAll', 'btnDefend', 'btnHoldFire', 'btnTarget',
-  'btnDeploy', 'btnSmoke', 'btnAmbush', 'btnResupply', 'btnUp', 'btnDown'];
+  'btnDeploy', 'btnSmoke', 'btnBridge', 'btnAmbush', 'btnResupply', 'btnUp', 'btnDown'];
 export const CONSOLE_CELLS = 12;          // 3 columns x 4 rows (the sketch); 9 would be grid-template-rows: repeat(3, ...)
 
 // A tileable worn-metal picture drawn on a canvas: olive gunmetal, brushed grain, mottling, scratches and grime.

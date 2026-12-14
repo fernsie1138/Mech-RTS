@@ -25,6 +25,7 @@ import { Groups } from './ui/groups.js';
 import { Workshop } from './ui/workshop.js';
 import { variantsOf } from './units/variants.js';
 import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE, MAP_SIZES, LONG_MAP, TILESETS } from './config.js';
+import { DECK } from './world/bridging.js';
 import { randomLayout } from './maps/layout.js';
 import { rng } from './maps/random.js';
 import { Construction } from './world/construction.js';
@@ -191,7 +192,6 @@ const construction = new Construction(world, {
     if (!match) return true;
     const T = match.teams[team];
     if (kind === 'turret' && !plan?.pad && match.bvLeft(team) < TURRET_TYPE.bv) return 'bv';     // (on an HQ or FOB pad: no BV)
-    if (kind === 'fob' && match.bvLeft(team) < config.FOB_TYPE.bv) return 'bv';
     if (T.credits < cost) return false;
     T.credits -= cost;
     return true;
@@ -248,8 +248,7 @@ function clearUnits() {
 function newMatch() {
   match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics(), faction: storedFaction() });
   // Turrets ordered but not started yet count against the Battle Value limit too.
-  match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv
-    + construction.jobs.filter(j => j.kind === 'fob' && j.team === team && !j.done && !j.structure).length * config.FOB_TYPE.bv;
+  match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
   ai = new EnemyAI(match, 1, { construction });
   return match;
 }
@@ -369,6 +368,9 @@ function simStep(dt) {
     else if (e.type === 'squadUp' && e.unit.team === 0) hud.banner(`Squad of ${e.unit.t.squad}: resupplying the new soldier`, '#9dffb0', 1.8);
     else if (e.type === 'rankup' && e.unit.team === 0) { hud.banner(`${e.unit.t.name} promoted to ${RANK_NAMES[e.rank]}`, '#ffc83d', 2.2); updateSelInfo(); }
     else if (e.type === 'crushed' && e.unit.team === 0) hud.banner('The storeys came down: your Infantry inside were killed', '#ff8a70', 2.2);
+    else if (e.type === 'bridgeLaid' && e.unit.team === 0) hud.banner('Bridge laid: units can cross it', '#e8b02a', 1.8);
+    else if (e.type === 'layFailed' && e.unit.team === 0) hud.banner("The Bridging Tank couldn't get to the bank", '#ffd25a', 2);
+    else if (e.type === 'bridgeLost' && e.unit.team === 0) hud.banner('Your Bridging Tank is destroyed: its bridge is gone', '#ff8a70', 2);
     else if (e.type === 'ambushSprung' && e.unit.team === 0) hud.banner('Ambush sprung: your Infantry open fire', '#ffd25a', 1.6);
     else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
   }
@@ -391,8 +393,8 @@ function simStep(dt) {
   // While your Engineers are mending something, a cyan marker pulses on it.
   if ((game.repairPulse = (game.repairPulse || 0) - dt) <= 0) {
     game.repairPulse = 1.5;
-    const mending = new Set(units.list.filter(u => u.alive && u.team === 0 && u.order === 'repair' && (u.repairTarget?.alive || u.repairTarget?.bridge)).map(u => u.repairTarget.bridge || u.repairTarget));
-    for (const t of mending) { const m = commander.repairMark(t.def ? { bridge: t } : t); effects.orderMarker(m.x, m.y, m.z, 'repair'); }
+    const mending = new Set(units.list.filter(u => u.alive && u.team === 0 && u.order === 'repair' && u.repairTarget?.alive).map(u => u.repairTarget));
+    for (const t of mending) { const m = commander.repairMark(t); effects.orderMarker(m.x, m.y, m.z, 'repair'); }
   }
   effects.update(dt);
 }
@@ -500,12 +502,13 @@ function setPlacing(kind) {
   commander.setPlacing(kind);
   document.getElementById('btnTarget')?.classList.remove('on');
   document.getElementById('btnSmoke')?.classList.remove('on');
+  document.getElementById('btnBridge')?.classList.remove('on');
   document.getElementById('btnRepair')?.classList.remove('on');
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
   buildHint.style.display = kind ? 'block' : 'none';
   buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad at your HQ or a FOB it costs no BV), then Build'
-    : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground; then Build'
+    : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground (one at a time); then Build'
     : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
     : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ; then Build`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
@@ -516,7 +519,7 @@ btnRepair.addEventListener('pointerup', () => {
   selectWeapon('move');
   const on = commander.placing !== 'repair';
   setPlacing(null);
-  if (on) { commander.setPlacing('repair'); btnRepair.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap the mech, turret, HQ or bridge to repair'; }
+  if (on) { commander.setPlacing('repair'); btnRepair.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap the mech, turret or HQ to repair'; }
 });
 // Demolish: tap one of your turrets or walls.
 const btnDemolish = document.getElementById('btnDemolish');
@@ -524,7 +527,7 @@ btnDemolish.addEventListener('pointerup', () => {
   selectWeapon('move');
   const on = commander.placing !== 'demolish';
   setPlacing(null);
-  if (on) { commander.setPlacing('demolish'); btnDemolish.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap one of your turrets or walls to take it down'; }
+  if (on) { commander.setPlacing('demolish'); btnDemolish.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Tap one of your turrets, walls or your FOB to take it down'; }
 });
 const placeBar = document.getElementById('placebar');
 commander.onPending = p => {
@@ -541,19 +544,26 @@ document.getElementById('btnPlaceX').addEventListener('pointerup', () => setPlac
 buildBtns.forEach(b => b.addEventListener('pointerup', () => { selectWeapon('move'); setPlacing(commander.placing === b.dataset.build ? null : b.dataset.build); }));
 commander.onPlaced = (r, kind) => {
   if (!r.keep) { setPlacing(null); commander.onPending(null); }
-  if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.bridge ? 'the bridge' : r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : r.refused === 'whole' ? 'That bridge needs no repair' : 'Tap one of your mechs or a bridge to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
+  if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : 'Tap one of your mechs to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
   if (kind === 'ground') { hud.banner(r.sent.length ? `${r.sent.length > 1 ? r.sent.length + ' units' : r.sent[0].t.name} firing at the ground` : 'Tap the ground to fire at', '#ff9a7a', 1.5); return; }
+  if (kind === 'bridge') {
+    hud.banner(r.unit ? 'Bridging Tank on its way to lay the bridge'
+      : r.error === 'wide' ? `Too wide to bridge there (${Math.round(r.gap)} across; ${DECK.maxGap} at most)`
+      : r.error === 'bank' ? 'No room on the bank there to lay a bridge from' : 'Tap a river or canyon to bridge', r.unit ? '#e8b02a' : '#ffd25a', r.unit ? 1.5 : 2.2);
+    return;
+  }
   if (kind === 'smoke') {
     if (r.sent.length) hud.banner(`Smoke shell${r.sent.length > 1 ? 's' : ''} on the way`, '#e8eef2', 1.5);
     else if (r.wait > 0) hud.banner(`Smoke ready in ${Math.ceil(r.wait)} s`, '#ffd25a', 1.8);
     else hud.banner('Tap the ground to fire smoke at', '#ffd25a', 1.5);
     return;
   }
-  if (kind === 'demolish') { hud.banner(r.demolish ? `Taking down the ${r.demolish.building ? 'wall' : 'turret'}` : 'Tap one of your turrets or walls to take it down', '#e8b02a', 1.5); return; }
+  if (kind === 'demolish') { hud.banner(r.demolish ? `Taking down the ${r.demolish.building ? 'wall' : r.demolish.type === 'fob' ? 'FOB' : 'turret'}` : 'Tap one of your turrets, walls or your FOB to take it down', '#e8b02a', 1.5); return; }
   if (r.refused === 'poor' || r.refused === 'bv') hud.refused(r.refused);
   else if (r.refused === 'site' && !r.jobs.length) hud.banner("Can't build there", '#ffd25a', 1.8);
   else if (r.refused === 'far') hud.banner(`Too far from your HQ: a ${BUILD[kind].name} must be within ${BUILD.nearHQ} of it`, '#ffd25a', 2.2);
   else if (r.refused === 'nohq') hud.banner('No HQ to build next to', '#ffd25a', 1.8);
+  else if (r.refused === 'onefob') hud.banner('Only one FOB at a time: demolish it with an Engineer to build it elsewhere', '#ffd25a', 2.6);
   else if (r.refused === 'needs') hud.banner(`A ${BUILD[kind].name} needs a finished ${construction.missing(kind, 0).map(k => BUILD[k].name).join(' and ')} first`, '#ffd25a', 2.5);
   else if (r.jobs.length) hud.banner(`${r.jobs.length > 1 ? r.jobs.length + ' ' : ''}${BUILD[kind].name}${r.jobs.length > 1 ? (kind === 'trench' ? ' sections' : 's') : ''} ordered`, '#e8b02a', 1.5);
 };
@@ -630,8 +640,11 @@ btnResupply.addEventListener('pointerup', () => {
   else hud.banner('No HQ to resupply at', '#ffd25a', 1.8);
 });
 // Target Ground: tap a spot; the selected armed units fire at it. Smoke (Artillery): the same, with a smoke shell.
-const btnTarget = document.getElementById('btnTarget'), btnSmoke = document.getElementById('btnSmoke');
-for (const [btn, kind, hint] of [[btnTarget, 'ground', 'Tap the ground to fire at'], [btnSmoke, 'smoke', 'Tap where the smoke shell should land']]) {
+// Lay Bridge (Bridging Tank, v111): tap a river or canyon; the tank drives to the near bank and lays a bridge across.
+const btnTarget = document.getElementById('btnTarget'), btnSmoke = document.getElementById('btnSmoke'), btnBridge = document.getElementById('btnBridge');
+const selectedBridgers = () => [...selected].filter(u => u.alive && u.t.bridger && !units.committed(u));
+for (const [btn, kind, hint] of [[btnTarget, 'ground', 'Tap the ground to fire at'], [btnSmoke, 'smoke', 'Tap where the smoke shell should land'],
+  [btnBridge, 'bridge', `Tap the river or canyon to bridge (at most ${DECK.maxGap} across)`]]) {
   btn.addEventListener('pointerup', () => {
     selectWeapon('move');
     const on = commander.placing !== kind;
@@ -649,7 +662,9 @@ function updateTargetBtns() {
     if (btnSmoke.textContent !== txt) btnSmoke.textContent = txt;
     btnSmoke.classList.toggle('wait', w > 0);
   }
-  if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length)) setPlacing(null);
+  const brs = selectedBridgers();
+  btnBridge.style.display = brs.length ? '' : 'none';
+  if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length) || (commander.placing === 'bridge' && !brs.length)) setPlacing(null);
 }
 // Up / Down: squads inside a multi-storey house move between its storeys.
 const btnUp = document.getElementById('btnUp'), btnDown = document.getElementById('btnDown');

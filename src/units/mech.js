@@ -8,7 +8,7 @@ import { usable } from './weapons.js';
 import { TORSO_Y, STRUCTURE_TYPES } from './units.js';
 import { MediumMechView } from './mediummech.js';
 import { ModelView, MODELS } from './modelview.js';
-import { ArtilleryView } from './artilleryview.js';
+import { ArtilleryView, BRIDGE_TANK } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
 import { weaponMarks } from './variants.js';
@@ -85,6 +85,7 @@ export class MechView {
     this.medium = new MediumMechView(this.group, 200, opts);     // Medium Mechs use David's model (loaded by the game: loadModels)
     // Light, Heavy and Assault Mechs and turrets too (until their models are loaded they are drawn from boxes).
     this.artillery = new ArtilleryView(this.group, 60, opts);    // the Artillery (Travel / Deployed)
+    this.bridger = new ArtilleryView(this.group, 40, opts, BRIDGE_TANK);   // the Bridging Tank (Travel / bridge laid, v111)
     this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
     const mo = { military: opts.military };
     this.models = { scout: new ModelView(this.group, MODELS.light, 200, mo), assault: new ModelView(this.group, MODELS.heavy, 200, mo), titan: new ModelView(this.group, MODELS.assault, 200, mo), turret: new ModelView(this.group, MODELS.turret, 120, mo),
@@ -240,7 +241,7 @@ export class MechView {
 
   // Load the models that aren't boxes (the Medium Mech). Until then those mechs aren't drawn.
   loadModels(base = '') {
-    return Promise.all([this.medium.load(`${base}assets/medium-mech.gltf`), this.artillery.load(base), this.infantry.load(`${base}assets/infantry.gltf`), ...Object.values(this.models).map(m => m.load(base))]);
+    return Promise.all([this.medium.load(`${base}assets/medium-mech.gltf`), this.artillery.load(base), this.bridger.load(base), this.infantry.load(`${base}assets/infantry.gltf`), ...Object.values(this.models).map(m => m.load(base))]);
   }
   // The model view drawing a type, if its model is loaded.
   _model(type) { const m = this.models[type]; return m && m.ready ? m : null; }
@@ -249,13 +250,14 @@ export class MechView {
     let n = 0;
     this.medium.begin();
     this.artillery.begin();
+    this.bridger.begin();
     this.infantry.begin();
     for (const m of Object.values(this.models)) m.begin();
     for (const u of units.list) {
       if (!this.shown(u)) continue;
       if (u.t.infantry) { this.infantry.squad(u, units.time); continue; }
       if (u.type === 'medium') { this.medium.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons }); continue; }
-      if (u.type === 'artillery') { this.artillery.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
+      if (u.type === 'artillery' || u.type === 'bridger') { this[u.type].pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
       const mv = this._model(u.type);
       // (strike: an Insectoid's leg lunge, counting down from its last melee strike)
       if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons,
@@ -285,12 +287,14 @@ export class MechView {
       if (w.type === 'soldier') this.infantry.body(w.team, w, ws.sink);
       else if (w.type === 'medium') this.medium.pose(w.team, ws);
       else if (w.type === 'artillery') this.artillery.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
+      else if (w.type === 'bridger') this.bridger.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * (w.deploy ? 0.05 : 0.3), tiltZ: ws.tiltZ * (w.deploy ? 0.05 : 0.3) });
       else if (this._model(w.type)) this.models[w.type].pose(w.team, ws);
       else n = this._pose(n, w.type, w.team, ws);
     }
     this.parts.count = n;
     this.medium.end();
     this.artillery.end();
+    this.bridger.end();
     this.infantry.end();
     for (const m of Object.values(this.models)) m.end();
     this.parts.instanceMatrix.needsUpdate = true;
