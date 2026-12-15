@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { MODELS, modelGeometries } from '../units/modelview.js';
 import { buildHQ } from './hqview.js';
+import { buildInsectHQ } from './insecthqview.js';
 
 const HQ_TEAM = [0x3d7be0, 0xd0453a];
 
@@ -19,11 +20,12 @@ export class MarkerView {
     // The HQ: David's model (assets/hq.gltf, MODELS.hq): the main building in the team colour on a big pad that
     // spreads out in front of it, with a mast, tanks, a crate and landing lights. It faces the middle of the map.
     // Until the model has loaded the HQ group is empty; load() fills every HQ in.
-    this.hqParts = null;
-    this.hq = (color) => {
+    // An Insectoid side's HQ is their hive instead (v118, assets/insectoid-hq.gltf, MODELS.ihq; setFactions).
+    this.hqParts = null; this.ihqParts = null;
+    this.hq = (color, insect = false) => {
       const g = new THREE.Group();
-      g.userData = { color, mats: [], colors: [], parts: {} };
-      if (this.hqParts) this._fillHQ(g);
+      g.userData = { color, insect, mats: [], colors: [], parts: {} };
+      if (insect ? this.ihqParts : this.hqParts) this._fillHQ(g);
       return g;
     };
     const poleGeo = new THREE.CylinderGeometry(0.15, 0.15, 6, 6).translate(0, 3, 0);
@@ -72,20 +74,39 @@ export class MarkerView {
   // Load the HQ model (once); HQs already on the map get their parts.
   async load(base = '') {
     if (this.hqParts) return;
-    const { geos } = await modelGeometries(MODELS.hq, base);
-    this.hqParts = Object.entries(MODELS.hq.parts).map(([key, [, , color]]) => {
-      const geo = geos[key].toNonIndexed();
-      geo.computeVertexNormals();
-      return { key, geo, color };
-    });
+    const parts = async spec => {
+      const { geos } = await modelGeometries(spec, base);
+      return Object.entries(spec.parts).map(([key, [, , color]]) => {
+        const geo = geos[key].toNonIndexed();
+        geo.computeVertexNormals();
+        return { key, geo, color };
+      });
+    };
+    const [hq, ihq] = await Promise.all([parts(MODELS.hq), parts(MODELS.ihq).catch(e => { console.warn('The Insectoid HQ model did not load:', e.message); return null; })]);
+    this.hqParts = hq; this.ihqParts = ihq;
     for (const it of this.items) if (it.kind !== 'capture') this._fillHQ(it.obj);
+  }
+  // Each side's faction (a match's [yours, the enemy's]): an Insectoid side gets the hive (v118). The editor and
+  // the sandbox never call it: both HQs are the usual one there.
+  setFactions(factions) {
+    for (const it of this.items) {
+      if (it.kind === 'capture') continue;
+      const team = it.kind === 'playerHQ' ? 0 : 1, insect = factions?.[team] === 'insectoid';
+      if (!!it.obj.userData.insect === insect) continue;
+      const obj = this.hq(HQ_TEAM[team], insect);
+      obj.visible = it.obj.visible;
+      obj.position.copy(it.obj.position); obj.rotation.copy(it.obj.rotation);
+      this.group.remove(it.obj); this.group.add(obj);
+      it.obj = obj;
+    }
   }
   _fillHQ(g) {
     const u = g.userData;
-    if (u.filled) return;
+    const parts = u.insect ? this.ihqParts : this.hqParts;
+    if (u.filled || !parts) return;
     u.filled = true;
-    // Painted as a sci-fi command post (world/hqview.js).
-    u.hq = buildHQ(g, this.hqParts, u.color);
+    // Painted as a sci-fi command post (world/hqview.js), or a living hive (world/insecthqview.js).
+    u.hq = (u.insect ? buildInsectHQ : buildHQ)(g, parts, u.color);
     u.parts = u.hq.meshes;
     if (u.dead) { u.dead = false; this._ruin(u, true); }
   }

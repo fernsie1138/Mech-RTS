@@ -132,13 +132,14 @@ export class Units {
   }
 
   // An HQ at (x, z): blocks movement (world.blockers), has a turret, and is a target.
-  addHQ(team, x, z) { return this.addStructure('hq', team, x, z); }
+  // (t: its faction's HQ type, v118: the Insectoids' hive has its own shape)
+  addHQ(team, x, z, t = null) { return this.addStructure('hq', team, x, z, 1, null, t); }
 
   // A structure (HQ, auto turret, Mech Lab, Barracks): doesn't move, blocks movement; an armed one (HQ, turret)
   // shoots what comes in range. built: 0..1 while under construction (it only works once finished). yaw: which way
   // it faces (default: a turret toward the enemy, a building toward the middle of the map).
-  addStructure(type, team, x, z, built = 1, yaw = null) {
-    const t = STRUCTURE_TYPES[type], y = this.world.hf.heightAt(x, z);
+  addStructure(type, team, x, z, built = 1, yaw = null, tt = null) {
+    const t = tt || STRUCTURE_TYPES[type], y = this.world.hf.heightAt(x, z);
     yaw ??= type === 'turret' ? (team === 0 ? Math.PI : 0) : faceMiddle(x, z, team);
     const h = {
       id: nextId++, type, isHQ: type === 'hq', isStructure: true, t, team, alive: true, hp: t.hp * Math.max(0.1, built), maxHp: t.hp,
@@ -802,7 +803,7 @@ export class Units {
     }
     // (no slot given, on a vehicle with weapon models: each of its weapons in turn)
     if (slot == null && u.weapons?.length && mountCount(u.type)) slot = u.gun = (u.gun + 1) % u.weapons.length;
-    const mz = (slot != null && mountMuzzle(u.type, slot, u.weapons?.[slot]?.id, TORSO_Y)) || MUZZLES[u.type][u.gun = (u.gun + 1) % MUZZLES[u.type].length], s = u.t.scale, a = u.yaw + u.torsoYaw;
+    const mz = (slot != null && mountMuzzle(u.type, slot, u.weapons?.[slot]?.id, TORSO_Y)) || (u.t.muzzles || MUZZLES[u.type])[u.gun = (u.gun + 1) % (u.t.muzzles || MUZZLES[u.type]).length], s = u.t.scale, a = u.yaw + u.torsoYaw;
     const c = Math.cos(a), sn = Math.sin(a);
     return { x: u.x + (mz[0] * c + mz[2] * sn) * s, y: u.y + (TORSO_Y + mz[1]) * s, z: u.z + (-mz[0] * sn + mz[2] * c) * s };
   }

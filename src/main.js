@@ -273,6 +273,7 @@ function newMatch(factions = storedFactions(), hideouts = null) {
   match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics(), factions, hideouts });
   // A PFL side (v115): its HQ is a building (one was put down if none stood near its HQ spot), so no HQ model there.
   if (match.addedBuilding) view.buildingView.setBuildings(view.buildings);
+  view.markers.setFactions(match.factions);                 // (an Insectoid side's HQ is its hive, v118)
   match.teams.forEach(T => view.markers.showHQ(T.team, !T.hq.hidden));
   // Turrets ordered but not started yet count against the Battle Value limit too.
   match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
@@ -913,7 +914,7 @@ function updateFogView(dt) {
 }
 function updateMatchView(dt) {
   if (!match) return;
-  for (const h of units.structures) view.markers.setHQ(h.team, h.yaw + h.torsoYaw, h.alive);
+  for (const h of units.structures) if (h.isHQ) view.markers.setHQ(h.team, h.yaw + h.torsoYaw, h.alive);   // (HQs only: a side's other buildings once kept a fallen HQ standing)
   // Your PFL HQ's flag (v115): on its building's roof; the enemy's has none.
   const hid = match.hideout(0);
   view.markers.setFlag(hid?.alive ? { x: hid.x, y: roofOf(view.buildings, hid.bi), z: hid.z } : null);

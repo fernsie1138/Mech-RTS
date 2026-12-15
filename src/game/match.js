@@ -11,7 +11,7 @@
 // Battle Value (BV): every mech and turret has one (bigger ones more). A side's mechs alive and queued, and its
 // turrets (standing, being built, or ordered), may add up to bvStart + bvPerPoint x capture points held. Losing a
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
-import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH, DIFFICULTY, TACTICS, FACTIONS } from '../config.js';
+import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, INSECT_HQ_TYPE, RESEARCH, DIFFICULTY, TACTICS, FACTIONS } from '../config.js';
 import { researched, addResearch, clearResearch } from './research.js';
 import { Hideout, startBuilding } from './hideout.js';
 
@@ -20,9 +20,11 @@ const costOf = k => UNIT_TYPES[k]?.cost ?? RESEARCH[k]?.cost ?? 0;
 const timeOf = k => UNIT_TYPES[k]?.build ?? RESEARCH[k]?.time ?? 1;
 
 // Level the ground under an HQ's pad (HQ_TYPE.pad) to the height at the HQ, blending into the land round it, so the
-// pad sits flat on a slope. (The match's own copy of the ground: the map file is never changed.)
-export function levelPad(hf, x, z, yaw) {
-  const P = HQ_TYPE.pad, h0 = hf.heightAt(x, z), c = Math.cos(yaw), s = Math.sin(yaw);
+// pad sits flat on a slope. (The match's own copy of the ground: the map file is never changed.) P: another HQ's pad
+// (the Insectoids' hive stands on a levelled square under its arms, v118).
+export const hqTypeOf = faction => faction === 'insectoid' ? INSECT_HQ_TYPE : HQ_TYPE;
+export function levelPad(hf, x, z, yaw, P = HQ_TYPE.pad) {
+  const h0 = hf.heightAt(x, z), c = Math.cos(yaw), s = Math.sin(yaw);
   const cx = x + P.z * s, cz = z + P.z * c, R = P.half * Math.SQRT2 + P.blend;
   const { i0, i1, j0, j1 } = hf.rect(cx, cz, R);
   const a = yaw + P.turn, ca = Math.cos(a), sa = Math.sin(a);
@@ -77,8 +79,9 @@ export class Match {
           return h;
         }
       }
-      if (hf && !units.world.keepGround) levelPad(hf, p.x, p.z, Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (team === 0 ? Math.PI : 0));
-      return units.addHQ(team, p.x, p.z);
+      const T = hqTypeOf(this.factions[team]);
+      if (hf && !units.world.keepGround) levelPad(hf, p.x, p.z, Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (team === 0 ? Math.PI : 0), T.pad);
+      return units.addHQ(team, p.x, p.z, T);
     });
     this.teams = hqs.map((hq, team) => {
       this._prod(hq);
@@ -99,7 +102,7 @@ export class Match {
   _prod(h) { if (!h.queue) { h.queue = []; h.prog = 0; this.producers.push(h); } return h; }
   // Where a building's units come out (in front of it, on the side facing the middle of the map) and gather.
   exitOf(h) {
-    const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), out = h.radius + (h.isHQ ? 6 : 5.5);
+    const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), out = h.t?.exit ?? h.radius + (h.isHQ ? 6 : 5.5);   // (t.exit: the hive's, past its front arm)
     return { spawn: { x: h.x + fx * out, z: h.z + fz * out }, rally: { x: h.x + fx * (out + 14), z: h.z + fz * (out + 14) } };
   }
   // A new unit out of a building stands where it has room to move (v88): its exit can be boxed in by the HQ or

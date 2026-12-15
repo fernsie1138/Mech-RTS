@@ -1,5 +1,11 @@
 # Changelog
 
+## v118 Insectoid HQ: the hive
+- The Insectoids have their own HQ: David's hive model, textured as living chitin in the side's colour, with pulsing veins, glowing eggs in the pit at its core and a glowing membrane deep in the front tunnel. Their units come out of the tunnel, and the HQ's gun fires from the pit.
+- Destroyed, the hive slumps, turns charred black and its stalk topples.
+- Either side can have it: playing the Insectoids, your HQ is the hive. United Empire, GalEx and PFL keep the usual HQ.
+- Fixed: a side's other buildings could set its HQ's look (standing or ruined) when it should only follow the HQ itself.
+
 ## v117 Fallen bridges, enemies cross them
 - When a Bridging Tank with its bridge down is destroyed, the bridge collapses: the plates over the river or canyon fall into it (one may lean from the hull or the far bank), with spray or dust where they land. The plates over the hull stay on the wreck.
 - A laid bridge is no longer a target: enemy units cross it instead of destroying it, and a blast aimed at something else nearby doesn't harm it. An order to attack it still destroys it (and a shot aimed at it hurts it), so you can still take down an enemy bridge on purpose.
