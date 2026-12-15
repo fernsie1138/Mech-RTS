@@ -184,6 +184,13 @@ export const MODELS = {
       light0: [5, 'root', 0xe8b02a], light1: [6, 'root', 0xe8b02a], tank0: [7, 'root', 0x9aa3ab], tank1: [8, 'root', 0x9aa3ab],
     },
   },
+  // The Insectoids' HQ (v118): the hive (node 2) and its stalk (node 1). Turned round so the tunnel in one arm faces
+  // the HQ's front (+z, the middle of the map); about 17 across, its core 5.6 high, the stalk 9.3. Painted by
+  // world/insecthqview.js.
+  ihq: {
+    url: 'assets/insectoid-hq.gltf', scale: 550, origin: [0, -0.005, 0], yaw: Math.PI,
+    parts: { main: [2, 'root', 'team'], spire: [1, 'root', 'team'] },
+  },
   mechlab: {
     url: 'assets/mech-lab.gltf', scale: 4.4, origin: [0.25, -0.6, 0.1], yaw: 0,
     parts: {

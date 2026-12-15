@@ -416,6 +416,14 @@ export const HQ_TYPE = { name: 'HQ', cls: 2, detect: 100, hp: 8000, sight: 40, w
   pad: { z: 7.4, half: 12.4, turn: Math.PI / 4, blend: 4 },
   // The two yellow octagons on the pad (in the HQ's frame): a turret built on one costs power but no Battle Value.
   turretPads: [[-13.3, 7.5], [13.55, 7.45]], padTop: 1.5, padSnap: 3 };   // the pad: a square (turned 45°) in front; the ground under it is levelled for a match
+// The Insectoids' HQ (v118): David's hive (assets/insectoid-hq.gltf, MODELS.ihq): a cross of four sloped arms round a
+// raised core with a glowing pit, a tunnel in the arm facing the middle of the map (where its units come out) and a
+// stalk at the back. The HQ's stats (live: edits to HQ_TYPE carry over), its own shape: the core and the four arms
+// as obstacles, the ground levelled under the whole cross (pad), no turret pads, and its gun fires from the pit.
+export const INSECT_HQ_TYPE = Object.assign(Object.create(HQ_TYPE), {
+  radius: 3.4, height: 5.6, blockers: [[0, 6.0, 2.7], [0, -6.0, 2.7], [6.0, 0, 2.7], [-6.0, 0, 2.7]],
+  pad: { z: 0, half: 9.2, turn: 0, blend: 4 }, turretPads: [], exit: 12.5, muzzles: [[0, 2.95, 0], [0, 2.95, 0.3]],
+});
 // Production buildings, put up by Engineers within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
 // assets/barracks.gltf). Unarmed. A side needs a Mech Lab to build mechs (and Artillery) and Barracks to train
 // Infantry; with more than one, each has its own queue.
