@@ -8,7 +8,7 @@ import { usable } from './weapons.js';
 import { TORSO_Y, STRUCTURE_TYPES } from './units.js';
 import { MediumMechView } from './mediummech.js';
 import { ModelView, MODELS } from './modelview.js';
-import { ArtilleryView, BRIDGE_TANK } from './artilleryview.js';
+import { ArtilleryView, BRIDGE_TANK, INSECT_BOMBER } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
 import { weaponMarks } from './variants.js';
@@ -66,6 +66,7 @@ const TRACER = {
   rifle: [0.055, 1.1, 0xfff4c8], mg: [0.1, 1.6, 0xfff08a], autocannon: [0.17, 1.6, 0xffd060], cannon: [0.25, 1.1, 0xffa040],
   missile: [0.22, 0.9, 0xffe0a0, true], shell: [0.55, 0.8, 0xff7a2a, true],
   rail: [0.2, 3.2, 0x6fc4ff], atm: [0.24, 0.9, 0xffe0a0, true], mortar: [0.28, 0.45, 0x3a3a36, true], flame: [0.7, 1.4, 0xff7a20, true],
+  flamearc: [0.75, 1.3, 0xffb040, true],     // (v119) the Bomber's Fire Arc: a hot head (the stream itself: effects.flameArc)
 };
 
 export class MechView {
@@ -86,6 +87,7 @@ export class MechView {
     // Light, Heavy and Assault Mechs and turrets too (until their models are loaded they are drawn from boxes).
     this.artillery = new ArtilleryView(this.group, 60, opts);    // the Artillery (Travel / Deployed)
     this.bridger = new ArtilleryView(this.group, 40, opts, BRIDGE_TANK);   // the Bridging Tank (Travel / bridge laid, v111)
+    this.ibomber = new ArtilleryView(this.group, 40, {}, INSECT_BOMBER);   // the Insectoid Bomber (Travel / Deployed, v119)
     this.infantry = new InfantryView(this.group, MECH_HEIGHT * UNIT_TYPES.infantry.scale, heightAt);   // Infantry soldiers
     const mo = { military: opts.military };
     this.models = { scout: new ModelView(this.group, MODELS.light, 200, mo), assault: new ModelView(this.group, MODELS.heavy, 200, mo), titan: new ModelView(this.group, MODELS.assault, 200, mo), turret: new ModelView(this.group, MODELS.turret, 120, mo),
@@ -93,7 +95,8 @@ export class MechView {
       reslab: new ModelView(this.group, MODELS.reslab, 24), builder: new ModelView(this.group, MODELS.engineer, 200, mo),
       // The Insectoids (v109).
       idrone: new ModelView(this.group, MODELS.idrone, 200), ibuller: new ModelView(this.group, MODELS.ibuller, 120), iassault: new ModelView(this.group, MODELS.iassault, 80),
-      ibuilder: new ModelView(this.group, MODELS.iengineer, 60) };   // (an Insectoid side's Engineer, v112: viewOf)
+      ibuilder: new ModelView(this.group, MODELS.iengineer, 60),     // (an Insectoid side's Engineer, v112: viewOf)
+      iacademy: new ModelView(this.group, MODELS.iacademy, 24) };    // (an Insectoid side's Mech Lab: their Science Academy, v119)
     this.factionOf = () => 'human';                      // (the game: each side's faction, match.factions)
     this.group.name = 'mechs';
     scene.add(this.group);
@@ -243,25 +246,30 @@ export class MechView {
 
   // Load the models that aren't boxes (the Medium Mech). Until then those mechs aren't drawn.
   loadModels(base = '') {
-    return Promise.all([this.medium.load(`${base}assets/medium-mech.gltf`), this.artillery.load(base), this.bridger.load(base), this.infantry.load(`${base}assets/infantry.gltf`), ...Object.values(this.models).map(m => m.load(base))]);
+    return Promise.all([this.medium.load(`${base}assets/medium-mech.gltf`), this.artillery.load(base), this.bridger.load(base), this.ibomber.load(base), this.infantry.load(`${base}assets/infantry.gltf`), ...Object.values(this.models).map(m => m.load(base))]);
   }
   // The model view drawing a type, if its model is loaded.
   _model(type) { const m = this.models[type]; return m && m.ready ? m : null; }
   // The model key a unit (or wreck) of this type and side is drawn with: an Insectoid side's Engineers have their own.
-  viewOf(type, team) { return type === 'builder' && this.factionOf(team) === 'insectoid' ? 'ibuilder' : type; }
+  // (v119: their Mech Lab is drawn as their Science Academy)
+  viewOf(type, team) {
+    if (this.factionOf(team) !== 'insectoid') return type;
+    return type === 'builder' ? 'ibuilder' : type === 'mechlab' ? 'iacademy' : type;
+  }
 
   update(units, selected, camera) {
     let n = 0;
     this.medium.begin();
     this.artillery.begin();
     this.bridger.begin();
+    this.ibomber.begin();
     this.infantry.begin();
     for (const m of Object.values(this.models)) m.begin();
     for (const u of units.list) {
       if (!this.shown(u)) continue;
       if (u.t.infantry) { this.infantry.squad(u, units.time); continue; }
       if (u.type === 'medium') { this.medium.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons }); continue; }
-      if (u.type === 'artillery' || u.type === 'bridger') { this[u.type].pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
+      if (u.type === 'artillery' || u.type === 'bridger' || u.type === 'ibomber') { this[u.type].pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, deploy: u.deploy, phase: u.phase, amp: u.amp, flash: u.hitT }); continue; }
       const mv = this._model(this.viewOf(u.type, u.team));
       // (strike: an Insectoid's leg lunge, counting down from its last melee strike)
       if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons,
@@ -272,7 +280,8 @@ export class MechView {
       // Turrets, Mech Labs and Barracks rise out of the ground while they are being built. (HQs: the markers.)
       if (h.isHQ || !h.alive || !this.shown(h)) continue;
       const ts = { x: h.x, y: h.y + (h.lift || 0), z: h.z, yaw: h.yaw, torsoYaw: h.torsoYaw, phase: 0, amp: 0, flash: h.hitT, sink: (1 - h.built) * h.height * (h.type === 'turret' ? 1 : 1.25) };
-      if (this._model(h.type)) this.models[h.type].pose(h.team, ts); else if (h.type === 'turret') n = this._pose(n, 'turret', h.team, ts);
+      const hv = this._model(h.view || this.viewOf(h.type, h.team));     // (h.view: a picture's own, ui/thumbs.js)
+      if (hv) hv.pose(h.team, ts); else if (h.type === 'turret') n = this._pose(n, 'turret', h.team, ts);
     }
     n = this._sites(n, this.construction, this.preview);
     for (const w of units.wrecks) {
@@ -285,12 +294,12 @@ export class MechView {
       if (BUILDING_KINDS.includes(w.type)) {
         // A building doesn't topple: it slumps a little, burnt out, and stays as long as a wreck does.
         ws.tiltX = 0.04 * fall; ws.tiltZ = w.tilt * 0.05 * fall; ws.sink += 0.8 * fall; ws.amp = 0;
-        if (this._model(w.type)) this.models[w.type].pose(w.team, ws);
+        this._model(this.viewOf(w.type, w.team))?.pose(w.team, ws);
         continue;
       }
       if (w.type === 'soldier') this.infantry.body(w.team, w, ws.sink);
       else if (w.type === 'medium') this.medium.pose(w.team, ws);
-      else if (w.type === 'artillery') this.artillery.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
+      else if (w.type === 'artillery' || w.type === 'ibomber') this[w.type].pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
       else if (w.type === 'bridger') this.bridger.pose(w.team, { ...ws, deploy: w.deploy || 0, bed: w.bed, fallT: w.t, tiltX: ws.tiltX * (w.deploy ? 0.05 : 0.3), tiltZ: ws.tiltZ * (w.deploy ? 0.05 : 0.3) });
       else if (this._model(this.viewOf(w.type, w.team))) this._model(this.viewOf(w.type, w.team)).pose(w.team, ws);
       else n = this._pose(n, w.type, w.team, ws);
@@ -299,6 +308,7 @@ export class MechView {
     this.medium.end();
     this.artillery.end();
     this.bridger.end();
+    this.ibomber.end();
     this.infantry.end();
     for (const m of Object.values(this.models)) m.end();
     this.parts.instanceMatrix.needsUpdate = true;

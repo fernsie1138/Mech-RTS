@@ -13,7 +13,7 @@
 //    Done ones show a tick and can't be picked again.
 import { portraitStyle } from '../units/names.js';
 import { weaponMarks } from '../units/variants.js';
-import { UNIT_TYPES, WEAPONS, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS } from '../config.js';
+import { UNIT_TYPES, WEAPONS, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS, buildName } from '../config.js';
 import { researched } from '../game/research.js';
 
 const BUILD_ORDER = ['mechlab', 'barracks', 'reslab', 'turret', 'trench', 'wall', 'foxhole', 'fob'];
@@ -79,6 +79,16 @@ export class ContextArea {
   // Which build items the selection can use (main.js, every frame): null, 'eng' or 'dig'.
   setBuild(mode) { if (mode !== this.buildMode) { this.buildMode = mode; this._render(); } }
 
+  // (v119) The Mech Lab build item as the player's faction has it: the Insectoids' Science Academy, its own picture.
+  _labItem() {
+    const f = this.getMatch()?.factions?.[0], e = this.hold?.querySelector('[data-build="mechlab"]') || this.el.querySelector('[data-build="mechlab"]');
+    if (!e || e.dataset.faction === (f || '')) return;
+    e.dataset.faction = f || '';
+    const nm = e.querySelector('.nm'), pic = e.querySelector('img.pic');
+    if (nm) nm.textContent = buildName('mechlab', f);
+    if (pic) { pic.dataset.k = f === 'insectoid' ? 'b:iacademy' : 'b:mechlab'; pic.removeAttribute('src'); }
+  }
+
   // The old Engineer panel's buttons, made into build item panels: picture, name, cost, build time.
   _buildItems(els) {
     const by = k => els.find(e => e.dataset.build === k || e.id === k);
@@ -129,11 +139,12 @@ export class ContextArea {
   }
 
   _render() {
+    this._labItem();
     const prod = this.prod && this.prod.alive ? this.prod : null;
     this.el.classList.toggle('mode-prod', !!prod);
     this.el.classList.toggle('mode-units', !prod && this.selected.size > 0);
     if (prod) {
-      this.prodEl.querySelector('.ttl').textContent = NAMES[prod.type] || prod.t?.name || '';
+      this.prodEl.querySelector('.ttl').textContent = (prod.t?.academy && prod.t.name) || NAMES[prod.type] || prod.t?.name || '';   // (v119: the Insectoids' Science Academy)
       this.prodEl.querySelector('#btnLab').style.display = (prod.type === 'mechlab' || prod.type === 'barracks' || prod.hidden) && (this.hasLab?.(prod) ?? true) ? '' : 'none';
       this._cards(prod.type);
     }

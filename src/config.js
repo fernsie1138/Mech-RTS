@@ -145,12 +145,18 @@ export const UNIT_TYPES = {
   builder: { name: 'Engineer', short: 'Engineer', cls: 0, detect: 100, bv: 3, cost: 150, build: 6,  hp: 220, sight: 30, scale: 0.85, turn: 5, accuracy: 0.5, unarmed: true, speed: 0.7, repair: 25, weaponRating: 0, loadout: [] },   // repair: hp per second it mends
   // The Insectoids (v109, FACTIONS): David's models (units/modelview.js MODELS.idrone / ibuller / iassault). Quad and
   // tripod walkers that never retreat and close in until they are right next to their enemy (closeIn). The Drone and
-  // Buller fight only with their legs (melee weapons); the Assault carries a Rail Gun and two Pulse Lasers.
+  // Buller fight only with their legs (melee weapons); the Assault carries a 120mm Cannon (a Rail Gun until v119) and
+  // two Pulse Lasers.
   //   stride: world units walked per step cycle (the walk animation; others 2.4 x scale). noTorso: no torso of its own: the
   //   whole body turns to face what it fights (walking sideways if need be).
   idrone:   { name: 'Insectoid Drone', short: 'Drone', faction: 'insectoid', cls: 0, detect: 100, bv: 2, cost: 100, build: 4, hp: 150, sight: 50, scale: 0.5, turn: 10, accuracy: 0.5, speed: 1, stride: 2.6, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['claw'] },
   ibuller:  { name: 'Insectoid Buller', short: 'Buller', faction: 'insectoid', cls: 1, detect: 100, bv: 6, cost: 260, build: 12, hp: 500, sight: 45, scale: 0.83, turn: 4, accuracy: 0.5, speed: 7.5 / 6, stride: 4.2, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['ram'] },
-  iassault: { name: 'Insectoid Assault', short: 'Insect Assault', faction: 'insectoid', cls: 2, detect: 100, bv: 8, cost: 520, build: 15, hp: 1200, sight: 36, scale: 1.78, turn: 2, accuracy: 0.5, speed: 4 / 3.6, stride: 5.5, closeIn: true, noTorso: true, weaponRating: 12, mounts: 3, loadout: ['rail', 'laser', 'laser'] },
+  iassault: { name: 'Insectoid Assault', short: 'Insect Assault', faction: 'insectoid', cls: 2, detect: 100, bv: 8, cost: 520, build: 15, hp: 1200, sight: 36, scale: 1.78, turn: 2, accuracy: 0.5, speed: 4 / 3.6, stride: 5.5, closeIn: true, noTorso: true, weaponRating: 12, mounts: 3, loadout: ['c120', 'laser', 'laser'] },
+  // Insectoid Bomber (v119, David's model, assets/insectoid-bomber.gltf): the Artillery's stats and ways (Travel: it
+  // walks but can't fire; Deployed: legs splayed, body down, the launcher raised: it fires but can't move), with the
+  // Insect Assault's strength. Its Fire Arc throws a stream of fire in an arc (proj 'flamearc'): the Howitzer's damage
+  // and splash, and the fire burns on where it lands. Made at the Science Academy.
+  ibomber: { name: 'Insectoid Bomber', short: 'Bomber', faction: 'insectoid', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 1200, sight: 40, scale: 1, turn: 2, accuracy: 0.5, speed: 3 / 3.6, stride: 3.4, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['firearc'] },
 };
 
 // Weapons (units/weapons.js). class: 'vehicle' (mechs, Artillery, turrets) or 'infantry'. size: how much of a
@@ -170,6 +176,8 @@ export const WEAPONS = {
   mlrs75: { name: '75mm MLRS Rack', icon: '75', class: 'vehicle', size: 8, dmg: 75, rof: 2.6, range: 32, minRange: 10, splash: 4, projSpeed: 38, indirect: true, proj: 'missile', salvo: 6, salvoGap: 0.12 },
   c120:   { name: '120mm Cannon', icon: '120', class: 'vehicle', size: 5, dmg: 20, rof: 0.9, range: 23, minRange: 0, splash: 2, projSpeed: 60, indirect: false, proj: 'cannon' },
   how155: { name: '155mm Howitzer', class: 'vehicle', size: 12, dmg: 200, rof: 3, range: 50, minRange: 15, splash: 5, projSpeed: 45, indirect: true, proj: 'shell', artilleryOnly: true },
+  // (v119) The Insectoid Bomber's: the Howitzer's numbers, a stream of fire in an arc (flamearc) that lands like a shell.
+  firearc: { name: 'Fire Arc', class: 'vehicle', size: 12, dmg: 200, rof: 3, range: 50, minRange: 15, splash: 5, projSpeed: 45, indirect: true, proj: 'flamearc', artilleryOnly: true },
   ac30:   { name: '30mm Autocannon', class: 'vehicle', size: 3, dmg: 5, rof: 0.16, range: 35, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg', turretOnly: true },
   laser:  { name: 'Pulse Laser', icon: 'PL', class: 'vehicle', size: 3, dmg: 12, rof: 1, range: 30, minRange: 3, splash: 0, projSpeed: 0, indirect: false, proj: 'laser', hitscan: true },
   rail:   { name: 'Rail Gun', icon: 'RG', class: 'vehicle', size: 6, dmg: 50, rof: 2.5, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },
@@ -230,7 +238,7 @@ export const RESEARCH_KEYS = Object.keys(RESEARCH);
 //   scout = Light Mech, medium = Medium Mech, assault = Heavy Mech, titan = Assault Mech.
 export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'builder', 'infantry', 'minf'];
 // The Insectoids' units (v109).
-export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault'];
+export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault', 'ibomber'];   // (the Bomber: v119)
 // Factions (v109; v115: either side plays any of them, chosen on the New Game screen; kept in saved games).
 // Internal keys stay as they were: 'human' is the United Empire (UE).
 //   name / short: shown.   units: what it can make (the Engineer from the HQ, the rest from its Mech Lab / Barracks).
@@ -250,9 +258,9 @@ export const FACTIONS = {
     note: "The UE's units and buildings for now (its own units come in later updates)." },
   insectoid: { name: 'Insectoids', short: 'Insectoids', units: [...INSECT_KEYS, 'builder'], buildings: ['mechlab'], turrets: false, infantry: false, retreat: false,
     start: ['idrone', 'ibuller', 'iassault', 'builder'], claim: 'idrone',
-    mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.4, iassault: 0.3 }],
+    mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.35, iassault: 0.25, ibomber: 0.1 }],
     tactics: 'insect',
-    note: 'Drones, Bullers and Insectoid Assaults: walkers that never retreat and close in to strike. Only a Mech Lab: no Infantry, Barracks or turrets. As the enemy they change strategy every 5 to 10 minutes (Rush, Bombardment, Divert).' },
+    note: 'Drones, Bullers, Insectoid Assaults and Bombers: walkers that never retreat and close in to strike, and fire-throwing Bombers. Only a Science Academy: no Infantry, Barracks or turrets. As the enemy they change strategy every 5 to 10 minutes (Rush, Bombardment, Divert).' },
   // (v115) The People's Freedom League: rebel guerrillas. Infantry only (light vehicles and more later), made at its HQ,
   // which is one of the map's buildings and can be moved (Transfer HQ, PFL_HQ). No Engineers, buildings or turrets.
   pfl: { name: "People's Freedom League", short: 'PFL', units: ['infantry'], buildings: [], turrets: false, infantry: true,
@@ -270,7 +278,8 @@ export const PFL_HQ = { near: 40, place: 'house3', transfer: 60, reveal: 12, hp:
 //   rush: groups of `drones` [min, max] Drones with up to `bullers` Bullers; they gather at a jump-off point out of
 //     range of every player weapon (each player unit's and turret's own reach + `jumpMargin`) near the target, then
 //     attack. (At the Battle Value limit, `cappedDrones` Drones will do.)
-//   bombard: `assaults` [min, max] Insectoid Assaults with the Bullers waiting; jump-off as Rush. The Assaults stand
+//   bombard: `assaults` [min, max] Insectoid Assaults with the Bullers waiting (and up to `bombers` Bombers, v119);
+//     jump-off as Rush. The Assaults stand
 //     off at their Pulse Lasers' range (their shortest gun's range - 1, Units.closeDist with u.standOff) and come no
 //     closer; the Bullers go right in. (At the Battle Value limit, `cappedAssaults` will do.)
 //   divert: every kind; a wave of `size` [min, max] splits: `front` of it (the slower units first) attacks the player's
@@ -280,8 +289,8 @@ export const PFL_HQ = { near: 40, place: 'house3', transfer: 60, reveal: 12, hp:
 //     first, then the HQ).
 export const INSECT_TACTICS = {
   rush: { name: 'Rush', mix: { idrone: 0.8, ibuller: 0.2 }, drones: [10, 15], bullers: 3, cappedDrones: 6 },
-  bombard: { name: 'Bombardment', mix: { iassault: 0.5, ibuller: 0.5 }, assaults: [4, 5], cappedAssaults: 2, bullers: 6 },
-  divert: { name: 'Divert', mix: { idrone: 0.45, ibuller: 0.35, iassault: 0.2 }, size: [8, 12], cappedSize: 5, front: 0.55, sneakMargin: 10 },
+  bombard: { name: 'Bombardment', mix: { iassault: 0.45, ibuller: 0.4, ibomber: 0.15 }, assaults: [4, 5], cappedAssaults: 2, bullers: 6, bombers: 2 },
+  divert: { name: 'Divert', mix: { idrone: 0.4, ibuller: 0.35, iassault: 0.2, ibomber: 0.05 }, size: [8, 12], cappedSize: 5, front: 0.55, sneakMargin: 10 },
 };
 export const INSECT_TACTICS_KEYS = Object.keys(INSECT_TACTICS);
 export const INSECT_MIXED = { every: [300, 600], jumpMargin: 6 };
@@ -429,6 +438,15 @@ export const INSECT_HQ_TYPE = Object.assign(Object.create(HQ_TYPE), {
 // Infantry; with more than one, each has its own queue.
 export const MECHLAB_TYPE = { name: 'Mech Lab', cls: 2, detect: 100, hp: 3000, sight: 24, weaponRating: 0, loadout: [],
   scale: 1, turn: 0, accuracy: 0.5, radius: 4.6, height: 6, unarmed: true, blockers: [[-2.4, 5.3, 2.6], [2.6, -5.0, 2.2], [6.0, -0.4, 2.2]] };
+// The Insectoids' Science Academy (v119; David's model, assets/insectoid-academy.gltf, MODELS.iacademy): their Mech
+// Lab (the same structure, 'mechlab', and stats; live: edits to MECHLAB_TYPE carry over), where all their fighting
+// units are made. Its own name and shape: a long hive block with a raised middle and four egg pods at the corners.
+export const INSECT_LAB_TYPE = Object.assign(Object.create(MECHLAB_TYPE), {
+  name: 'Science Academy', academy: true, radius: 4.4, height: 4.3, exit: 11.5,   // (exit: where its units come out, in front: Match.exitOf)
+  blockers: [[0, 3.0, 3.9], [0, -3.0, 3.9], [-4.5, 4.0, 1.5], [4.55, 4.0, 1.5], [-4.5, -3.9, 1.5], [4.55, -3.9, 1.5]],
+});
+// The name of what Engineers build, for a side's faction (the Insectoids' Mech Lab is their Science Academy).
+export const buildName = (kind, faction) => (faction === 'insectoid' && kind === 'mechlab' ? INSECT_LAB_TYPE.name : BUILD[kind]?.name || kind);
 export const BARRACKS_TYPE = { name: 'Barracks', cls: 2, detect: 100, hp: 2000, sight: 24, weaponRating: 0, loadout: [],
   scale: 1, turn: 0, accuracy: 0.5, radius: 3.8, height: 5, unarmed: true, blockers: [[-5.3, 0.35, 1.4], [-4.2, 4.2, 1.9]] };
 // Forward Operating Base (v75; David's model, assets/fob.gltf): put up by Engineers anywhere on the map. Infantry
@@ -448,7 +466,7 @@ export const RESLAB_TYPE = { name: 'Research Lab', cls: 2, detect: 100, hp: 2500
   blockers: [[-1.6, -4.2, 2.4], [-1.6, 3.6, 2.6], [4.4, 4.4, 2.2], [-1.3, -9.5, 2.3]] };
 // Which building makes each unit type.
 export const PRODUCER = { builder: 'hq', infantry: 'barracks', minf: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab', bridger: 'mechlab',
-  idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab' };
+  idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab', ibomber: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100, bv: 1, hp: 700, sight: 30, weaponRating: 6, loadout: ['ac30', 'ac30'],
   scale: 1, turn: 3, accuracy: 0.5, radius: 1.7, height: 3.4 };

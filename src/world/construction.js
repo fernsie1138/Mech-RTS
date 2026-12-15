@@ -38,7 +38,7 @@
 import { BUILD, MAP_SIZE, MAP_W, SITE_KINDS, POINT_KINDS, HQ_TYPE } from '../config.js';
 import { FEATURE } from '../terrain/surface.js';
 import { flattenFootprint } from './buildings.js';
-import { STRUCTURE_TYPES, structureBlockers, faceMiddle } from '../units/units.js';
+import { STRUCTURE_TYPES, structureType, structureBlockers, faceMiddle } from '../units/units.js';
 import { hasEquip } from '../units/weapons.js';
 
 // What Infantry with Entrenching Tools (v74) can dig, like an Engineer.
@@ -169,7 +169,7 @@ export class Construction {
       if (Math.hypot(x - hq.x, z - hq.z) > BUILD.nearHQ) return 'far';
     }
     const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3, LX = MAP_W / 2 - 3;   // (LX: a Long map's strip, v104)
-    const circles = structureBlockers(STRUCTURE_TYPES[kind], x, z, rot);
+    const circles = structureBlockers(structureType(kind, this.units?.factionOf?.(team)), x, z, rot);
     // Keep clear of where the HQ's units come out. (Other structures: their nav blockers, below.)
     const exit = [];
     if (hq) {

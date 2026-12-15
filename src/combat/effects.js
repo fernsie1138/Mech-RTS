@@ -173,6 +173,9 @@ class Pool {
 }
 
 // Smoke trails behind rounds: every `every` seconds of flight, a puff of this size, life and opacity.
+// The Insectoid Bomber's Fire Arc stream (v119, flameArc): fire puffs a second, how fast they stream along the arc, and how
+// long the stream takes to fall away once it has landed.
+export const FIRE_ARC = { rate: 260, speed: 7, linger: 0.45 };
 export const SHOT_TRAIL = {
   mg:         { every: 0.035, size: 0.14, life: 0.4,  alpha: 0.32 },
   rifle:      { every: 0.06,  size: 0.08, life: 0.25, alpha: 0.18 },
@@ -216,6 +219,7 @@ export class Effects {
     this.burners = [];             // active fire spots: { x, y, z, size, t, dur, fAcc, sAcc, alive }
     this.maxBurners = 90;
     this.jets = [];                // Flamethrower streams: { from, dx, dz, len, endY, t, dur, acc }
+    this.arcs = [];                // (v119) the Insectoid Bomber's Fire Arcs: { p (its projectile), acc, end }
     this.delayed = [];             // { t, fn }: effects that go off a moment later (secondary blasts)
     // Order markers: where a unit was sent. A small arrow drops onto the spot and a ring pulls in round it.
     const mm = () => { const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false }); m.userData.fogPatched = true; return m; };
@@ -447,6 +451,14 @@ export class Effects {
     if (this.jets.length >= 40) this.jets.shift();
     this.jets.push({ from: { ...from }, dx: dx / d, dz: dz / d, len, endY: (this.heightAt ? this.heightAt(ex, ez) : to.y) + 0.25, t: 0, dur: secs, acc: 0 });
   }
+  // The Insectoid Bomber's Fire Arc (v119): a stream of fire following its projectile p up and over in its arc (the
+  // shell's path: projectiles.js), from the launcher's mouth to wherever the head has got to, brightest and thickest
+  // at the head. When it lands the stream falls away behind it in FIRE_ARC.linger seconds.
+  flameArc(p) { if (this.arcs.length >= 24) this.arcs.shift(); this.arcs.push({ p, acc: 0, end: 0 }); }
+  _arcAt(p, s) {
+    return [p.from.x + (p.to.x - p.from.x) * s, p.from.y + (p.to.y - p.from.y) * s + Math.sin(Math.PI * s) * p.arc, p.from.z + (p.to.z - p.from.z) * s];
+  }
+
   // A point s (0 muzzle .. 1 end) along a jet: a slight arc, never under the ground.
   _jetAt(j, s) {
     const x = j.from.x + j.dx * j.len * s, z = j.from.z + j.dz * j.len * s;
@@ -500,6 +512,24 @@ export class Effects {
       }
       // Black smoke curling off the far end.
       if (Math.random() < dt * 6 * reach) { const [x, y, z] = this._jetAt(j, reach * rand(0.6, 1)); this.trails.emit({ x, y: y + 0.4, z, vy: 1, life: rand(0.6, 1), s0: 0.5, s1: 1.6, c0: [0.08, 0.07, 0.06], c1: [0.2, 0.19, 0.18], a0: 0.3, a1: 0, wind: 1.5, drag: 0.5 }); }
+      return true;
+    });
+    this.arcs = this.arcs.filter(a => {
+      const p = a.p, head = p.alive ? Math.min(1, p.t / p.dur) : 1;
+      if (!p.alive && (a.end += dt) >= FIRE_ARC.linger) return false;
+      const fade = 1 - a.end / FIRE_ARC.linger, from = p.alive ? 0 : a.end / FIRE_ARC.linger;     // (landed: the tail falls away first)
+      a.acc += dt * FIRE_ARC.rate;
+      while (a.acc >= 1) {
+        a.acc -= 1;
+        const u = Math.random(), s = from + (head - from) * (1 - u * u);                       // (more toward the head)
+        const [x, y, z] = this._arcAt(p, s), [x2, y2, z2] = this._arcAt(p, Math.min(1, s + 0.02));
+        const L = Math.hypot(x2 - x, y2 - y, z2 - z) || 1, sp = FIRE_ARC.speed, near = s / Math.max(head, 0.01);
+        this.fire.emit({ x: x + rand(-0.15, 0.15), y: y + rand(-0.15, 0.15), z: z + rand(-0.15, 0.15),
+          vx: (x2 - x) / L * sp + rand(-0.6, 0.6), vy: (y2 - y) / L * sp + rand(-0.3, 0.6), vz: (z2 - z) / L * sp + rand(-0.6, 0.6),
+          life: rand(0.12, 0.26), s0: (0.25 + 0.6 * near) * fade, s1: (0.4 + 0.75 * near) * fade, c0: near > 0.85 ? [0.95, 0.55, 0.15] : [0.85, 0.3, 0.05], c1: [0.55, 0.08, 0.01],
+          a0: 0.55, a1: 0, drag: 1.5, buoy: 1, spin: rand(-4, 4) });
+      }
+      if (Math.random() < dt * 10) { const [x, y, z] = this._arcAt(p, from + (head - from) * Math.random()); this.trails.emit({ x, y: y + 0.3, z, vy: 0.8, life: rand(0.6, 1.1), s0: 0.5, s1: 1.8, c0: [0.08, 0.07, 0.06], c1: [0.22, 0.2, 0.19], a0: 0.28 * fade, a1: 0, wind: 1.5, drag: 0.5 }); }
       return true;
     });
     const trail = (x, y, z, s) => {

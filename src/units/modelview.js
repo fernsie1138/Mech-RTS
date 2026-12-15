@@ -20,6 +20,7 @@ import { buildingMaterial } from '../world/buildingpaint.js';
 import { WeaponMounts } from './weaponview.js';
 import { militaryMaterial, milMesh, edgeData, MIL } from './milpaint.js';
 import { chitinMaterial } from './insectpaint.js';
+import { academyMaterial, tickAcademy } from '../world/academypaint.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -191,6 +192,14 @@ export const MODELS = {
     url: 'assets/insectoid-hq.gltf', scale: 550, origin: [0, -0.005, 0], yaw: Math.PI,
     parts: { main: [2, 'root', 'team'], spire: [1, 'root', 'team'] },
   },
+  // The Insectoids' Science Academy (v119): their Mech Lab. A long block (its ends +z / -z, the front +z) with a
+  // raised ribbed middle, a hooded doorway at each end and an egg pod at each corner; about 12 long, 12 wide with the
+  // pods, 4.2 high. Painted by world/academypaint.js (material 'academy': `kind` per part).
+  iacademy: {
+    url: 'assets/insectoid-academy.gltf', scale: 6, origin: [0, -0.5, 0], yaw: 0, material: 'academy',
+    parts: { main: [1, 'root', 'team'], pod0: [2, 'root', 'team'], pod1: [3, 'root', 'team'], pod2: [4, 'root', 'team'], pod3: [5, 'root', 'team'] },
+    kind: { main: 'main', pod0: 'pod', pod1: 'pod', pod2: 'pod', pod3: 'pod' },
+  },
   mechlab: {
     url: 'assets/mech-lab.gltf', scale: 4.4, origin: [0.25, -0.6, 0.1], yaw: 0,
     parts: {
@@ -339,8 +348,8 @@ export class ModelView {
       let mesh;
       if (this.mil) mesh = milMesh(flat, MIL[S.military.kind[key] || 'FRAME'], S.military.marks[key], this.max);
       else {
-        const mat = S.paint ? buildingMaterial(S.paint.parts[key] || 'plain', S.paint) : this.material;
-        if (S.paint) flat.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3).setUsage(THREE.DynamicDrawUsage));
+        const mat = S.paint ? buildingMaterial(S.paint.parts[key] || 'plain', S.paint) : S.material === 'academy' ? academyMaterial(S.kind[key]) : this.material;
+        if (S.paint || S.material === 'academy') flat.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3).setUsage(THREE.DynamicDrawUsage));
         mesh = new THREE.InstancedMesh(flat, mat, this.max);
       }
       mesh.count = 0;
@@ -348,6 +357,7 @@ export class ModelView {
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.setColorAt(0, this._c.setHex(0xffffff));
+      if (S.material === 'academy') mesh.onBeforeRender = tickAcademy;     // (its glow's clock)
       this.group.add(mesh);
       this.meshes[key] = mesh;
     }
@@ -415,11 +425,11 @@ export class ModelView {
       const mesh = this.meshes[key];
       mesh.setMatrixAt(i, grp === 'leg' ? (S.legs ? this.legM[this.legOf[key]] : g[key]) : g[grp]);
       this._c.setHex(color === 'team' ? TEAM[team] : color);
-      if (color === 'team' && S.material === 'chitin') this._c.lerp(SHELL, 0.6);     // (an Insectoid's carapace: the team colour in the shell's own)
+      if (color === 'team' && (S.material === 'chitin' || S.material === 'academy')) this._c.lerp(SHELL, 0.6);     // (an Insectoid's carapace: the team colour in the shell's own)
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
       mesh.setColorAt(i, this._c);
-      if (S.paint || this.mil) mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
+      if (S.paint || this.mil || S.material === 'academy') mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
     }
     // Its weapons, on its attach points in order (they turn with the torso).
     if (s.weapons) this.weapons?.add(s.weapons, g.torso, s.wreck, flash);

@@ -6,12 +6,13 @@
 import * as THREE from 'three';
 import { MechView } from '../units/mech.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
+import { INSECT_LAB_TYPE } from '../config.js';
 import { loadGltf } from '../units/modelview.js';
 import { bagGeometry } from '../world/sandbagview.js';
 import { SANDBAG } from '../world/construction.js';
 import { UNIT_TYPES } from '../config.js';
 
-const BUILD_PICS = ['wall', 'trench', 'foxhole', 'turret', 'mechlab', 'barracks', 'fob', 'reslab'];
+const BUILD_PICS = ['wall', 'trench', 'foxhole', 'turret', 'mechlab', 'barracks', 'fob', 'reslab', 'iacademy'];   // (iacademy: the Insectoids' Science Academy, v119)
 const PROPS = ['wall', 'trench', 'foxhole'];
 
 const PX = 192;                              // picture size (square, pixels)
@@ -96,8 +97,8 @@ export class Thumbs {
       list = [{ id: 1, type: base, t, team: this.team, alive: true, x: 0, y: 0, z: 0, yaw: 0, torsoYaw: 0, phase: 0.6, amp: 0, hitT: 0,
         crouch: 0, deploy: 0, garrison: null, soldiers: t.squad || 5, weapons: t.loadout || [] }];
     } else if (!PROPS.includes(bk)) {
-      const t = STRUCTURE_TYPES[bk];
-      structures = [{ id: 1, type: bk, t, team: this.team, alive: true, isStructure: true, x: 0, y: 0, z: 0, yaw: 0, torsoYaw: 0, hitT: 0, built: 1, lift: 0,
+      const t = bk === 'iacademy' ? INSECT_LAB_TYPE : STRUCTURE_TYPES[bk];
+      structures = [{ id: 1, type: bk === 'iacademy' ? 'mechlab' : bk, view: bk === 'iacademy' ? 'iacademy' : null, t, team: this.team, alive: true, isStructure: true, x: 0, y: 0, z: 0, yaw: 0, torsoYaw: 0, hitT: 0, built: 1, lift: 0,
         height: t.height, radius: t.radius, hp: t.hp, maxHp: t.hp, weapons: (t.loadout || []).map(id => ({ id })) }];
     }
     for (const [name, g] of Object.entries(this.props)) g.visible = name === bk;

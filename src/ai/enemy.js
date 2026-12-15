@@ -456,7 +456,7 @@ export class EnemyAI {
     } else if (P.insect === 'bombard') {
       const as = of('iassault'), need = capped ? Math.min(P.cappedAssaults, want(P.assaults)) : want(P.assaults);
       if (as.length >= need) {
-        const go = [...as.slice(0, Math.max(need, Math.min(as.length, P.assaults[1]))), ...of('ibuller').slice(0, P.bullers)];
+        const go = [...as.slice(0, Math.max(need, Math.min(as.length, P.assaults[1]))), ...of('ibuller').slice(0, P.bullers), ...of('ibomber').slice(0, P.bombers || 0)];   // (Bombers: v119)
         const dest = this._frontDest();
         groups = [{ units: go, dest, stage: this._jumpOff(dest), kind: 'front', standOff: true }];
       }
