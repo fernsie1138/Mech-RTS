@@ -37,6 +37,7 @@ import { offered, fits } from '../units/weapons.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
 import { anyIndirect, reach } from '../units/weapons.js';
 import { SURFACE, FEATURE } from '../terrain/surface.js';
+import { isBridge } from '../world/bridging.js';
 
 export class EnemyAI {
   // construction: the Engineers' Construction (without it, it can't put up buildings).
@@ -180,7 +181,7 @@ export class EnemyAI {
     const mine = all.filter(u => !u.aiRole);
 
     // Defend the base.
-    const intruder = this.units.list.find(u => u.alive && u.team !== this.team && d2(u, me) < AI.defendRadius);
+    const intruder = this.units.list.find(u => u.alive && u.team !== this.team && !isBridge(u) && d2(u, me) < AI.defendRadius);
     this.defending = !!intruder;
     if (intruder) {
       const near = mine.filter(u => u.order === 'idle' || d2(u, me) < AI.defendRadius + 13);
@@ -737,7 +738,7 @@ export class EnemyAI {
   // ---------- ranking up: the finishing blow goes to the unit nearest its next rank ----------
   _finish(all) {
     const U = this.units, top = RANK.kills.length;
-    const prey = U.list.filter(e => e.alive && e.team !== this.team && !e.isStructure && e.garrison == null && e.hp < e.maxHp * AI.finishHp);
+    const prey = U.list.filter(e => e.alive && e.team !== this.team && !e.isStructure && !isBridge(e) && e.garrison == null && e.hp < e.maxHp * AI.finishHp);
     for (const e of prey) {
       // Its units that can hit it (in reach, not on another job), and can still rank up.
       const can = all.filter(u => (!u.aiRole || u.aiRole === 'expand') && (u.rank || 0) < top && !u.holdFire && !u.t.unarmed

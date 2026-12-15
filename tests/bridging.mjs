@@ -86,6 +86,26 @@ await look(tp.x, tp.z, 30, 0.5, half.yaw + 1.7);
 await page.waitForTimeout(300);
 await page.screenshot({ path: join(out, 'bridging-crossing.png') });
 
+// Destroyed (v117): the plates over the river fall into it; spray where they land.
+const plateY = () => page.evaluate(() => { const B = window.__game.mechView.bridger, m = new window.__game.THREE.Matrix4(), out = {};
+  for (const k of Object.keys(B.meshes)) if (k.startsWith('plate') && B.meshes[k].count) { B.meshes[k].getMatrixAt(0, m); out[k] = +B.moves[k].centre.clone().applyMatrix4(m).y.toFixed(2); }
+  return out; });
+await page.evaluate(() => { const G = window.__game; for (const u of G.units.list) if (u !== window.__tank) G.units.kill(u); G.step(0.05); });
+const before = await plateY();
+await page.evaluate(() => { const G = window.__game; G.damage.hitUnit(window.__tank, 1e6); for (let k = 0; k < 6; k++) G.step(0.05); });
+await look(mid.x, mid.z, 30, 0.45, half.yaw + 1.9);
+await page.waitForTimeout(300);
+await page.screenshot({ path: join(out, 'bridging-falling.png') });
+await page.evaluate(() => { const G = window.__game; for (let k = 0; k < 30; k++) G.step(0.05); });
+await look(mid.x, mid.z, 30, 0.45, half.yaw + 1.9);
+await page.waitForTimeout(300);
+await page.screenshot({ path: join(out, 'bridging-fallen.png') });
+const after = await plateY();
+const fell = Object.keys(before).filter(k => after[k] < before[k] - 1.5), stayed = Object.keys(before).filter(k => Math.abs(after[k] - before[k]) < 0.3);
+check(fell.length >= 3 && stayed.length >= 1, `destroyed, the plates over the river fall into it (${Object.keys(before).map(k => `${k} ${before[k]} -> ${after[k]}`).join(', ')}; fell: ${fell.join(', ')})`);
+const gone = await page.evaluate(() => window.__game.view.buildings.spans.length);
+check(gone === 0, 'and the crossing is gone');
+
 check(!w.errors.length, `no errors${w.errors.length ? ': ' + w.errors.join(' | ') : ''}`);
 await browser.close(); await server.close();
 done();

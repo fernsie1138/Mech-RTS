@@ -5,6 +5,7 @@ import { TERRAIN_DAMAGE, COMBAT, DECALS } from '../config.js';
 import { BUILDING_DAMAGE, addRubble } from '../world/buildings.js';
 import { FEATURE } from '../terrain/surface.js';
 import { inFoxhole } from './los.js';
+import { isBridge } from '../world/bridging.js';
 
 // Is (x, z) in a trench dug by a Engineer?
 function inTrench(world, x, z) {
@@ -95,6 +96,7 @@ export class Damage {
     if (unitHit && this.world.units) {
       for (const u of [...this.world.units.list, ...this.world.units.structures]) {
         if (!u.alive || u.team === unitHit.team || u === unitHit.exclude || u.garrison != null) continue;   // (infantry in a building: the building takes it)
+        if (isBridge(u) && unitHit.target !== u) continue;   // (a laid bridge: only a shot aimed at it, v117)
         const d = Math.hypot(u.x - x, u.z - z) - u.radius;
         if (d < unitHit.splash && Math.abs(u.y + u.height / 2 - by) < u.height + unitHit.splash) {
           // Braced (Defend) and dug in (trench): less hurt by the blast.

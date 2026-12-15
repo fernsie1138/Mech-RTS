@@ -51,6 +51,24 @@ export function spanReach(s) {
   return { x: s.x + Math.sin(s.yaw) * m, z: s.z + Math.cos(s.yaw) * m, r: (DECK.s3 - DECK.s0) / 2 + DECK.hw + 2 };
 }
 
+// A Bridging Tank with its bridge down (v117): no unit picks it as a target by itself (and blasts aimed at others
+// leave it be), so both sides cross it; an order to attack it still destroys it, and the bridge with it.
+export const isBridge = u => u?.lay?.state === 'laid';
+
+// When the tank is destroyed its plates fall (v117): the ground along the bridge's line, every `step` from s0 to
+// s3, relative to the ground under the tank (the bed of the river or canyon below the gap). Kept on its wreck.
+export const BED_STEP = 0.5;
+export function bedProfile(hf, s) {
+  const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), out = [];
+  for (let a = DECK.s0; a <= DECK.s3 + 1e-6; a += BED_STEP) out.push(Math.round((hf.heightAt(s.x + fx * a, s.z + fz * a) - s.gy) * 100) / 100);
+  return out;
+}
+// Ground (relative) at `along` on a bed profile.
+export function bedAt(bed, along) {
+  const f = Math.max(0, Math.min(bed.length - 1, (along - DECK.s0) / BED_STEP)), i = Math.min(bed.length - 2, Math.floor(f));
+  return bed[i] + (bed[i + 1] - bed[i]) * (f - i);
+}
+
 // Where a tank at `from` should lay a bridge for a tap at (x, z): across the water or canyon there, by the shortest
 // line, from the bank nearer the tank. world: { hf, water, nav }. cls: the tank's nav class.
 // Returns { x, z, yaw, gap } (where it stands and which way it faces) or { error: 'nowater' | 'wide' | 'bank', gap }.

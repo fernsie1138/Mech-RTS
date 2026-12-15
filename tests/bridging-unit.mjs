@@ -13,7 +13,7 @@ import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { Construction } from '../src/world/construction.js';
 import { TERRAIN, MAP_SIZE, UNIT_TYPES, UNIT_KEYS, FACTIONS, PRODUCER } from '../src/config.js';
-import { DECK, planBridge } from '../src/world/bridging.js';
+import { DECK, planBridge, isBridge, bedAt } from '../src/world/bridging.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -121,6 +121,40 @@ function world(half = 5) {
   U.restoreBridge(t, { x: p.x, z: p.z, yaw: p.yaw, gap: p.gap, tx: 20, tz: 1, state: 'laid' });
   w.nav.flush();
   check(t.lay.state === 'laid' && w.buildings.spans.length === 1 && w.nav.passable(2, p.x + Math.sin(p.yaw) * 7, p.z + Math.cos(p.yaw) * 7), 'restored from a save, its bridge is down at once');
+}
+
+// ---------- the enemy crosses it rather than shooting it; destroyed, the plates fall (v117) ----------
+{
+  const w = world(), U = w.units;
+  const t = U.spawn('bridger', 0, 30, 30);
+  const p = planBridge(w, t, 20, 1);
+  U.restoreBridge(t, { x: p.x, z: p.z, yaw: p.yaw, gap: p.gap, tx: 20, tz: 1, state: 'laid' });
+  w.nav.flush();
+  check(isBridge(t), 'laid, it counts as a bridge');
+  // Enemy mechs on the far bank, a few units from it, with nothing else to shoot: they hold fire on it ...
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), far = (s, side = 0) => ({ x: p.x + fx * s + fz * side, z: p.z + fz * s - fx * side });
+  const foes = [['medium', 6], ['titan', -6], ['scout', 0]].map(([k, side]) => { const q = far(DECK.s3 + 10, side); return U.spawn(k, 1, q.x, q.z); });
+  w.run(12);
+  check(t.alive && t.hp === t.maxHp, `enemy mechs beside it leave it alone (${t.hp}/${t.maxHp})`);
+  check(foes.every(f => f.target !== t && f.near !== t), 'it is never picked as a target');
+  // ... and use it: attack-move to the other side, across the deck.
+  U.order(foes, 'amove', p.x - fx * 30, p.z - fz * 30);
+  w.run(70, () => foes.every(f => (f.x - p.x) * fx + (f.z - p.z) * fz < -10));
+  check(foes.every(f => (f.x - p.x) * fx + (f.z - p.z) * fz < -10) && t.alive && t.hp === t.maxHp, `they cross on it, and it is still whole (${t.hp}/${t.maxHp})`);
+  // A blast aimed at someone else nearby leaves it be; a shell on the tank itself doesn't.
+  w.damage.explode(t.x + 1, t.z, 'shell', t.y, { dmg: 500, splash: 8, team: 1 });
+  check(t.alive && t.hp === t.maxHp, 'splash from a blast beside it does it no harm');
+  w.damage.explode(t.x + 1, t.z, 'shell', t.y, { dmg: 100, splash: 8, team: 1, target: t });
+  check(t.hp < t.maxHp, `a shell aimed at it hurts it (${t.hp.toFixed(0)}/${t.maxHp})`);
+  // Ordered to attack it, they destroy it.
+  const att = U.spawn('titan', 1, far(DECK.s3 + 14).x, far(DECK.s3 + 14).z);
+  U.attack([att], t);
+  w.run(40, () => !t.alive);
+  check(!t.alive, 'an order to attack it destroys it');
+  const wr = U.wrecks.find(x => x.type === 'bridger');
+  check(wr && Array.isArray(wr.bed) && wr.bed.length > 10, `its wreck keeps the ground under the bridge (${wr?.bed?.length} samples)`);
+  const gapMid = bedAt(wr.bed, (DECK.front + DECK.s2) / 2), onHull = bedAt(wr.bed, 0), farEnd = bedAt(wr.bed, DECK.s3);
+  check(gapMid < -2 && onHull > gapMid + 1 && farEnd > -1, `the plates over the gap have the river bed ${gapMid.toFixed(1)} below to fall to (hull ${onHull.toFixed(1)}, far bank ${farEnd.toFixed(1)})`);
 }
 
 // ---------- no bridge repair any more ----------
