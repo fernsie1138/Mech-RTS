@@ -291,7 +291,7 @@ export class MechView {
       if (w.type === 'soldier') this.infantry.body(w.team, w, ws.sink);
       else if (w.type === 'medium') this.medium.pose(w.team, ws);
       else if (w.type === 'artillery') this.artillery.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
-      else if (w.type === 'bridger') this.bridger.pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * (w.deploy ? 0.05 : 0.3), tiltZ: ws.tiltZ * (w.deploy ? 0.05 : 0.3) });
+      else if (w.type === 'bridger') this.bridger.pose(w.team, { ...ws, deploy: w.deploy || 0, bed: w.bed, fallT: w.t, tiltX: ws.tiltX * (w.deploy ? 0.05 : 0.3), tiltZ: ws.tiltZ * (w.deploy ? 0.05 : 0.3) });
       else if (this._model(this.viewOf(w.type, w.team))) this._model(this.viewOf(w.type, w.team)).pose(w.team, ws);
       else n = this._pose(n, w.type, w.team, ws);
     }

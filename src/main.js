@@ -182,6 +182,19 @@ const damage = new Damage({ hf, surface, effects, decals,
 const nav = new NavGrid(world);
 hf.onChange((i0, j0, i1, j1) => nav.markSamples(i0, j0, i1, j1));
 let waterHooked = null;
+// A Bridging Tank destroyed with its bridge down (v117): its plates fall into the gap (artilleryview.js _fall);
+// spray or dust where they land, a moment later.
+function bridgeFalls(u) {
+  if (u.team === 0) hud.banner('Your Bridging Tank is destroyed: its bridge has fallen', '#ff8a70', 2);
+  const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw);
+  for (let a = DECK.front + 1.5, k = 0; a < DECK.s2 + 1; a += 2.2, k++) {
+    const x = u.x + fx * a, z = u.z + fz * a, g = hf.heightAt(x, z), wl = view.water?.levelAt?.(x, z) ?? -Infinity, wet = wl > g;
+    state.fx.push({ at: state.time + 0.45 + k * 0.08, run: () => {
+      if (wet) { effects.smokePuff(x, wl + 0.2, z, 1.4, 0.92); effects.dust(x, wl, z, 0.8); }
+      else { effects.dust(x, g + 0.2, z, 1.6); effects.smokePuff(x, g + 0.4, z, 1.2, 0.5); }
+    } });
+  }
+}
 function hookWater() { if (waterHooked !== view.water) { waterHooked = view.water; view.water.onChange((i0, j0, i1, j1) => nav.markSamples(i0, j0, i1, j1)); } }
 hookWater();
 const movers = new Movers(nav);
@@ -322,11 +335,13 @@ debug.extra = () => {
 };
 
 // ---------- simulation (fixed step) ----------
-const state = { time: 0, steps: 0, weapon: 'move', pending: [] };   // weapon 'move' = Move mode. pending: scheduled impacts
+const state = { time: 0, steps: 0, weapon: 'move', pending: [], fx: [] };   // fx: effects a moment later (a fallen bridge's plates landing)   // weapon 'move' = Move mode. pending: scheduled impacts
 
 function simStep(dt) {
   state.time += dt;
   state.steps++;
+  for (const f of state.fx) if (f.at <= state.time) f.run();
+  state.fx = state.fx.filter(f => f.at > state.time);
   while (state.pending.length && state.pending[0].at <= state.time) {
     const s = state.pending.shift();
     damage.explode(s.x, s.z, s.weapon);
@@ -385,7 +400,7 @@ function simStep(dt) {
     else if (e.type === 'crushed' && e.unit.team === 0) hud.banner('The storeys came down: your Infantry inside were killed', '#ff8a70', 2.2);
     else if (e.type === 'bridgeLaid' && e.unit.team === 0) hud.banner('Bridge laid: units can cross it', '#e8b02a', 1.8);
     else if (e.type === 'layFailed' && e.unit.team === 0) hud.banner("The Bridging Tank couldn't get to the bank", '#ffd25a', 2);
-    else if (e.type === 'bridgeLost' && e.unit.team === 0) hud.banner('Your Bridging Tank is destroyed: its bridge is gone', '#ff8a70', 2);
+    else if (e.type === 'bridgeLost') bridgeFalls(e.unit);
     else if (e.type === 'ambushSprung' && e.unit.team === 0) hud.banner('Ambush sprung: your Infantry open fire', '#ffd25a', 1.6);
     else if (e.type === 'enterFailed' && e.unit.team === 0) hud.banner('That building is full or held by the enemy', '#ffd25a', 1.8);
   }

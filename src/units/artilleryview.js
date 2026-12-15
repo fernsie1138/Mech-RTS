@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 import { milMesh, milState, MIL } from './milpaint.js';
-import { BRIDGING } from '../world/bridging.js';
+import { BRIDGING, DECK, bedAt } from '../world/bridging.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -42,6 +42,7 @@ export const ARTILLERY = {
 // same shape for the nav grid). Each plate turns about its own middle as it moves (pivot 'centre'), and they go one
 // after another, the top one (to the far end) first: [.., from, to] = the share of the laying time it moves in.
 const PLATE = 0x6d7064;
+const FALL = { time: 0.7, delay: 0.06, thick: 0.25, roll: 0.18 };     // a fallen bridge's plates (_fall)
 export const BRIDGE_TANK = {
   url: 'assets/bridging-tank.gltf',
   shift: 2.29473376,
@@ -98,7 +99,7 @@ export class ArtilleryView {
     this.material = deployMaterial();
     this._m = new THREE.Matrix4(); this._t = new THREE.Matrix4(); this._r = new THREE.Matrix4(); this._c = new THREE.Color();
     this._e = new THREE.Euler(); this._p = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(1, 1, 1);
-    this._qi = new THREE.Quaternion(); this._v = new THREE.Vector3();
+    this._qi = new THREE.Quaternion(); this._v = new THREE.Vector3(); this._u = new THREE.Matrix4();
     this.root = new THREE.Matrix4(); this.hull = new THREE.Matrix4(); this.turretM = new THREE.Matrix4();
   }
 
@@ -141,6 +142,15 @@ export class ArtilleryView {
       fit.centre = c.multiplyScalar(3 / A.pos.length);
       fit.to = fit.centre.clone().applyQuaternion(fit.q).add(fit.t);
       this.moves[key] = fit;
+      // Deployed, its two ends along the vehicle (z) and the top there (for a bridge's plates falling, v117).
+      let za = Infinity, zb = -Infinity;
+      for (let i = 2; i < B.pos.length; i += 3) { za = Math.min(za, B.pos[i]); zb = Math.max(zb, B.pos[i]); }
+      let ya = -Infinity, yb = -Infinity;
+      for (let i = 0; i < B.pos.length; i += 3) {
+        if (B.pos[i + 2] < za + 0.4) ya = Math.max(ya, B.pos[i + 1]);
+        if (B.pos[i + 2] > zb - 0.4) yb = Math.max(yb, B.pos[i + 1]);
+      }
+      fit.ends = { za, zb, ya, yb, x: fit.to.x };
       let geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(A.pos, 3));
       geo.setAttribute('aDelta', new THREE.BufferAttribute(delta, 3));
@@ -165,6 +175,8 @@ export class ArtilleryView {
   begin() { this.n = 0; }
 
   // s: { x, y, z, yaw, torsoYaw, deploy (0..1), flash, tiltX, tiltZ, sink, wreck, phase, amp }
+  //    (a Bridging Tank's wreck with its bridge down: bed, the ground under the bridge's line (world/bridging.js
+  //    bedProfile), and fallT, seconds since it was destroyed: the plates over the gap fall into it, v117)
   pose(team, s) {
     if (!this.ready || this.n >= this.max) return;
     const i = this.n++, k0 = Math.max(0, Math.min(1, s.deploy || 0)), P = this.turretPivot, S = this.spec;
@@ -190,6 +202,7 @@ export class ArtilleryView {
         this._qi.identity().slerp(mv.q, k);
         this._m.compose(this._v.copy(mv.t).multiplyScalar(k), this._qi, this._s.set(1, 1, 1));
       }
+      if (s.bed && mv.ends && key.startsWith('plate')) this._fall(key, mv.ends, s.bed, s.fallT || 0);
       this._m.premultiply(turns ? this.turretM : this.root);
       mesh.setMatrixAt(i, this._m);
       mesh.geometry.attributes.aDeploy.array[i] = k;
@@ -199,6 +212,23 @@ export class ArtilleryView {
       mesh.setColorAt(i, this._c);
       if (this.mil) milState(mesh, i, team, s.wreck, flash);
     }
+  }
+
+  // A plate of a fallen bridge: each end resting on the hull stays put, an end over the gap drops to the bed below
+  // (the far ramp's end already lies on the far bank), so a plate lies flat on the bottom or leans from the hull or
+  // the bank down into the river or canyon. It falls (gravity) in its first `FALL.time`, the further plates a
+  // moment later, with a little roll of its own.
+  _fall(key, e, bed, t) {
+    const n = +key.slice(5) || 0, held = a => a <= DECK.front + 0.3;
+    const drop = (a, y) => held(a) ? 0 : Math.max(0, y - (bedAt(bed, a) + FALL.thick));
+    const dA = drop(e.za, e.ya), dB = drop(e.zb, e.yb);
+    if (dA === 0 && dB === 0) return;
+    const L = e.zb - e.za, f = Math.min(1, Math.max(0, (t - FALL.delay * (6 - n)) / FALL.time)) ** 2;
+    const pitch = Math.asin(Math.max(-0.95, Math.min(0.95, (dB - dA) / L))), roll = Math.sin(n * 12.9898) * FALL.roll;
+    const cy = (e.ya + e.yb) / 2, cz = (e.za + e.zb) / 2, dy = (dA + dB) / 2;
+    this._e.set(pitch * f, 0, roll * f, 'XYZ');
+    const F = this._t.makeTranslation(e.x, cy - dy * f, cz).multiply(this._r.makeRotationFromEuler(this._e)).multiply(this._u.makeTranslation(-e.x, -cy, -cz));
+    this._m.premultiply(F);
   }
 
   end() {

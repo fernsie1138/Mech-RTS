@@ -55,7 +55,7 @@ import { Projectiles } from '../combat/projectiles.js';
 import { arm, rerank, reach, minReach, anyIndirect, usable, hasEquip, guns } from './weapons.js';
 import { mountMuzzle, mountCount } from './mounts.js';
 import { researchedType, bonusFor, fillLoadout } from '../game/research.js';
-import { planBridge, spanAt, spanReach } from '../world/bridging.js';
+import { planBridge, spanAt, spanReach, isBridge, bedProfile } from '../world/bridging.js';
 
 // The mover already finished a path to this goal (arrived, or stopped as close as it could get), and is still
 // near it: one shoved well away since (by mechs walking past) goes back. One that gave the goal up (it couldn't get
@@ -603,6 +603,7 @@ export class Units {
       // (Infantry in Ambush: only within COMBAT.ambushSpot, whatever their detection.)
       const spot = sight * this.detectOf(e), sees = d <= (e.ambush ? Math.min(spot, COMBAT.ambushSpot) : spot) && this.canSeeDirect(u, e);
       if (sees) e.seenBy[u.team] = this.time + 1.0;       // spotted: its whole side knows where it is for a moment
+      if (isBridge(e)) continue;                         // (a laid bridge: crossed, not shot, unless ordered to, v117)
       // Fire at it if in range and this side has spotted it (by this unit or another one spotting for it).
       // Shells go over obstacles; direct fire still needs a clear line from this unit.
       const close = d < minR;                            // inside every weapon's minimum range: can't fire at it, and no use chasing it
@@ -929,7 +930,7 @@ export class Units {
       return;
     }
     // Missed or blocked: it hits the ground (or a wall) there.
-    this.damage.explode(x, z, p.kind, y, p.splash > 0 ? { dmg: p.dmg, splash: p.splash, team: p.team, by: p.shooter } : null);
+    this.damage.explode(x, z, p.kind, y, p.splash > 0 ? { dmg: p.dmg, splash: p.splash, team: p.team, by: p.shooter, target: p.target } : null);
   }
 
   // A kill for unit u: at RANK.kills it gains a rank (stats from rankedType; the extra strength is added at once).
@@ -1003,13 +1004,14 @@ export class Units {
     u.alive = false; u.hp = 0;
     this.stats.kills++;
     if (u.mover) this.movers.remove(u.mover);
+    const bed = u.span ? bedProfile(this.world.hf, u.span) : null;
     if (u.span) this._unspan(u);
     if (u.t.infantry) {
       // The last soldier falls where he stood.
       const p = soldierPos(u, 0, this.time);
       this.wrecks.push({ type: 'soldier', x: p.x, y: this.world.hf.heightAt(p.x, p.z), z: p.z, yaw: p.yaw, torsoYaw: 0, team: u.team, t: 0, tilt: 1, phase: 0 });
       u.soldiers = 0;
-    } else this.wrecks.push({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, type: u.type, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: u.phase, deploy: u.deploy, weapons: (u.weapons || []).map(wi => wi.id) });
+    } else this.wrecks.push({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, type: u.type, team: u.team, t: 0, tilt: this.rng() < 0.5 ? -1 : 1, phase: u.phase, deploy: u.deploy, weapons: (u.weapons || []).map(wi => wi.id), ...(bed ? { bed, tilt: 0 } : {}) });
     this.events.push({ type: 'death', x: u.x, y: u.y + u.height * 0.5, z: u.z, unit: u });
     this.list = this.list.filter(o => o !== u);
   }
