@@ -1,5 +1,9 @@
 # Changelog
 
+## v116 Insectoid Mech Lab, stats spreadsheet
+- Playing the Insectoids, the Mech Lab had no build buttons. It now shows the Drone, Buller and Insect Assault.
+- Unit Stats has a **Download spreadsheet** button: the whole list as shown (units with DPS, weapons, loadouts, Engineer jobs, rank, economy), your changes included, as a .csv file that opens in Numbers or Excel.
+
 ## v115 Factions and a one-screen New Game
 - **New Game is one screen**: your faction, the enemy's faction, the map (Random Map in Small / Medium / Large / Long, your saved maps, the built-in maps, or Load Map File), which HQ is yours, Enemy Difficulty and Enemy Tactics, then **Start**. Everything is remembered on the device. (Enemy Tactics is hidden for an Insectoid enemy: they have their own strategies.)
 - **Play any faction**, either side. "Human" is now the **United Empire (UE)**.

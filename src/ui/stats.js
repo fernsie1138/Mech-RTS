@@ -1,6 +1,8 @@
 // Dev tools: change the stats of every unit and weapon while playing (for testing and balancing), and try out
 // weapon loadouts. Changes apply at once, to units already on the map too, and are remembered on this device
 // until "Reset to defaults". "Copy" puts the changed values on the clipboard as text (to paste into a message).
+// "Download spreadsheet" (v116) saves every table as it stands (changes included, the worked-out DPS and ranges, the
+// loadouts) to a .csv file, which Numbers and Excel open.
 import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK, WEAPONS } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponDps, offered, fits } from '../units/weapons.js';
@@ -210,7 +212,7 @@ export class StatsEditor {
       <h3>Engineer jobs</h3><table class="grid"><tr><th></th><th>Wall</th><th>Trench (10 units)</th><th>Foxhole</th></tr>${jobRows}</table>
       <h3>Rank</h3><table class="grid">${rankRows}</table>
       <h3>Economy</h3><table class="grid">${ecoRows}</table></div>
-      <div class="actions"><div class="btn" id="statsReset">Reset to defaults</div><div class="btn" id="statsCopy">Copy</div><div class="btn go" id="statsDone">Done</div></div>
+      <div class="actions"><div class="btn" id="statsReset">Reset to defaults</div><div class="btn" id="statsCopy">Copy</div><div class="btn" id="statsSheet">Download spreadsheet</div><div class="btn go" id="statsDone">Done</div></div>
     </div>`;
     document.body.appendChild(el);
     el.addEventListener('change', e => {
@@ -240,6 +242,10 @@ export class StatsEditor {
     });
     el.querySelector('#statsDone').addEventListener('click', () => this.close());
     el.querySelector('#statsReset').addEventListener('click', () => this.reset());
+    el.querySelector('#statsSheet').addEventListener('click', () => {
+      const d = new Date(), p2 = n => String(n).padStart(2, '0');
+      download(this.toCSV(), `mech-rts-stats-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.csv`, 'text/csv');
+    });
     el.querySelector('#statsCopy').addEventListener('click', () => {
       const lo = this.loadoutsChanged();
       const txt = JSON.stringify(Object.keys(lo).length ? { ...this.changed(), loadouts: lo } : this.changed(), null, 1);
@@ -270,6 +276,37 @@ export class StatsEditor {
     }).join('');
   }
 
+  // Every table of the dialog as it stands, as CSV: each section's title, then its rows (an edited value is its input's
+  // value, a worked-out one its text, a loadout its weapons joined with " + "; '–' where a value doesn't apply).
+  toCSV() {
+    if (!this.el) this._build();
+    this._fill();
+    const q = v => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const text = c => {
+      const inp = c.querySelector('input[data-id]');
+      if (inp) return inp.value;
+      const chips = c.querySelectorAll('.chip');
+      if (chips.length) return [...chips].map(ch => ch.firstChild.textContent).join(' + ');
+      if (c.querySelector('select')) return '';
+      const x = c.cloneNode(true);
+      for (const s of x.querySelectorAll('.cls')) s.textContent = ` (${s.textContent})`;      // (a weapon's class)
+      for (const s of x.querySelectorAll('.btn, .why')) s.remove();
+      return x.textContent;
+    };
+    const lines = [];
+    for (const node of this.el.querySelector('.scroll').children) {
+      if (node.tagName === 'H3') { lines.push('', q(node.textContent)); continue; }
+      if (node.tagName !== 'TABLE') continue;
+      if (!lines.length) lines.push('Units');
+      for (const tr of node.querySelectorAll('tr')) {
+        const cells = [...tr.children].map(text);
+        if (node.id === 'statsLoadouts') cells.splice(3, 2);        // (the Add list and Stock button)
+        lines.push(cells.map(q).join(','));
+      }
+    }
+    return '\ufeff' + lines.join('\r\n') + '\r\n';           // (a BOM so Excel reads the ⚡ and – right)
+  }
+
   _fill() {
     this._fillLoadouts();
     this._dps();
@@ -279,4 +316,15 @@ export class StatsEditor {
       inp.classList.toggle('mod', v !== this.defaults[id]);
     }
   }
+}
+
+// Save text as a file (on iPad Safari: the download prompt, then Files; Numbers opens a .csv).
+function download(text, filename, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
