@@ -1,6 +1,6 @@
 // Match HUD (CLAUDE.md §9): credits and income, capture points held, build buttons with queue counts and
 // progress, banners for events, and the start and end screens. The DOM lives in index.html.
-import { UNIT_TYPES, UNIT_KEYS, ECONOMY } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, ECONOMY } from '../config.js';
 
 const HOLD_MS = 500;                // press and hold a build button this long to cancel one
 const $ = id => document.getElementById(id);
@@ -14,7 +14,8 @@ export class Hud {
       build: $('build'), banner: $('banner'), start: $('startScreen'), end: $('endScreen'), endTitle: $('endTitle'), endText: $('endText') };
     this.cards = {};
     this.keys = [];                    // the build buttons' unit types, in order (variants after their unit)
-    for (const k of UNIT_KEYS) this.addCard(k);
+    // (Every faction's units, v116: an Insectoid player builds theirs at the Mech Lab; the console shows only the side's own.)
+    for (const k of [...UNIT_KEYS, ...INSECT_KEYS]) this.addCard(k);
     // New Game: the game may first ask which map (onNewGame); startNow() starts the match on the map loaded.
     this.onStart = onStart;
     $('btnStart').addEventListener('pointerup', () => { if (this.onNewGame) this.onNewGame(); else this.startNow(); });

@@ -79,6 +79,22 @@ const lo1 = await g(() => ({ ids: window.__game.config.UNIT_TYPES.scout.loadout.
 check(lo1.ids === 'ac20' && lo1.onMap.every(n => n === 1) && lo1.offered.join() === 'ac20', `one taken off: Light Mechs on the map carry one now, and only a 20mm (size 2) fits the 2 left (${lo1.offered})`);
 const ws = await g(() => [...document.querySelectorAll('#statsDialog table.weapons th')].map(t => t.textContent).join('|'));
 check(/20mm Autocannon/.test(ws) && /155mm Howitzer/.test(ws) && /Assault Rifle/.test(ws), 'the Weapons table lists every weapon');
+// Download spreadsheet (v116): every table as it stands, changes included, as a .csv.
+const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.tap('#statsSheet')]);
+const csvPath = join(out, 'stats-download.csv');
+await dl.saveAs(csvPath);
+const csv = (await import('node:fs')).readFileSync(csvPath, 'utf8');
+const L = csv.replace(/^\ufeff/, '').split(/\r\n/);
+const row = (label, from = 0) => L.slice(from).find(l => l.split(',')[0] === label || l.split(',')[0] === `"${label}"`)?.split(',');
+const head = L[1].split(','), ci = k => head.indexOf(k);
+check(/\.csv$/.test(dl.suggestedFilename()) && csv.charCodeAt(0) === 0xfeff, `the button downloads ${dl.suggestedFilename()}`);
+check(['Light', 'Heavy', 'Turret', 'HQ'].every(h => head.includes(h)) && head.some(h => /Drone/.test(h)), `a column per unit (${head.slice(1).join(', ')})`);
+check(row('Cost (⚡)')?.[ci('Light')] === '55' && row('Strength (hp)')?.[ci('Heavy')] === '720', 'with the changed values (Light 55 ⚡, Heavy 720 hp)');
+check(+row('DPS')?.[ci('Light')] > 0, `worked-out DPS too (Light ${row('DPS')?.[ci('Light')]})`);
+const wi = L.indexOf('Weapons'), li = L.indexOf('Loadouts'), ei = L.indexOf('Economy');
+check(wi > 0 && li > wi && L.indexOf('Engineer jobs') > li && L.indexOf('Rank') > li && ei > li, 'sections: units, Weapons, Loadouts, Engineer jobs, Rank, Economy');
+check(/^Light,2 \/ 4[^,]*,20mm Autocannon$/.test(L[li + 1]), `loadouts as changed ("${L[li + 1]}")`);
+check(row('Income per second', ei)?.[1] === '12', 'and the economy as changed (income 12)');
 await page.tap('#statsDone');
 await page.reload();
 await start();
@@ -91,18 +107,19 @@ check(await g(() => window.__game.config.UNIT_TYPES.scout.loadout.join() === 'ac
 const back = await g(() => { const C = window.__game.config; return [C.UNIT_TYPES.scout.cost, C.UNIT_TYPES.assault.hp, C.WEAPONS.c120.dmg, C.UNIT_TYPES.scout.sight, C.BUILD.turret.cost, C.ECONOMY.baseIncome, document.querySelectorAll('#statsDialog input.mod').length]; });
 check(back.join() === '100,450,20,50,180,4,0', `Reset to defaults puts everything back (${back.join(', ')})`);
 
-// On a phone (Mobile Mode) the dialog fits.
+// On a phone (Mobile Mode) the dialog fits. (The iPad page is checked for errors and closed first: still rendering, it slowed the phone page past the wait.)
+check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
+await ctx.close();
 const pctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
 const pp = await pctx.newPage();
 await pp.goto(server.url + '?sandbox');
-await pp.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
+await pp.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
 await pp.evaluate(() => window.__game.statsEditor.open());
 const fit = await pp.evaluate(() => { const r = document.querySelector('#statsDialog .box').getBoundingClientRect(), d = document.getElementById('statsDone').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && d.bottom <= innerHeight && d.right <= innerWidth; });
 await pp.screenshot({ path: join(out, 'stats-phone.png'), timeout: 180000 });
 check(fit, 'on a phone the stats dialog fits on screen (its table scrolls)');
 await pctx.close();
 
-check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
 await browser.close();
 await server.close();
 done();
