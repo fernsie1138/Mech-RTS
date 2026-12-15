@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { paintedMaterial } from './mediummech.js';
 import { milMesh, milState, MIL } from './milpaint.js';
 import { BRIDGING, DECK, bedAt } from '../world/bridging.js';
+import { chitinMaterial } from './insectpaint.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const WHITE = new THREE.Color(1, 0.95, 0.8);
@@ -61,6 +62,30 @@ export const BRIDGE_TANK = {
   },
 };
 
+// The Insectoid Bomber (v119): David's model (assets/insectoid-bomber.gltf). Travel copy at the origin (standing on four
+// legs, the launcher upright on its back), Deployed copy 3.109 behind it in z (legs splayed flat, body down on the
+// ground, the launcher tilted up 46 degrees). Its front is the model's +x (the mouth in the launcher's face), hence
+// yaw. The launcher is its turret (turns to aim) and its barrel (the shots leave from its mouth). In Travel it walks:
+// each leg and its shoulder swing about the shoulder (`legs`: the corner's step, gait offsets) and lift in turn.
+// Drawn in the Insectoids' chitin (units/insectpaint.js), the team colour worked into the shell.
+export const INSECT_BOMBER = {
+  url: 'assets/insectoid-bomber.gltf',
+  shift: [0, 0, 3.109], yaw: -Math.PI / 2, material: 'chitin',
+  K: 3.0, origin: [0, -0.623, 0], barrel: 'turret',
+  parts: {
+    chassis: [9, 14, false, 'team'], turret: [10, 13, true, 0x8a7a5c],
+    sh0: [1, 15, false, 'team'], leg0: [2, 16, false, 0x4a4339],     // front right (+x, -z in the file)
+    sh1: [4, 12, false, 'team'], leg1: [3, 11, false, 0x4a4339],     // front left
+    sh2: [5, 19, false, 'team'], leg2: [6, 20, false, 0x4a4339],     // back left
+    sh3: [8, 17, false, 'team'], leg3: [7, 18, false, 0x4a4339],     // back right
+  },
+  legs: { sh0: 0, leg0: 0, sh1: Math.PI, leg1: Math.PI, sh2: 0, leg2: 0, sh3: Math.PI, leg3: Math.PI },
+  hips: { sh0: 'sh0', leg0: 'sh0', sh1: 'sh1', leg1: 'sh1', sh2: 'sh2', leg2: 'sh2', sh3: 'sh3', leg3: 'sh3' },
+  walk: { swing: 0.32, lift: 0.28 },
+  military: { kind: {}, marks: {} },
+};
+const ISHELL = new THREE.Color(0x4a3f30);
+
 // Best rigid fit B ~ q A + t (Horn's quaternion method; the point lists correspond one to one).
 function rigidFit(A, B) {
   const n = A.length / 3, ca = [0, 0, 0], cb = [0, 0, 0];
@@ -96,7 +121,8 @@ export class ArtilleryView {
     this.ready = false;
     this.meshes = {};
     this.moves = {};                        // part -> { q, t } rigid move from Travel to Deployed (world units)
-    this.material = deployMaterial();
+    this.material = spec.material === 'chitin' ? deployMaterial(chitinMaterial()) : deployMaterial();
+    if (spec.material === 'chitin') this.mil = false;      // (the Insectoids have no military paint)
     this._m = new THREE.Matrix4(); this._t = new THREE.Matrix4(); this._r = new THREE.Matrix4(); this._c = new THREE.Color();
     this._e = new THREE.Euler(); this._p = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(1, 1, 1);
     this._qi = new THREE.Quaternion(); this._v = new THREE.Vector3(); this._u = new THREE.Matrix4();
@@ -112,7 +138,9 @@ export class ArtilleryView {
       return new T(bin, (bv.byteOffset || 0) + (a.byteOffset || 0), a.count * n);
     };
     // A node's vertices in world units relative to the vehicle (shift: the Deployed copy's offset).
+    const yaw = S.yaw || 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
     const bake = (ref, shift) => {
+      const sh = Array.isArray(shift) ? shift : [shift, 0, 0];
       const node = typeof ref === 'number' ? g.nodes[ref] : g.nodes.find(n => n.name === ref);
       if (!node || node.mesh === undefined) throw new Error(`${S.url}: no part "${ref}"`);
       const prim = g.meshes[node.mesh].primitives[0], src = acc(prim.attributes.POSITION);
@@ -120,13 +148,21 @@ export class ArtilleryView {
       const out = new Float32Array(src.length), v = new THREE.Vector3();
       for (let i = 0; i < src.length; i += 3) {
         v.set(src[i], src[i + 1], src[i + 2]).applyMatrix4(m);
-        out[i] = (v.x + shift - S.origin[0]) * S.K; out[i + 1] = (v.y - S.origin[1]) * S.K; out[i + 2] = (v.z - S.origin[2]) * S.K;
+        const x = (v.x + sh[0] - S.origin[0]) * S.K, z = (v.z + sh[2] - S.origin[2]) * S.K;
+        out[i] = x * cy + z * sy; out[i + 1] = (v.y + sh[1] - S.origin[1]) * S.K; out[i + 2] = -x * sy + z * cy;   // (turned by the spec's yaw)
       }
       return { pos: out, index: acc(prim.indices) };
     };
     const turretPivot = new THREE.Vector3();
     for (const [key, [travel, deployed]] of Object.entries(S.parts)) {
       const A = bake(travel, 0), B = bake(deployed, S.shift);
+      // (a walking leg's hip: the middle of its shoulder's top, v119)
+      if (S.legs && S.hips && S.hips[key] === key) {
+        let mx = 0, mz = 0, top = -Infinity;
+        for (let i = 1; i < A.pos.length; i += 3) top = Math.max(top, A.pos[i]);
+        for (let i = 0; i < A.pos.length; i += 3) { mx += A.pos[i]; mz += A.pos[i + 2]; }
+        (this.hips ||= {})[key] = new THREE.Vector3(mx * 3 / A.pos.length, top, mz * 3 / A.pos.length);
+      }
       if (A.pos.length !== B.pos.length) throw new Error(`${S.url}: "${travel}" and "${deployed}" differ`);
       // Rigid move A -> B, and what is left over (in A's frame, so it turns with the part).
       const fit = rigidFit(A.pos, B.pos), qi = fit.q.clone().invert();
@@ -203,10 +239,17 @@ export class ArtilleryView {
         this._m.compose(this._v.copy(mv.t).multiplyScalar(k), this._qi, this._s.set(1, 1, 1));
       }
       if (s.bed && mv.ends && key.startsWith('plate')) this._fall(key, mv.ends, s.bed, s.fallT || 0);
+      // A walker in Travel (v119): the leg and its shoulder swing forward and back about the shoulder and lift in turn.
+      if (S.legs && S.legs[key] !== undefined && (s.amp || 0) > 0.01 && k < 1) {
+        const h = this.hips[S.hips[key]], ph = (s.phase || 0) + S.legs[key], a = s.amp * (1 - k), out = Math.sign(h.x) || 1;
+        const swing = Math.sin(ph) * S.walk.swing * a * out, lift = Math.max(0, Math.cos(ph)) * S.walk.lift * a;
+        this._m.premultiply(this._t.makeTranslation(h.x, h.y + lift, h.z).multiply(this._r.makeRotationY(swing)).multiply(this._u.makeTranslation(-h.x, -h.y, -h.z)));
+      }
       this._m.premultiply(turns ? this.turretM : this.root);
       mesh.setMatrixAt(i, this._m);
       mesh.geometry.attributes.aDeploy.array[i] = k;
       this._c.setHex(color === 'team' ? TEAM[team] : color);
+      if (color === 'team' && S.material === 'chitin') this._c.lerp(ISHELL, 0.6);     // (an Insectoid's carapace, as in modelview.js)
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);
       if (flash > 0) this._c.lerp(WHITE, Math.min(1, flash * 6));
       mesh.setColorAt(i, this._c);
@@ -244,7 +287,7 @@ export class ArtilleryView {
   // Where the barrel's end is, in the unit's frame (x right, y up, z forward; turret turned by torsoYaw = 0),
   // when fully deployed. For units.js MUZZLES.
   muzzle() {
-    const mesh = this.meshes.barrel, pos = mesh.geometry.attributes.position, d = mesh.geometry.attributes.aDelta, mv = this.moves.barrel;
+    const b = this.spec.barrel || 'barrel', mesh = this.meshes[b], pos = mesh.geometry.attributes.position, d = mesh.geometry.attributes.aDelta, mv = this.moves[b];
     let best = null;
     for (let i = 0; i < pos.count; i++) {
       const v = new THREE.Vector3(pos.getX(i) + d.getX(i), pos.getY(i) + d.getY(i), pos.getZ(i) + d.getZ(i)).applyQuaternion(mv.q).add(mv.t);
@@ -255,14 +298,14 @@ export class ArtilleryView {
 }
 
 // The painted look of the mechs, plus each vertex's small correction toward the Deployed shape (aDelta x aDeploy).
-function deployMaterial() {
-  const m = paintedMaterial(), prev = m.onBeforeCompile;
+function deployMaterial(m = paintedMaterial()) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey?.() || '';
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aDelta; attribute float aDeploy;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aDelta * aDeploy;');
   };
-  m.customProgramCacheKey = () => 'artillery-paint';
+  m.customProgramCacheKey = () => 'artillery-paint' + key;
   return m;
 }

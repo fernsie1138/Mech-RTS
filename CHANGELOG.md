@@ -1,5 +1,11 @@
 # Changelog
 
+## v119 Science Academy, Insectoid Bomber, Insect Assault 120mm
+- Playing the Insectoids, your Engineers build the Science Academy instead of the Mech Lab: David's model, textured as living blue chitin with ribbed walls, two rows of glowing amber cells along its crown, glowing doorways and four pale egg pods lit from inside. All Insectoid combat units are made there. Destroyed, it turns charred and dark.
+- New unit, the Insectoid Bomber (made at the Science Academy): the Artillery's rules (deploy to fire, can't move deployed, range 50, needs spotters) and the same damage and splash, but it throws an arcing stream of fire that sets the ground alight where it lands. Strength 1200 (as the Insect Assault). David's model, its four legs walking in Travel and splayed out when Deployed.
+- The Insect Assault's main gun is now the 120mm Cannon instead of the Rail Gun.
+- The enemy Insectoids' Bombardment strategy brings up to two Bombers along.
+
 ## v118 Insectoid HQ: the hive
 - The Insectoids have their own HQ: David's hive model, textured as living chitin in the side's colour, with pulsing veins, glowing eggs in the pit at its core and a glowing membrane deep in the front tunnel. Their units come out of the tunnel, and the HQ's gun fires from the pit.
 - Destroyed, the hive slumps, turns charred black and its stalk topples.

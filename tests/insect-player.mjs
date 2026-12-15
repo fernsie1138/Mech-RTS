@@ -31,7 +31,7 @@ const lab = await g(() => {
 });
 await page.waitForTimeout(1500);
 const cards = await g(() => [...document.querySelectorAll('#ctxCards .card')].filter(c => c.style.display !== 'none').map(c => c.dataset.type).join());
-check(lab && cards === 'idrone,ibuller,iassault', `the Mech Lab's build buttons: ${cards}`);
+check(lab && cards === 'idrone,ibuller,iassault,ibomber', `the Mech Lab's build buttons: ${cards}`);
 await page.screenshot({ path: join(out, 'insect-player-mechlab.png') });
 const n0 = await g(() => window.__game.units.list.filter(u => u.team === 0).length);
 await g(() => { window.__game.match.teams[0].credits = 2000; });

@@ -21,7 +21,7 @@
 // the building being reduced to rubble ('exposed').
 import { nameUnit } from './names.js';
 import { snapPlaces } from './dugin.js';
-import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, BARRACKS_TYPE, FOB_TYPE, RESLAB_TYPE, INFANTRY, SMOKE, RANK, SENSORS, JUMP } from '../config.js';
+import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, INSECT_LAB_TYPE, BARRACKS_TYPE, FOB_TYPE, RESLAB_TYPE, INFANTRY, SMOKE, RANK, SENSORS, JUMP } from '../config.js';
 import { soldierCount, soldierPos, soldierWeapons, weaponMuzzle } from './infantry.js';
 
 // A unit's stats at a rank: its type's stats (read live, so Dev -> Stats changes still apply) plus the bonuses
@@ -40,6 +40,8 @@ export function rankedType(base, r) {
 export const rankFor = kills => RANK.kills.filter(k => kills >= k).length;
 
 export const STRUCTURE_TYPES = { hq: HQ_TYPE, turret: TURRET_TYPE, mechlab: MECHLAB_TYPE, barracks: BARRACKS_TYPE, fob: FOB_TYPE, reslab: RESLAB_TYPE };
+// A structure's type for a side's faction (v119: the Insectoids' Mech Lab is their Science Academy, INSECT_LAB_TYPE).
+export const structureType = (kind, faction) => (kind === 'mechlab' && faction === 'insectoid' ? INSECT_LAB_TYPE : STRUCTURE_TYPES[kind]);
 // A structure's obstacles in the world: its main building (radius) and any others round it (t.blockers, in its own
 // frame, turned by its yaw).
 export function structureBlockers(t, x, z, yaw) {
@@ -78,6 +80,7 @@ export const MUZZLES = {
   infantry: [[0, 0, 0]],                           // (from the soldiers' rifles: Units.muzzle)
   medium: [[0.91, 0.73, 0.91]],
   artillery: [[-0.59, 1.75, 3.05]],                // the end of the barrel, deployed (units/artilleryview.js muzzle(): 4.2 up = TORSO_Y + 1.75)
+  ibomber: [[0, 1.6, 1.4]],                        // (v119) the launcher's mouth, deployed (set from the model: mech.js loadModels)
 };
 export const TORSO_Y = 2.45;          // torso pivot height in model units (x scale)
 export const MECH_HEIGHT = 3.6;       // model height in model units
@@ -92,6 +95,7 @@ export class Units {
     this.damage = damage;
     this.list = [];            // mechs
     this.structures = [];      // HQs: targets with hit points that don't move (their turret shoots)
+    this.factionOf = () => 'human';   // (v119) each side's faction (the game: match.factions): its structures' types
     this.hideouts = [];        // (v115) PFL HQs: buildings standing in for an HQ (game/hideout.js; set by the Match)
     this.wrecks = [];
     this.events = [];          // for the view: { type: 'fire' | 'hit' | 'death', ... } (cleared by whoever reads them)
@@ -139,7 +143,7 @@ export class Units {
   // shoots what comes in range. built: 0..1 while under construction (it only works once finished). yaw: which way
   // it faces (default: a turret toward the enemy, a building toward the middle of the map).
   addStructure(type, team, x, z, built = 1, yaw = null, tt = null) {
-    const t = tt || STRUCTURE_TYPES[type], y = this.world.hf.heightAt(x, z);
+    const t = tt || structureType(type, this.factionOf(team)), y = this.world.hf.heightAt(x, z);
     yaw ??= type === 'turret' ? (team === 0 ? Math.PI : 0) : faceMiddle(x, z, team);
     const h = {
       id: nextId++, type, isHQ: type === 'hq', isStructure: true, t, team, alive: true, hp: t.hp * Math.max(0.1, built), maxHp: t.hp,
@@ -913,7 +917,9 @@ export class Units {
   }
 
   _impact(p, x, y, z, unit) {
-    if (p.kind === 'rail' || p.kind === 'flame') this.events.push({ type: 'impact', kind: p.kind, x, y, z });
+    if (p.kind === 'rail' || p.kind === 'flame' || p.kind === 'flamearc') this.events.push({ type: 'impact', kind: p.kind, x, y, z });
+    // (v119) The Bomber's Fire Arc lands like a shell (the same blast, crater and splash), and leaves a fire burning.
+    if (p.kind === 'flamearc') p = { ...p, kind: 'shell' };
     // A smoke shell: a cloud where it lands, no damage.
     if (p.kind === 'smoke') {
       this.world.smoke?.add(x, z, SMOKE.lifeMin + this.rng() * (SMOKE.lifeMax - SMOKE.lifeMin));

@@ -64,14 +64,14 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
     check(!bad.length, `${t.name}: ${Object.entries(v).map(([f, x]) => `${f} ${x}`).join(', ')}${bad.length ? ` (wrong: ${bad.map(([f]) => f)})` : ''}`);
   }
   const A = UNIT_TYPES.iassault;
-  check(A.loadout.join() === 'rail,laser,laser' && checkLoadout(A, A.loadout).ok && A.mounts === 3, 'Insectoid Assault: Rail Gun and 2 x Pulse Laser (12 of its 12 weapon rating, 3 attach points)');
-  check(UNIT_TYPES[A.loadout[0]] === undefined && WEAPONS.rail.size + 2 * WEAPONS.laser.size === 12, 'its loadout fills its rating exactly');
+  check(A.loadout.join() === 'c120,laser,laser' && checkLoadout(A, A.loadout).ok && A.mounts === 3, 'Insectoid Assault: 120mm Cannon (v119, was a Rail Gun) and 2 x Pulse Laser (11 of its 12 weapon rating, 3 attach points)');
+  check(UNIT_TYPES[A.loadout[0]] === undefined && WEAPONS.c120.size + 2 * WEAPONS.laser.size === 11, 'its loadout fits its rating');
   for (const [k, dps] of [['ibuller', 60], ['idrone', 30]]) {
     const t = UNIT_TYPES[k], w = WEAPONS[t.loadout[0]];
     check(t.loadout.length === 1 && w.melee && loadoutStats(t).dps === dps && checkLoadout(t, t.loadout).ok, `${t.name}: melee only (legs), ${dps} damage a second, reach ${w.range} from its middle to the target's edge`);
   }
   check(UNIT_TYPES.iassault.scale * 3.6 > UNIT_TYPES.titan.scale * 3.6 && UNIT_TYPES.iassault.cls === 2, `Insectoid Assault taller than the Assault Mech (${(UNIT_TYPES.iassault.scale * 3.6).toFixed(1)} vs ${(UNIT_TYPES.titan.scale * 3.6).toFixed(1)})`);
-  check(INSECT_KEYS.every(k => UNIT_TYPES[k].closeIn && UNIT_TYPES[k].faction === 'insectoid'), 'all three close in and belong to the Insectoids');
+  check(INSECT_KEYS.every(k => UNIT_TYPES[k].faction === 'insectoid') && INSECT_KEYS.filter(k => k !== 'ibomber').every(k => UNIT_TYPES[k].closeIn) && !UNIT_TYPES.ibomber.closeIn, 'all belong to the Insectoids; the walkers close in (the Bomber, like the Artillery, does not)');
   check(FACTIONS.insectoid.buildings.join() === 'mechlab' && !FACTIONS.insectoid.turrets && !FACTIONS.insectoid.units.includes('infantry'), 'the Insectoids: HQ and Mech Lab only, no turrets, no Infantry');
 }
 
@@ -213,8 +213,8 @@ const outOfRange = (w, p) => [...w.units.list, ...w.units.structures].filter(f =
   const foe = u => Math.min(...[guard, tur].map(e => edge(u, e)));      // (to the nearest player weapon: its target)
   let closest = Infinity;
   w.run(150, () => { if (as.every(u => u.standOff)) closest = Math.min(closest, ...as.map(foe)); return false; });
-  const now = as.map(foe), laser = WEAPONS.laser.range;
-  check(now.every(d => d <= laser + 0.5 && d >= laser - 4), `the Assaults stand off at their Pulse Lasers' range (${laser}): ${now.map(d => d.toFixed(1)).join(', ')} from it`);
+  const now = as.map(foe), laser = Math.min(WEAPONS.laser.range, WEAPONS.c120.range);   // (their shortest gun: the 120mm since v119)
+  check(now.every(d => d <= laser + 0.5 && d >= laser - 4), `the Assaults stand off at their shortest gun's range (${laser}): ${now.map(d => d.toFixed(1)).join(', ')} from it`);
   check(closest >= laser - 4, `and come no closer (closest ${closest.toFixed(1)})`);
   check(bl.filter(u => u.alive).every(u => edge(u, guard) < 4), `the Bullers go right in (${bl.map(u => edge(u, guard).toFixed(1)).join(', ')})`);
   check(guard.hp < guard.maxHp - 2000, `the Assault Mech takes a pounding (${(guard.maxHp - guard.hp).toFixed(0)} damage)`);

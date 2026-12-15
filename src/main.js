@@ -24,7 +24,7 @@ import { Minimap } from './ui/minimap.js';
 import { Groups } from './ui/groups.js';
 import { Workshop } from './ui/workshop.js';
 import { variantsOf } from './units/variants.js';
-import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, TERRAIN, TURRET_TYPE, MAP_SIZES, LONG_MAP, TILESETS } from './config.js';
+import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, buildName, TERRAIN, TURRET_TYPE, MAP_SIZES, LONG_MAP, TILESETS } from './config.js';
 import { DECK } from './world/bridging.js';
 import { randomLayout } from './maps/layout.js';
 import { rng } from './maps/random.js';
@@ -244,6 +244,7 @@ mechView.shown = u => seesEnemy(u) || (u.isStructure && u.known);
 mechView.blipped = u => fog.on && u.team !== 0 && !u.isStructure && units.blip(0, u);   // (sensor blips: v74)
 mechView.inView = (x, z, explored) => !fog.on || vision.isVisible(0, x, z) || (explored && vision.isExplored(0, x, z));
 mechView.factionOf = team => match?.factions?.[team] || 'human';   // (an Insectoid side's Engineers: their own model, v112)
+units.factionOf = mechView.factionOf;   // (v119: an Insectoid side's Mech Lab is its Science Academy)
 const game = { started: sandbox, endAt: null, hqWarnT: -99, aiOff: testArea };      // (the Testing Area's enemy AI: off to start with, v88)
 function resetFog() {
   vision.clear();
@@ -370,7 +371,7 @@ function simStep(dt) {
   if (fog.on) vision.update(dt);
   for (const e of construction.events) {
     if (e.type === 'work') { if (e.kind === 'trench') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + (e.kind === 'repair' ? 0 : 0.8), e.z, e.kind === 'repair' ? 6 : 2); }
-    else if (e.type === 'built' && e.job.team === 0) hud.banner(`${BUILD[e.job.kind].name} finished`, '#e8b02a', 1.5);
+    else if (e.type === 'built' && e.job.team === 0) hud.banner(`${buildName(e.job.kind, match?.factions?.[0])} finished`, '#e8b02a', 1.5);
     else if (e.type === 'demolished' && e.team === 0) hud.banner(`${BUILD[e.kind].name} taken down: ⚡${Math.round(BUILD[e.kind].cost * BUILD.refund)} back`, '#e8b02a', 1.8);
   }
   construction.events.length = 0;
@@ -380,6 +381,7 @@ function simStep(dt) {
       if (e.kind === 'melee') { effects.dust(e.x, e.y, e.z, 0.45); continue; }   // (an Insectoid's leg striking: dust where it lands, sparks if it hits)
       effects.muzzle(e.x, e.y, e.z, MUZZLE_FLASH[e.kind] ?? 1.3);
       // Flamethrower: a stream of fire out to its full range, lasting until the fire reaches the target.
+      if (e.kind === 'flamearc' && e.p) effects.flameArc(e.p);     // (v119) the Bomber's Fire Arc: a stream of fire along its arc
       if (e.kind === 'flame' && e.p) {
         const range = e.unit?.weapons?.find(wi => wi.w.proj === 'flame')?.w.range ?? config.WEAPONS.flamer.range;
         effects.flameJet(e, e.p.to, range, Math.max(0.6, (e.p.dur || 0) + 0.3));
@@ -390,7 +392,7 @@ function simStep(dt) {
       if (e.unit.isHQ && e.unit.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
     }
     else if (e.type === 'death') { selected.delete(e.unit); match?.unitLost(e.unit); groups?.update(); }   // (its kill count; group sizes)
-    else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else effects.burn(e.x, hf.heightAt(e.x, e.z) + 0.2, e.z, FLAME_FIRE.size, FLAME_FIRE.secs); }   // the Flamethrower leaves a fire burning on the ground
+    else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else if (e.kind === 'flamearc') effects.burn(e.x, hf.heightAt(e.x, e.z) + 0.2, e.z, FLAME_FIRE.size * 1.8, FLAME_FIRE.secs); else effects.burn(e.x, hf.heightAt(e.x, e.z) + 0.2, e.z, FLAME_FIRE.size, FLAME_FIRE.secs); }   // the Flamethrower leaves a fire burning on the ground
     else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
     else if (e.type === 'jumpOff' || e.type === 'jumpLand') { effects.dust(e.x, e.y + 0.2, e.z, 1.3); effects.smokePuff(e.x, e.y + 0.4, e.z, 0.8, 0.5); }   // (Mobile Infantry's jump packs, v113)
@@ -545,7 +547,7 @@ function setPlacing(kind) {
   buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad at your HQ or a FOB it costs no BV), then Build'
     : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground (one at a time); then Build'
     : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
-    : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${BUILD[kind].name} goes: inside the yellow ring round your HQ; then Build`
+    : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${buildName(kind, match?.factions?.[0])} goes: inside the yellow ring round your HQ; then Build`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }
 // A planned wall / trench: Turn (15° steps), Build, Cancel.
@@ -603,11 +605,11 @@ commander.onPlaced = (r, kind) => {
   if (kind === 'demolish') { hud.banner(r.demolish ? `Taking down the ${r.demolish.building ? 'wall' : r.demolish.type === 'fob' ? 'FOB' : 'turret'}` : 'Tap one of your turrets, walls or your FOB to take it down', '#e8b02a', 1.5); return; }
   if (r.refused === 'poor' || r.refused === 'bv') hud.refused(r.refused);
   else if (r.refused === 'site' && !r.jobs.length) hud.banner("Can't build there", '#ffd25a', 1.8);
-  else if (r.refused === 'far') hud.banner(`Too far from your HQ: a ${BUILD[kind].name} must be within ${BUILD.nearHQ} of it`, '#ffd25a', 2.2);
+  else if (r.refused === 'far') hud.banner(`Too far from your HQ: a ${buildName(kind, match?.factions?.[0])} must be within ${BUILD.nearHQ} of it`, '#ffd25a', 2.2);
   else if (r.refused === 'nohq') hud.banner('No HQ to build next to', '#ffd25a', 1.8);
   else if (r.refused === 'onefob') hud.banner('Only one FOB at a time: demolish it with an Engineer to build it elsewhere', '#ffd25a', 2.6);
-  else if (r.refused === 'needs') hud.banner(`A ${BUILD[kind].name} needs a finished ${construction.missing(kind, 0).map(k => BUILD[k].name).join(' and ')} first`, '#ffd25a', 2.5);
-  else if (r.jobs.length) hud.banner(`${r.jobs.length > 1 ? r.jobs.length + ' ' : ''}${BUILD[kind].name}${r.jobs.length > 1 ? (kind === 'trench' ? ' sections' : 's') : ''} ordered`, '#e8b02a', 1.5);
+  else if (r.refused === 'needs') hud.banner(`A ${buildName(kind, match?.factions?.[0])} needs a finished ${construction.missing(kind, 0).map(k => BUILD[k].name).join(' and ')} first`, '#ffd25a', 2.5);
+  else if (r.jobs.length) hud.banner(`${r.jobs.length > 1 ? r.jobs.length + ' ' : ''}${buildName(kind, match?.factions?.[0])}${r.jobs.length > 1 ? (kind === 'trench' ? ' sections' : 's') : ''} ordered`, '#e8b02a', 1.5);
 };
 function updateBuildPanel() {
   const any = commander.builders().length > 0, eng = commander.engineers().length > 0;
@@ -790,7 +792,7 @@ document.getElementById('btnBarrage').addEventListener('pointerup', () => barrag
 document.getElementById('btnReset').addEventListener('pointerup', resetTerrain);
 // Muzzle flash size per projectile kind.
 const FLAME_FIRE = { size: 0.85, secs: 9 };         // the fire a Flamethrower leaves where it hits
-const MUZZLE_FLASH = { rifle: 0.55, mg: 0.4, autocannon: 0.6, cannon: 0.8, missile: 0.5, laser: 0.35, rail: 0.9, flame: 0.6, atm: 0.6, mortar: 0.5 };
+const MUZZLE_FLASH = { flamearc: 1.1, rifle: 0.55, mg: 0.4, autocannon: 0.6, cannon: 0.8, missile: 0.5, laser: 0.35, rail: 0.9, flame: 0.6, atm: 0.6, mortar: 0.5 };
 // Rank names (one, two, three chevrons).
 const RANK_NAMES = ['', 'Private First Class', 'Corporal', 'Sergeant'];
 // Your unit variants (the Mech Lab and Barracks menus: ui/workshop.js) belong to one game: a new game starts with

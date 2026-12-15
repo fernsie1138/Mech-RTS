@@ -10,7 +10,7 @@ import { COMBAT } from '../config.js';
 // A missile's arc height: the path is a sine bump over the ground distance D, so it leaves at atan(pi * arc / D);
 // arc = D tan(angle) / pi starts it at COMBAT.missileAngle degrees up.
 const arcFor = (o, deg) => Math.hypot(o.to.x - o.from.x, o.to.z - o.from.z) * Math.tan(deg * Math.PI / 180) / Math.PI;
-const ARCING = new Set(['shell', 'missile', 'smoke', 'mortar']);
+const ARCING = new Set(['shell', 'missile', 'smoke', 'mortar', 'flamearc']);   // (flamearc: the Insectoid Bomber's Fire Arc, v119)
 export const BEAM_TIME = 0.5;           // a Pulse Laser beam shows this long
 
 export class Projectiles {
@@ -24,7 +24,7 @@ export class Projectiles {
   // o: { kind, team, dmg, splash, from: {x,y,z}, to: {x,y,z}, speed, target (unit or null), willHit, shooter }
   fire(o) {
     const d = Math.hypot(o.to.x - o.from.x, o.to.y - o.from.y, o.to.z - o.from.z);
-    const arc = o.kind === 'shell' || o.kind === 'smoke' ? d * 0.3 : o.kind === 'missile' ? arcFor(o, COMBAT.missileAngle) : o.kind === 'mortar' ? arcFor(o, COMBAT.mortarAngle) : 0;
+    const arc = o.kind === 'shell' || o.kind === 'smoke' || o.kind === 'flamearc' ? d * 0.3 : o.kind === 'missile' ? arcFor(o, COMBAT.missileAngle) : o.kind === 'mortar' ? arcFor(o, COMBAT.mortarAngle) : 0;
     const p = { ...o, x: o.from.x, y: o.from.y, z: o.from.z, t: 0, dur: Math.max(0.05, d / (o.speed || 1)), arc, alive: true };
     // A Pulse Laser hits at once (hitscan); its beam is only something to see for BEAM_TIME.
     if (o.hitscan) {
