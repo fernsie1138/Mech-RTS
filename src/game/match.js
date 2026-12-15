@@ -13,6 +13,7 @@
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
 import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, RESEARCH, DIFFICULTY, TACTICS, FACTIONS } from '../config.js';
 import { researched, addResearch, clearResearch } from './research.js';
+import { Hideout, startBuilding } from './hideout.js';
 
 // A queue item: a unit type, or research (v86: RESEARCH, at a Research Lab). Its price and how long it takes.
 const costOf = k => UNIT_TYPES[k]?.cost ?? RESEARCH[k]?.cost ?? 0;
@@ -41,11 +42,14 @@ export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks', res
 
 export class Match {
   // units: Units   markers: { playerHQ, enemyHQ, capturePoints }
-  constructor(units, markers, { size = 256, difficulty = 'normal', tactics = 'cautious', faction = 'human' } = {}) {
+  constructor(units, markers, { size = 256, difficulty = 'normal', tactics = 'cautious', faction = 'human', factions = null, hideouts = null } = {}) {
+    this.markers = markers;
     this.units = units;
     this.difficulty = difficulty;
-    // Factions (v109, FACTIONS): the player is Human; the enemy is the one chosen at New Game (kept in saved games).
-    this.factions = ['human', FACTIONS[faction] ? faction : 'human'];
+    // Factions (v109, FACTIONS; v115 either side any of them): [player's, enemy's], chosen at New Game (kept in saved
+    // games). (`faction` alone: the enemy's, the player United Empire.)
+    const ok = k => (FACTIONS[k] ? k : 'human');
+    this.factions = factions ? [ok(factions[0]), ok(factions[1])] : ['human', ok(faction)];
     // (v109) On Advanced and Expert the enemy's units fire with a better accuracy (DIFFICULTY[..].accuracy, + rank).
     units.accuracyBase = team => (team === 1 ? DIFFICULTY[this._difficulty]?.accuracy ?? null : null);
     this.tactics = tactics;                // Enemy Tactics (v99, TACTICS): how the enemy AI fights
@@ -54,8 +58,25 @@ export class Match {
     this.events = [];                    // { type: 'captured' | 'lost' | 'built' | 'hqHit' | 'end', ... } for the HUD
     this.producers = [];                 // every building with a queue (HQs, Mech Labs, Barracks, Research Labs)
     clearResearch(0); clearResearch(1);  // (a new match: nothing researched; a loaded game brings its own back)
+    // (A faction's research from the start: the PFL's squads of 6.)
+    this.factions.forEach((f, team) => { for (const id of FACTIONS[f].research || []) addResearch(team, id); });
     const hf = units.world?.hf;
+    // Each side's HQ: an HQ structure on its levelled pad, or (the PFL, v115) one of the map's buildings (game/hideout.js).
+    units.hideouts = [];
+    this.addedBuilding = false;           // (a building was put down for a PFL HQ: the game redraws the buildings)
+    const taken = [];
     const hqs = [markers.playerHQ, markers.enemyHQ].map((p, team) => {
+      if (FACTIONS[this.factions[team]].hideout) {
+        // (A loaded game: the building its HQ was in, hideouts[team].)
+        const r = hideouts?.[team] != null ? { bi: hideouts[team], added: false } : startBuilding(units, p, taken);
+        if (r.bi >= 0) {
+          taken.push(r.bi);
+          if (r.added) this.addedBuilding = true;
+          const h = new Hideout(units, team, r.bi);
+          units.hideouts.push(h);
+          return h;
+        }
+      }
       if (hf && !units.world.keepGround) levelPad(hf, p.x, p.z, Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (team === 0 ? Math.PI : 0));
       return units.addHQ(team, p.x, p.z);
     });
@@ -95,15 +116,28 @@ export class Match {
       if (open(x, z)) { m.x = u.x = x; m.z = u.z = z; return; }
     }
   }
-  // A side's finished buildings of a kind ('hq', 'mechlab', 'barracks') that can make units.
+  // A side's finished buildings of a kind ('hq', 'mechlab', 'barracks') that can make units (a PFL HQ too).
   producersOf(team, kind) {
-    return this.units.structures.filter(h => h.alive && h.team === team && h.type === kind && h.built >= 1);
+    const list = this.units.structures.filter(h => h.alive && h.team === team && h.type === kind && h.built >= 1);
+    if (kind === 'hq') for (const h of this.units.hideouts || []) if (h.alive && h.team === team) list.push(h);
+    return list;
   }
+  // Which building makes this unit type for this side (PRODUCER; the PFL make everything at their HQ).
+  producerKind(team, type) { return FACTIONS[this.factions[team]].producer || PRODUCER[String(type).split(':')[0]] || PRODUCER[type] || 'hq'; }
   // Can this side make this unit type now (has the building for it)?
-  canMake(team, type) { return this.allows(team, type) && !this.locked(team, type) && this.producersOf(team, PRODUCER[type]).length > 0; }
+  canMake(team, type) { return this.allows(team, type) && !this.locked(team, type) && this.producersOf(team, this.producerKind(team, type)).length > 0; }
+  // The side's HQ in a building (the PFL), or null.
+  hideout(team) { const h = this.teams[team]?.hq; return h?.hidden ? h : null; }
   // A unit type (or a variant of one) still waiting for its research (v113: Mobile Infantry).
   locked(team, type) { const r = UNIT_TYPES[String(type).split(':')[0]]?.research; return !!r && !researched(team, r); }
   // Is this unit type (or a variant of one) one of this side's faction's?
+  // Whether a side's faction lets its Engineers build this (BUILD kind, v115): its own buildings only, turrets if it
+  // has them; walls, trenches and foxholes always.
+  allowsBuild(team, kind) {
+    const F = FACTIONS[this.factions[team]];
+    if (kind === 'turret') return F.turrets !== false;
+    return !['mechlab', 'barracks', 'reslab', 'fob'].includes(kind) || F.buildings.includes(kind);
+  }
   allows(team, type) { return !UNIT_TYPES[type] || FACTIONS[this.factions[team]].units.includes(String(type).split(':')[0]); }
   get faction() { return this.factions[1]; }
   // Everything this side has queued, in all its buildings: units (and with research true, research too).
@@ -140,7 +174,7 @@ export class Match {
     if (this.over || !T.hq.alive) return 'over';
     if (!this.allows(team, type)) return 'faction';
     if (this.locked(team, type)) return 'research';
-    const kind = PRODUCER[type] || 'hq', ps = this.producersOf(team, kind).map(h => this._prod(h));
+    const kind = this.producerKind(team, type), ps = this.producersOf(team, kind).map(h => this._prod(h));
     if (!ps.length) return NEEDS[kind];
     const h = ps.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
     if (h.queue.length >= ECONOMY.queueMax) return 'full';
@@ -220,6 +254,8 @@ export class Match {
       }
     }
     this.producers = this.producers.filter(h => h.alive || h.isHQ);
+    // A PFL HQ: its transfer, the enemy finding it, and hits on it.
+    for (const T of this.teams) if (T.hq.hidden) { T.hq.step(dt); this.events.push(...T.hq.events); T.hq.events.length = 0; }
     this._capture(dt);
     for (const T of this.teams) if (!T.hq.alive && !this.over) {
       this.over = { winner: 1 - T.team, time: this.time };

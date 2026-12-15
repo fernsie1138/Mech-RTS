@@ -57,11 +57,10 @@ export function watchPage(page, baseUrl) {
 // Title screen -> New Game -> the map already loaded (marked "go" in the map list): starts the match.
 export async function newGame(page) {
   await page.tap('#btnStart');
-  await page.waitForSelector('#mapChoices .btn.go', { state: 'visible', timeout: 40000 });
-  await page.tap('#mapChoices .btn.go');
-  // Then which HQ (v75): the map's usual one.
-  await page.waitForSelector('#hqChoices .btn.go', { state: 'visible', timeout: 40000 });
-  await page.tap('#hqChoices .btn.go');
+  // The one New Game screen (v115, ui/setup.js): factions, map, HQ, difficulty, tactics; it starts on the map this
+  // page has loaded and its usual HQ, so Start begins the match here.
+  await page.waitForSelector('#setupMenu #setMaps .btn.on', { state: 'visible', timeout: 40000 });
+  await page.tap('#btnSetupGo');
 }
 
 // The editor's tool menu (v57): tools sit in category submenus. Open the tool's category, then tap the tool.

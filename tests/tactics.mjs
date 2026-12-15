@@ -30,18 +30,16 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
   // New Game: the map, then the HQ choice with Enemy Tactics under it.
   await page.tap('#btnStart');
-  await page.waitForSelector('#mapChoices .btn.go', { state: 'visible', timeout: 40000 });
-  await page.tap('#mapChoices .btn.go');
-  await page.waitForSelector('#hqChoices .btn.go', { state: 'visible', timeout: 40000 });
-  check(await page.isVisible('#hqTactics') && (await lit('hqtac')).join() === 'cautious', `${label}: New Game shows Enemy Tactics under the HQ choice, Cautious lit (${await lit('hqtac')})`);
-  await page.locator('#hqtac-mixed').scrollIntoViewIfNeeded();
-  const hqIds = [...KEYS.map(k => 'hqtac-' + k)];
+  await page.waitForSelector('#setupMenu #setMaps .btn.on', { state: 'visible', timeout: 40000 });
+  check(await page.isVisible('#setTactics') && (await lit('settac')).join() === 'cautious', `${label}: New Game shows Enemy Tactics, Cautious lit (${await lit('settac')})`);
+  await page.locator('#settac-mixed').scrollIntoViewIfNeeded();
+  const hqIds = [...KEYS.map(k => 'settac-' + k)];
   check(clean(await rects(hqIds)), `${label}: the five buttons don't overlap and fit on screen (${vp.width}x${vp.height})`);
-  await page.tap('#hqtac-rush');
-  check((await lit('hqtac')).join() === 'rush' && await g(() => localStorage.getItem('mechrts.tactics')) === 'rush', `${label}: tap Rush: lit and remembered`);
+  await page.tap('#settac-rush');
+  check((await lit('settac')).join() === 'rush' && await g(() => localStorage.getItem('mechrts.tactics')) === 'rush', `${label}: tap Rush: lit and remembered`);
   await page.screenshot({ path: join(out, `tactics-${label}-new.png`) });
-  await page.locator('#hqChoices .btn.go').scrollIntoViewIfNeeded();
-  await page.tap('#hqChoices .btn.go');
+  await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
+  await page.tap('#btnSetupGo');
   await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 30000 });
   const now0 = await think(page);
   check(await g(() => window.__game.match.tactics === 'rush') && now0 === 'rush', `${label}: the match starts on Rush, and so does the enemy AI (${now0})`);

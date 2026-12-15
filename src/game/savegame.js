@@ -18,6 +18,7 @@ import { arm } from '../units/weapons.js';
 import { saveVariants, loadVariants } from '../units/variants.js';
 import { saveResearch, loadResearch } from './research.js';
 import { ECONOMY, UNIT_TYPES, JUMP } from '../config.js';
+import { storeFactions } from '../ui/faction.js';
 
 export const SAVE_KIND = 'mech-rts-save';
 export const SAVE_VERSION = 1;
@@ -82,7 +83,8 @@ export async function captureSave(G) {
     }),
     match: match && {
       time: r3(match.time), over: match.over, difficulty: match.difficulty, tactics: match.tactics, factions: match.factions,      // (Enemy Difficulty, v95)
-      teams: match.teams.map(T => ({ credits: r2(T.credits), built: T.built, lost: T.lost })),     // (queues: with their buildings)
+      teams: match.teams.map(T => ({ credits: r2(T.credits), built: T.built, lost: T.lost,      // (queues: with their buildings)
+        ...(T.hq.hidden ? { hideout: { ...T.hq.save(), queue: [...T.hq.queue], prog: r3(T.hq.prog) } } : {}) })),   // (a PFL HQ, v115)
       points: match.points.map(p => ({ control: r3(p.control), owner: p.owner })),
     },
     ai: ai && { timer: r3(ai.timer), wave: ai.wave, waveSize: ai.waveSize, turretsWanted: ai.turretsWanted, lastWave: r3(ai.lastWave || 0), nextGroup: ai.nextGroup, groups: (ai.groups || []).map(g => ({ ...g })),
@@ -157,17 +159,18 @@ export async function applySave(G, save) {
   let mt = null;
   if (save.match) {
     G.world.keepGround = true;                  // (the saved ground is already as it was: don't level the HQ pads again)
-    // The enemy's faction (v109; older saves: Human), before the new match and its AI are made with it.
-    const faction = save.match.factions?.[1] || 'human';
-    try { localStorage.setItem('mechrts.faction', faction); } catch { /* not remembered */ }
-    const m = mt = G.newMatch();
-    m.factions = ['human', faction];
+    // Both sides' factions (v109 the enemy's, v115 yours too; older saves: United Empire against the saved enemy),
+    // before the new match and its AI are made with them; they become the device's choice too.
+    const factions = [save.match.factions?.[0] || 'human', save.match.factions?.[1] || 'human'];
+    storeFactions(factions);
+    const m = mt = G.newMatch(factions, save.match.teams.map(t => t.hideout?.bi ?? null));
     G.world.keepGround = false;
     // Research (v86): before the variants (their loadouts may use it) and the units (whose stats follow it).
     if (save.research) { loadResearch(0, save.research[0]); loadResearch(1, save.research[1]); }
     // Each side's variants (after the new match: its AI designs fresh ones), before the units and queues of them.
     if (save.variants) { loadVariants(0, save.variants[0]); loadVariants(1, save.variants[1]); }
-    save.structures.filter(s => s.type === 'hq').forEach((s, k) => { const hq = m.teams[k]?.hq; if (hq) byId.set('s' + save.structures.indexOf(s), hq); });
+    // (The HQ structures: by side; a PFL side has none, v115.)
+    save.structures.forEach((s, k) => { const hq = s.type === 'hq' && m.teams[s.team]?.hq; if (hq && !hq.hidden) byId.set('s' + k, hq); });
     m.time = save.match.time; m.over = save.match.over;
     // Enemy Difficulty (v95): the saved game's own (older saves: Normal); it becomes the device's choice too.
     m.difficulty = save.match.difficulty || 'normal';
@@ -177,6 +180,8 @@ export async function applySave(G, save) {
     try { localStorage.setItem('mechrts.tactics', m.tactics); } catch { /* not remembered */ }
     save.match.teams.forEach((t, k) => {
       Object.assign(m.teams[k], { credits: t.credits, built: t.built, lost: t.lost });
+      const H = m.teams[k].hq;
+      if (t.hideout && H.hidden) { H.load(t.hideout); H.queue = [...(t.hideout.queue || [])]; H.prog = t.hideout.prog || 0; }
       // Saves before v39 had one queue per side, at the HQ: refunded (mechs now come from a Mech Lab).
       for (const q of t.queue || []) m.teams[k].credits = Math.min(ECONOMY.maxCredits, m.teams[k].credits + (UNIT_TYPES[q]?.cost || 0));
     });

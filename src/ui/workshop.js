@@ -12,8 +12,9 @@ const fmt = v => (v >= 10 ? Math.round(v).toString() : v.toFixed(1));
 
 export class Workshop {
   // onAdd(key): a variant was added (the HUD gets its build button; it is remembered).
-  constructor({ team = 0, onAdd = () => {} } = {}) {
-    this.team = team; this.onAdd = onAdd;
+  // allows(base): whether the side's faction has that unit (v115: a PFL Lab offers only the Infantry squad).
+  constructor({ team = 0, onAdd = () => {}, allows = () => true } = {}) {
+    this.team = team; this.onAdd = onAdd; this.allows = allows;
     this.el = null; this.kind = 'mechlab'; this.base = null; this.draft = null;
   }
 
@@ -27,7 +28,9 @@ export class Workshop {
   close() { if (this.el) this.el.style.display = 'none'; }
   get isOpen() { return !!this.el && this.el.style.display === 'flex'; }
 
-  _bases() { return this.kind === 'barracks' ? VARIANT.infantry : VARIANT.mechs; }
+  _bases() { return this.basesFor(this.kind); }
+  // The units a Mech Lab ('mechlab') or Barracks ('barracks') designs variants of, for this side's faction.
+  basesFor(kind) { return (kind === 'barracks' ? VARIANT.infantry : VARIANT.mechs).filter(k => this.allows(k)); }
   _pick(base) {
     this.base = base;
     this.draft = { loadout: [...UNIT_TYPES[base].loadout], armour: 0 };

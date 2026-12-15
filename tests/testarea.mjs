@@ -18,8 +18,7 @@ await page.goto(server.url + '?fog=0');
 await page.waitForSelector('#btnTestArea', { state: 'visible', timeout: 40000 });
 check(true, 'the title screen has a Testing Area button');
 await page.tap('#btnTestArea');
-await page.waitForSelector('#hqChoices .btn', { state: 'visible', timeout: 60000 });
-await page.tap('#hqChoices .btn');
+// (v115: straight into it, no HQ question.)
 await page.waitForFunction(() => window.__game?.ready && window.__game.match, null, { timeout: 60000 });
 const info = await page.evaluate(() => {
   const G = window.__game, h = G.map.hf.h;

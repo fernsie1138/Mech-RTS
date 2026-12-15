@@ -42,12 +42,11 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   await g(() => window.__game.help.close?.() ?? (document.getElementById('helpScreen').style.display = 'none'));
   await g(() => document.getElementById('btnInstrBack').dispatchEvent(new PointerEvent('pointerup')));
   await page.tap('#btnStart');
-  await page.waitForSelector('#mapChoices .btn.go', { state: 'visible', timeout: 40000 });
-  await at('New Game map list');
-  await page.tap('#mapChoices .btn.go');
-  await page.waitForSelector('#hqChoices .btn.go', { state: 'visible', timeout: 40000 });
-  await at('HQ choice');
-  await page.tap('#hqChoices .btn.go');
+  await page.waitForSelector('#setupMenu #setMaps .btn.on', { state: 'visible', timeout: 40000 });
+  await at('New Game screen');
+  await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
+  await at('New Game screen (bottom)');
+  await page.tap('#btnSetupGo');
   await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 30000 });
   await at('match (console)');
   await page.screenshot({ path: join(out, `version-${label}-match.png`) });

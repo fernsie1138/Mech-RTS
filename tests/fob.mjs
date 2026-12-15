@@ -15,17 +15,20 @@ const page = await ctx.newPage();
 const w = watchPage(page, server.url);
 
 // ---- which HQ: the sample map's are at z = 108 (south) and z = -108 (north) ----
-await page.goto(server.url + '?map=sample&start=1&fog=0');
-await page.waitForSelector('#hqChoices .btn', { state: 'visible', timeout: 40000 });
-const names = await page.$$eval('#hqChoices .btn', bs => bs.map(b => b.textContent.trim()));
-check(names.length === 2 && /South/.test(names[0]) && /North/.test(names[1]), `"Choose your HQ" offers both (${names.join(' / ')}), the map's own first`);
+// (The New Game screen, v115: its HQ row; picking North and Start loads ?hq=1&start=1.)
+await page.goto(server.url + '?map=sample&fog=0');
+await page.waitForFunction(() => window.__game?.ready, null, { timeout: 40000 });
+await page.tap('#btnStart');
+await page.waitForSelector('#hqChoices [data-hq]', { state: 'visible', timeout: 40000 });
+const names = await page.$$eval('#hqChoices [data-hq]', bs => bs.map(b => b.textContent.trim()));
+check(names.length === 2 && /South/.test(names[0]) && /North/.test(names[1]), `"Your HQ" offers both (${names.join(' / ')}), the map's own first`);
 await page.screenshot({ path: join(out, 'hq-choice.png') });
-await page.tap('#hqChoices .btn:not(.go)');
+await page.goto(server.url + '?map=sample&hq=1&start=1&fog=0');
 await page.waitForFunction(() => window.__game?.ready && window.__game.match, null, { timeout: 40000 });
 const hq = await page.evaluate(() => {
   const G = window.__game, T = G.match.teams; G.pause();
   return { me: { x: T[0].hq.x, z: T[0].hq.z }, foe: { x: T[1].hq.x, z: T[1].hq.z }, markers: G.map.markers, cam: { x: G.rts.target.x, z: G.rts.target.z },
-    builder: G.units.list.find(u => u.team === 0 && u.type === 'builder'), menu: getComputedStyle(document.getElementById('hqMenu')).display };
+    builder: G.units.list.find(u => u.team === 0 && u.type === 'builder') , menu: getComputedStyle(document.getElementById('startScreen')).display };
 });
 check(Math.abs(hq.me.z + 108) < 1 && Math.abs(hq.foe.z - 108) < 1, `picking North gives the player the north HQ (z ${hq.me.z.toFixed(0)}) and the enemy the south one (z ${hq.foe.z.toFixed(0)})`);
 check(hq.markers.playerHQ.z === -108 && hq.markers.enemyHQ.z === 108, 'the map markers are swapped too (so a saved game keeps the choice)');

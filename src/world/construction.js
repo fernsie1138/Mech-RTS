@@ -54,8 +54,9 @@ export class Construction {
   // world: { hf, surface, water, buildings, nav, units }   pay(team, cost): true if paid (sandbox: always)
   // onBuilding(): called after a wall is added to world.buildings (the view redraws them)
   // refund(team, credits): power given back (demolished things)
-  constructor(world, { pay = () => true, refund = () => {}, onBuilding = () => {}, enemyDir = team => (team === 0 ? -1 : 1) } = {}) {
+  constructor(world, { pay = () => true, refund = () => {}, onBuilding = () => {}, enemyDir = team => (team === 0 ? -1 : 1), allowed = null } = {}) {
     this.world = world;
+    this.allowed = allowed;          // (team, kind): whether that side's faction may build it (v115)
     this.pay = pay;
     this.refund = refund;
     this.onBuilding = onBuilding;
@@ -213,6 +214,7 @@ export class Construction {
     builders = builders.filter(u => this.canBuild(u, kind));
     if (!builders.length) return { jobs: [], refused: null };
     const team = builders[0].team, jobs = [];
+    if (this.allowed && !this.allowed(team, kind)) return { jobs: [], refused: 'faction' };   // (not for this side's faction, v115)
     if (this.missing(kind, team).length) return { jobs: [], refused: 'needs' };     // (a Research Lab: needs a Mech Lab and Barracks)
     if (STRUCTURE_TYPES[kind]?.one && this.hasOne(kind, team)) return { jobs: [], refused: 'onefob' };   // (one FOB a side, v111)
     let refused = null;

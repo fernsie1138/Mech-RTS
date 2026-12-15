@@ -185,6 +185,9 @@ export class Commander {
         return;
       }
       const held = this.units.occupants(bi).filter(u => u.team === this.team);
+      // Your hidden HQ (PFL, v115): the first tap shows its build buttons, the next selects the squads inside.
+      const hid = !inf.length && this.onWorkshop ? this.hideoutAt?.(bi) : null;
+      if (hid && !(held.length && this.lastTap.hq === bi)) { this.onWorkshop(hid); this.lastTap = { t: now, unit: null, hq: bi }; return; }
       if (held.length && !inf.length) { this.setSelection(held); this.lastTap = { t: now, unit: null }; return; }
     }
     // Your finished Mech Lab or Barracks: its menu (design variants: ui/workshop.js).

@@ -17,16 +17,15 @@ await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
 await page.evaluate(() => { window.__game.config.CAMERA.tapMaxTime = 1e5; });
 await page.tap('#btnStart');
-await page.waitForSelector('#btnRandomMap', { state: 'visible', timeout: 40000 });
-await page.tap('#btnRandomMap');
-await page.waitForSelector('#randomSizes [data-rsize="long"]', { state: 'visible', timeout: 10000 });
-const sizes = await page.$$eval('#randomSizes [data-rsize]', bs => bs.map(b => b.textContent).join());
+// (v115: Random Map's sizes are on the one New Game screen; pick Long, then Start.)
+await page.waitForSelector('#setupMenu [data-rsize="long"]', { state: 'visible', timeout: 40000 });
+const sizes = await page.$$eval('#setupMenu [data-rsize]', bs => bs.map(b => b.textContent).join());
 check(sizes === 'Small,Medium,Large,Long', `Random Map offers ${sizes}`);
+await page.tap('#rnd-long');
 await page.screenshot({ path: join(out, 'randommap-menu.png') });
-await Promise.all([page.waitForURL(/map=@random&size=long/, { timeout: 60000 }), page.tap('#randomSizes [data-rsize="long"]')]);
-await page.waitForFunction(() => window.__game?.ready, null, { timeout: 180000 });
-await page.waitForSelector('#hqChoices .btn.go', { state: 'visible', timeout: 40000 });
-await page.tap('#hqChoices .btn.go');
+await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
+await Promise.all([page.waitForURL(/map=@random&size=long/, { timeout: 60000 }), page.tap('#btnSetupGo')]);
+await page.waitForFunction(() => window.__game?.ready && window.__game.game.started, null, { timeout: 180000 });
 await page.waitForTimeout(1500);
 const g = await page.evaluate(() => {
   const G = window.__game, hf = G.map.hf, ch = G.view.terrain.chunks, P = G.map.markers.playerHQ, E = G.map.markers.enemyHQ;
