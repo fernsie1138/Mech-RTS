@@ -47,8 +47,9 @@ export class ContextArea {
   // select(list): select these units.
   // builds: the Engineer's build buttons ([data-build], #btnRepair, #btnDemolish), restyled and shown here.
   // getMatch(): the match (research progress). onResearch(id) / onUnresearch(id): a research card tapped / held.
-  constructor({ el, hud, thumbs, selected, openLab, select, builds = [], getMatch = () => null, onResearch = () => {}, onUnresearch = () => {} }) {
-    Object.assign(this, { el, hud, thumbs, selected, openLab, select, getMatch, onResearch, onUnresearch });
+  // cardFor(k, type): whether unit k's card shows on producer type (v115: the side's faction decides); hasLab(prod): show the Lab button.
+  constructor({ el, hud, thumbs, selected, openLab, select, builds = [], getMatch = () => null, onResearch = () => {}, onUnresearch = () => {}, cardFor = null, hasLab = null }) {
+    Object.assign(this, { el, hud, thumbs, selected, openLab, select, getMatch, onResearch, onUnresearch, cardFor, hasLab });
     el.innerHTML = `<div class="units scroll" id="ctxUnits"></div>
       <div class="prod" id="ctxProd"><div class="head"><span class="ttl"></span><span class="qinfo"></span><div class="btn" id="btnLab">Lab</div></div><div class="cards scroll" id="ctxCards"></div></div>`;
     this.unitsEl = el.querySelector('.units');
@@ -133,7 +134,7 @@ export class ContextArea {
     this.el.classList.toggle('mode-units', !prod && this.selected.size > 0);
     if (prod) {
       this.prodEl.querySelector('.ttl').textContent = NAMES[prod.type] || prod.t?.name || '';
-      this.prodEl.querySelector('#btnLab').style.display = prod.type === 'mechlab' || prod.type === 'barracks' ? '' : 'none';
+      this.prodEl.querySelector('#btnLab').style.display = (prod.type === 'mechlab' || prod.type === 'barracks' || prod.hidden) && (this.hasLab?.(prod) ?? true) ? '' : 'none';
       this._cards(prod.type);
     }
     // Unit panels: one per selected unit, in a steady order (by type, then as selected).
@@ -210,7 +211,7 @@ export class ContextArea {
     for (const k of this.hud.keys) {
       const c = this.hud.cards[k];
       if (c.parentElement !== this.cardsEl) this.cardsEl.appendChild(c);
-      c.style.display = PRODUCER[k] === type ? '' : 'none';
+      c.style.display = (this.cardFor ? this.cardFor(k, type) : PRODUCER[k] === type) ? '' : 'none';
       if (!c.querySelector('.pic')) { const i = document.createElement('img'); i.className = 'pic'; i.alt = ''; i.dataset.k = k; c.prepend(i); }
     }
   }

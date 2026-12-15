@@ -1,5 +1,13 @@
 # Changelog
 
+## v115 Factions and a one-screen New Game
+- **New Game is one screen**: your faction, the enemy's faction, the map (Random Map in Small / Medium / Large / Long, your saved maps, the built-in maps, or Load Map File), which HQ is yours, Enemy Difficulty and Enemy Tactics, then **Start**. Everything is remembered on the device. (Enemy Tactics is hidden for an Insectoid enemy: they have their own strategies.)
+- **Play any faction**, either side. "Human" is now the **United Empire (UE)**.
+- **Galactic Executive (GalEx)**: the UE's units and buildings for now; its own units come in later updates.
+- **People's Freedom League (PFL)**: rebel guerrillas. Infantry only, in squads of 6 from the start; they begin with 4 squads. No Engineers, no buildings, no turrets. Their HQ is one of the map's ordinary buildings (the one nearest their HQ spot; if there is none, a house is put there). Only the PFL see the blue flag on it: the enemy has no sign which building it is. Tap it to make squads there; its **Lab** button designs squads (loadouts). Squads resupply at it, or inside it. **Transfer HQ**: put a squad in another building, select the squad and tap Transfer HQ. It takes 60 s with the squad staying inside (it is called off if they leave). If the HQ building is reduced to rubble, the PFL lose.
+- The enemy AI against a PFL player hunts for the HQ where the PFL's forces are, and only learns which building it is once its units come close to it; then they shell it. The enemy AI can also play the PFL (Infantry only, ambushes) or GalEx.
+- Each faction's Engineers can only build that faction's buildings (Insectoids: only a Mech Lab, no turrets). Saved games keep both factions and the PFL's HQ.
+
 ## v114 Units no longer stuck on a FOB
 - Units standing where a FOB was built could be left trapped in the little gaps between its crates and its building, and then blocked the way out for others. Such walled-in gaps (of any structure) are now closed ground: units in one step out to open ground that joins the rest of the map, and no one is sent into one.
 

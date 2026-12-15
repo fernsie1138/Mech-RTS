@@ -231,20 +231,40 @@ export const RESEARCH_KEYS = Object.keys(RESEARCH);
 export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'builder', 'infantry', 'minf'];
 // The Insectoids' units (v109).
 export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault'];
-// Factions (v109). The player is always Human; the enemy's faction is chosen with the HQ at New Game (remembered on the
-// device, kept in saved games).
-//   units: what it can make (the Engineer from the HQ, the rest from its Mech Lab).   buildings: what its Engineers put up.
-//   turrets: whether it builds turrets (and other defences).   infantry: whether it has Infantry.
-//   start: its units at the start of a match.   retreat: false, never retreats (whatever the Enemy Tactics).
+// Factions (v109; v115: either side plays any of them, chosen on the New Game screen; kept in saved games).
+// Internal keys stay as they were: 'human' is the United Empire (UE).
+//   name / short: shown.   units: what it can make (the Engineer from the HQ, the rest from its Mech Lab / Barracks).
+//   buildings: what its Engineers put up.   turrets: whether it builds turrets (and other defences).
+//   infantry: whether it has Infantry.   start: its units at the start of a match.   retreat: false, never retreats.
 //   mix: its build chances [early, late] per unit type.   claim: the fast unit it sends first to take capture points.
+//   producer (PFL): every unit it makes comes from this building (its HQ).   hideout (PFL): its HQ is one of the map's
+//   own buildings (game/hideout.js, PFL_HQ) instead of an HQ structure.   research: researched from the start.
+//   ambush: its AI sets ambushes even where the other factions' overrides say no.
 export const FACTIONS = {
-  human: { name: 'Human', units: [...UNIT_KEYS], buildings: ['mechlab', 'barracks', 'reslab', 'fob'], turrets: true, infantry: true,
-    start: ['scout', 'assault', 'titan', 'builder'], claim: 'scout' },
-  insectoid: { name: 'Insectoids', units: [...INSECT_KEYS, 'builder'], buildings: ['mechlab'], turrets: false, infantry: false, retreat: false,
+  human: { name: 'United Empire', short: 'UE', units: [...UNIT_KEYS], buildings: ['mechlab', 'barracks', 'reslab', 'fob'], turrets: true, infantry: true,
+    start: ['scout', 'assault', 'titan', 'builder'], claim: 'scout',
+    note: 'Mechs, Infantry, Mobile Infantry, Artillery, Bridging Tanks and turrets, built by Engineers from Mech Labs, Barracks and a Research Lab.' },
+  // (v115) The Galactic Executive: the UE's units for now; its own come in later updates.
+  galex: { name: 'Galactic Executive', short: 'GalEx', units: [...UNIT_KEYS], buildings: ['mechlab', 'barracks', 'reslab', 'fob'], turrets: true, infantry: true,
+    start: ['scout', 'assault', 'titan', 'builder'], claim: 'scout',
+    note: "The UE's units and buildings for now (its own units come in later updates)." },
+  insectoid: { name: 'Insectoids', short: 'Insectoids', units: [...INSECT_KEYS, 'builder'], buildings: ['mechlab'], turrets: false, infantry: false, retreat: false,
     start: ['idrone', 'ibuller', 'iassault', 'builder'], claim: 'idrone',
     mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.4, iassault: 0.3 }],
-    tactics: 'insect' },
+    tactics: 'insect',
+    note: 'Drones, Bullers and Insectoid Assaults: walkers that never retreat and close in to strike. Only a Mech Lab: no Infantry, Barracks or turrets. As the enemy they change strategy every 5 to 10 minutes (Rush, Bombardment, Divert).' },
+  // (v115) The People's Freedom League: rebel guerrillas. Infantry only (light vehicles and more later), made at its HQ,
+  // which is one of the map's buildings and can be moved (Transfer HQ, PFL_HQ). No Engineers, buildings or turrets.
+  pfl: { name: "People's Freedom League", short: 'PFL', units: ['infantry'], buildings: [], turrets: false, infantry: true,
+    start: ['infantry', 'infantry', 'infantry', 'infantry'], claim: 'infantry', producer: 'hq', hideout: true, research: ['squad6'], ambush: true,
+    note: 'Rebel guerrillas: Infantry only, in squads of 6, designed and made at their HQ. No Engineers, buildings or turrets. Their HQ is an ordinary building (a flag only they can see) and can be moved to another one: put a squad inside and tap Transfer HQ (60 s).' },
 };
+// The PFL's HQ (v115, game/hideout.js): one of the map's buildings that squads can go into. At the start the one
+// nearest the map's HQ spot within `near` (else a `place` building is put there). Transfer HQ: a squad of its side
+// inside another such building, `transfer` seconds, the squad staying in. Lost when the building is rubble. The
+// enemy AI knows which building it is only once one of its units has been within `reveal` of its walls (since the last
+// transfer). `hp`: the strength shown for it (its building's standing walls).
+export const PFL_HQ = { near: 40, place: 'house3', transfer: 60, reveal: 12, hp: 1000, flagColor: 0x3a8cff };
 // The Insectoids' strategies (v110, ai/enemy.js _insectWaves): they don't use Enemy Tactics; they change strategy
 // every INSECT_MIXED.every seconds (never the same twice running). Each has its own build mix (`mix`) and waves:
 //   rush: groups of `drones` [min, max] Drones with up to `bullers` Bullers; they gather at a jump-off point out of

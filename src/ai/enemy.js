@@ -114,6 +114,30 @@ export class EnemyAI {
     return pick;
   }
   d2(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+  // The player's HQ as far as this AI knows (v115): a PFL HQ is one of the map's buildings, unknown until one of its
+  // units has come close to it (Hideout.known); then null.
+  _foeHQ() { const h = this.match.teams[1 - this.team].hq; return !h.hidden || h.known[this.team] ? h : null; }
+  // Where the player's HQ is, or failing that where their side of the map is (their HQ spot on the map): for which way
+  // to face, not a target.
+  _foeSide() { return this._foeHQ() || this.match.markers?.[this.team === 1 ? 'playerHQ' : 'enemyHQ'] || this.match.teams[1 - this.team].hq; }
+  // Somewhere to look for a hidden HQ: the middle of the player's units (nearest this HQ's half), else their HQ spot.
+  _foeGuess() {
+    const foe = this.units.list.filter(u => u.alive && u.team === 1 - this.team);
+    if (!foe.length) return this._foeSide();
+    const me = this.match.teams[this.team].hq;
+    foe.sort((a, b) => this.d2(b, me) - this.d2(a, me));            // (the furthest half: nearer their base)
+    const h = foe.slice(0, Math.ceil(foe.length / 2));
+    return { x: h.reduce((a, u) => a + u.x, 0) / h.length, z: h.reduce((a, u) => a + u.z, 0) / h.length };
+  }
+  // A known hidden HQ: units of this side near it shell its building (Target Ground), as nothing else would.
+  _hitHideout(all) {
+    const h = this._foeHQ();
+    if (!h?.hidden || !h.alive) return;
+    const r = h.radius + 22;
+    const near = all.filter(u => u.aiRole !== 'retreat' && !u.t.unarmed && this.d2(u, h) < r && !(u.order === 'attack' && u.attackTarget && !u.attackTarget.isGround));
+    const go = near.filter(u => !(u.order === 'attack' && u.attackTarget?.isGround && this.d2(u.attackTarget, h) < 3));
+    if (go.length) this.units.attackGround(go, h.x, h.z);
+  }
 
   step(dt) {
     const m = this.match, T = m.teams[this.team], me = T.hq, rng = this.units.rng;
@@ -129,6 +153,7 @@ export class EnemyAI {
       if (u.aiRole !== 'wave') { u.waveG = null; if (u.mover?.pace != null) u.mover.pace = null; }
     }
     this._retreats(all);
+    this._hitHideout(all);
     this._ambushes(all);
     this._base();
     this._guards(all);
@@ -194,7 +219,7 @@ export class EnemyAI {
         // turrets first, the HQ itself only with a big wave.
         // (Defensive: only capture points, while any is left to take.)
         if (!open.length || (!P.pointsOnly && this.wave % 3 === 2)) {
-          const foe = m.teams[1 - this.team].hq;
+          const foe = this._foeHQ() || this._foeGuess();
           const big = go.length >= Math.max(AI.minWave + 4, Math.ceil(this.waveSize * 0.75));
           const outer = this.units.structures.filter(h => h.alive && h.team === 1 - this.team && !h.isHQ).sort((a, b) => d2(a, me) - d2(b, me));
           if (big || !outer.length) { dest = foe; target = 'hq'; } else { dest = outer[0]; target = 'base'; }
@@ -269,9 +294,9 @@ export class EnemyAI {
     }
     const P = TACTICS[this.tacticNow] || TACTICS.cautious;
     if (F.infantry && F.turrets) return P;
-    // (v109) The Insectoids: never retreat, no ambushes, no defences or forts (no turrets, no Infantry), their own mix.
+    // (v109) The Insectoids: never retreat, no ambushes (the PFL do ambush, v115), no defences or forts (no turrets, no Infantry), their own mix.
     const key = this.tacticNow + ':' + F.name;
-    if (this._pKey !== key) { this._pKey = key; this._pF = { ...P, retreat: F.retreat ?? P.retreat, ambush: false, defences: false, fortify: false, posts: 0, mix: null }; }
+    if (this._pKey !== key) { this._pKey = key; this._pF = { ...P, retreat: F.retreat ?? P.retreat, ambush: !!F.ambush, defences: false, fortify: false, posts: 0, mix: null }; }
     return this._pF;
   }
   // A new tactic: waves sized to it; units on jobs it doesn't have go back to the pool.
@@ -315,7 +340,7 @@ export class EnemyAI {
       let dests = near(m.points.filter(p => p.owner === foe));
       if (!dests.length) dests = near(m.points.filter(p => p.owner == null));
       if (!dests.length) dests = near(U.structures.filter(h => h.alive && h.team === foe && !h.isHQ));
-      if (!dests.length) dests = [m.teams[foe].hq];
+      if (!dests.length) dests = [this._foeHQ() || this._foeGuess()];
       const d = dests[Math.min(dests.length - 1, rng() < 0.7 ? 0 : 1)];
       for (const v of pair) if (v.defend) U.defend([v], false);
       U.order(pair, 'amove', d.x + (rng() - 0.5) * 6, d.z + (rng() - 0.5) * 6);
@@ -350,7 +375,7 @@ export class EnemyAI {
   // Defensive: fortify the capture points it holds, nearest its HQ first, each on the side facing the player's HQ:
   // P.fort.turrets turrets, then a trench section, then foxholes (one job at a time). True if it ordered one.
   _fortify(builder, spare) {
-    const P = this.P, F = P.fort, m = this.match, C = this.construction, me = m.teams[this.team].hq, them = m.teams[1 - this.team].hq;
+    const P = this.P, F = P.fort, m = this.match, C = this.construction, me = m.teams[this.team].hq, them = this._foeSide();
     this.fortSpots = this.fortSpots.filter(t => t.job && (!t.job.done || t.kind !== 'trench' || this._dug(t)));
     const order = plan => C.order([builder], [plan]).jobs;
     for (const p of m.points.filter(p => p.owner === this.team).sort((a, b) => this.d2(a, me) - this.d2(b, me))) {
@@ -475,12 +500,12 @@ export class EnemyAI {
     const m = this.match, me = m.teams[this.team].hq, foe = 1 - this.team, U = this.units;
     const near = list => list.sort((a, b) => this.d2(a, me) - this.d2(b, me))[0];
     return near(m.points.filter(p => p.owner === foe)) || near(m.points.filter(p => p.owner == null))
-      || near(U.structures.filter(h => h.alive && h.team === foe && !h.isHQ)) || m.teams[foe].hq;
+      || near(U.structures.filter(h => h.alive && h.team === foe && !h.isHQ)) || this._foeHQ() || this._foeGuess();
   }
   // The player's base: their buildings round their HQ (within AI.baseRadius; producers first: Mech Lab, Barracks,
   // Research Lab, then the rest, nearest this HQ first), else the HQ itself.
   _baseDest() {
-    const m = this.match, me = m.teams[this.team].hq, foe = 1 - this.team, home = m.teams[foe].hq;
+    const m = this.match, me = m.teams[this.team].hq, foe = 1 - this.team, home = this._foeHQ() || this._foeGuess();
     const near = this.units.structures.filter(h => h.alive && h.team === foe && !h.isHQ && this.d2(h, home) < (AI.baseRadius ?? 60))
       .sort((a, b) => (a.t.unarmed ? 0 : 1) - (b.t.unarmed ? 0 : 1) || this.d2(a, me) - this.d2(b, me));
     return near[0] || home;
@@ -997,7 +1022,7 @@ export class EnemyAI {
 
   // Send a unit into hiding near a capture point: Infantry into a building (else rubble), a mech into rubble or forest.
   _hide(u) {
-    const U = this.units, m = this.match, me = m.teams[this.team].hq, them = m.teams[1 - this.team].hq;
+    const U = this.units, m = this.match, me = m.teams[this.team].hq, them = this._foeSide();
     const B = this.world.buildings, S = this.world.surface, hf = this.world.hf;
     // Capture points on its side of the map, or contested: where the player will come.
     const points = m.points.filter(p => this.d2(p, them) > 45).sort((a, b) => this.d2(a, me) - this.d2(b, me));

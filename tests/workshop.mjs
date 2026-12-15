@@ -74,7 +74,8 @@ await page.screenshot({ path: join(out, 'workshop-unit.png') });
 
 // The Barracks: the squad, soldiers carrying the weapons.
 await g(() => window.__game.workshop.open('barracks'));
-check(await g(() => [...document.querySelectorAll('#workshop [data-act="base"]')].map(b => b.textContent).join()) === 'Infantry', 'the Barracks menu: the Infantry squad only');
+const bb = await g(() => [...document.querySelectorAll('#workshop [data-act="base"]')].map(b => b.textContent).join());
+check(/^Infantry,Mobile Inf/.test(bb), `the Barracks menu: the Infantry squad and Mobile Infantry (${bb})`);
 const sq0 = await g(() => [...document.querySelectorAll('#workshop .sol')].map(e => e.textContent));
 check(sq0.length === 5 && sq0.every(t => t === 'Assault Rifle'), 'stock: 5 soldiers with an Assault Rifle each');
 for (let k = 0; k < 5; k++) await page.tap('#workshop [data-act="rm"][data-i="0"]');

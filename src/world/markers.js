@@ -44,6 +44,29 @@ export class MarkerView {
       g.userData.mats = [flagMat, ringMat];
       return g;
     };
+    // (v115) The flag on your PFL HQ's roof (only its owner sees it): a pole and a flag in your colour, waving.
+    {
+      const g = this.hqFlag = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6).translate(0, 1.6, 0), poleMat);
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1, 6, 1).translate(0.8, 2.65, 0), new THREE.MeshLambertMaterial({ color: 0x3a8cff, side: THREE.DoubleSide }));
+      pole.castShadow = cloth.castShadow = true;
+      g.add(pole, cloth);
+      g.userData.cloth = cloth;
+      g.userData.base = cloth.geometry.attributes.position.array.slice();
+      g.visible = false;
+      this.group.add(g);
+    }
+  }
+  // Show or hide a side's HQ model (a PFL side has none: its HQ is a building, v115).
+  showHQ(team, on) {
+    const it = this.items.find(i => i.kind === (team === 0 ? 'playerHQ' : 'enemyHQ'));
+    if (it) it.obj.visible = on;
+  }
+  // The flag on your PFL HQ: on a building's roof at (x, y, z), or null to hide it.
+  setFlag(p) {
+    const g = this.hqFlag;
+    g.visible = !!p;
+    if (p) g.position.set(p.x, p.y, p.z);
   }
 
   // Load the HQ model (once); HQs already on the map get their parts.
@@ -125,6 +148,14 @@ export class MarkerView {
       it.obj.position.y = heightAt(it.p.x, it.p.z);
       it.obj.userData.hq?.tick(this.time);
       if (it.obj.userData.flag) it.obj.userData.flag.rotation.y = Math.sin(this.time * 2 + (it.index || 0)) * 0.25;
+    }
+    // The PFL HQ's flag ripples (each column of the cloth swings a little more toward its free edge).
+    const F = this.hqFlag;
+    if (F.visible) {
+      const pos = F.userData.cloth.geometry.attributes.position, a = pos.array, b = F.userData.base;
+      for (let i = 0; i < a.length; i += 3) { const x = b[i]; a[i + 2] = Math.sin(this.time * 5 - x * 3) * 0.18 * x; }
+      pos.needsUpdate = true;
+      F.rotation.y = Math.sin(this.time * 0.7) * 0.4;
     }
   }
 }

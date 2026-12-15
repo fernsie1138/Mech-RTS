@@ -11,7 +11,7 @@ export function storedDifficulty() {
 function store(k) { try { localStorage.setItem(KEY, k); } catch { /* private mode: not remembered */ } }
 
 // box: the element to fill. getMatch: () => the live match (or null in the sandbox).
-export function initDifficulty(box, getMatch) {
+export function initDifficulty(box, getMatch, id = 'diff') {
   const btns = {};
   box.innerHTML = '<div class="diffLabel">Enemy Difficulty</div><div class="diffRow"></div><div class="diffNote"></div>';
   const row = box.querySelector('.diffRow'), note = box.querySelector('.diffNote');
@@ -34,7 +34,7 @@ export function initDifficulty(box, getMatch) {
   for (const k of DIFFICULTY_KEYS) {
     const b = document.createElement('div');
     b.className = 'btn diffBtn';
-    b.id = 'diff-' + k;
+    b.id = `${id}-${k}`;
     b.textContent = DIFFICULTY[k].name;
     b.addEventListener('pointerup', () => set(k));
     row.appendChild(b);

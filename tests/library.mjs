@@ -26,10 +26,10 @@ check(await page.evaluate(() => document.getElementById('btnContinue').classList
 await page.screenshot({ path: join(out, 'title.png') });
 // New Game: a map list (even with one map), and Load Map.
 await page.tap('#btnStart');
-await page.waitForSelector('#mapChoices .btn', { state: 'visible', timeout: 40000 });
+await page.waitForSelector('#setMaps .btn', { state: 'visible', timeout: 40000 });
 check(await page.isVisible('#btnMapFile') && /Load Map/.test(await page.textContent('#btnMapFile')) && await page.isVisible('#startScreen'),
   'New Game shows the map list, with Load Map');
-await page.tap('#btnMapBack');
+await page.tap('#btnSetupBack');
 
 // The editor: rename the map, raise a hill so it is recognisable, Save -> Save to game.
 await page.goto(server.url + 'editor.html?map=sample');
@@ -46,15 +46,15 @@ await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await page.waitForTimeout(300);
 await page.tap('#btnStart');
-await page.waitForSelector('#mapMenu', { state: 'visible', timeout: 40000 });
-const names = await page.evaluate(() => [...document.querySelectorAll('#mapChoices .row .btn:not(.del)')].map(b => b.textContent));
+await page.waitForSelector('#setupMenu', { state: 'visible', timeout: 40000 });
+const names = await page.evaluate(() => [...document.querySelectorAll('#setMaps .row .btn:not(.del)')].map(b => b.textContent));
 check(names.some(n => /Sample/.test(n)) && names.some(n => /Hill Fort/.test(n)), `New Game lists the maps: ${names.join(', ')}`);
 await page.screenshot({ path: join(out, 'library-menu.png') });
-await Promise.all([page.waitForURL(/map=%40saved%3Ahill-fort|map=@saved:hill-fort/, { timeout: 30000 }), page.tap('#mapChoices [data-map="@saved:hill-fort"]')]);
-await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
-// Then which HQ (v75).
-await page.waitForSelector('#hqChoices .btn.go', { state: 'visible', timeout: 40000 });
-await page.tap('#hqChoices .btn.go');
+// (v115: pick it, then Start, on the one New Game screen.)
+await page.tap('#setMaps [data-map="@saved:hill-fort"]');
+await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
+await Promise.all([page.waitForURL(/map=%40saved%3Ahill-fort|map=@saved:hill-fort/, { timeout: 30000 }), page.tap('#btnSetupGo')]);
+await page.waitForFunction(() => window.__game?.ready && window.__game.game.started, null, { timeout: 30000 });
 await page.waitForTimeout(500);
 const g = await page.evaluate(() => ({ name: window.__game.map.name, started: window.__game.game.started, title: getComputedStyle(document.getElementById('startScreen')).display, h: window.__game.hf.h[window.__game.hf.index(256, 256)], match: !!window.__game.match }));
 check(g.name === 'Hill Fort' && g.started && g.title === 'none' && g.match, `picking it starts a match on that map ("${g.name}")`);
@@ -79,16 +79,16 @@ await Promise.all([page.waitForURL(u => !/editor/.test(u.toString()), { timeout:
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 check(await page.isVisible('#titleMenu'), "the editor's Main Menu goes back to the title screen");
 await page.tap('#btnStart');
-await page.waitForFunction(() => [...document.querySelectorAll('#mapChoices .btn')].some(b => /Valley Two/.test(b.textContent)), null, { timeout: 20000 }).catch(() => {});
-check(await page.evaluate(() => [...document.querySelectorAll('#mapChoices .btn')].some(b => /Valley Two/.test(b.textContent))), '...having saved the map to the game first');
+await page.waitForFunction(() => [...document.querySelectorAll('#setMaps .btn')].some(b => /Valley Two/.test(b.textContent)), null, { timeout: 20000 }).catch(() => {});
+check(await page.evaluate(() => [...document.querySelectorAll('#setMaps .btn')].some(b => /Valley Two/.test(b.textContent))), '...having saved the map to the game first');
 // Pause in a match: Resume, Save, Main Menu. Main Menu keeps the game for Continue Game.
-await page.tap('#btnMapBack');
+await page.tap('#btnSetupBack');
 await newGame(page);
 await page.waitForFunction(() => window.__game.game.started, null, { timeout: 20000 });
 await page.evaluate(() => { window.__game.pause(true); window.__game.step(30); });
 const before = await page.evaluate(() => ({ t: window.__game.state.time, n: window.__game.units.list.length, cr: window.__game.match.teams[0].credits }));
 await page.tap('#btnPause');
-const pauseBtns = await page.evaluate(() => [...document.querySelectorAll('#pauseScreen .btn')].filter(b => b.offsetParent).map(b => b.textContent.trim()));
+const pauseBtns = await page.evaluate(() => [...document.querySelectorAll('#pauseScreen .btn:not(.diffBtn)')].filter(b => b.offsetParent).map(b => b.textContent.trim()));
 check(pauseBtns.join('|') === 'Resume|Save|Main Menu', `the pause menu: ${pauseBtns.join(', ')}`);
 await page.screenshot({ path: join(out, 'pause.png') });
 await page.evaluate(() => { window.__before = true; });
@@ -106,11 +106,11 @@ await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await page.waitForTimeout(300);
 await page.tap('#btnStart');
-await page.waitForSelector('#mapChoices .del', { state: 'visible', timeout: 40000 });
+await page.waitForSelector('#setMaps .del', { state: 'visible', timeout: 40000 });
 page.once('dialog', d => d.accept());
-await page.tap('#mapChoices .row:has-text("Hill Fort") .del');
-await page.waitForFunction(() => ![...document.querySelectorAll('#mapChoices .btn')].some(b => /Hill Fort/.test(b.textContent)), null, { timeout: 40000 }).catch(() => {});
-const after = await page.evaluate(() => [...document.querySelectorAll('#mapChoices .row .btn:not(.del)')].map(b => b.textContent));
+await page.tap('#setMaps .row:has-text("Hill Fort") .del');
+await page.waitForFunction(() => ![...document.querySelectorAll('#setMaps .btn')].some(b => /Hill Fort/.test(b.textContent)), null, { timeout: 40000 }).catch(() => {});
+const after = await page.evaluate(() => [...document.querySelectorAll('#setMaps .row .btn:not(.del)')].map(b => b.textContent));
 check(!after.some(n => /Hill Fort/.test(n)), `a saved map can be deleted (left: ${after.join(', ')})`);
 check(w.errors.length === 0, `no console/page errors${w.errors.length ? ':\n   ' + w.errors.join('\n   ') : ''}`);
 await browser.close();

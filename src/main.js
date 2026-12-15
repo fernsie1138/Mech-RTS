@@ -48,7 +48,9 @@ import { ContextArea } from './ui/context.js';
 import { Thumbs } from './ui/thumbs.js';
 import { initDifficulty, storedDifficulty } from './ui/difficulty.js';
 import { initTactics, storedTactics } from './ui/tactics.js';
-import { initFaction, storedFaction } from './ui/faction.js';
+import { storedFactions } from './ui/faction.js';
+import { SetupScreen } from './ui/setup.js';
+import { roofOf } from './game/hideout.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
 const htmlBuild = document.querySelector('meta[name="build"]')?.content;
@@ -125,6 +127,11 @@ try {
   map = await loadChosenMap();
   setMapSize(map.hf.size, map.hf.hx * 2);   // small, medium, large (v72) or Long (v104): everything below sizes itself from MAP_SIZE
   setTileset(map.meta?.tileset);    // Country Farmland or Moonscape (v96)
+  // Your HQ (v75; v115 chosen on the New Game screen): ?hq=1 is the map's other one. The markers are swapped before
+  // anything is made with them, so the match and a save follow. (A saved game's map has them as they were.)
+  if (params.get('hq') === '1' && !resumeSave && map.markers.playerHQ && map.markers.enemyHQ) {
+    const m = map.markers; [m.playerHQ, m.enemyHQ] = [m.enemyHQ, m.playerHQ];
+  }
 } catch (e) {
   if (reloadFresh(e)) { loading.textContent = 'Updating to the latest version…'; await new Promise(() => {}); }
   fatal(`Could not load the map: ${e.message}`);
@@ -198,6 +205,7 @@ const construction = new Construction(world, {
   },
   refund: (team, amount) => { if (match) { const T = match.teams[team]; T.credits = Math.min(config.ECONOMY.maxCredits, T.credits + amount); } },
   onBuilding: () => view.buildingView.setBuildings(view.buildings),
+  allowed: (team, kind) => !match || match.allowsBuild(team, kind),
   enemyDir: team => { const m = map.markers; return m.playerHQ && m.enemyHQ ? Math.sign((team === 0 ? m.enemyHQ.z - m.playerHQ.z : m.playerHQ.z - m.enemyHQ.z)) || -1 : (team === 0 ? -1 : 1); },
 });
 mechView.construction = construction;
@@ -246,8 +254,13 @@ function clearUnits() {
   construction.clear();
 }
 // A new match: HQs, economy, capture points and the enemy AI (no mechs yet).
-function newMatch() {
-  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics(), faction: storedFaction() });
+// factions: [yours, the enemy's] (v115: chosen on the New Game screen; a saved game brings its own).
+// hideouts: a loaded game's PFL HQ buildings ([team] = building index).
+function newMatch(factions = storedFactions(), hideouts = null) {
+  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics(), factions, hideouts });
+  // A PFL side (v115): its HQ is a building (one was put down if none stood near its HQ spot), so no HQ model there.
+  if (match.addedBuilding) view.buildingView.setBuildings(view.buildings);
+  match.teams.forEach(T => view.markers.showHQ(T.team, !T.hq.hidden));
   // Turrets ordered but not started yet count against the Battle Value limit too.
   match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
   ai = new EnemyAI(match, 1, { construction });
@@ -381,6 +394,9 @@ function simStep(dt) {
     for (const e of match.events) {
       if (e.type === 'captured') hud.banner(e.team === 0 ? 'Capture point secured' : 'The enemy took a capture point', e.team === 0 ? '#7cb8ff' : '#ff8a70');
       else if (e.type === 'lost' && e.team === 0) hud.banner('Capture point lost', '#ff8a70');
+      else if (e.type === 'transferred' && e.team === 0) hud.banner('Your HQ has moved: the flag shows where', '#9dffb0', 2.5);
+      else if (e.type === 'transferCancelled' && e.team === 0) hud.banner('HQ transfer stopped: no squad left inside', '#ffd25a', 2.2);
+      else if (e.type === 'hqHit' && e.team === 0 && state.time - game.hqWarnT > 20) { game.hqWarnT = state.time; hud.banner('Your HQ is under attack!', '#ff8a70'); }
       else if (e.type === 'researched' && e.team === 0) hud.banner(`Research done: ${config.RESEARCH[e.id].name}`, '#9dffb0', 2.5);
       else if (e.type === 'end') { game.endAt = state.time + 3; hud.banner(e.winner === 0 ? 'Enemy HQ destroyed!' : 'Your HQ has fallen', e.winner === 0 ? '#7cb8ff' : '#ff8a70', 3); }
     }
@@ -588,7 +604,10 @@ function updateBuildPanel() {
     if (!eng && commander.placing && !['trench', 'foxhole'].includes(commander.placing)) setPlacing(null);
   }
   // (A Research Lab: locked until a Mech Lab and Barracks stand.)
-  if (any) buildBtns.forEach(b => b.classList.toggle('nobuilding', construction.missing(b.dataset.build, 0).length > 0));
+  if (any) buildBtns.forEach(b => {
+    b.classList.toggle('nobuilding', construction.missing(b.dataset.build, 0).length > 0);
+    b.classList.toggle('nofaction', !!match && !match.allowsBuild(0, b.dataset.build));      // (not your faction's, v115)
+  });
   if (!any && commander.placing && (BUILD[commander.placing] || commander.placing === 'repair' || commander.placing === 'demolish')) setPlacing(null);
 }
 const weaponBtns = document.querySelectorAll('[data-weapon]');
@@ -664,6 +683,22 @@ for (const [btn, kind, hint] of [[btnTarget, 'ground', 'Tap the ground to fire a
     if (on) { commander.setPlacing(kind); btn.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = hint; }
   });
 }
+const btnTransfer = document.getElementById('btnTransfer');
+// The building a selected squad of yours is in, if your PFL HQ can move there.
+function transferBuilding() {
+  const hid = match?.hideout(0);
+  if (!hid) return null;
+  const u = selectedInfantry().find(v => v.garrison != null && hid.canTransfer(v.garrison));
+  return u ? u.garrison : null;
+}
+btnTransfer.addEventListener('pointerup', () => {
+  const hid = match?.hideout(0);
+  if (!hid) return;
+  if (hid.transfer) { hid.transfer = null; hud.banner('HQ transfer called off', '#ffd25a', 1.8); return; }
+  const bi = transferBuilding();
+  if (bi != null && hid.startTransfer(bi)) hud.banner(`Moving your HQ: ${config.PFL_HQ.transfer} s (keep the squad inside)`, '#9dffb0', 2.2);
+  updateTargetBtns();
+});
 function updateTargetBtns() {
   btnTarget.style.display = selectedArmed().length ? '' : 'none';
   const arts = selectedArtillery();
@@ -682,6 +717,14 @@ function updateTargetBtns() {
     const w = Math.min(...jps.map(u => u.jumpCool || 0)), txt = w > 0 ? `Jump ${Math.ceil(w)}s` : 'Jump';
     if (btnJump.textContent !== txt) btnJump.textContent = txt;
     btnJump.classList.toggle('wait', w > 0);
+  }
+  // Transfer HQ (v115, a PFL side): a selected squad inside a building that isn't the HQ; the countdown while moving.
+  const hid = match?.hideout(0), tb = transferBuilding();
+  btnTransfer.style.display = hid && (hid.transfer || tb != null) ? '' : 'none';
+  if (hid) {
+    const left = hid.transferLeft, txt = left != null ? `Transfer ${Math.ceil(left)}s` : 'Transfer HQ';
+    if (btnTransfer.textContent !== txt) btnTransfer.textContent = txt;
+    btnTransfer.classList.toggle('wait', left != null);
   }
   if ((commander.placing === 'ground' && !selectedArmed().length) || (commander.placing === 'smoke' && !arts.length) || (commander.placing === 'bridge' && !brs.length) || (commander.placing === 'jump' && !jps.length)) setPlacing(null);
 }
@@ -743,23 +786,28 @@ const hud = new Hud({
   getMatch: () => match,
   onBuild: type => { if (!match) return; const r = match.enqueue(0, type); if (r !== true) hud.refused(r); },
   onUnbuild: type => match?.dequeue(0, type),
-  onStart: () => { game.started = true; hud.banner('Build mechs and take the capture points'); },
+  onStart: () => { game.started = true; hud.banner(match?.teams[0].hq.hidden ? 'Your HQ is the building with the flag: tap it to raise squads' : 'Build mechs and take the capture points'); },
   onMenu: () => toMainMenu(),                 // (the end screen, v103: back to the title screen)
 });
 costsReady = true;
 refreshCosts();
 // Build buttons for your variants; the Mech Lab / Barracks menu (tap one of yours).
 for (const k of variantsOf(0)) hud.addCard(k);
-const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k) });
-commander.onWorkshop = h => workshop.open(h.type);
+const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k), allows: k => !match || match.allows(0, k) });
+// The designer for a producer: a PFL hidden HQ designs Infantry squads (v115).
+const openLab = h => workshop.open(h.hidden ? 'barracks' : h.type);
+commander.onWorkshop = openLab;
 // The console's context area (v81; every game since v82): selected units' panels, and a tapped Mech Lab / Barracks /
 // HQ's build buttons (moved from the left of the screen), with pictures of the units; its Lab button opens the designer.
 {
   consoleCtx = new ContextArea({ el: document.getElementById('ctxArea'), hud, thumbs: new Thumbs(renderer, { fog: fogView }), selected,
-    openLab: h => workshop.open(h.type), select: list => commander.setSelection(list), getMatch: () => match,
+    openLab, select: list => commander.setSelection(list), getMatch: () => match,
     onResearch: id => { if (!match) return; const r = match.research(0, id); if (r === true) hud.banner(`Researching ${config.RESEARCH[id].name}`, '#9dffb0', 1.5); else hud.refused(r); },
     onUnresearch: id => { if (match?.dequeue(0, id)) hud.banner(`${config.RESEARCH[id].name}: cancelled, ⚡${config.RESEARCH[id].cost} back`, '#ffd25a', 1.8); },
-  builds: [...buildPanel.querySelectorAll('[data-build]'), btnRepair, btnDemolish] });
+  builds: [...buildPanel.querySelectorAll('[data-build]'), btnRepair, btnDemolish],
+    cardFor: (k, type) => match ? match.producerKind(0, k) === type && match.allows(0, k) : config.PRODUCER[k] === type,
+    hasLab: h => workshop.basesFor(h.hidden ? 'barracks' : h.type).length > 0 });
+  commander.hideoutAt = bi => { const h = match?.hideout(0); return h && h.alive && h.bi === bi ? h : null; };
   commander.prodTypes = ['mechlab', 'barracks', 'reslab', 'hq'];
   commander.onWorkshop = h => consoleCtx.showProducer(h);
   commander.onEmpty = () => consoleCtx.clearProducer();
@@ -772,54 +820,10 @@ const mobile = initMobileMode(document.getElementById('btnMobile'), on => {
   mobileFirst = false;
 });
 const minimap = new Minimap(document.getElementById('minimap'), { world, rts, units, size: MAP_SIZE, getMatch: () => match, selected, fog: { vision, on: () => fog.on } });
-// The title screen (or straight into the match when New Game picked this map: ?start).
-// Which HQ (v75): after choosing a map, the player picks one of its two HQs (the map's own player HQ, or the other:
-// the markers are swapped, so the match and the save follow). ?hq=0 / ?hq=1 picks it without asking.
-const hqMenu = document.getElementById('hqMenu');
-// Enemy Tactics (v99, ui/tactics.js): in the Pause menu, and with the HQ choice at New Game (hqTactics).
+// The title screen, or straight into the match: ?start (the New Game screen chose this game, ui/setup.js).
+// Enemy Tactics (v99, ui/tactics.js): in the Pause menu (and on the New Game screen).
 const tactics = initTactics(document.getElementById('tacticsBox'), () => match);
-const hqTactics = initTactics(document.getElementById('hqTactics'), () => match, 'hqtac');
-// The enemy's faction (v109, ui/faction.js): chosen with the HQ at New Game only (the match starts again with it).
-// (v110) Enemy Tactics is the Human enemy's: hidden while the Insectoids are chosen (they have their own strategies).
-const showTactics = () => { document.getElementById('hqTactics').style.display = storedFaction() === 'insectoid' ? 'none' : ''; };
-const hqFaction = initFaction(document.getElementById('hqFaction'), 'fac', showTactics);
-const compass = (p, o) => { const dx = p.x - o.x, dz = p.z - o.z; return Math.abs(dz) >= Math.abs(dx) * 0.6 ? (dz < 0 ? 'North' : 'South') + (Math.abs(dx) > Math.abs(dz) * 0.6 ? (dx < 0 ? '-West' : '-East') : '') : dx < 0 ? 'West' : 'East'; };
-function swapHQs() {
-  const m = map.markers;
-  [m.playerHQ, m.enemyHQ] = [m.enemyHQ, m.playerHQ];
-  view.markers.set(m);
-  startUnits();
-  lookFromHQ();
-}
-function chooseHQ(k) {
-  if (k === 1) swapHQs();
-  else if (match && match.faction !== storedFaction()) { startUnits(); lookFromHQ(); }   // (another enemy faction: start again)
-  hqMenu.style.display = 'none';
-  hud.startNow();
-}
-function askHQ() {
-  const P = map.markers.playerHQ, E = map.markers.enemyHQ;
-  if (!P || !E) { hud.startNow(); return; }
-  if (params.get('hq') === '0' || params.get('hq') === '1') { chooseHQ(+params.get('hq')); return; }
-  hud.showStart();
-  for (const id of ['titleMenu', 'mapMenu', 'instructions']) document.getElementById(id).style.display = 'none';
-  hqMenu.style.display = '';
-  hqTactics.refresh();
-  showTactics();
-  hqFaction.refresh();
-  const mid = { x: (P.x + E.x) / 2, z: (P.z + E.z) / 2 };
-  const box = document.getElementById('hqChoices');
-  box.textContent = '';
-  [P, E].forEach((p, k) => {
-    const b = document.createElement('div');
-    b.className = 'btn' + (k === 0 ? ' go' : '');
-    b.dataset.hq = k;
-    b.innerHTML = `${compass(p, mid)} HQ<span class="sub">${k === 0 ? 'the map\'s usual start' : 'the other side'}</span>`;
-    b.addEventListener('pointerup', () => chooseHQ(k));
-    box.appendChild(b);
-  });
-}
-if (!sandbox && !resumeSave) { if (fromEditor) hud.startNow(); else if (params.has('start')) askHQ(); else hud.showStart(); }   // (Test from the editor: straight into the match)
+if (!sandbox && !resumeSave) { if (fromEditor || params.has('start')) hud.startNow(); else hud.showStart(); }   // (Test from the editor: straight into the match)
 // Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
 // (The editor first asks which map to open: ?pick.)
 document.getElementById('btnTestArea').addEventListener('pointerup', () => { location.href = `${location.pathname}?map=@testarea&start=1`; });
@@ -828,62 +832,57 @@ document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { 
 const btnContinue = document.getElementById('btnContinue');
 takeStash('continue').then(t => btnContinue.classList.toggle('dis', !t)).catch(() => btnContinue.classList.add('dis'));
 btnContinue.addEventListener('pointerup', () => { if (!btnContinue.classList.contains('dis')) location.href = `${location.pathname}?continue=${Date.now().toString(36)}`; });
-// New Game: pick a map, from those saved in this browser (from the editor) and the built-in ones (maps/index.json),
-// or Load Map: a map file from the device.
-const mapMenu = document.getElementById('mapMenu'), mapChoices = document.getElementById('mapChoices');
-const playUrl = m => `${location.pathname}?map=${encodeURIComponent(m.saved ? '@saved:' + m.id : m.id)}&start=1`;
-const isLoaded = m => (m.saved ? '@saved:' + m.id : m.id) === mapParam;
+// New Game (v115, ui/setup.js): one screen for both factions, the map, your HQ, Enemy Difficulty and Tactics.
+const setupMenu = document.getElementById('setupMenu');
 async function mapsToChoose() {
   const builtIn = await listMaps().catch(() => []);
   const saved = await listLibrary().catch(() => []);
   return [...saved.map(m => ({ ...m, saved: true })), ...builtIn.map(m => ({ ...m, saved: false }))];
 }
-function showMapMenu(on) { mapMenu.style.display = on ? '' : 'none'; titleMenu.style.display = on ? 'none' : ''; }
-async function fillMapMenu() {
-  const maps = await mapsToChoose();
-  mapChoices.textContent = '';
-  for (const m of maps) {
-    const row = document.createElement('div'); row.className = 'row';
-    const b = document.createElement('div'); b.className = 'btn' + (isLoaded(m) ? ' go' : '');
-    b.innerHTML = `${m.name.replace(/</g, '&lt;')}${m.saved ? '<span class="sub">saved</span>' : ''}`;
-    b.dataset.map = m.saved ? '@saved:' + m.id : m.id;
-    b.addEventListener('pointerup', () => { if (isLoaded(m)) { showMapMenu(false); askHQ(); } else location.href = playUrl(m); });
-    row.appendChild(b);
-    if (m.saved) {
-      const d = document.createElement('div'); d.className = 'btn del'; d.textContent = '✕'; d.title = 'Delete this saved map';
-      d.addEventListener('pointerup', async () => { if (confirm(`Delete the saved map "${m.name}"?`)) { await deleteFromLibrary(m.id); fillMapMenu(); } });
-      row.appendChild(d);
-    }
-    mapChoices.appendChild(row);
+// A map's HQ spots, without loading the whole map (its file's markers).
+const markersCache = new Map();
+async function markersOf(key) {
+  if (!markersCache.has(key)) {
+    const json = key.startsWith('@saved:') ? await loadFromLibrary(key.slice(7)) : await (await fetch(`maps/${key}.json?${VERSION}`)).json();
+    markersCache.set(key, json.markers || null);
   }
-  return maps;
+  return markersCache.get(key);
+}
+// The match this page has set up: its map, your HQ (?hq) and both factions.
+const hqParam = params.get('hq') === '1' ? 1 : 0;
+const setup = new SetupScreen({
+  el: setupMenu, current: { map: testArea || fromEditor ? null : mapParam, hq: hqParam }, maps: mapsToChoose, markersOf,
+  onBack: () => showSetup(false),
+  onFile: async f => {
+    await loadMapFile(f);                                   // (checks it is a map file)
+    const json = JSON.parse(await f.text());
+    const r = await saveToLibrary(json, json.name || f.name.replace(/\.json$/i, ''));
+    markersCache.delete('@saved:' + r.id);
+    return '@saved:' + r.id;
+  },
+  onDelete: async m => { if (!confirm(`Delete the saved map "${m.name}"?`)) return false; await deleteFromLibrary(m.id); return true; },
+  onGo: c => {
+    // The game already set up on this page (same map, HQ and factions): start it here. Otherwise load it.
+    const same = c.map === mapParam && c.map !== '@random' && !testArea && c.hq === hqParam && match && c.factions.every((f, k) => f === match.factions[k]);
+    if (same) {
+      match.difficulty = storedDifficulty(); match.tactics = storedTactics();
+      showSetup(false); hud.startNow(); return;
+    }
+    const q = c.map === '@random' ? `map=@random&size=${c.size}&seed=${Math.floor(Math.random() * 1e9)}` : `map=${encodeURIComponent(c.map)}`;
+    location.href = `${location.pathname}?${q}&hq=${c.hq}&start=1`;
+  },
+});
+function showSetup(on) {
+  setupMenu.style.display = on ? '' : 'none';
+  titleMenu.style.display = on ? 'none' : '';
+  document.querySelector('#startScreen .box').classList.toggle('wide', on);
 }
 hud.onNewGame = async () => {
   // (Testing a map from the editor: play that one.)
   if (fromEditor) { hud.startNow(); return; }
-  showMapMenu(true);
-  await fillMapMenu();
+  showSetup(true);
+  await setup.fill();
 };
-document.getElementById('btnMapBack').addEventListener('pointerup', () => showMapMenu(false));
-// Random Map (v104): tap, then a size; a new seed every time.
-document.getElementById('btnRandomMap').addEventListener('pointerup', () => {
-  const r = document.getElementById('randomSizes'); r.style.display = r.style.display === 'none' ? '' : 'none';
-});
-for (const b of document.querySelectorAll('#randomSizes [data-rsize]')) b.addEventListener('pointerup', () => {
-  location.href = `${location.pathname}?map=@random&size=${b.dataset.rsize}&seed=${Math.floor(Math.random() * 1e9)}&start=1`;
-});
-// A map file from the device: kept in the saved maps too, then played.
-document.getElementById('fileMapStart').addEventListener('change', async e => {
-  const f = e.target.files[0], msg = document.getElementById('startMsg');
-  e.target.value = '';
-  if (!f) return;
-  try {
-    const m = await loadMapFile(f);
-    const json = JSON.parse(await f.text());
-    const r = await saveToLibrary(json, m.name || f.name.replace(/\.json$/i, ''));
-    location.href = playUrl({ id: r.id, saved: true });
-  } catch (err) { msg.textContent = err.message; }
-});
 const titleMenu = document.getElementById('titleMenu'), instructions = document.getElementById('instructions');
 function showInstructions(on) { titleMenu.style.display = on ? 'none' : ''; instructions.style.display = on ? '' : 'none'; }
 document.getElementById('btnInstructions').addEventListener('pointerup', () => showInstructions(true));
@@ -900,6 +899,9 @@ function updateFogView(dt) {
 function updateMatchView(dt) {
   if (!match) return;
   for (const h of units.structures) view.markers.setHQ(h.team, h.yaw + h.torsoYaw, h.alive);
+  // Your PFL HQ's flag (v115): on its building's roof; the enemy's has none.
+  const hid = match.hideout(0);
+  view.markers.setFlag(hid?.alive ? { x: hid.x, y: roofOf(view.buildings, hid.bi), z: hid.z } : null);
   for (const p of match.points) view.markers.setCapture(p.index, p.control);
   hud.update(dt);
   consoleCtx?.update(dt);
@@ -1033,9 +1035,9 @@ window.__game = {
   heightAt, pickGround, fireAt, barrage, resetTerrain, selectWeapon,
   nav, movers, units, mechView, commander, selected, get groups() { return groups; }, get console() { return consoleCtx; }, names: NAMES, setRanges, get workshop() { return workshop; }, spawnSquad, setNavOverlay, setMoveKind, NAV_CLASSES,
   get match() { return match; }, get ai() { return ai; }, sandbox, game, hud, minimap, construction, setPlacing, mobile,
-  vision, fogView, fog, setFog, spawner, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showMapMenu, mapParam,
+  vision, fogView, fog, setFog, spawner, sandbagView, statsEditor: stats, decals, world, smoke: world.smoke, showInstructions, showSetup, mapParam,
   pause(on = true) { paused = on; },
-  setUserPause, get userPaused() { return userPaused; }, difficulty, tactics, hqTactics, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
+  setUserPause, get userPaused() { return userPaused; }, difficulty, tactics, setup, help, saveGame, toMainMenu, captureSave: () => captureSave(saveParts), applySave: save => applySave(saveParts, save), resumeSave,
   // Advance the simulation by `seconds` in fixed steps, independent of real time.
   step(seconds) {
     const n = Math.round(seconds / SIM.stepSeconds);

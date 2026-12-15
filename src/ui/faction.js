@@ -1,40 +1,39 @@
-// The enemy's faction (v109; FACTIONS in config.js): Human or Insectoids, two buttons under the HQ choice at New Game
-// (#hqFaction). Chosen before the match only. Remembered on the device (localStorage 'mechrts.faction'; the next New
-// Game starts with it) and kept in saved games (match.factions).
+// Factions (v109; v115: both sides; FACTIONS in config.js): the player's and the enemy's, chosen on the New Game screen
+// (ui/setup.js). Remembered on the device (localStorage 'mechrts.myFaction', 'mechrts.faction'; the next New Game
+// starts with them) and kept in saved games (match.factions).
 import { FACTIONS, FACTION_KEYS } from '../config.js';
 
-const KEY = 'mechrts.faction';
+const KEYS = ['mechrts.myFaction', 'mechrts.faction'];
+const ok = k => (FACTIONS[k] ? k : 'human');
 
-export function storedFaction() {
-  try { const k = localStorage.getItem(KEY); return FACTIONS[k] ? k : 'human'; } catch { return 'human'; }
+// [player's, enemy's]
+export function storedFactions() {
+  return KEYS.map(key => { try { return ok(localStorage.getItem(key)); } catch { return 'human'; } });
 }
-export function storeFaction(k) { try { localStorage.setItem(KEY, FACTIONS[k] ? k : 'human'); } catch { /* private mode: not remembered */ } }
+export function storeFactions(f) { KEYS.forEach((key, k) => { try { localStorage.setItem(key, ok(f[k])); } catch { /* private mode: not remembered */ } }); }
+// (The enemy's alone, as before v115.)
+export const storedFaction = () => storedFactions()[1];
 
-export const FACTION_NOTES = {
-  human: 'Mechs, Infantry, Artillery and turrets, like yours.',
-  insectoid: 'Drones, Bullers and Insectoid Assaults: quad and tripod walkers that never retreat and close in until they are right next to you. No Infantry, no Barracks, no turrets. They change strategy every 5 to 10 minutes: Rush (packs of Drones), Bombardment (Insectoid Assaults standing off) or Divert (an attack at the front while others sneak round to your base).',
-};
-
-export function initFaction(box, id = 'fac', onChange = null) {
+// A row of faction buttons in box, with a note under it. ids: `${id}-${key}`. onPick(key).
+export function factionButtons(box, label, id, value, onPick) {
   const btns = {};
   box.classList.add('optBox');
-  box.innerHTML = '<div class="diffLabel">Enemy Faction</div><div class="diffRow"></div><div class="diffNote"></div>';
+  box.innerHTML = `<div class="diffLabel">${label}</div><div class="diffRow"></div><div class="diffNote"></div>`;
   const row = box.querySelector('.diffRow'), note = box.querySelector('.diffNote');
   const show = k => {
     for (const [key, b] of Object.entries(btns)) b.classList.toggle('on', key === k);
-    note.textContent = FACTION_NOTES[k];
+    note.textContent = FACTIONS[k].note || '';
   };
-  const set = k => { storeFaction(k); show(storedFaction()); onChange?.(storedFaction()); };
   for (const k of FACTION_KEYS) {
     const b = document.createElement('div');
     b.className = 'btn diffBtn';
     b.id = `${id}-${k}`;
-    b.textContent = FACTIONS[k].name;
-    b.addEventListener('pointerup', () => set(k));
+    b.textContent = FACTIONS[k].short;
+    b.title = FACTIONS[k].name;
+    b.addEventListener('pointerup', () => { show(k); onPick(k); });
     row.appendChild(b);
     btns[k] = b;
   }
-  const refresh = () => show(storedFaction());
-  refresh();
-  return { set, refresh, get value() { return storedFaction(); } };
+  show(ok(value));
+  return { show };
 }

@@ -92,6 +92,7 @@ export class Units {
     this.damage = damage;
     this.list = [];            // mechs
     this.structures = [];      // HQs: targets with hit points that don't move (their turret shoots)
+    this.hideouts = [];        // (v115) PFL HQs: buildings standing in for an HQ (game/hideout.js; set by the Match)
     this.wrecks = [];
     this.events = [];          // for the view: { type: 'fire' | 'hit' | 'death', ... } (cleared by whoever reads them)
     this.time = 0;
@@ -477,7 +478,9 @@ export class Units {
     u.guard = { x: p.x, z: p.z };
   }
   // Resupply: send infantry to their HQ or a finished FOB (v75; the nearest), where they get lost soldiers back.
-  supplyPoints(team) { return this.structures.filter(h => h.alive && h.team === team && (h.isHQ || (h.t.supply && h.built >= 1))); }
+  supplyPoints(team) { return [...this.structures.filter(h => h.alive && h.team === team && (h.isHQ || (h.t.supply && h.built >= 1))), ...this.hideouts.filter(h => h.alive && h.team === team)]; }
+  // In its own side's PFL HQ building (v115): resupplied there too.
+  inHomeHQ(u) { return u.garrison != null && this.hideouts.some(h => h.alive && h.team === u.team && h.bi === u.garrison); }
   nearestSupply(u) { let best = null, bd = Infinity; for (const h of this.supplyPoints(u.team)) { const d = Math.hypot(h.x - u.x, h.z - u.z); if (d < bd) { bd = d; best = h; } } return best; }
   nearSupply(u) { return this.supplyPoints(u.team).some(h => Math.hypot(h.x - u.x, h.z - u.z) - h.radius - u.radius <= INFANTRY.resupplyRange); }
   resupply(units) {
@@ -494,8 +497,9 @@ export class Units {
   }
   // Per step for infantry: soldiers lost or got back, and resupply next to the HQ.
   _squad(u, dt) {
-    if (!u.big && u.garrison == null && this.nearSupply(u)) this.grow(u);
-    if (!u.garrison && u.hp < u.maxHp && this.nearSupply(u)) {
+    const home = this.inHomeHQ(u);
+    if (!u.big && ((u.garrison == null && this.nearSupply(u)) || home)) this.grow(u);
+    if (u.hp < u.maxHp && ((u.garrison == null && this.nearSupply(u)) || home)) {
       u.hp = Math.min(u.maxHp, u.hp + u.maxHp / u.t.squad / INFANTRY.resupplyTime * dt);
       u.resupplying = true;
     } else u.resupplying = false;
