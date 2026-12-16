@@ -33,7 +33,7 @@ function world() {
 const spec = {
   ac20: [2, 4, 0.22, 18, 0, 0, 90, false, 'mg'], c40: [3, 8, 0.45, 25, 0, 0.6, 75, false, 'autocannon'],
   mlrs75: [8, 75, 2.6, 32, 10, 4, 38, true, 'missile'], c120: [5, 20, 0.9, 23, 0, 2, 60, false, 'cannon'],
-  how155: [12, 200, 3, 50, 15, 5, 45, true, 'shell'], ac30: [3, 5, 0.16, 35, 0, 0, 90, false, 'mg'], rifle: [1, 2, 0.1, 15, 0, 0, 100, false, 'rifle'],
+  how155: [12, 200, 3, 50, 15, 5, 45, true, 'shell'], ac30: [3, 5, 0.16, 35, 0, 0, 90, false, 'mg'], rifle: [1, 1, 0.1, 15, 0, 0, 100, false, 'rifle'],
   laser: [3, 12, 1, 30, 3, 0, 0, false, 'laser'], rail: [6, 50, 2.5, 45, 5, 0, 100, false, 'rail'],
   lmg: [2, 3, 0.1, 22, 0, 0, 100, false, 'mg'], hmg: [3, 4, 0.1, 25, 0, 0, 100, false, 'mg'], flamer: [3, 150, 3, 10, 0, 2, 10, false, 'flame'],
   atm: [3, 100, 6, 35, 0, 3, 30, false, 'atm'], mortar: [4, 75, 5, 50, 15, 4, 25, true, 'mortar'],
@@ -106,7 +106,7 @@ check(['hp', 'sight', 'accuracy', 'turn', 'detect'].every(k => UNIT_TYPES.titan[
   w.run(2);
   const p = U.projectiles.list.find(p => p.kind === 'rifle');
   check(sq.weapons.length === 5 && p && p.dmg === WEAPONS.rifle.dmg, `a stock squad: 5 soldiers, 5 rifles, ${WEAPONS.rifle.dmg} damage a shot each`);
-  check(Math.abs(loadoutStats(UNIT_TYPES.infantry).dps - 100) < 1e-9, 'stock Infantry DPS: 5 x 2 / 0.1 = 100');
+  check(Math.abs(loadoutStats(UNIT_TYPES.infantry).dps - 50) < 1e-9, 'stock Infantry DPS: 5 x 1 / 0.1 = 50');
   // A mortar (size 4) and a rifle: with 4 soldiers left (the rifleman fell first) the mortar still fires; with 3, nothing.
   const m = U.spawn('infantry', 0, 30, 30); arm(m, ['mortar', 'rifle']);
   m.soldiers = 5; check(usable(m).map(wi => wi.id).join() === 'mortar,rifle', 'mortar (4) + rifle (1): all 5 soldiers armed');

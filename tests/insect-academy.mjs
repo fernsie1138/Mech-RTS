@@ -87,7 +87,7 @@ const b0 = await page.evaluate(() => {
   return b && { r, hp: b.hp, ia: G.config.UNIT_TYPES.iassault.hp, art: G.config.UNIT_TYPES.artillery.hp, loadout: b.weapons.map(w => w.id).join(), deploy: b.deploy };
 });
 check(!!b0, `the Academy makes a Bomber (${b0?.r})`);
-check(b0 && b0.hp === b0.ia && b0.hp > b0.art, `with the Insect Assault's strength (${b0?.hp}; the Artillery ${b0?.art})`);
+check(b0 && b0.hp === 700, `with strength 700 (v123: ${b0?.hp})`);
 check(b0 && b0.loadout === 'firearc' && b0.deploy === 0, `armed with the Fire Arc, in Travel (${b0?.loadout})`);
 const ia = await page.evaluate(() => window.__game.config.UNIT_TYPES.iassault.loadout.join());
 check(ia === 'c120,laser,laser', `the Insect Assault carries a 120mm Cannon and 2 Pulse Lasers (${ia})`);

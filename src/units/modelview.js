@@ -217,7 +217,8 @@ export const MODELS = {
   // group 'wheel') roll as it drives: s.phase, with UNIT_TYPES.gmortar.stride = the wheel's rim, so one turn a stride.
   // Parts by node number: two nodes share each of the names Cylinder and Cylinder_Copy.
   gmortar: {
-    url: 'assets/galex-mobile-mortar.gltf', scale: 4, origin: [0, -0.5, 0.209], yaw: 0,
+    url: 'assets/galex-mobile-mortar.gltf', scale: 3.2,   // (v123: 80% of v121's 4)
+    origin: [0, -0.5, 0.209], yaw: 0,
     parts: {
       hull: [3, 'body', 'team'], mount: [1, 'torso', 'team'], tube: [2, 'torso', 0x3a3f45],
       wheel0: [4, 'wheel', 0x23272b], wheel1: [5, 'wheel', 0x23272b], wheel2: [6, 'wheel', 0x23272b], wheel3: [7, 'wheel', 0x23272b],
