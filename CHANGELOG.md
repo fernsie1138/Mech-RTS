@@ -1,5 +1,8 @@
 # Changelog
 
+## v125 Unit cards: name before rank
+- Each unit's card in the console now reads: unit type, then the soldier's name, then rank and kills.
+
 ## v124 Fighting Positions, placement ghosts, production bars, fresh dirt
 - New dig job for every faction: the **Fighting Position** (⚡60, 16 s of work). A square dugout a little bigger than a Land Fortress, with a ramp at the back and an earth berm topped with two rows of sandbags along the front (the side facing the enemy). Anything inside gets the same cover as a trench. Tap to place it, or drag to aim its front. Engineers and Infantry with Entrenching Tools can dig it.
 - Placing a building or turret now shows a see-through green copy of it where it will stand (red where it can't go), not a marked-out square.

@@ -1,6 +1,6 @@
 // The console's context area (v81, Testing Area): what it shows depends on what is selected.
 //  - Units: a panel for each, two high, running on to the right (scrolls sideways when full): a portrait (David's,
-//    units/names.js), the unit's picture (ui/thumbs.js), its type, rank (kills) and name. Tap one: just that unit.
+//    units/names.js), the unit's picture (ui/thumbs.js), its type, name, then rank (kills) (v125). Tap one: just that unit.
 //  - Your Mech Lab, Barracks or HQ (tap it): that building's build buttons, with the unit pictures, and for a Mech Lab
 //    or Barracks a Lab button for the variant designer (ui/workshop.js). The build buttons are the HUD's own (ui/hud.js),
 //    moved here from the left of the screen.
@@ -168,7 +168,7 @@ export class ContextArea {
     const p = document.createElement('div');
     p.className = 'upanel';
     const k = u.vkey || u.type;
-    p.innerHTML = `<div class="portrait"${u.portrait != null ? ` style="${portraitStyle(u.portrait)}"` : ''}></div><div class="pic"><img alt="" data-k="${k}"></div><div class="txt"><div class="ty"></div><div class="rk"></div><div class="nm"></div><div class="st"><span class="chev"></span><div class="hp"><i></i></div><span class="ics"></span></div></div>`;
+    p.innerHTML = `<div class="portrait"${u.portrait != null ? ` style="${portraitStyle(u.portrait)}"` : ''}></div><div class="pic"><img alt="" data-k="${k}"></div><div class="txt"><div class="ty"></div><div class="nm"></div><div class="rk"></div><div class="st"><span class="chev"></span><div class="hp"><i></i></div><span class="ics"></span></div></div>`;
     // Tap a panel: just that unit (a drag scrolls the row instead).
     let x0 = 0, y0 = 0;
     p.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
@@ -177,7 +177,7 @@ export class ContextArea {
     return p;
   }
 
-  // Type, rank and kills (they change as the unit fights).
+  // Type, name, rank and kills (rank and kills change as the unit fights).
   _text() {
     for (const [u, p] of this.panels) {
       const ty = u.t.name, rk = `${RANKS[u.rank || 0]} (${u.kills || 0} kill${u.kills === 1 ? '' : 's'})`;
