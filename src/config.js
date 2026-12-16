@@ -534,6 +534,10 @@ export const CAPTURE = {
 };
 export const AI = {
   think: 1,                  // seconds between decisions
+  // Breaching walls (v126): a wave group that sets off on its attack has breachChance of being one that, finding a
+  // wall of the other side's across its way within breachLook ahead, shoots a hole in it (Target Ground on the wall
+  // segment in the way) and goes through, instead of going round. It gives up after breachGiveUp seconds on one wall.
+  breachChance: 0.3, breachLook: 30, breachGiveUp: 45,
   armyFirst: 5,              // it holds back power for turrets in front and trenches only once it has this many units
   variantChance: 0.7,        // at the start, for each mech and the squad: chance it designs a variant of it
   useVariant: 0.5,           // choosing a unit to build: chance it builds its variant instead

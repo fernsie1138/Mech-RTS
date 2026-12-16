@@ -423,6 +423,7 @@ function simStep(dt) {
     for (const e of ai.events) {
       if (e.target === 'hq') hud.banner('Enemy attack heading for your HQ!', '#ff8a70');
       else if (e.type === 'ambush' && seesEnemy(e.unit)) hud.banner('Ambush!', '#ff8a70', 2);
+      else if (e.type === 'breached' && e.team === 0) hud.banner('The enemy has broken through your wall!', '#ff8a70', 2.2);   // (v126)
     }
     ai.events.length = 0;
     if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; hud.end(match.over.winner === 0, match); clearStash('continue').catch(() => {}); }   // (nothing left to continue)

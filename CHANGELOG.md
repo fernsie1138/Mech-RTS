@@ -1,5 +1,10 @@
 # Changelog
 
+## v126 The enemy sometimes breaches walls
+- Most enemy attack groups still go round your walls, but about one in three will, if a wall is in its way, stop and shoot a hole in it wide enough for its biggest unit, then go through. If the wall holds out for 45 seconds they give up and go round.
+- Insectoids break walls with their legs (leg strikes now damage buildings, including a building with a squad inside).
+- You get a banner when the enemy breaks through one of your walls.
+
 ## v125 Unit cards: name before rank
 - Each unit's card in the console now reads: unit type, then the soldier's name, then rank and kills.
 

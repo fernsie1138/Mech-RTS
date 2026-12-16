@@ -689,11 +689,13 @@ export class EnemyAI {
           if (late.length < g.units.length) { release(late); g.units = g.units.filter(u => !late.includes(u)); }
         }
         g.leg = 1; g.t = 0;
+        g.breach = this.units.rng() < (this.P.breachChance ?? AI.breachChance);     // (v126: this one breaks through walls)
         this._pace(g);
         if (g.units.some(u => u.defend)) U.defend(g.units.filter(u => u.defend), false);
         U.order(g.units, 'amove', g.x, g.z);
       }
     }
+    for (const g of this.groups) if (g.leg === 1) this._breach(g);
     // Attacking: done when every unit has stopped (at the target, or fought its way there), or after AI.waveGiveUp.
     this.groups = this.groups.filter(g => {
       if (g.leg !== 1) return true;
@@ -701,6 +703,105 @@ export class EnemyAI {
       return true;
     });
     for (const g of this.groups) delete g.units;
+  }
+
+  // ---------- breaching walls (v126) ----------
+  // A group out to breach (g.breach) that finds a wall of the other side's across its way (the line from its middle
+  // to its target, within AI.breachLook) fires at the wall segment there (Target Ground on it) until it falls, then
+  // attack-moves on through the gap. Most groups don't: they go round (the path finder does that). g.bw: the wall
+  // segment it is breaching ({ i: piece index, x, z, t: seconds at it }); after AI.breachGiveUp it gives up and goes
+  // round, and breaches no more.
+  _breach(g) {
+    const U = this.units, B = U.world?.buildings, nav = U.world?.nav;
+    if (!B || !g.units.length) return;
+    const shooters = g.units.filter(u => !u.t.unarmed);
+    if (g.bw) {
+      const bw = g.bw, p = B.pieces[bw.i];
+      bw.t += AI.think;
+      // The hole must be wide enough for the group's biggest unit: while the ground where the line crossed the wall
+      // is still closed to it, the next standing segment of that wall nearest there is shot down too.
+      if (!p?.alive) {
+        const cls = Math.max(...g.units.map(u => u.t.cls ?? 0));
+        const open = !nav || nav.passable(cls, bw.cx, bw.cz);
+        const next = open ? -1 : this._nextSeg(bw);
+        if (next >= 0) { bw.i = next; this._aimAt(shooters, bw); return; }
+        this.events.push({ type: 'breached', x: bw.cx, z: bw.cz, team: bw.team });
+        g.bw = null;
+        U.order(shooters, 'amove', g.x, g.z);
+        return;
+      }
+      if (bw.t > AI.breachGiveUp) {
+        this.events.push({ type: 'breachFailed', x: bw.cx, z: bw.cz, team: bw.team });
+        g.bw = null; g.breach = false;
+        U.order(shooters, 'amove', g.x, g.z);
+        return;
+      }
+      // (Anyone who has stopped, or come along late, joins in.)
+      const idle = shooters.filter(u => u.order === 'idle' || u.order === 'amove');
+      if (idle.length) this._aimAt(idle, bw);
+      return;
+    }
+    if (!g.breach || !shooters.length) return;
+    const cx = g.units.reduce((a, u) => a + u.x, 0) / g.units.length, cz = g.units.reduce((a, u) => a + u.z, 0) / g.units.length;
+    const hit = this._wallAcross(cx, cz, g.x, g.z);
+    if (!hit) return;
+    g.bw = { ...hit, t: 0 };
+    this.events.push({ type: 'breach', x: hit.cx, z: hit.cz, size: shooters.length, team: hit.team });
+    this._aimAt(shooters, g.bw);
+  }
+  // Fire at the segment bw.i: at the foot of its near face (the group's side, bw.nx / nz), so the wall itself doesn't
+  // hide the spot from direct fire; a shot there blasts the segment.
+  _aimAt(units, bw) {
+    const p = this.units.world.buildings.pieces[bw.i], off = p.sz / 2 + 0.5;
+    this.units.attackGround(units, p.px + bw.nx * off, p.pz + bw.nz * off);
+  }
+  // The standing segment of the wall being breached nearest the breach (within 8), or -1.
+  _nextSeg(bw) {
+    const B = this.units.world.buildings, b = B.list[bw.b];
+    let best = -1, bd = 8;
+    for (let i = b.first; i < b.first + b.count; i++) {
+      const p = B.pieces[i];
+      if (!p.alive || p.kind !== 'wallseg') continue;
+      const d = Math.hypot(p.px - bw.cx, p.pz - bw.cz);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  // The first standing wall segment of another side's wall across the line from (ax, az) toward (bx, bz), within
+  // AI.breachLook: { i, b, cx, cz, nx, nz, team } (its piece index, the wall's building index, where the line
+  // crosses, the wall's normal toward (ax, az), the wall's side), or null. A gap in the wall where the line crosses: null.
+  _wallAcross(ax, az, bx, bz) {
+    const B = this.units.world.buildings;
+    let ux = bx - ax, uz = bz - az;
+    const L = Math.min(Math.hypot(ux, uz), AI.breachLook);
+    if (L < 1) return null;
+    const l0 = Math.hypot(ux, uz); ux /= l0; uz /= l0;
+    let best = null, bt = Infinity;
+    for (const b of B.list) {
+      const d = b.def;
+      if (d.type !== 'wall' || d.team === this.team) continue;
+      const len = d.len || BUILD.wall.len, wx = Math.cos(d.rot || 0), wz = -Math.sin(d.rot || 0);
+      // Where the line crosses the wall's line: a + t u = w0 + s w, |s| <= len / 2, 0 < t < L.
+      const den = ux * wz - uz * wx;
+      if (Math.abs(den) < 1e-6) continue;
+      const qx = d.x - ax, qz = d.z - az;
+      const t = (qx * wz - qz * wx) / den, sp = (qx * uz - qz * ux) / den;
+      if (t <= 0 || t >= L || Math.abs(sp) > len / 2 + 0.5 || t >= bt) continue;
+      const x = ax + ux * t, z = az + uz * t;
+      // The standing segment there (not a tower: they are the strong points), if any.
+      let pi = -1, pd = Infinity;
+      for (let i = b.first; i < b.first + b.count; i++) {
+        const p = B.pieces[i];
+        if (!p.alive || p.kind !== 'wallseg') continue;
+        const dd = Math.hypot(p.px - x, p.pz - z);
+        if (dd < p.sx / 2 + 0.6 && dd < pd) { pd = dd; pi = i; }
+      }
+      if (pi < 0) continue;
+      bt = t;
+      const side = Math.sign(-wz * (ax - d.x) + wx * (az - d.z)) || 1;      // (the wall's normal, (-wz, wx), toward the group)
+      best = { i: pi, b: B.list.indexOf(b), cx: x, cz: z, nx: -wz * side, nz: wx * side, team: d.team ?? null };
+    }
+    return best;
   }
 
   // ---------- expansion: take every capture point ----------
