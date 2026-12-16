@@ -356,7 +356,7 @@ const GLASS = new Set([C.glass, 0x8fcfd6]);
 const seed01 = i => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
 // Floors, decks and the like get no roof furniture (vents, hatches) on top: their seed is put up by 10.
 const FLATWORK = new Set(['floor', 'deck', 'platform', 'base', 'mark', 'foot', 'dock', 'pad']);
-const ROUND = new Set(['cyl', 'dome', 'sphere', 'hcyl', 'cone', 'bell', 'xcone', 'dish', 'hyper']);
+const ROUND = new Set(['tower', 'cyl', 'dome', 'sphere', 'hcyl', 'cone', 'bell', 'xcone', 'dish', 'hyper']);
 const CONCRETE = new Set([0x5e636a, 0x8f948f, 0x9aa0a2, 0x6b6258, 0x7c7a74, 0x737a80, 0x8e8b84]);
 const PLAIN_ROLES = new Set(['crop', 'animal', 'fruit', 'bale', 'trunk', 'cloth', 'water', 'canopy', 'feed', 'hat']);
 export function paintClass(p) {

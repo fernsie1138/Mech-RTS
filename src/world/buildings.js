@@ -66,6 +66,8 @@ function habitat(out, rng, { w, d, ch = 0, colW = 2, rows, roofKind = 'frustum',
 // Wall segments: size, and their damage stages (0 intact, 1 damaged below 2/3 strength, 2 nearly destroyed below
 // 1/3). lowTop: how much of its height a nearly destroyed segment keeps (the model's third state).
 export const WALLSEG = { height: 2.6, depth: 1.1, stages: [2 / 3, 1 / 3], lowTop: 0.485 };
+// The tower at the end of an Engineer's wall (v122): its width at the base and its height (above the wall's 2.6).
+export const WALL_TOWER = { d: 1.6, h: 3.4 };
 export function wallStage(p) { const f = p.hp / p.maxHp; return f > WALLSEG.stages[0] ? 0 : f > WALLSEG.stages[1] ? 1 : 2; }
 
 function piece(o) { return { kind: 'box', role: 'wall', hp: 60, supports: [], need: 1, yaw: 0, ...o }; }
@@ -257,15 +259,20 @@ const BLUEPRINTS = {
     out.push(piece({ role: 'antenna', detail: true, x: -1.2, y: 4.2, z: -0.8, sx: 0.12, sy: 2.2, sz: 0.12, color: C.steel, hp: 15, supports: [roof] }));
     return { pieces: out, footprint: { hw: w / 2, hd: d / 2 } };
   },
-  // A barrier of five segments (David's model, assets/wall-segment.gltf): each shows its damage in three stages
+  // A barrier of segments (David's model, assets/wall-segment.gltf): each shows its damage in three stages
   // (wallStage) and a nearly destroyed one is only half height (WALLSEG.lowTop), so it can be seen and shot over.
-  wall() {
-    const len = 10, out = [], n = 5, L = len / n;
+  // (v122) def.len: its length (10 if not given: five segments; otherwise about 2 a segment); def.ta / def.tb: a tower
+  // at its start (-x) / end (+x) (Engineers' walls; where two walls join only one of them has the tower).
+  wall(rng, def = {}) {
+    const len = def.len || 10, out = [], n = Math.max(1, Math.round(len / 2)), L = len / n;
     for (let c = 0; c < n; c++) {
       out.push(piece({ kind: 'wallseg', x: -len / 2 + L * (c + 0.5), y: WALLSEG.height / 2, z: 0, sx: L, sy: WALLSEG.height, sz: WALLSEG.depth,
         color: c % 2 ? C.stone : 0x8e8b84, hp: 300, structural: true }));
     }
-    return { pieces: out, footprint: { hw: len / 2, hd: WALLSEG.depth / 2 } };
+    for (const [on, e] of [[def.ta, -1], [def.tb, 1]]) if (on) {
+      out.push(piece({ kind: 'tower', x: e * len / 2, y: WALL_TOWER.h / 2, z: 0, sx: WALL_TOWER.d, sy: WALL_TOWER.h, sz: WALL_TOWER.d, color: C.concrete, hp: 400, structural: true }));
+    }
+    return { pieces: out, footprint: { hw: len / 2 + (def.ta || def.tb ? WALL_TOWER.d / 2 : 0), hd: Math.max(WALLSEG.depth, def.ta || def.tb ? WALL_TOWER.d : 0) / 2 } };
   },
   // Bridge along local x, `len` long, deck top at local y = 0 (the building's base is the deck height).
   // Pillars go down `drop` units (to the riverbed). `width`: the deck's width (5; wider for a main road, v70).
@@ -707,6 +714,18 @@ export class Buildings {
     }
     return false;
   }
+  // Is (x, z) within pad of a standing building's footprint (inside it too, where there are no walls)? Walls are left
+  // out (a wall's ends join others), as are lots with nothing structural left (fields, rubble). (v122: wall lines.)
+  withinAt(x, z, pad = 0) {
+    for (const b of this.list) {
+      const { hw, hd } = b.footprint, df = b.def;
+      if (df.type === 'wall' || df.type === 'bridge' || Math.hypot(df.x - x, df.z - z) > Math.hypot(hw, hd) + pad + 1) continue;
+      const c = Math.cos(df.rot || 0), s = Math.sin(df.rot || 0), dx = x - df.x, dz = z - df.z;
+      if (Math.abs(dx * c - dz * s) > hw + pad || Math.abs(dx * s + dz * c) > hd + pad) continue;
+      for (let i = b.first; i < b.first + b.count; i++) { const p = this.pieces[i]; if (p.alive && p.structural) return true; }
+    }
+    return false;
+  }
   blockedAt(x, z, pad = 0) {
     for (const b of this.list) {
       if (Math.hypot(b.def.x - x, b.def.z - z) > Math.hypot(b.footprint.hw, b.footprint.hd) + pad + 1) continue;
@@ -777,7 +796,8 @@ export function addRubble(hf, surface, { x, z, r, h }) {
 }
 
 // Flatten the ground under a building's footprint (plus a blended margin) to its average height.
-export function flattenFootprint(hf, def, margin = 3) {
+// skip(k, x, z): leave that sample alone (v122: a wall built up against a cliff or a building).
+export function flattenFootprint(hf, def, margin = 3, skip = null) {
   const fp = blueprint(def).footprint, y = footprintHeight(hf, def);
   const c = Math.cos(def.rot || 0), s = Math.sin(def.rot || 0);
   const R = Math.hypot(fp.hw, fp.hd) + margin;
@@ -789,6 +809,7 @@ export function flattenFootprint(hf, def, margin = 3) {
     if (out >= margin) continue;
     const t = out <= 0 ? 1 : 1 - out / margin;
     const k = j * hf.verts + i;
+    if (skip && skip(k, hf.wx(i), hf.wz(j))) continue;
     hf.h[k] += (y - hf.h[k]) * t * t * (3 - 2 * t);
   }
   hf.changed(i0, j0, i1, j1);
