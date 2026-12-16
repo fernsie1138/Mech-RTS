@@ -12,11 +12,15 @@ import { ArtilleryView, BRIDGE_TANK, INSECT_BOMBER } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
 import { weaponMarks } from './variants.js';
-import { COMBAT, UNIT_TYPES, BUILD, WEAPONS, BUILDING_KINDS } from '../config.js';
+import { COMBAT, UNIT_TYPES, BUILD, WEAPONS, BUILDING_KINDS, SITE_KINDS } from '../config.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
 const ROLE = { metal: 0x8a949c, dark: 0x2e3338, glass: 0x9fe8ff, hazard: 0xe8b02a };
 const SITE = { plan: 0xe8b02a, ok: 0x7cff9a, bad: 0xff5040 };
+// A placement ghost's look (v124): lit a little, see-through, drawn over the ground without hiding what's behind.
+function ghostMaterial(color) {
+  return new THREE.MeshLambertMaterial({ color, emissive: new THREE.Color(color).multiplyScalar(0.35), transparent: true, opacity: 0.45, depthWrite: false });
+}
 
 // Part lists: [group, role, w, h, d, x, y, z]. Groups: body, hip0/1 (left/right), knee0/1, torso.
 function legs() {
@@ -252,6 +256,36 @@ export class MechView {
   }
   // The model view drawing a type, if its model is loaded.
   _model(type) { const m = this.models[type]; return m && m.ready ? m : null; }
+
+  // (v124) Placing a building or turret: a see-through green copy of its model where it would go (red where it
+  // can't), in place of the marked-out square. One Group of plain meshes per model, sharing its parts' geometry.
+  _ghost(kind) {
+    const key = this.viewOf(kind, 0), mv = this._model(key);
+    if (!mv) return null;
+    if (this.ghosts?.[key]) return this.ghosts[key];
+    this.ghosts ||= {};
+    this.ghostMat ||= { ok: ghostMaterial(SITE.ok), bad: ghostMaterial(SITE.bad) };
+    const g = new THREE.Group();
+    for (const m of Object.values(mv.meshes)) { const gm = new THREE.Mesh(m.geometry, this.ghostMat.ok); gm.renderOrder = 5; g.add(gm); }
+    g.visible = false;
+    this.group.add(g);
+    return (this.ghosts[key] = g);
+  }
+  _ghosts(preview) {
+    for (const g of Object.values(this.ghosts || {})) g.visible = false;
+    for (const p of preview || []) {
+      if (!SITE_KINDS.includes(p.kind)) continue;
+      const g = this._ghost(p.kind);
+      if (!g || g.visible) continue;
+      g.visible = true;
+      g.position.set(p.x, this.heightAt(p.x, p.z) + (p.pad ? p.lift ?? 0 : 0), p.z);
+      g.rotation.set(0, p.kind === 'turret' ? Math.PI : p.rot ?? 0, 0);
+      const mat = this.ghostMat[p.ok ? 'ok' : 'bad'];
+      for (const m of g.children) m.material = mat;
+    }
+  }
+  // Is a placement ghost showing for this kind? (Then _sites draws no square for it.)
+  ghostFor(kind) { return SITE_KINDS.includes(kind) && !!this._model(this.viewOf(kind, 0)); }
   // The model key a unit (or wreck) of this type and side is drawn with: an Insectoid side's Engineers have their own.
   // (v119: their Mech Lab is drawn as their Science Academy)
   viewOf(type, team) {
@@ -286,6 +320,7 @@ export class MechView {
       if (hv) hv.pose(h.team, ts); else if (h.type === 'turret') n = this._pose(n, 'turret', h.team, ts);
     }
     n = this._sites(n, this.construction, this.preview);
+    this._ghosts(this.preview);
     for (const w of units.wrecks) {
       if (!this.inView(w.x, w.z, true)) continue;
       // Wrecks topple over in the first second, then sink into the ground at the end of their time.
@@ -346,6 +381,19 @@ export class MechView {
         this.barFg.setMatrixAt(b, this._m);
         this.barFg.setColorAt(b, this._c.setHex(frac > 0.6 ? 0x3dff5a : frac > 0.3 ? 0xffe62e : 0xff2e2e));
         b++;
+        // (v124) A building of yours making something (a unit or research): a blue status bar under its health bar,
+        // filling as the first thing in its queue is made.
+        if (u.isStructure && u.team === 0 && u.prodFrac != null && b < MAX_UNITS) {
+          const pf = Math.max(0, Math.min(1, u.prodFrac)), py = -0.42 * k;
+          this._p.set(0, py, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
+          this._m.compose(this._p, camQ, this._s.set(wdt + 0.16 * k, 0.3 * k, 1));
+          this.barBg.setMatrixAt(b, this._m);
+          this._p.set(-(1 - pf) * wdt / 2, py, 0).applyQuaternion(camQ).add(this._s.set(cx, cy, cz));
+          this._m.compose(this._p, camQ, this._s.set(Math.max(0.001, wdt * pf), 0.16 * k, 1));
+          this.barFg.setMatrixAt(b, this._m);
+          this.barFg.setColorAt(b, this._c.setHex(0x38bdf8));
+          b++;
+        }
         // Icons in a row just above the bar: D (Defend, always green), C (cover), H (high ground): green good, yellow moderate.
         const list = [];
         if (u.defend) list.push(['D', 2]);
@@ -446,6 +494,7 @@ export class MechView {
     const hf = this.heightAt;
     const draw = (j, color, planned) => {
       const y = hf(j.x, j.z);
+      if (planned && this.ghostFor(j.kind)) return;                  // (v124: the green ghost instead, _ghosts)
       if (j.kind === 'turret') { if (planned || !j.structure) box(j.x, y + 0.08, j.z, 0, 3, 0.16, 3, color); return; }
       if (j.kind === 'foxhole') {
         // A ring of marker pegs where the hole goes (until it is half dug and its sandbags are down).
@@ -455,6 +504,16 @@ export class MechView {
           const a = k / 8 * Math.PI * 2, px = j.x + Math.cos(a) * R, pz = j.z + Math.sin(a) * R;
           box(px, hf(px, pz) + 0.15, pz, -a, 0.3, 0.3, 0.9, color);
         }
+        return;
+      }
+      if (j.kind === 'fpos' && construction) {
+        // (v124) A Fighting Position: the pit marked out, the berm's line along the front a bar (until half dug).
+        if (!planned && j.progress >= 0.5) return;
+        const S = BUILD.fpos, { lx, lz, ex, ez } = construction.fposFrame(j);
+        const at = (a, f) => [j.x + lx * a + ex * f, j.z + lz * a + ez * f];
+        const edge = (a0, f0, a1, f1, w, c) => { const [x0, z0] = at(a0, f0), [x1, z1] = at(a1, f1), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; box(mx, hf(mx, mz) + 0.12, mz, Math.atan2(-(z1 - z0), x1 - x0), Math.hypot(x1 - x0, z1 - z0) + w, 0.24, w, c); };
+        edge(-S.hw, -S.hd, S.hw, -S.hd, 0.3, color); edge(-S.hw, -S.hd, -S.hw, S.hd, 0.3, color); edge(S.hw, -S.hd, S.hw, S.hd, 0.3, color);
+        edge(-S.hw, S.hd + S.bermW / 2, S.hw, S.hd + S.bermW / 2, 0.9, planned ? color : ROLE.hazard);
         return;
       }
       if (BUILDING_KINDS.includes(j.kind)) {

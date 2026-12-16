@@ -1,5 +1,11 @@
 # Changelog
 
+## v124 Fighting Positions, placement ghosts, production bars, fresh dirt
+- New dig job for every faction: the **Fighting Position** (⚡60, 16 s of work). A square dugout a little bigger than a Land Fortress, with a ramp at the back and an earth berm topped with two rows of sandbags along the front (the side facing the enemy). Anything inside gets the same cover as a trench. Tap to place it, or drag to aim its front. Engineers and Infantry with Entrenching Tools can dig it.
+- Placing a building or turret now shows a see-through green copy of it where it will stand (red where it can't go), not a marked-out square.
+- Your Mech Lab, Barracks, HQ or Research Lab shows a blue progress bar under its health bar while it is making something.
+- Digging a trench, foxhole or fighting position lays freshly dug earth into the ground picture, over any craters or scorch marks already there. Later blasts crater over it.
+
 ## v123 Unit sizes and stats from David's spreadsheet
 - The GalEx Mobile Mortar is drawn at 80% of its size, the Insectoid Bomber at 120% (shots, health bars and wheel / leg steps follow).
 - Stats from the spreadsheet: Insectoid Drone strength 300 (was 150), detection 45 (100), leg strike 40 a hit (15); Insectoid Buller strength 600 (500), detection 70 (100), leg strike 80 a hit (30); Insectoid Bomber strength 700 (1200); Assault Rifle damage 1 a shot (2).

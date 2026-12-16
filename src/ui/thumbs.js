@@ -12,8 +12,8 @@ import { bagGeometry } from '../world/sandbagview.js';
 import { SANDBAG } from '../world/construction.js';
 import { UNIT_TYPES } from '../config.js';
 
-const BUILD_PICS = ['wall', 'trench', 'foxhole', 'turret', 'mechlab', 'barracks', 'fob', 'reslab', 'iacademy'];   // (iacademy: the Insectoids' Science Academy, v119)
-const PROPS = ['wall', 'trench', 'foxhole'];
+const BUILD_PICS = ['wall', 'trench', 'foxhole', 'fpos', 'turret', 'mechlab', 'barracks', 'fob', 'reslab', 'iacademy'];   // (iacademy: the Insectoids' Science Academy, v119)
+const PROPS = ['wall', 'trench', 'foxhole', 'fpos'];
 
 const PX = 192;                              // picture size (square, pixels)
 
@@ -87,6 +87,14 @@ export class Thumbs {
     const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 24), dark); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.01; fx.add(hole);
     for (let k = 0; k < 2; k++) { const n = 10; for (let i = 0; i < n; i++) { const a = (i + k * 0.5) / n * Math.PI * 2, rr = r + 0.28; bag(fx, Math.cos(a) * rr, 0, Math.sin(a) * rr, k, -a + Math.PI / 2); } }
     add('foxhole', fx);
+    // Fighting Position (v124): a square pit in a block of ground, a ramp down at the back, a bank of earth along the
+    // front with two rows of sandbags on it.
+    const fp = new THREE.Group(), pw = 3.2, pd = 3.2;
+    fp.add(block(1.2, 0.5, pd + 2.4, -pw / 2 - 0.6, 0, 0.0), block(1.2, 0.5, pd + 2.4, pw / 2 + 0.6, 0, 0.0), block(pw, 0.12, pd, 0, -0.38, 0, dark));
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.12, 1.4), dark); ramp.position.set(0, -0.19, pd / 2 + 0.55); ramp.rotation.x = -0.28; fp.add(ramp);
+    const berm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, pw + 2.4, 12, 1, false, 0, Math.PI), earth); berm.rotation.z = Math.PI / 2; berm.rotation.x = -Math.PI / 2; berm.scale.set(1, 1, 0.55); berm.position.set(0, 0, -pd / 2 - 0.7); fp.add(berm);
+    for (let k = 0; k < 2; k++) for (let x = -pw / 2 + 0.35 + k * 0.3; x < pw / 2 - 0.3; x += SANDBAG.len) bag(fp, x, 0.35, -pd / 2 - 0.7, k, 0);
+    add('fpos', fp);
   }
 
   _draw(k) {
@@ -116,7 +124,7 @@ export class Thumbs {
     });
     if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 3, 1));
     const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
-    const dir = (bk === 'trench' || bk === 'foxhole' ? new THREE.Vector3(0.5, 0.95, 1) : new THREE.Vector3(0.62, 0.42, 1)).normalize();   // three-quarters from the front, a little above (holes: higher)
+    const dir = (bk === 'trench' || bk === 'foxhole' || bk === 'fpos' ? new THREE.Vector3(0.5, 0.95, 1) : new THREE.Vector3(0.62, 0.42, 1)).normalize();   // three-quarters from the front, a little above (holes: higher)
     const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 0.92;
     this.camera.position.copy(c).addScaledVector(dir, dist);
     this.camera.near = dist / 20; this.camera.far = dist * 4;
