@@ -135,7 +135,7 @@ export class Match {
   locked(team, type) { const r = UNIT_TYPES[String(type).split(':')[0]]?.research; return !!r && !researched(team, r); }
   // Is this unit type (or a variant of one) one of this side's faction's?
   // Whether a side's faction lets its Engineers build this (BUILD kind, v115): its own buildings only, turrets if it
-  // has them; walls, trenches and foxholes always.
+  // has them; walls, trenches, foxholes and fighting positions always.
   allowsBuild(team, kind) {
     const F = FACTIONS[this.factions[team]];
     if (kind === 'turret') return F.turrets !== false;
@@ -234,6 +234,7 @@ export class Match {
         h.queue.length = 0; h.prog = 0;
         continue;
       }
+      h.prodFrac = h.queue.length ? Math.min(1, h.prog / timeOf(h.queue[0])) : null;     // (v124: its status bar, mech.js)
       if (!h.queue.length || h.built < 1 || !T.hq.alive) continue;
       h.prog += dt;
       const type = h.queue[0];

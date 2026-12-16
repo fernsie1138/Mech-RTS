@@ -86,6 +86,8 @@ export function helpHTML() {
   <h3>Trenches</h3>
   <p>Dug by Engineers, 10 units a section (⚡${BUILD.trench.cost}), about ${num(BUILD.trench.depth)} deep with a bank on the enemy's side. In a trench: cover ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}, and it stands lower behind the bank. Every mech can cross them.</p>
 
+  <h3>Fighting Positions</h3>
+  <p>Dug by Engineers (and Infantry with Entrenching Tools) with a tap, or a drag across it to turn it (⚡${BUILD.fpos.cost}): a big square dugout, ${num(2 * BUILD.fpos.hw)} by ${num(2 * BUILD.fpos.hd)}, just bigger than a Land Fortress, about ${num(BUILD.fpos.depth)} deep, with a ramp down at the back and an earth berm topped with sandbags along the front (the enemy's side). Anything in it gets a trench's cover: ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}. Every side can dig one.</p>
   <h3>Foxholes</h3>
   <p>Dug by Engineers with a tap (⚡${BUILD.foxhole.cost}): a small round hole ringed with sandbags, for a squad. <b>Infantry only</b>: in a foxhole they get heavy cover ${num(C.foxholeCover)}, splash &times; ${num(C.foxholeSplash)} and detection &times; ${num(C.trenchDetect)}, and see further the more experienced they are: sight +${pct(C.foxholeSight)} per rank. Mechs get nothing from one. Blasts knock the sandbags down (trenches have them too, along the front edge); the hole still gives its cover.</p>
 
@@ -93,7 +95,7 @@ export function helpHTML() {
   <p>Equipment goes in a loadout like a weapon and takes weapon rating, but never fires and needs no mount (an Infantry squad needs as many soldiers standing as its size to carry it). The letter shows right of the health bar.</p>
   <p>Your own designs (Mech Lab and Barracks) are named by their marks, which show right of the health bar: a mech's guns by calibre (<b>20</b>, <b>40</b>, <b>75</b>, <b>120</b>), <b>PL</b> Pulse Laser, <b>RG</b> Rail Gun, then any equipment; a squad's special weapons (<b>L</b>, <b>H</b>, <b>F</b>, <b>AT</b>, <b>M</b>, <b>E</b>, <b>S</b>). A weapon carried twice shows twice: <b>HH</b> is two Heavy Machine Guns, <b>2×AT</b> two AT Missiles, <b>2×20</b> two 20mm Autocannons. Two designs of a unit that would show the same marks can't both be saved.</p>
   <ul>
-    <li><b>Entrenching Tools</b> (Infantry, rating ${WEAPONS.etool.size}, E): the squad can dig Trenches and Foxholes like an Engineer.</li>
+    <li><b>Entrenching Tools</b> (Infantry, rating ${WEAPONS.etool.size}, E): the squad can dig Trenches, Foxholes and Fighting Positions like an Engineer.</li>
     <li><b>Sensor Unit</b> (Infantry rating ${WEAPONS.sensor.size}, vehicles ${WEAPONS.vsensor.size}; S): sight &times; ${num(SENSORS.sight)}, on top of every other bonus. It also finds every enemy unit within the unit's normal (unranked, unmodified) sight, even without a line of sight: those show as red blips on the ground and the minimap, and can't be targeted.</li>
     <li><b>ECM</b> (vehicles, rating ${WEAPONS.ecm.size}): enemy Sensor Units do nothing against this unit (no bonus, no blip), and every enemy sees it only at ${pct(SENSORS.ecmSight)} of their sight.</li>
   </ul>

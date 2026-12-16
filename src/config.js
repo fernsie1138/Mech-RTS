@@ -504,6 +504,11 @@ export const BUILD = {
   turret: { name: 'Turret', cost: 180, work: 12 },
   trench: { name: 'Trench', cost: 30,  work: 7,  len: 10, depth: 1.4, halfWidth: 1.7, bank: 0.7 },
   foxhole: { name: 'Foxhole', cost: 20, work: 5, radius: 1.4, depth: 1.1 },
+  // (v124) Fighting Position: a big square dugout a vehicle backs into (just bigger than a Land Fortress), dug like a
+  // trench with the same cover, a ramp at the back, an earth berm along the front (the enemy side) topped with two
+  // rows of sandbags. hw: half its width (across the front), hd: half its length (front to back); wall / ramp: how
+  // wide its side walls and back ramp are (no steeper than a crater wall, so it never traps or walls in a unit); berm: the front bank's height and width.
+  fpos: { name: 'Fighting Position', cost: 60, work: 16, len: 9.6, hw: 4.8, hd: 6.2, depth: 1.4, wall: 1.4, front: 1.4, ramp: 2.6, berm: 0.8, bermW: 2.4 },
   mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
   barracks: { name: 'Barracks', cost: 200, work: 15 },
   fob:      { name: 'FOB', cost: 1000, work: 40 },   // anywhere on the map (FOB_TYPE)

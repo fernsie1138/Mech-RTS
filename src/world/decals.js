@@ -9,6 +9,8 @@
 // that comes before its sheet has loaded waits in one queue, so the order holds then too.
 // Stamps are drawn on a canvas, and only the changed square is copied to the GPU texture, once per frame.
 // Every stamp is logged (log), so a saved game can replay them.
+// Fresh dirt (v124, dirt): where a trench, foxhole or fighting position is dug, freshly turned earth is painted over
+// whatever is there (craters, scorch), drawn from a small canvas-made dirt pattern; later blasts stamp over it.
 import * as THREE from 'three';
 import { MAP_SIZE, DECALS } from '../config.js';
 
@@ -45,14 +47,14 @@ export class Decals {
     load(scorchUrl, img => { this.scorchSheet = img; });
     load(forestUrl, img => { this.forestSheet = img; });
   }
-  _ready(k) { return !!(k === 'c' ? this.sprites : k === 'r' ? this.rubbleSheet : k === 'f' ? this.forestSheet : this.scorchSheet); }
+  _ready(k) { return k === 'd' || !!(k === 'c' ? this.sprites : k === 'r' ? this.rubbleSheet : k === 'f' ? this.forestSheet : this.scorchSheet); }
   // Stamp what has been waiting, in order, up to the first one whose sheet still hasn't loaded.
   _drain() {
     this._draining = true;
     while (this.queue.length && this._ready(this.queue[0][0])) { const [k, ...a] = this.queue.shift(); this._do(k, a); }
     this._draining = false;
   }
-  _do(k, a) { k === 'c' ? this.crater(...a) : k === 'r' ? this.rubble(...a) : k === 'f' ? this.forestScorch(...a) : this.scorch(...a); }
+  _do(k, a) { k === 'd' ? this.dirt(...a) : k === 'c' ? this.crater(...a) : k === 'r' ? this.rubble(...a) : k === 'f' ? this.forestScorch(...a) : this.scorch(...a); }
   // (a stamp waits if its sheet hasn't loaded, or anything before it is still waiting)
   _wait(k, a) { if (this._ready(k) && (this._draining || !this.queue.length)) return false; this.queue.push([k, ...a]); return true; }
 
@@ -112,6 +114,59 @@ export class Decals {
     this.forestCount++;
   }
 
+  // Freshly dug earth over a rectangle w x d (w along the angle, 0 = +x) round (x, z), or an ellipse (round: a
+  // foxhole), with a ragged, faded edge and clods thrown round it. The same stamp every time for the same spot.
+  dirt(x, z, w, d, angle = 0, round = 0) {
+    if (this._wait('d', [x, z, w, d, angle, round])) return;
+    this.log.push(['d', +x.toFixed(2), +z.toFixed(2), +w.toFixed(2), +d.toFixed(2), +angle.toFixed(3), round ? 1 : 0]);
+    const k = this.ctx, p = this.ppu, cx = (x / MAP_SIZE + 0.5) * this.N, cy = (z / MAP_SIZE + 0.5) * this.N;
+    const pat = this._dirtPattern();
+    let seed = (Math.round(x * 31) * 73856093) ^ (Math.round(z * 17) * 19349663);
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) | 0; return ((seed >>> 0) % 10000) / 10000; };
+    const shape = (gw, gd) => {
+      k.beginPath();
+      if (round) k.ellipse(0, 0, gw * p / 2, gd * p / 2, 0, 0, Math.PI * 2);
+      else k.rect(-gw * p / 2, -gd * p / 2, gw * p, gd * p);
+    };
+    k.save();
+    k.translate(cx, cy); k.rotate(-angle);          // (world angle about +y turns the other way on the map picture)
+    k.fillStyle = pat;
+    k.globalAlpha = 0.35; shape(w + 1.2, d + 1.2); k.fill();      // the faded spill round the edge
+    k.globalAlpha = 0.6; shape(w + 0.5, d + 0.5); k.fill();
+    k.globalAlpha = 0.96; shape(w, d); k.fill();
+    // Clods thrown out round it.
+    const n = Math.round((w + d) * 3);
+    for (let q = 0; q < n; q++) {
+      const a = rnd() * Math.PI * 2, rr = 0.5 + rnd() * 0.9, px = Math.cos(a) * (w / 2 + rr) * p, py = Math.sin(a) * (d / 2 + rr) * p;
+      k.globalAlpha = 0.5 + rnd() * 0.4;
+      k.beginPath(); k.arc(px, py, (0.12 + rnd() * 0.25) * p, 0, Math.PI * 2); k.fill();
+    }
+    k.restore();
+    const h = (Math.hypot(w, d) / 2 + 2) * p;
+    const rect = [Math.floor(cx - h), Math.floor(cy - h), Math.ceil(cx + h), Math.ceil(cy + h)];
+    this.dirty = this.dirty ? [Math.min(this.dirty[0], rect[0]), Math.min(this.dirty[1], rect[1]), Math.max(this.dirty[2], rect[2]), Math.max(this.dirty[3], rect[3])] : rect;
+    this.dirtCount = (this.dirtCount || 0) + 1;
+  }
+  // A tiling pattern of fresh dark earth: mottled browns, small stones and clumps (made once, the same every time).
+  _dirtPattern() {
+    if (this._pat) return this._pat;
+    const S = 64, c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d'), img = g.createImageData(S, S);
+    let seed = 12345;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) | 0; return ((seed >>> 0) % 10000) / 10000; };
+    for (let i = 0; i < S * S; i++) {
+      const x = i % S, y = (i / S) | 0, m = 0.5 + 0.25 * Math.sin(x * 0.39 + Math.sin(y * 0.27) * 2) * Math.cos(y * 0.33 + x * 0.05) + (rnd() - 0.5) * 0.45;
+      img.data[i * 4] = 78 + m * 40; img.data[i * 4 + 1] = 58 + m * 30; img.data[i * 4 + 2] = 40 + m * 20; img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    for (let q = 0; q < 40; q++) {          // pebbles and clumps
+      g.fillStyle = rnd() < 0.5 ? 'rgba(130,112,90,0.8)' : 'rgba(45,33,24,0.7)';
+      g.beginPath(); g.arc(rnd() * S, rnd() * S, 0.6 + rnd() * 1.4, 0, Math.PI * 2); g.fill();
+    }
+    return (this._pat = this.ctx.createPattern(c, 'repeat'));
+  }
+
   // Replay logged stamps (a saved game), in order.
   replay(log) { for (const [k, ...a] of log || []) this._do(k, a); }
 
@@ -152,5 +207,6 @@ export class Decals {
     this.rubbleCount = 0;
     this.scorchCount = 0;
     this.forestCount = 0;
+    this.dirtCount = 0;
   }
 }

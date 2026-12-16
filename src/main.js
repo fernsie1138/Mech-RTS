@@ -174,6 +174,7 @@ const world = { hf, surface, smoke: new Smoke(hf), get water() { return view.wat
 // Crater pictures baked into the ground, and in a match a limit on how deep craters can go.
 const decals = new Decals(renderer, `assets/craters.png?${VERSION}`, `assets/rubble.png?${VERSION}`, `assets/scorch.png?${VERSION}`, `assets/forest-scorch.png?${VERSION}`);
 decals.patch(view.terrain.material);
+world.decals = decals;                   // (v124: diggers paint fresh dirt)
 hf.setFloor(TERRAIN.maxDig);
 const damage = new Damage({ hf, surface, effects, decals,
   get water() { return view.water; }, get forest() { return view.forest; }, get buildings() { return view.buildings; }, get nav() { return nav; }, get units() { return units; }, get construction() { return construction; } });
@@ -370,7 +371,7 @@ function simStep(dt) {
   for (const c of world.smoke.list) if (world.smoke.blocking(c) && Math.random() < dt * 8) effects.smokeScreen(c.x, c.y, c.z, world.smoke.radius(c));
   if (fog.on) vision.update(dt);
   for (const e of construction.events) {
-    if (e.type === 'work') { if (e.kind === 'trench') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + (e.kind === 'repair' ? 0 : 0.8), e.z, e.kind === 'repair' ? 6 : 2); }
+    if (e.type === 'work') { if (e.kind === 'trench' || e.kind === 'fpos' || e.kind === 'foxhole') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + (e.kind === 'repair' ? 0 : 0.8), e.z, e.kind === 'repair' ? 6 : 2); }
     else if (e.type === 'built' && e.job.team === 0) hud.banner(`${buildName(e.job.kind, match?.factions?.[0])} finished`, '#e8b02a', 1.5);
     else if (e.type === 'demolished' && e.team === 0) hud.banner(`${BUILD[e.kind].name} taken down: ⚡${Math.round(BUILD[e.kind].cost * BUILD.refund)} back`, '#e8b02a', 1.8);
   }
@@ -547,6 +548,7 @@ function setPlacing(kind) {
   buildHint.textContent = kind === 'turret' ? 'Tap where the turret goes (on a yellow pad at your HQ or a FOB it costs no BV), then Build'
     : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground (one at a time); then Build'
     : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
+    : kind === 'fpos' ? 'Tap where the fighting position goes (its berm faces the enemy), or drag across it to turn it; then Build'
     : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${buildName(kind, match?.factions?.[0])} goes: inside the yellow ring round your HQ; then Build`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }
@@ -619,7 +621,7 @@ function updateBuildPanel() {
   if (any && buildPanel.classList.contains('dig') === eng) {
     buildPanel.classList.toggle('dig', !eng);
     buildPanel.querySelector('.lbl').textContent = eng ? 'Engineer' : 'Dig';
-    if (!eng && commander.placing && !['trench', 'foxhole'].includes(commander.placing)) setPlacing(null);
+    if (!eng && commander.placing && !['trench', 'foxhole', 'fpos'].includes(commander.placing)) setPlacing(null);
   }
   // (A Research Lab: locked until a Mech Lab and Barracks stand.)
   if (any) buildBtns.forEach(b => {

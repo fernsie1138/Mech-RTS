@@ -16,9 +16,9 @@ import { weaponMarks } from '../units/variants.js';
 import { UNIT_TYPES, WEAPONS, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS, buildName } from '../config.js';
 import { researched } from '../game/research.js';
 
-const BUILD_ORDER = ['mechlab', 'barracks', 'reslab', 'turret', 'trench', 'wall', 'foxhole', 'fob'];
+const BUILD_ORDER = ['mechlab', 'barracks', 'reslab', 'turret', 'trench', 'wall', 'foxhole', 'fpos', 'fob'];
 const HOLD_MS = 500;
-const DIG = ['trench', 'foxhole'];
+const DIG = ['trench', 'foxhole', 'fpos'];
 
 // Little drawn icons for Repair (a wrench) and Demolish (a blast), as picture URLs.
 function icon(kind) {

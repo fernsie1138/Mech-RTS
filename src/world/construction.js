@@ -42,7 +42,7 @@ import { STRUCTURE_TYPES, structureType, structureBlockers, faceMiddle } from '.
 import { hasEquip } from '../units/weapons.js';
 
 // What Infantry with Entrenching Tools (v74) can dig, like an Engineer.
-export const DIG_KINDS = ['trench', 'foxhole'];
+export const DIG_KINDS = ['trench', 'foxhole', 'fpos'];     // (fpos: a Fighting Position, v124)
 
 // A small sandbag: length (along the line), depth, height.
 export const SANDBAG = { len: 0.62, wid: 0.34, h: 0.2, lip: 0.2 };   // lip: how far beyond the trench edge they sit
@@ -101,6 +101,15 @@ export class Construction {
       return out;
     }
     if (kind === 'wall') return this._planWall(ax, az, bx, bz, defaultRot);
+    if (kind === 'fpos') {
+      // One, centred on the line drawn (or the tap), its front across it; it isn't stretched by a longer line.
+      const L0 = bx === null ? 0 : Math.hypot(bx - ax, bz - az), rot = L0 >= 2 ? Math.atan2(-(bz - az), bx - ax) : defaultRot;
+      const x = L0 >= 2 ? (ax + bx) / 2 : ax, z = L0 >= 2 ? (az + bz) / 2 : az, dx = Math.cos(rot), dz = -Math.sin(rot), hw = spec.hw;
+      const item = { kind, x, z, rot, ax: x - dx * hw, az: z - dz * hw, bx: x + dx * hw, bz: z + dz * hw, len: 2 * hw };
+      item.ok = this._fposOk(item);
+      out.push(item);
+      return out;
+    }
     let dx = bx === null ? 0 : bx - ax, dz = bz === null ? 0 : bz - az, L = Math.hypot(dx, dz);
     if (L < spec.len * 0.5) {
       // A single piece centred on a, across the view (defaultRot).
@@ -192,6 +201,29 @@ export class Construction {
   _towerAt(x, z) {
     const B = this.world.buildings;
     return !!B?.pieces.some(p => p.alive && p.kind === 'tower' && Math.hypot(p.px - x, p.pz - z) < 0.6);
+  }
+
+  // A Fighting Position's frame (v124): its centre, the unit vector across its front (l) and the one toward the enemy
+  // (e), the same way a trench picks its front.
+  fposFrame(j) {
+    const lx = Math.cos(j.rot), lz = -Math.sin(j.rot);
+    const side = (Math.abs(lx) < 1e-6 ? 1 : Math.sign(lx)) === this.enemyDir(j.team ?? this.team ?? 0) ? 1 : -1;
+    return { lx, lz, ex: -lz * side, ez: lx * side };
+  }
+  // Room for a Fighting Position: its pit and berm on the map, out of water, clear of buildings, structures, cliffs
+  // and other sites.
+  _fposOk(p) {
+    const S = BUILD.fpos, { lx, lz, ex, ez } = this.fposFrame(p), { water, buildings, nav, surface, hf } = this.world;
+    for (let a = -S.hw - 0.5; a <= S.hw + 0.5 + 1e-6; a += (2 * S.hw + 1) / 7) for (let f = -S.hd; f <= S.hd + S.bermW + 1e-6; f += (2 * S.hd + S.bermW) / 8) {
+      const px = p.x + lx * a + ex * f, pz = p.z + lz * a + ez * f;
+      if (Math.abs(px) > MAP_W / 2 - 2 || Math.abs(pz) > MAP_SIZE / 2 - 2) return false;
+      if (water && water.depthAt(px, pz) > 0.05) return false;
+      if (buildings && (buildings.blockedAt(px, pz, 0.5) || buildings.withinAt?.(px, pz, 0.3))) return false;
+      if (nav?._blocker(px, pz)) return false;
+      if (surface?.cliff && hf) { const V = hf.verts, i = Math.round(hf.gx(px)), jj = Math.round(hf.gz(pz)); if (i >= 0 && jj >= 0 && i < V && jj < V && surface.cliff[jj * V + i]) return false; }
+      for (const j of this.jobs) if (!j.done && segDist(px, pz, j) < 1.5) return false;
+    }
+    return true;
   }
 
   // Can this be built here? Not in water, not off the map, not on buildings, HQs, turrets or other sites.
@@ -303,7 +335,7 @@ export class Construction {
       if (paid !== true) { refused = paid || 'poor'; break; }
       const j = { id: nextJob++, ...p, team, progress: 0, done: false, structure: null, dug: 0, bagT: 0 };
       if (j.kind === 'trench') this._trenchRef(j);
-      if (j.kind === 'foxhole') j.h0 = this.world.hf.heightAt(j.x, j.z);
+      if (j.kind === 'foxhole' || j.kind === 'fpos') j.h0 = this.world.hf.heightAt(j.x, j.z);
       this.jobs.push(j);
       jobs.push(j);
     }
@@ -364,7 +396,7 @@ export class Construction {
       if (u.mover.state !== 'idle') units.movers.stop(u.mover);
       u.working = true;
       // Face the work.
-      const tx = j.kind === 'trench' ? spot.wx : j.x, tz = j.kind === 'trench' ? spot.wz : j.z;
+      const tx = j.kind === 'trench' || j.kind === 'fpos' ? spot.wx ?? j.x : j.x, tz = j.kind === 'trench' || j.kind === 'fpos' ? spot.wz ?? j.z : j.z;
       u.yaw = Math.atan2(tx - u.x, tz - u.z);
       u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
       this._work(j, dt / (BUILD[j.kind].work * sizeOf(j)));
@@ -522,6 +554,12 @@ export class Construction {
     }
     const dx = (j.bx - j.ax) / j.len, dz = (j.bz - j.az) / j.len;
     let nx = -dz, nz = dx;                                   // normal to the line
+    if (j.kind === 'fpos') {
+      // At the back, by the ramp, a little to the side the Engineer is on; facing into the pit.
+      const { lx, lz, ex, ez } = this.fposFrame(j), S = BUILD.fpos, a = Math.max(-1, Math.min(1, ((u.x - j.x) * lx + (u.z - j.z) * lz) / S.hw)) * (S.hw - 1);
+      const x = j.x - ex * (S.hd + 1.6) + lx * a, z = j.z - ez * (S.hd + 1.6) + lz * a;
+      return { x, z, wx: j.x - ex * (S.hd - 1.5) + lx * a, wz: j.z - ez * (S.hd - 1.5) + lz * a };
+    }
     if (j.kind === 'trench') {
       if (Math.sign(nz) === this.enemyDir(j.team)) { nx = -nx; nz = -nz; }     // stand on the home side
       const t = Math.min(j.len, j.dug + 1.5), wx = j.ax + dx * t, wz = j.az + dz * t;
@@ -549,6 +587,8 @@ export class Construction {
       if (to > j.dug + 0.25 || j.progress >= 1) { this._dig(j, j.dug, to); j.dug = to; }
     } else if (j.kind === 'foxhole') {
       if (j.progress >= j.dug + 0.1 || j.progress >= 1) { j.dug = j.progress; this._digFoxhole(j); }
+    } else if (j.kind === 'fpos') {
+      if (j.progress >= j.dug + 0.08 || j.progress >= 1) { j.dug = j.progress; this._digFpos(j); }
     }
     if (j.progress >= 1) this._finish(j);
   }
@@ -609,6 +649,13 @@ export class Construction {
     }
     hf.changed(r.i0, r.j0, r.i1, r.j1);
     surface.changed(r.i0, r.j0, r.i1, r.j1);
+    // Fresh dirt (v124) over what has been dug since the last stamp, and its spoil bank: every 2 units or at the end.
+    j.dirtT ??= 0;
+    if (t1 - j.dirtT >= 2 || (t1 >= j.len - 1e-6 && t1 > j.dirtT)) {
+      const m = (j.dirtT + t1) / 2, off = 1.2;
+      this.world.decals?.dirt(j.ax + dx * m + ex * off, j.az + dz * m + ez * off, t1 - j.dirtT + 1, 2 * W + 2.4 + 0.4, j.rot);
+      j.dirtT = t1;
+    }
     // Sandbags along the front edge (the enemy side) of what has been dug: a bottom row, and a top row over the
     // joins between them (staggered like brickwork). j.bagT: how far along they have been laid.
     const L = j.len / Math.max(1, Math.round(j.len / SANDBAG.len)), off = W + SANDBAG.lip, rot = Math.atan2(-dz, dx);   // (spaced to fit the section)
@@ -636,6 +683,7 @@ export class Construction {
     }
     hf.changed(r.i0, r.j0, r.i1, r.j1);
     surface.changed(r.i0, r.j0, r.i1, r.j1);
+    if (j.dirtAt === undefined || j.progress - j.dirtAt >= 0.5 || (j.progress >= 1 && j.dirtAt < 1)) { j.dirtAt = j.progress; this.world.decals?.dirt(j.x, j.z, 2 * R + 0.6, 2 * R + 0.6, 0, 1); }   // (fresh dirt, v124)
     const ring = (k, shift) => {
       const rr = R + SANDBAG.lip, n = Math.max(6, Math.round(2 * Math.PI * rr / SANDBAG.len));
       for (let q = 0; q < n; q++) {
@@ -645,6 +693,48 @@ export class Construction {
     };
     if (j.bagT < 1 && j.progress >= 0.5) { ring(0, 0); j.bagT = 1; }
     if (j.bagT < 2 && j.progress >= 1) { ring(1, 0.5); j.bagT = 2; }
+    this.bagsVersion++;
+  }
+
+  // Dig a Fighting Position to its progress (v124): a flat-floored pit, steep at the front and sides, a ramp up at
+  // the back, the spoil heaped into a berm along the front; the front row of sandbags once it is half dug, the top
+  // row when it is finished. Fresh dirt is painted over the ground (and any craters) as it goes.
+  _digFpos(j) {
+    const { hf, surface, decals } = this.world, S = BUILD.fpos, { lx, lz, ex, ez } = this.fposFrame(j);
+    const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+    const r = hf.rect(j.x, j.z, Math.hypot(S.hw + 1, S.hd + S.bermW) + 1);
+    for (let gj = r.j0; gj <= r.j1; gj++) for (let gi = r.i0; gi <= r.i1; gi++) {
+      const dx = hf.wx(gi) - j.x, dz = hf.wz(gj) - j.z, a = dx * lx + dz * lz, f = dx * ex + dz * ez, k = gj * hf.verts + gi;
+      const side = sm((S.hw - Math.abs(a)) / S.wall);
+      if (Math.abs(a) < S.hw && f > -S.hd && f < S.hd) {
+        const frac = side * sm((S.hd - f) / S.front) * sm((f + S.hd) / S.ramp);
+        const target = j.h0 - S.depth * j.progress * frac;
+        if (hf.h[k] > target) hf.h[k] = Math.max(hf.bedrock, target);
+        if (frac > 0.3) surface.features[k] |= FEATURE.TRENCH;
+        surface.damage[k] = Math.max(surface.damage[k], 0.9);
+      } else if (f >= S.hd && f < S.hd + S.bermW && Math.abs(a) < S.hw + 0.6) {
+        const target = j.h0 + S.berm * j.progress * Math.sin(Math.PI * (f - S.hd) / S.bermW) * sm((S.hw + 0.6 - Math.abs(a)) / 1.2);
+        if (hf.h[k] < target) hf.h[k] = target;
+        surface.damage[k] = Math.max(surface.damage[k], 0.6);
+      }
+    }
+    hf.changed(r.i0, r.j0, r.i1, r.j1);
+    surface.changed(r.i0, r.j0, r.i1, r.j1);
+    // Fresh dirt over the pit and its berm (painted again as it goes, so it lies over anything that hit it meanwhile).
+    if (j.dirtAt === undefined || j.progress - j.dirtAt >= 0.25 || j.progress >= 1) {
+      j.dirtAt = j.progress;
+      decals?.dirt(j.x + ex * S.bermW / 2, j.z + ez * S.bermW / 2, 2 * S.hw + 0.6, 2 * S.hd + S.bermW, j.rot);
+    }
+    // Sandbags along the top of the berm: a bottom row at half dug, a top row over the joins when finished.
+    const row = (k, shift) => {
+      const n = Math.max(2, Math.round(2 * S.hw / SANDBAG.len)), L = 2 * S.hw / n, f = S.hd + S.bermW * 0.45, rot = j.rot;
+      for (let q = 0; q < n - (shift ? 1 : 0); q++) {
+        const a = -S.hw + L * (q + 0.5 + shift);
+        this.bags.push({ x: j.x + lx * a + ex * f, z: j.z + lz * a + ez * f, rot, k });
+      }
+    };
+    if (j.bagT < 1 && j.progress >= 0.5) { row(0, 0); j.bagT = 1; }
+    if (j.bagT < 2 && j.progress >= 1) { row(1, 0.5); j.bagT = 2; }
     this.bagsVersion++;
   }
 
@@ -667,6 +757,12 @@ const costOf = p => Math.round(BUILD[p.kind].cost * sizeOf(p));
 // Distance from (x, z) to a job: its line, or its centre for a turret, Mech Lab or Barracks.
 
 function segDist(x, z, j) {
+  if (j.kind === 'fpos') {
+    // (v124) to its pit and berm: a rectangle, as long as the berm both ways (whichever way its front is)
+    const S = BUILD.fpos, lx = Math.cos(j.rot), lz = -Math.sin(j.rot), dx = x - j.x, dz = z - j.z;
+    const a = Math.max(0, Math.abs(dx * lx + dz * lz) - S.hw), f = Math.max(0, Math.abs(-dx * lz + dz * lx) - S.hd - S.bermW);
+    return Math.hypot(a, f);
+  }
   if (POINT_KINDS.includes(j.kind) || j.ax === undefined) return Math.hypot(x - j.x, z - j.z);
   const vx = j.bx - j.ax, vz = j.bz - j.az, L2 = vx * vx + vz * vz || 1;
   const t = Math.max(0, Math.min(1, ((x - j.ax) * vx + (z - j.az) * vz) / L2));
