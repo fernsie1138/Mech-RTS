@@ -81,7 +81,7 @@ export const MUZZLES = {
   medium: [[0.91, 0.73, 0.91]],
   artillery: [[-0.59, 1.75, 3.05]],                // the end of the barrel, deployed (units/artilleryview.js muzzle(): 4.2 up = TORSO_Y + 1.75)
   ibomber: [[0, 1.6, 1.4]],
-  gtank: [[0, 0.2, 1]], gfortress: [[0, 0.2, 1.5]],      // (v120: their guns fire from their own models)                        // (v119) the launcher's mouth, deployed (set from the model: mech.js loadModels)
+  gtank: [[0, 0.2, 1]], gfortress: [[0, 0.2, 1.5]], gmortar: [[0, 0.98, 1.88]],      // (v120: their guns fire from their own models)                        // (v119) the launcher's mouth, deployed (set from the model: mech.js loadModels)
 };
 export const TORSO_Y = 2.45;          // torso pivot height in model units (x scale)
 export const MECH_HEIGHT = 3.6;       // model height in model units
@@ -748,8 +748,9 @@ export class Units {
         u.torsoYaw = 0;
       } else {
         if (moving) u.yaw = turnToward(u.yaw, m.heading, u.t.turn * dt);
-        else if (target && !(art && u.deploy > 0)) u.yaw = turnToward(u.yaw, aim, u.t.turn * 0.5 * dt);   // a deployed gun's hull is anchored
-        const rel = Math.max(-2.3, Math.min(2.3, wrap(aim - u.yaw)));
+        else if (target && !(art && u.deploy > 0) && !u.t.turret) u.yaw = turnToward(u.yaw, aim, u.t.turn * 0.5 * dt);   // a deployed gun's hull is anchored
+        // (A vehicle's turret, t.turret, v121: it turns all the way round; a mech's torso only so far.)
+        const rel = u.t.turret ? wrap(aim - u.yaw) : Math.max(-2.3, Math.min(2.3, wrap(aim - u.yaw)));
         u.torsoYaw = turnToward(u.torsoYaw, target && (!art || u.deploy >= 1) ? rel : 0, u.t.turn * 1.5 * dt);   // Artillery: turret locked in Travel
       }
       // Firing: each weapon on its own, when the torso is on target (Artillery: fully deployed).

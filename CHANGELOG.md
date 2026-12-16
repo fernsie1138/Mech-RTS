@@ -1,5 +1,10 @@
 # Changelog
 
+## v121 GalEx Mobile Mortar; tank turrets turn all the way round
+- The Battle Tank's turret (and the Land Fortress's) now turns all the way round, and a tank that has stopped keeps its hull still while the turret swings to aim. Before, the hull turned to face the target and the turret only turned part way, like a mech's torso.
+- New GalEx unit, the **Mobile Mortar** (made at the Mech Lab): David's wheeled model, in military paint. The Medium Mech's stats except strength 350 and speed 6. Its one weapon, the infantry Mortar (arcing fire over cover, range 50, minimum 15), can't be changed: it isn't offered in the Lab designer. Its mortar mount turns to aim and its wheels roll as it drives.
+- The Light Mech is gone from GalEx: a GalEx side starts with a Mobile Mortar, a Battle Tank, a Land Fortress and an Engineer, and the GalEx enemy AI sends Mobile Mortars to claim capture points.
+
 ## v120 GalEx Battle Tank and Land Fortress
 - The Galactic Executive has its own heavy units, made at the Mech Lab: the **Battle Tank** replaces both the Medium Mech and the Heavy Mech, and the **Land Fortress** replaces the Assault Mech. David's models, in military paint with the side's marks.
 - Battle Tank: exactly the Heavy Mech's stats (strength 450, sight 34, BV 4, cost 220, 75mm MLRS Rack), one attach point on the turret.

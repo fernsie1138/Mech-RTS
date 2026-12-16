@@ -42,7 +42,7 @@ export function checkLoadout(t, ids) {
   for (const id of ids) {
     const w = WEAPONS[id];
     if (!w) return { ok: false, used, rating, why: `no weapon called "${id}"` };
-    if (!w.internal && w.class !== weaponClass(t)) return { ok: false, used, rating, why: `${w.name} is ${w.class === 'infantry' ? 'an infantry' : 'a vehicle'} weapon` };
+    if (!w.internal && !t.fixedLoadout && w.class !== weaponClass(t)) return { ok: false, used, rating, why: `${w.name} is ${w.class === 'infantry' ? 'an infantry' : 'a vehicle'} weapon` };
     if (w.turretOnly && !t.isTurret) return { ok: false, used, rating, why: `${w.name} is for turrets only` };
     if (w.artilleryOnly && !t.vehicle) return { ok: false, used, rating, why: `${w.name} is for the Artillery only` };
   }

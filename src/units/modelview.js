@@ -212,6 +212,23 @@ export const MODELS = {
       marks: { hull: { roundel: { dx: -1.3, dz: 2.4, r: 0.8 } }, turret: { ring: 0.55 } },
     },
   },
+  // The Mobile Mortar (v121): a wheeled truck, front +z (the barrel leans that way). The mortar's box and tube turn
+  // (the torso, about the box's middle, which is the model's origin in x and z); the four wheels (axles across the hull,
+  // group 'wheel') roll as it drives: s.phase, with UNIT_TYPES.gmortar.stride = the wheel's rim, so one turn a stride.
+  // Parts by node number: two nodes share each of the names Cylinder and Cylinder_Copy.
+  gmortar: {
+    url: 'assets/galex-mobile-mortar.gltf', scale: 4, origin: [0, -0.5, 0.209], yaw: 0,
+    parts: {
+      hull: [3, 'body', 'team'], mount: [1, 'torso', 'team'], tube: [2, 'torso', 0x3a3f45],
+      wheel0: [4, 'wheel', 0x23272b], wheel1: [5, 'wheel', 0x23272b], wheel2: [6, 'wheel', 0x23272b], wheel3: [7, 'wheel', 0x23272b],
+    },
+    walk: { bob: 0.03 }, crouch: { drop: 0.1 },
+    torsoPivot: 'mount',
+    military: {
+      kind: { hull: 'CAMO', mount: 'CAMO', tube: 'DARK', wheel0: 'DARK', wheel1: 'DARK', wheel2: 'DARK', wheel3: 'DARK' },
+      marks: { hull: { roundel: { dx: 0, dz: -1.8, r: 0.55 } }, mount: { ring: 0.35 } },
+    },
+  },
   // Buildings: every part stays put. Their front (+z) faces the middle of the map (units come out that way).
   // The HQ: the main building on a big pad that spreads out in front of it (the pad is open ground).
   hq: {
@@ -421,6 +438,9 @@ export class ModelView {
       S.legs.forEach((chain, i) => { for (const key of chain) this.legOf[key] = i; });
       this.legM = S.legs.map(() => new THREE.Matrix4());
     }
+    // Wheels (group 'wheel'): each turns about its own axle (the middle of its part, across the hull).
+    this.wheels = {};
+    for (const [key, [, grp]] of Object.entries(S.parts)) if (grp === 'wheel') this.wheels[key] = { at: geos[key].boundingBox.getCenter(new THREE.Vector3()), m: new THREE.Matrix4() };
     this.scale = K;
     this.ready = true;
   }
@@ -456,10 +476,11 @@ export class ModelView {
         M.copy(g.body).multiply(T.makeTranslation(a.x, a.y, a.z)).multiply(this._rm.makeRotationY(swing)).multiply(T.makeRotationAxis(h.axis, lift)).multiply(T.makeTranslation(-a.x, -a.y, -a.z));
       });
     }
+    for (const w of Object.values(this.wheels)) w.m.copy(g.body).multiply(T.makeTranslation(w.at.x, w.at.y, w.at.z)).multiply(this._rm.makeRotationX(s.phase || 0)).multiply(T.makeTranslation(-w.at.x, -w.at.y, -w.at.z));
     const flash = s.flash || 0;
     for (const [key, [, grp, color]] of Object.entries(S.parts)) {
       const mesh = this.meshes[key];
-      mesh.setMatrixAt(i, grp === 'leg' ? (S.legs ? this.legM[this.legOf[key]] : g[key]) : g[grp]);
+      mesh.setMatrixAt(i, grp === 'leg' ? (S.legs ? this.legM[this.legOf[key]] : g[key]) : grp === 'wheel' ? this.wheels[key].m : g[grp]);
       this._c.setHex(color === 'team' ? TEAM[team] : color);
       if (color === 'team' && (S.material === 'chitin' || S.material === 'academy')) this._c.lerp(SHELL, 0.6);     // (an Insectoid's carapace: the team colour in the shell's own)
       if (s.wreck) this._c.multiplyScalar(0.25).offsetHSL(0, -0.3, 0);

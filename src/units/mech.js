@@ -98,7 +98,7 @@ export class MechView {
       ibuilder: new ModelView(this.group, MODELS.iengineer, 60),     // (an Insectoid side's Engineer, v112: viewOf)
       iacademy: new ModelView(this.group, MODELS.iacademy, 24),     // (an Insectoid side's Mech Lab: their Science Academy, v119)
       // The Galactic Executive's tracked vehicles (v120).
-      gtank: new ModelView(this.group, MODELS.gtank, 120, mo), gfortress: new ModelView(this.group, MODELS.gfortress, 80, mo) };
+      gtank: new ModelView(this.group, MODELS.gtank, 120, mo), gfortress: new ModelView(this.group, MODELS.gfortress, 80, mo), gmortar: new ModelView(this.group, MODELS.gmortar, 120, mo) };
     this.factionOf = () => 'human';                      // (the game: each side's faction, match.factions)
     this.group.name = 'mechs';
     scene.add(this.group);
@@ -304,7 +304,7 @@ export class MechView {
       else if (w.type === 'artillery' || w.type === 'ibomber') this[w.type].pose(w.team, { ...ws, deploy: w.deploy || 0, tiltX: ws.tiltX * 0.3, tiltZ: ws.tiltZ * 0.3 });
       else if (w.type === 'bridger') this.bridger.pose(w.team, { ...ws, deploy: w.deploy || 0, bed: w.bed, fallT: w.t, tiltX: ws.tiltX * (w.deploy ? 0.05 : 0.3), tiltZ: ws.tiltZ * (w.deploy ? 0.05 : 0.3) });
       // (A tracked vehicle, v120: it doesn't topple; it settles at a slight lean, its turret knocked askew.)
-      else if (UNIT_TYPES[w.type]?.tracked && this._model(w.type)) this._model(w.type).pose(w.team, { ...ws, amp: 0, tiltX: ws.tiltX * 0.15, tiltZ: ws.tiltZ * 0.12, torsoYaw: (w.torsoYaw || 0) + w.tilt * 0.45 * fall });
+      else if ((UNIT_TYPES[w.type]?.tracked || UNIT_TYPES[w.type]?.wheeled) && this._model(w.type)) this._model(w.type).pose(w.team, { ...ws, amp: 0, tiltX: ws.tiltX * 0.15, tiltZ: ws.tiltZ * 0.12, torsoYaw: (w.torsoYaw || 0) + w.tilt * 0.45 * fall });
       else if (this._model(this.viewOf(w.type, w.team))) this._model(this.viewOf(w.type, w.team)).pose(w.team, ws);
       else n = this._pose(n, w.type, w.team, ws);
     }

@@ -170,8 +170,8 @@ export class EnemyAI {
       const res = keep && m.bvLeft(this.team) - (UNIT_TYPES[pick].bv || 0) < keep ? 'bv'
         : T.credits - this._reserve() < UNIT_TYPES[pick].cost ? 'saving' : m.enqueue(this.team, pick);
       // At the Battle Value limit: something smaller, if it fits.
-      if (res === 'bv') { for (const k of this.F.infantry ? [this.F.swap?.medium || 'medium', 'infantry', 'scout'] : ['ibuller', 'idrone']) if (k !== pick && m.bvLeft(this.team) - (UNIT_TYPES[k].bv || 0) >= keep && m.enqueue(this.team, k) === true) break; }
-      else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, !this.F.infantry ? this.F.claim : m.canMake(this.team, 'scout') ? 'scout' : 'infantry');
+      if (res === 'bv') { for (const k of (this.F.infantry ? ['medium', 'infantry', 'scout'] : ['ibuller', 'idrone']).map(k => this.F.swap?.[k] || k)) if (k !== pick && m.bvLeft(this.team) - (UNIT_TYPES[k].bv || 0) >= keep && m.enqueue(this.team, k) === true) break; }
+      else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, !this.F.infantry ? this.F.claim : m.canMake(this.team, this.F.claim || 'scout') ? this.F.claim || 'scout' : 'infantry');
     }
 
     // The attack pool: Engineers stay at home, and guards, retreating units, ambushers and expanders have their own jobs.

@@ -161,8 +161,12 @@ export const UNIT_TYPES = {
   // top of its turret. The Land Fortress (assets/galex-land-fortress.gltf) replaces the Assault Mech: the Assault Mech's
   // stats, three attach points: two 120mm Cannons in the turret, one on the hull. scale: their height (the models are
   // low: MECH_HEIGHT x scale is about the vehicle's height). tracked: no legs (it rocks a little as it drives).
-  gtank:     { name: 'Battle Tank', short: 'Battle Tank', faction: 'galex', tracked: true, cls: 1, detect: 100, bv: 4, cost: 220, build: 7, hp: 450, sight: 34, scale: 0.75, turn: 4, accuracy: 0.5, weaponRating: 8, mounts: 1, loadout: ['mlrs75'] },
-  gfortress: { name: 'Land Fortress', short: 'Fortress', faction: 'galex', tracked: true, cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 0.85, turn: 2, accuracy: 0.5, weaponRating: 10, mounts: 3, loadout: ['c120', 'c120'] },
+  // (v121) The Mobile Mortar: a wheeled truck with a mortar on a turning mount. The Medium Mech's numbers but strength
+  // 350 and speed 6 (cls 1's own); its one weapon, the infantry Mortar, can't be changed (fixedLoadout: no Lab variants,
+  // not in the Dev loadouts). turret: its turret (or mount) turns all the way round, and the hull doesn't swing to aim.
+  gmortar:   { name: 'Mobile Mortar', short: 'Mortar', faction: 'galex', wheeled: true, turret: true, cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 350, sight: 40, scale: 0.85, turn: 5, accuracy: 0.5, stride: 2.96, fixedLoadout: true, weaponRating: 6, loadout: ['mortar'] },
+  gtank:     { name: 'Battle Tank', short: 'Battle Tank', faction: 'galex', tracked: true, turret: true, cls: 1, detect: 100, bv: 4, cost: 220, build: 7, hp: 450, sight: 34, scale: 0.75, turn: 4, accuracy: 0.5, weaponRating: 8, mounts: 1, loadout: ['mlrs75'] },
+  gfortress: { name: 'Land Fortress', short: 'Fortress', faction: 'galex', tracked: true, turret: true, cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 0.85, turn: 2, accuracy: 0.5, weaponRating: 10, mounts: 3, loadout: ['c120', 'c120'] },
   ibomber: { name: 'Insectoid Bomber', short: 'Bomber', faction: 'insectoid', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 1200, sight: 40, scale: 1, turn: 2, accuracy: 0.5, speed: 3 / 3.6, stride: 3.4, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['firearc'] },
 };
 
@@ -247,7 +251,7 @@ export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'b
 // The Insectoids' units (v109).
 export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault', 'ibomber'];   // (the Bomber: v119)
 // The Galactic Executive's own units (v120).
-export const GALEX_KEYS = ['gtank', 'gfortress'];
+export const GALEX_KEYS = ['gmortar', 'gtank', 'gfortress'];
 // Factions (v109; v115: either side plays any of them, chosen on the New Game screen; kept in saved games).
 // Internal keys stay as they were: 'human' is the United Empire (UE).
 //   name / short: shown.   units: what it can make (the Engineer from the HQ, the rest from its Mech Lab / Barracks).
@@ -264,9 +268,9 @@ export const FACTIONS = {
   // (v115) The Galactic Executive: the UE's units for now; its own come in later updates.
   // (v120) Its Battle Tank replaces the Medium and Heavy Mechs, its Land Fortress the Assault Mech; the rest are the
   // UE's for now. swap: the UE unit its own takes the place of (the enemy AI's build choices).
-  galex: { name: 'Galactic Executive', short: 'GalEx', units: [...UNIT_KEYS.filter(k => !['medium', 'assault', 'titan'].includes(k)), ...GALEX_KEYS], buildings: ['mechlab', 'barracks', 'reslab', 'fob'], turrets: true, infantry: true,
-    start: ['scout', 'gtank', 'gfortress', 'builder'], claim: 'scout', swap: { medium: 'gtank', assault: 'gtank', titan: 'gfortress' },
-    note: 'Battle Tanks and Land Fortresses in place of the Medium, Heavy and Assault Mechs; otherwise the UE\'s Light Mechs, Infantry, Artillery and buildings for now.' },
+  galex: { name: 'Galactic Executive', short: 'GalEx', units: [...UNIT_KEYS.filter(k => !['scout', 'medium', 'assault', 'titan'].includes(k)), ...GALEX_KEYS], buildings: ['mechlab', 'barracks', 'reslab', 'fob'], turrets: true, infantry: true,
+    start: ['gmortar', 'gtank', 'gfortress', 'builder'], claim: 'gmortar', swap: { scout: 'gmortar', medium: 'gtank', assault: 'gtank', titan: 'gfortress' },
+    note: 'Vehicles instead of mechs: Mobile Mortars, Battle Tanks and Land Fortresses; otherwise the UE\'s Infantry, Artillery and buildings for now.' },
   insectoid: { name: 'Insectoids', short: 'Insectoids', units: [...INSECT_KEYS, 'builder'], buildings: ['mechlab'], turrets: false, infantry: false, retreat: false,
     start: ['idrone', 'ibuller', 'iassault', 'builder'], claim: 'idrone',
     mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.35, iassault: 0.25, ibomber: 0.1 }],
@@ -477,7 +481,7 @@ export const RESLAB_TYPE = { name: 'Research Lab', cls: 2, detect: 100, hp: 2500
   blockers: [[-1.6, -4.2, 2.4], [-1.6, 3.6, 2.6], [4.4, 4.4, 2.2], [-1.3, -9.5, 2.3]] };
 // Which building makes each unit type.
 export const PRODUCER = { builder: 'hq', infantry: 'barracks', minf: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab', bridger: 'mechlab',
-  idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab', ibomber: 'mechlab', gtank: 'mechlab', gfortress: 'mechlab' };
+  idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab', ibomber: 'mechlab', gtank: 'mechlab', gfortress: 'mechlab', gmortar: 'mechlab' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100, bv: 1, hp: 700, sight: 30, weaponRating: 6, loadout: ['ac30', 'ac30'],
   scale: 1, turn: 3, accuracy: 0.5, radius: 1.7, height: 3.4 };

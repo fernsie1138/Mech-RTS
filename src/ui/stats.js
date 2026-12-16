@@ -9,7 +9,7 @@ import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponDps, of
 
 const KEY = 'mechrts.stats', LOADOUT_KEY = 'mechrts.loadouts';
 const WCOLS = Object.keys(WEAPONS).filter(id => !WEAPONS[id].equip);                    // (the HQ's own gun too, so it can be tuned)
-const LOADOUT_UNITS = [...UNIT_KEYS, ...GALEX_KEYS].filter(k => !UNIT_TYPES[k].unarmed);     // (the turret's loadout is fixed)
+const LOADOUT_UNITS = [...UNIT_KEYS, ...GALEX_KEYS].filter(k => !UNIT_TYPES[k].unarmed && !UNIT_TYPES[k].fixedLoadout);     // (the turret's and the Mobile Mortar's loadouts are fixed)
 const TYPES = { ...Object.fromEntries([...UNIT_KEYS, ...GALEX_KEYS, ...INSECT_KEYS].map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
 const COLS = [...UNIT_KEYS, ...GALEX_KEYS, 'turret', 'hq', ...INSECT_KEYS];     // (the Insectoids last, v109; their loadouts aren't edited here)
 

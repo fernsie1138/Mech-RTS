@@ -55,15 +55,15 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
 check(FACTION_KEYS.join() === 'human,galex,insectoid,pfl', `four factions (${FACTION_KEYS.join()})`);
 check(FACTIONS.human.name === 'United Empire' && FACTIONS.human.short === 'UE', `"Human" is now the United Empire (UE)`);
 check(FACTIONS.galex.name === 'Galactic Executive' && FACTIONS.galex.short === 'GalEx' && FACTIONS.galex.buildings.join() === FACTIONS.human.buildings.join()
-  && FACTIONS.galex.units.filter(k => !['gtank', 'gfortress'].includes(k)).join() === FACTIONS.human.units.filter(k => !['medium', 'assault', 'titan'].includes(k)).join()
-  && FACTIONS.galex.units.includes('gtank') && FACTIONS.galex.units.includes('gfortress'), 'GalEx (v120): the UE buildings, and its units but with Battle Tanks and Land Fortresses for the Medium, Heavy and Assault Mechs');
+  && FACTIONS.galex.units.filter(k => !['gtank', 'gfortress', 'gmortar'].includes(k)).join() === FACTIONS.human.units.filter(k => !['scout', 'medium', 'assault', 'titan'].includes(k)).join()
+  && ['gtank', 'gfortress', 'gmortar'].every(k => FACTIONS.galex.units.includes(k)), 'GalEx (v120, v121): the UE buildings, and its units but with Mobile Mortars, Battle Tanks and Land Fortresses for the Light, Medium, Heavy and Assault Mechs');
 check(FACTIONS.pfl.short === 'PFL' && FACTIONS.pfl.units.join() === 'infantry' && !FACTIONS.pfl.buildings.length && !FACTIONS.pfl.turrets && FACTIONS.pfl.start.length === 4,
   'PFL: Infantry only, no buildings or turrets, four squads to start');
 {
   const w = world({ factions: ['galex', 'human'], ai: false }), m = w.match;
-  const swap = ['medium', 'assault', 'titan'];
-  check(UNIT_KEYS.every(k => swap.includes(k) ? !m.allows(0, k) && m.allows(1, k) : m.allows(0, k) === m.allows(1, k)) && m.allows(0, 'gtank') && !m.allows(1, 'gtank') && m.allows(0, 'gfortress') && !m.allows(1, 'gfortress'),
-    'a GalEx side makes what a UE side does, but Battle Tanks and Land Fortresses for the Medium, Heavy and Assault Mechs (and the UE not those)');
+  const swap = ['scout', 'medium', 'assault', 'titan'];
+  check(UNIT_KEYS.every(k => swap.includes(k) ? !m.allows(0, k) && m.allows(1, k) : m.allows(0, k) === m.allows(1, k)) && ['gtank', 'gfortress', 'gmortar'].every(k => m.allows(0, k) && !m.allows(1, k)),
+    'a GalEx side makes what a UE side does, but Mobile Mortars, Battle Tanks and Land Fortresses for the mechs (and the UE not those)');
 }
 
 // ---------- a PFL side with no buildings near its HQ spot: a house is put down ----------
