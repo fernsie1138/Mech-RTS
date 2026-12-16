@@ -56,8 +56,8 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const spd = k => MOVE.speeds[UNIT_TYPES[k].cls] * (UNIT_TYPES[k].speed || 1);
   const want = {
     iassault: { bv: 8, build: 15, speed: 4, hp: 1200, weaponRating: 12, sight: 36, detect: 100, accuracy: 0.5, turn: 2 },
-    ibuller: { bv: 6, build: 12, speed: 7.5, hp: 500, sight: 45, detect: 100, accuracy: 0.5, turn: 4 },
-    idrone: { bv: 2, build: 4, speed: 9, hp: 150, sight: 50, detect: 100, accuracy: 0.5, turn: 10 },
+    ibuller: { bv: 6, build: 12, speed: 7.5, hp: 600, sight: 45, detect: 70, accuracy: 0.5, turn: 4 },
+    idrone: { bv: 2, build: 4, speed: 9, hp: 300, sight: 50, detect: 45, accuracy: 0.5, turn: 10 },
   };
   for (const [k, v] of Object.entries(want)) {
     const t = UNIT_TYPES[k], bad = Object.entries(v).filter(([f, x]) => Math.abs((f === 'speed' ? spd(k) : t[f]) - x) > 1e-9);
@@ -66,7 +66,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   const A = UNIT_TYPES.iassault;
   check(A.loadout.join() === 'c120,laser,laser' && checkLoadout(A, A.loadout).ok && A.mounts === 3, 'Insectoid Assault: 120mm Cannon (v119, was a Rail Gun) and 2 x Pulse Laser (11 of its 12 weapon rating, 3 attach points)');
   check(UNIT_TYPES[A.loadout[0]] === undefined && WEAPONS.c120.size + 2 * WEAPONS.laser.size === 11, 'its loadout fits its rating');
-  for (const [k, dps] of [['ibuller', 60], ['idrone', 30]]) {
+  for (const [k, dps] of [['ibuller', 160], ['idrone', 80]]) {
     const t = UNIT_TYPES[k], w = WEAPONS[t.loadout[0]];
     check(t.loadout.length === 1 && w.melee && loadoutStats(t).dps === dps && checkLoadout(t, t.loadout).ok, `${t.name}: melee only (legs), ${dps} damage a second, reach ${w.range} from its middle to the target's edge`);
   }
@@ -90,7 +90,7 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(edge(d, e) <= WEAPONS.claw.range + 0.01 && U.stats.shots > 0, 'it struck from right next to it');
   w.run(10);
   const done10 = hp0 - e.hp;
-  check(done10 > 100 && done10 < 300, `in ~10 s it did ${done10.toFixed(0)} damage (30 a second at its hit chance)`);
+  check(done10 > 250 && done10 < 700, `in ~10 s it did ${done10.toFixed(0)} damage (80 a second, about half of it landing)`);
   check(finite(w), 'no NaN');
 }
 

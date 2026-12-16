@@ -149,8 +149,8 @@ export const UNIT_TYPES = {
   // two Pulse Lasers.
   //   stride: world units walked per step cycle (the walk animation; others 2.4 x scale). noTorso: no torso of its own: the
   //   whole body turns to face what it fights (walking sideways if need be).
-  idrone:   { name: 'Insectoid Drone', short: 'Drone', faction: 'insectoid', cls: 0, detect: 100, bv: 2, cost: 100, build: 4, hp: 150, sight: 50, scale: 0.5, turn: 10, accuracy: 0.5, speed: 1, stride: 2.6, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['claw'] },
-  ibuller:  { name: 'Insectoid Buller', short: 'Buller', faction: 'insectoid', cls: 1, detect: 100, bv: 6, cost: 260, build: 12, hp: 500, sight: 45, scale: 0.83, turn: 4, accuracy: 0.5, speed: 7.5 / 6, stride: 4.2, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['ram'] },
+  idrone:   { name: 'Insectoid Drone', short: 'Drone', faction: 'insectoid', cls: 0, detect: 45, bv: 2, cost: 100, build: 4, hp: 300, sight: 50, scale: 0.5, turn: 10, accuracy: 0.5, speed: 1, stride: 2.6, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['claw'] },
+  ibuller:  { name: 'Insectoid Buller', short: 'Buller', faction: 'insectoid', cls: 1, detect: 70, bv: 6, cost: 260, build: 12, hp: 600, sight: 45, scale: 0.83, turn: 4, accuracy: 0.5, speed: 7.5 / 6, stride: 4.2, closeIn: true, noTorso: true, weaponRating: 0, loadout: ['ram'] },
   iassault: { name: 'Insectoid Assault', short: 'Insect Assault', faction: 'insectoid', cls: 2, detect: 100, bv: 8, cost: 520, build: 15, hp: 1200, sight: 36, scale: 1.78, turn: 2, accuracy: 0.5, speed: 4 / 3.6, stride: 5.5, closeIn: true, noTorso: true, weaponRating: 12, mounts: 3, loadout: ['c120', 'laser', 'laser'] },
   // Insectoid Bomber (v119, David's model, assets/insectoid-bomber.gltf): the Artillery's stats and ways (Travel: it
   // walks but can't fire; Deployed: legs splayed, body down, the launcher raised: it fires but can't move), with the
@@ -164,10 +164,10 @@ export const UNIT_TYPES = {
   // (v121) The Mobile Mortar: a wheeled truck with a mortar on a turning mount. The Medium Mech's numbers but strength
   // 350 and speed 6 (cls 1's own); its one weapon, the infantry Mortar, can't be changed (fixedLoadout: no Lab variants,
   // not in the Dev loadouts). turret: its turret (or mount) turns all the way round, and the hull doesn't swing to aim.
-  gmortar:   { name: 'Mobile Mortar', short: 'Mortar', faction: 'galex', wheeled: true, turret: true, cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 350, sight: 40, scale: 0.85, turn: 5, accuracy: 0.5, stride: 2.96, fixedLoadout: true, weaponRating: 6, loadout: ['mortar'] },
+  gmortar:   { name: 'Mobile Mortar', short: 'Mortar', faction: 'galex', wheeled: true, turret: true, cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 350, sight: 40, scale: 0.68, turn: 5, accuracy: 0.5, stride: 2.37, fixedLoadout: true, weaponRating: 6, loadout: ['mortar'] },
   gtank:     { name: 'Battle Tank', short: 'Battle Tank', faction: 'galex', tracked: true, turret: true, cls: 1, detect: 100, bv: 4, cost: 220, build: 7, hp: 450, sight: 34, scale: 0.75, turn: 4, accuracy: 0.5, weaponRating: 8, mounts: 1, loadout: ['mlrs75'] },
   gfortress: { name: 'Land Fortress', short: 'Fortress', faction: 'galex', tracked: true, turret: true, cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 0.85, turn: 2, accuracy: 0.5, weaponRating: 10, mounts: 3, loadout: ['c120', 'c120'] },
-  ibomber: { name: 'Insectoid Bomber', short: 'Bomber', faction: 'insectoid', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 1200, sight: 40, scale: 1, turn: 2, accuracy: 0.5, speed: 3 / 3.6, stride: 3.4, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['firearc'] },
+  ibomber: { name: 'Insectoid Bomber', short: 'Bomber', faction: 'insectoid', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 700, sight: 40, scale: 1.2, turn: 2, accuracy: 0.5, speed: 3 / 3.6, stride: 4.08, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['firearc'] },
 };
 
 // Weapons (units/weapons.js). class: 'vehicle' (mechs, Artillery, turrets) or 'infantry'. size: how much of a
@@ -192,7 +192,7 @@ export const WEAPONS = {
   ac30:   { name: '30mm Autocannon', class: 'vehicle', size: 3, dmg: 5, rof: 0.16, range: 35, minRange: 0, splash: 0, projSpeed: 90, indirect: false, proj: 'mg', turretOnly: true },
   laser:  { name: 'Pulse Laser', icon: 'PL', class: 'vehicle', size: 3, dmg: 12, rof: 1, range: 30, minRange: 3, splash: 0, projSpeed: 0, indirect: false, proj: 'laser', hitscan: true },
   rail:   { name: 'Rail Gun', icon: 'RG', class: 'vehicle', size: 6, dmg: 50, rof: 2.5, range: 45, minRange: 5, splash: 0, projSpeed: 100, indirect: false, proj: 'rail' },
-  rifle:  { name: 'Assault Rifle', class: 'infantry', size: 1, dmg: 2, rof: 0.1, range: 15, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'rifle' },
+  rifle:  { name: 'Assault Rifle', class: 'infantry', size: 1, dmg: 1, rof: 0.1, range: 15, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'rifle' },
   lmg:    { name: 'Light Machine Gun', class: 'infantry', size: 2, dmg: 3, rof: 0.1, range: 22, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'L' },
   hmg:    { name: 'Heavy Machine Gun', class: 'infantry', size: 3, dmg: 4, rof: 0.1, range: 25, minRange: 0, splash: 0, projSpeed: 100, indirect: false, proj: 'mg', icon: 'H' },
   flamer: { name: 'Flamethrower', class: 'infantry', size: 3, dmg: 150, rof: 3, range: 10, minRange: 0, splash: 2, projSpeed: 10, indirect: false, proj: 'flame', icon: 'F' },
@@ -210,8 +210,8 @@ export const WEAPONS = {
   ecm:     { name: 'ECM', class: 'vehicle', size: 3, equip: 'ecm', icon: 'ECM', dmg: 0, rof: 1, range: 0, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: null },
   // Melee (v109): an Insectoid's legs. Strikes a target within `range` (from its middle to the target's edge: right
   // next to it) and hits at once, with the unit's hit chance; damage per second = dmg / rof.
-  claw:   { name: 'Leg Strike (Drone)', class: 'vehicle', size: 0, dmg: 15, rof: 0.5, range: 3, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: 'melee', melee: true, internal: true },
-  ram:    { name: 'Leg Strike (Buller)', class: 'vehicle', size: 0, dmg: 30, rof: 0.5, range: 3.6, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: 'melee', melee: true, internal: true },
+  claw:   { name: 'Leg Strike (Drone)', class: 'vehicle', size: 0, dmg: 40, rof: 0.5, range: 3, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: 'melee', melee: true, internal: true },
+  ram:    { name: 'Leg Strike (Buller)', class: 'vehicle', size: 0, dmg: 80, rof: 0.5, range: 3.6, minRange: 0, splash: 0, projSpeed: 0, indirect: false, proj: 'melee', melee: true, internal: true },
   hqgun:  { name: 'HQ gun', class: 'vehicle', size: 0, dmg: 26, rof: 0.7, range: 26, minRange: 0, splash: 1.5, projSpeed: 60, indirect: false, proj: 'cannon', internal: true },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].internal && !WEAPONS[k].equip);

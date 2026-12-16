@@ -71,7 +71,7 @@ export const BRIDGE_TANK = {
 export const INSECT_BOMBER = {
   url: 'assets/insectoid-bomber.gltf',
   shift: [0, 0, 3.109], yaw: -Math.PI / 2, material: 'chitin',
-  K: 3.0, origin: [0, -0.623, 0], barrel: 'turret',
+  K: 3.6, origin: [0, -0.623, 0], barrel: 'turret',      // (v123: 120% of v119's 3.0)
   parts: {
     chassis: [9, 14, false, 'team'], turret: [10, 13, true, 0x8a7a5c],
     sh0: [1, 15, false, 'team'], leg0: [2, 16, false, 0x4a4339],     // front right (+x, -z in the file)

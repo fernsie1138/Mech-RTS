@@ -1,5 +1,9 @@
 # Changelog
 
+## v123 Unit sizes and stats from David's spreadsheet
+- The GalEx Mobile Mortar is drawn at 80% of its size, the Insectoid Bomber at 120% (shots, health bars and wheel / leg steps follow).
+- Stats from the spreadsheet: Insectoid Drone strength 300 (was 150), detection 45 (100), leg strike 40 a hit (15); Insectoid Buller strength 600 (500), detection 70 (100), leg strike 80 a hit (30); Insectoid Bomber strength 700 (1200); Assault Rifle damage 1 a shot (2).
+
 ## v122 Walls right up against things, with end towers
 - A wall line now runs right up to whatever is in its way and stops against it: a building (not through its empty inside either), a cliff face, water, a turret or HQ, another site, the edge of the map. It carries on past the obstacle on the other side, if your line does. Before, any 10-unit piece that touched something was refused whole, leaving big gaps.
 - Each wall piece has a small round tower at each end (after David's sketch: tapering, with a band near the bottom). Pieces in one line share the tower where they meet.
