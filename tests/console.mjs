@@ -76,7 +76,7 @@ async function run(name, device, mobile) {
   await page.waitForFunction(() => [...document.querySelectorAll('#ctxUnits img')].every(i => i.complete && i.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
   const P = await page.evaluate(() => {
     const G = window.__game, ctx = document.getElementById('ctxArea').getBoundingClientRect();
-    const ps = [...document.querySelectorAll('#ctxUnits .upanel')].map(p => { const b = p.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, ty: p.querySelector('.ty').textContent, rk: p.querySelector('.rk').textContent, img: p.querySelector('img').naturalWidth, port: !!p.querySelector('.portrait'), face: /portraits\.jpg/.test(p.querySelector('.portrait').style.backgroundImage), nm: p.querySelector('.nm').textContent }; });
+    const ps = [...document.querySelectorAll('#ctxUnits .upanel')].map(p => { const b = p.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, ty: p.querySelector('.ty').textContent, rk: p.querySelector('.rk').textContent, img: p.querySelector('img').naturalWidth, port: !!p.querySelector('.portrait'), face: /portraits\.jpg/.test(p.querySelector('.portrait').style.backgroundImage), nm: p.querySelector('.nm').textContent, order: [...p.querySelector('.txt').children].map(c => c.className).slice(0, 3).join() }; });
     const u = document.getElementById('ctxUnits');
     const us = [...G.selected], N = G.names;
     const fits = us.every(u => (N.FEMALE_PORTRAITS.has(u.portrait) ? N.FEMALE : N.MALE).includes(u.name.split(' ')[0]) && N.SURNAMES.includes(u.name.split(' ').slice(1).join(' ')));
@@ -89,6 +89,7 @@ async function run(name, device, mobile) {
   check(P.ps.every(p => p.img > 0 && p.port), `${tag} every panel has a portrait box and its unit's picture`);
   check(P.ps.every(p => p.face && /^\S+ \S/.test(p.nm)), `${tag} every panel shows its unit's portrait and name (${P.ps.slice(0, 3).map(p => p.nm).join(', ')})`);
   check(P.fits && P.distinct, `${tag} names come from the lists, a man's or woman's to match the portrait; no portrait used twice on a side`);
+  check(P.ps.every(p => p.order === 'ty,nm,rk'), `${tag} each card: type, then name, then rank and kills (${P.ps[0]?.order})`);
   check(P.ps.some(p => p.ty === 'Infantry') && P.ps.some(p => p.ty === 'Assault Mech') && P.ps.every(p => /^(Recruit|Private First Class|Corporal|Sergeant) \(\d+ kills?\)$/.test(p.rk)), `${tag} type and rank (kills): ${P.ps.slice(0, 3).map(p => p.ty + ' / ' + p.rk).join('; ')}`);
   // v87: each panel has the status bar as over the unit on screen: health (green / yellow / red), rank chevrons, icons.
   const S = await page.evaluate(async () => {
