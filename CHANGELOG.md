@@ -1,5 +1,12 @@
 # Changelog
 
+## v122 Walls right up against things, with end towers
+- A wall line now runs right up to whatever is in its way and stops against it: a building (not through its empty inside either), a cliff face, water, a turret or HQ, another site, the edge of the map. It carries on past the obstacle on the other side, if your line does. Before, any 10-unit piece that touched something was refused whole, leaving big gaps.
+- Each wall piece has a small round tower at each end (after David's sketch: tapering, with a band near the bottom). Pieces in one line share the tower where they meet.
+- Start or end a new wall line within 3 of a wall's end (built or still a site) and it joins that end tower: no second tower, no gap.
+- Pieces are about 10 long (between 2 and 12.5), priced and built by length: a 5-long piece costs 30 and takes half the time. Demolishing refunds by length too.
+- The ground isn't levelled under the wall where it meets a cliff or a building.
+
 ## v121 GalEx Mobile Mortar; tank turrets turn all the way round
 - The Battle Tank's turret (and the Land Fortress's) now turns all the way round, and a tank that has stopped keeps its hull still while the turret swings to aim. Before, the hull turned to face the target and the turret only turned part way, like a mech's torso.
 - New GalEx unit, the **Mobile Mortar** (made at the Mech Lab): David's wheeled model, in military paint. The Medium Mech's stats except strength 350 and speed 6. Its one weapon, the infantry Mortar (arcing fire over cover, range 50, minimum 15), can't be changed: it isn't offered in the Lab designer. Its mortar mount turns to aim and its wheels roll as it drives.

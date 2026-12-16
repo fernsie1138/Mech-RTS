@@ -100,6 +100,7 @@ export class Construction {
       out.push({ kind, x: ax, z: az, rot, ok: !why, why });
       return out;
     }
+    if (kind === 'wall') return this._planWall(ax, az, bx, bz, defaultRot);
     let dx = bx === null ? 0 : bx - ax, dz = bz === null ? 0 : bz - az, L = Math.hypot(dx, dz);
     if (L < spec.len * 0.5) {
       // A single piece centred on a, across the view (defaultRot).
@@ -113,6 +114,84 @@ export class Construction {
       out.push({ kind, x, z, rot, ax: sx, az: sz, bx: ex, bz: ez, len: seg, capA: k === 0, capB: k === n - 1, ok: this._siteOk(kind, x, z, sx, sz, ex, ez) });
     }
     return out;
+  }
+
+  // A wall line (v122): it starts (and ends) on a wall's end tower within BUILD.wall.snap, then runs along the line
+  // wherever there's room, stopping right against whatever is in its way (_wallFree) and going on beyond it; each free
+  // stretch is split into pieces about BUILD.wall.len long (at most 1.25 x). Nothing free: one piece, ok false.
+  _planWall(ax, az, bx, bz, defaultRot) {
+    const W = BUILD.wall, out = [];
+    let dx = bx === null ? 0 : bx - ax, dz = bz === null ? 0 : bz - az, L = Math.hypot(dx, dz);
+    if (L < W.len * 0.5) { dx = Math.cos(defaultRot); dz = -Math.sin(defaultRot); L = W.len; ax -= dx * L / 2; az -= dz * L / 2; }
+    else { dx /= L; dz /= L; }
+    let ex = ax + dx * L, ez = az + dz * L;
+    const ends = this.wallEnds(), near = (x, z, not) => {
+      let best = null, bd = W.snap;
+      for (const e of ends) { const d = Math.hypot(e.x - x, e.z - z); if (e !== not && d < bd) { bd = d; best = e; } }
+      return best;
+    };
+    const ja = near(ax, az, null), jb = near(ex, ez, ja);
+    if (ja) { ax = ja.x; az = ja.z; }
+    if (jb) { ex = jb.x; ez = jb.z; }
+    dx = ex - ax; dz = ez - az; L = Math.hypot(dx, dz);
+    const rot = L > 1e-6 ? Math.atan2(-dz, dx) : defaultRot;
+    const bad = () => [{ kind: 'wall', x: (ax + ex) / 2, z: (az + ez) / 2, rot, ax, az, bx: ex, bz: ez, len: Math.max(L, W.min), ok: false, why: 'site' }];
+    if (L < W.min) return bad();
+    dx /= L; dz /= L;
+    const joins = [ja, jb].filter(Boolean), n = Math.max(1, Math.ceil(L / W.step)), free = [];
+    for (let k = 0; k <= n; k++) free.push(this._wallFree(ax + dx * L * k / n, az + dz * L * k / n, joins));
+    let s0 = -1;
+    for (let k = 0; k <= n + 1; k++) {
+      const f = k <= n && free[k];
+      if (f && s0 < 0) s0 = k;
+      else if (!f && s0 >= 0) {
+        const t0 = L * s0 / n, t1 = L * (k - 1) / n, R = t1 - t0;
+        s0 = -1;
+        if (R < W.min) continue;
+        const m = Math.max(1, Math.round(R / W.len), Math.ceil(R / (W.len * 1.25) - 1e-6)), seg = R / m;   // (pieces about len long, at most 1.25 x)
+        for (let q = 0; q < m; q++) {
+          const a = t0 + seg * q, sx = ax + dx * a, sz = az + dz * a, bx2 = sx + dx * seg, bz2 = sz + dz * seg;
+          out.push({ kind: 'wall', x: (sx + bx2) / 2, z: (sz + bz2) / 2, rot, ax: sx, az: sz, bx: bx2, bz: bz2, len: seg, ok: true });
+        }
+      }
+    }
+    return out.length ? out : bad();
+  }
+  // Room for a wall (and the tower at its end) at this point of its line? On the map, out of water, clear of
+  // buildings and walls, HQs and structures, cliffs and too-steep ground, and other sites; the tower it starts or
+  // ends on (joins) doesn't count.
+  _wallFree(px, pz, joins) {
+    const { water, buildings, nav, surface, hf, blockers } = this.world, E = BUILD.wall.tower;
+    if (Math.abs(px) > MAP_W / 2 - E || Math.abs(pz) > MAP_SIZE / 2 - E) return false;
+    if (water && water.depthAt(px, pz) > 0.05) return false;
+    if (joins.some(j => Math.hypot(j.x - px, j.z - pz) < E + 1.4)) return true;   // (clear of the tower, with its pad)
+    if (buildings && (buildings.blockedAt(px, pz, E - 0.1) || buildings.withinAt(px, pz, E - 0.4))) return false;
+    if (blockers) for (const o of blockers) if (Math.hypot(px - o.x, pz - o.z) < o.r + E) return false;
+    if (nav && nav.slope && nav.slope[nav.idx(px, pz)] > 1.2) return false;
+    if (surface?.cliff && hf) { const V = hf.verts, i = Math.round(hf.gx(px)), j = Math.round(hf.gz(pz)); if (i >= 0 && j >= 0 && i < V && j < V && surface.cliff[j * V + i]) return false; }
+    for (const j of this.jobs) {
+      if (j.done) continue;
+      const d = segDist(px, pz, j);
+      const r = j.kind === 'wall' ? E + 0.4 : j.kind === 'trench' ? BUILD.trench.halfWidth + E : j.kind === 'turret' ? 2.5 : j.kind === 'foxhole' ? BUILD.foxhole.radius + 1.2 + E : SITE_KINDS.includes(j.kind) ? STRUCTURE_TYPES[j.kind].radius + 1 + E : 1.5;
+      if (d < r) return false;
+    }
+    return true;
+  }
+  // The ends of walls a new wall can start or end on (v122): standing walls' and wall sites', as { x, z }.
+  wallEnds() {
+    const out = [];
+    for (const b of this.world.buildings?.list || []) {
+      if (b.def.type !== 'wall' || !this._wallAlive(b)) continue;
+      const L = b.def.len || BUILD.wall.len, dx = Math.cos(b.def.rot || 0), dz = -Math.sin(b.def.rot || 0);
+      out.push({ x: b.def.x - dx * L / 2, z: b.def.z - dz * L / 2 }, { x: b.def.x + dx * L / 2, z: b.def.z + dz * L / 2 });
+    }
+    for (const j of this.jobs) if (!j.done && j.kind === 'wall') out.push({ x: j.ax, z: j.az }, { x: j.bx, z: j.bz });
+    return out;
+  }
+  // Is a wall's end tower standing at (x, z)?
+  _towerAt(x, z) {
+    const B = this.world.buildings;
+    return !!B?.pieces.some(p => p.alive && p.kind === 'tower' && Math.hypot(p.px - x, p.pz - z) < 0.6);
   }
 
   // Can this be built here? Not in water, not off the map, not on buildings, HQs, turrets or other sites.
@@ -220,7 +299,7 @@ export class Construction {
     let refused = null;
     for (const p of plan) {
       if (!p.ok) { refused = refused || p.why || 'site'; continue; }
-      const paid = this.pay(team, BUILD[p.kind].cost, p.kind, p);
+      const paid = this.pay(team, costOf(p), p.kind, p);
       if (paid !== true) { refused = paid || 'poor'; break; }
       const j = { id: nextJob++, ...p, team, progress: 0, done: false, structure: null, dug: 0, bagT: 0 };
       if (j.kind === 'trench') this._trenchRef(j);
@@ -288,7 +367,7 @@ export class Construction {
       const tx = j.kind === 'trench' ? spot.wx : j.x, tz = j.kind === 'trench' ? spot.wz : j.z;
       u.yaw = Math.atan2(tx - u.x, tz - u.z);
       u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
-      this._work(j, dt / BUILD[j.kind].work);
+      this._work(j, dt / (BUILD[j.kind].work * sizeOf(j)));
       if (Math.random() < dt * 4) this.events.push({ type: 'work', job: j, x: tx, y: this.world.hf.heightAt(tx, tz) + 0.4, z: tz, kind: j.kind });
     }
   }
@@ -338,7 +417,7 @@ export class Construction {
     // Where to stand: beside the wall (its nearest point) or by the turret.
     let tx, tz, d;
     if (wall) {
-      const df = wall.def, L = BUILD.wall.len, dx = Math.cos(df.rot || 0), dz = -Math.sin(df.rot || 0);
+      const df = wall.def, L = df.len || BUILD.wall.len, dx = Math.cos(df.rot || 0), dz = -Math.sin(df.rot || 0);
       const j = { ax: df.x - dx * L / 2, az: df.z - dz * L / 2, bx: df.x + dx * L / 2, bz: df.z + dz * L / 2 };
       const vx = j.bx - j.ax, vz = j.bz - j.az, t = Math.max(0, Math.min(1, ((u.x - j.ax) * vx + (u.z - j.az) * vz) / (vx * vx + vz * vz)));
       tx = j.ax + vx * t; tz = j.az + vz * t;
@@ -363,7 +442,8 @@ export class Construction {
     u.yaw = Math.atan2(tx - u.x, tz - u.z);
     u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
     const kind = wall ? 'wall' : tg.type, rec = (wall || tg).demolishing ||= { progress: 0 };
-    rec.progress = Math.min(1, rec.progress + dt / (BUILD[kind].work * BUILD.demolish));
+    const size = wall ? sizeOf(wall.def) : 1;
+    rec.progress = Math.min(1, rec.progress + dt / (BUILD[kind].work * size * BUILD.demolish));
     // A turret sinks back into the ground as it is taken apart (and stops shooting).
     if (!wall) tg.built = Math.min(tg.built, 1 - rec.progress);
     if (Math.random() < dt * 5) this.events.push({ type: 'work', kind: 'demolish', x: tx + (Math.random() - 0.5), y: this.world.hf.heightAt(tx, tz) + 0.8 + Math.random(), z: tz + (Math.random() - 0.5) });
@@ -371,7 +451,7 @@ export class Construction {
     // Gone.
     if (wall) {
       this.world.buildings.remove(wall);
-      this.world.nav?.markDirty(wall.def.x, wall.def.z, BUILD.wall.len / 2 + 3);
+      this.world.nav?.markDirty(wall.def.x, wall.def.z, (wall.def.len || BUILD.wall.len) / 2 + 3);
       this.onBuilding();
     } else {
       // (A FOB: the turret on its pad, or being built there, goes too.)
@@ -383,7 +463,7 @@ export class Construction {
       for (const h of gone) units.removeStructure(h);
       for (const o of units.list) if (o.jobs) o.jobs = o.jobs.filter(j => !j.done);
     }
-    this.refund(u.team, BUILD[kind].cost * BUILD.refund);
+    this.refund(u.team, BUILD[kind].cost * size * BUILD.refund);
     this.events.push({ type: 'demolished', kind, team: u.team, x: tx, z: tz });
     for (const o of units.list) if (o.demolishTarget === tg) { o.demolishTarget = null; units.stop([o]); }
   }
@@ -477,10 +557,13 @@ export class Construction {
     j.done = true;
     if (j.kind === 'wall') {
       const { hf, buildings, nav } = this.world;
-      const def = { type: 'wall', x: j.x, z: j.z, rot: j.rot, team: j.team };     // team: its side can demolish it
-      flattenFootprint(hf, def, 1.5);
+      // (v122) its length, and a tower at each end where none stands already (a wall it joins has it)
+      const def = { type: 'wall', x: j.x, z: j.z, rot: j.rot, team: j.team, len: Math.round(j.len * 1000) / 1000, ta: !this._towerAt(j.ax, j.az), tb: !this._towerAt(j.bx, j.bz) };     // team: its side can demolish it
+      // (The ground is levelled under it, but never a cliff or ground under a building it stands against.)
+      const { surface } = this.world;
+      flattenFootprint(hf, def, 0.8, (k, x, z) => !!surface?.cliff?.[k] || buildings.blockedAt(x, z, 0.2));
       buildings._add(def);
-      nav?.markDirty(j.x, j.z, BUILD.wall.len / 2 + 3);
+      nav?.markDirty(j.x, j.z, def.len / 2 + 3);
       this.onBuilding();
     }
     this.events.push({ type: 'built', job: j, x: j.x, z: j.z });
@@ -577,7 +660,12 @@ export class Construction {
   clear() { this.jobs.length = 0; this.events.length = 0; this.bags.length = 0; this.bagsVersion++; }
 }
 
+// A wall's share of a full one (v122: walls are priced and built by length); anything else 1.
+const sizeOf = j => (j.kind === 'wall' || j.type === 'wall') && j.len ? Math.max(0.2, j.len / BUILD.wall.len) : 1;
+const costOf = p => Math.round(BUILD[p.kind].cost * sizeOf(p));
+
 // Distance from (x, z) to a job: its line, or its centre for a turret, Mech Lab or Barracks.
+
 function segDist(x, z, j) {
   if (POINT_KINDS.includes(j.kind) || j.ax === undefined) return Math.hypot(x - j.x, z - j.z);
   const vx = j.bx - j.ax, vz = j.bz - j.az, L2 = vx * vx + vz * vz || 1;

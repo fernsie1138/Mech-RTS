@@ -474,7 +474,11 @@ export class MechView {
       if (j.kind === 'wall') {
         const h = planned ? 0.7 : Math.max(0.12, 2.6 * j.progress);
         box(j.x, y + (planned ? 0.1 : h / 2), j.z, j.rot, j.len, h, planned ? 0.5 : 0.8, color);
-        if (!planned) for (const e of [-0.5, 0.5]) box(j.x + Math.cos(j.rot) * j.len * e, y + 1.4, j.z - Math.sin(j.rot) * j.len * e, j.rot, 0.15, 2.8, 0.15, ROLE.dark);
+        // (v122) its end towers: a square post at each end, the tower's width
+        for (const e of [-0.5, 0.5]) {
+          const ex = j.x + Math.cos(j.rot) * j.len * e, ez = j.z - Math.sin(j.rot) * j.len * e, th = planned ? 1.2 : Math.max(0.2, 3.4 * j.progress);
+          box(ex, hf(ex, ez) + th / 2, ez, j.rot, planned ? 1.1 : 1.3, th, planned ? 1.1 : 1.3, planned ? color : ROLE.dark);
+        }
         return;
       }
       // Trench: a marker line along what is still to dig.

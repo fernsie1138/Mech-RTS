@@ -496,7 +496,11 @@ export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100
 //   mechlab / barracks: production buildings (MECHLAB_TYPE, BARRACKS_TYPE); their middle must be within `nearHQ`
 //   of their side's HQ.
 export const BUILD = {
-  wall:   { name: 'Wall',   cost: 60,  work: 8,  len: 10 },
+  // (v122) A wall line runs as far as it can and stops right against what's in its way (a building, a cliff, water,
+  // the map's edge); its pieces are about len long (at most 1.25 x), at least min, priced and built by length (cost, work per len).
+  // tower: the radius kept clear round each end (the end tower's); snap: a line's end this close to a wall's end
+  // starts (or ends) on that end's tower; step: how finely the line is checked.
+  wall:   { name: 'Wall',   cost: 60,  work: 8,  len: 10, min: 2, tower: 0.8, snap: 3, step: 0.25 },
   turret: { name: 'Turret', cost: 180, work: 12 },
   trench: { name: 'Trench', cost: 30,  work: 7,  len: 10, depth: 1.4, halfWidth: 1.7, bank: 0.7 },
   foxhole: { name: 'Foxhole', cost: 20, work: 5, radius: 1.4, depth: 1.1 },

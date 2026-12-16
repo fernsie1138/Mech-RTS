@@ -90,6 +90,8 @@ export const SHAPES = {
   wingL: () => geo(loft([[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5]], [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5]])),
   // A dish (radar, antenna): a bowl, open face up (tilt it with rx).
   dish: () => geo(lathe([[0.03, -0.5], [0.3, -0.3], [0.45, 0.05], [0.5, 0.5]], 14)),
+  // A wall's end tower (v122, David's sketch): round, tapering up, with a raised band a third of the way up.
+  tower: () => geo(lathe([[0.5, -0.5], [0.47, -0.2], [0.5, -0.18], [0.5, -0.09], [0.455, -0.07], [0.36, 0.5]], 12)),
   // Cooling tower: waisted, flaring at the top.
   hyper: () => geo(lathe([[0.5, -0.5], [0.38, 0.05], [0.37, 0.3], [0.42, 0.5]], 14)),
 };

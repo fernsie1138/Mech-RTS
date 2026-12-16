@@ -82,7 +82,10 @@ const finite = w => w.units.list.every(u => Number.isFinite(u.x + u.y + u.z + u.
   check(r3.jobs.length === 0 && r3.refused === 'bv' && full.con.order([fb], full.con.plan('wall', -5, 5, 5, 5)).jobs.length === 1, 'a turret over the Battle Value limit is refused ("bv"); walls (no BV) still go ahead');
   const blocked = world();
   blocked.units.addStructure('turret', 0, 0, 0);
-  check(!blocked.con.plan('turret', 0.5, 0.5)[0].ok && !blocked.con.plan('wall', -5, 0, 5, 0)[0].ok && blocked.con.plan('wall', -5, 20, 5, 20)[0].ok, "can't build on top of a turret (but can next to it)");
+  // (v122) a wall line drawn through the turret stops either side of it instead
+  const thru = blocked.con.plan('wall', -5, 0, 5, 0), tr = Math.max(...blocked.blockers.map(o => Math.hypot(o.x, o.z) + o.r));
+  check(!blocked.con.plan('turret', 0.5, 0.5)[0].ok && thru.length === 2 && thru.every(p => p.ok && Math.min(Math.abs(p.ax), Math.abs(p.bx)) >= tr) && blocked.con.plan('wall', -5, 20, 5, 20)[0].ok,
+    `can't build on top of a turret (but can next to it): a wall line through it stops either side (${thru.map(p => p.ax.toFixed(1) + '..' + p.bx.toFixed(1)).join(', ')}, turret ${tr.toFixed(1)})`);
 }
 
 // ---------- turret ----------
