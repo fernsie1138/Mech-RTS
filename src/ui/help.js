@@ -1,6 +1,6 @@
 // "How combat works": a reference page (Pause menu). It is written from the live numbers in config.js each time it
 // opens, so it stays right when stats change (Dev -> Stats changes included).
-import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, GALEX_KEYS, INSECT_TACTICS, INSECT_MIXED, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, JUMP, COMBAT, BUILD, INFANTRY, SMOKE, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED, DIFFICULTY, FACTIONS, PFL_HQ } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, GALEX_KEYS, INSECT_TACTICS, INSECT_MIXED, TURRET_TYPE, HQ_TYPE, FOB_TYPE, RESEARCH, RESEARCH_KEYS, JUMP, COMBAT, BUILD, INFANTRY, SMOKE, AI, RANK, WEAPONS, WEAPON_KEYS, SENSORS, TACTICS, MIXED, DIFFICULTY, FACTIONS, PFL_HQ } from '../config.js';
 import { DECK } from '../world/bridging.js';
 import { loadoutNames, loadoutSize, loadoutStats } from '../units/weapons.js';
 
@@ -86,6 +86,8 @@ export function helpHTML() {
   <h3>Trenches</h3>
   <p>Dug by Engineers, 10 units a section (⚡${BUILD.trench.cost}), about ${num(BUILD.trench.depth)} deep with a bank on the enemy's side. In a trench: cover ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}, and it stands lower behind the bank. Every mech can cross them.</p>
 
+  <h3>Walls</h3>
+  <p>Walls block movement, sight and direct fire. Most enemy attacks go round them, but about ${Math.round(AI.breachChance * 100)}% of attack groups will, finding a wall in their way, shoot a hole in it wide enough for their biggest unit and go through (they give up after ${AI.breachGiveUp} s). Insectoids break walls with their legs.</p>
   <h3>Fighting Positions</h3>
   <p>Dug by Engineers (and Infantry with Entrenching Tools) with a tap, or a drag across it to turn it (⚡${BUILD.fpos.cost}): a big square dugout, ${num(2 * BUILD.fpos.hw)} by ${num(2 * BUILD.fpos.hd)}, just bigger than a Land Fortress, about ${num(BUILD.fpos.depth)} deep, with a ramp down at the back and an earth berm topped with sandbags along the front (the enemy's side). Anything in it gets a trench's cover: ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}. Every side can dig one.</p>
   <h3>Foxholes</h3>

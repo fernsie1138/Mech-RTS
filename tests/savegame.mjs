@@ -96,7 +96,7 @@ await page.screenshot({ path: join(out, 'save-before.png') });
 
 // ---------- save ----------
 await g(() => window.__game.setUserPause(true));
-const [download] = await Promise.all([page.waitForEvent('download'), page.tap('#btnSaveGame')]);
+const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90000 }), page.tap('#btnSaveGame')]);
 const file = join(out, 'savegame.json');
 await download.saveAs(file);
 const text = readFileSync(file, 'utf8'), json = JSON.parse(text);

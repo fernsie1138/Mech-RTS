@@ -32,6 +32,7 @@ export const BUILDING_DAMAGE = {
   missile: { power: 40, radius: 3 },
   laser: { power: 14, radius: 1 }, rail: { power: 60, radius: 1.5 }, flame: { power: 8, radius: 2 },
   atm: { power: 60, radius: 3 }, mortar: { power: 70, radius: 4 },
+  melee: { power: 45, radius: 1.2 },     // (v126) an Insectoid's leg strike: on a wall it is breaching, or a building with a squad in it
 };
 
 // Military palette (v106): close greys, grey-greens and stone, a darker trim, muted ochre / olive / khaki accents
