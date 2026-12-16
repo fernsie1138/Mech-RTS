@@ -1,5 +1,12 @@
 # Changelog
 
+## v120 GalEx Battle Tank and Land Fortress
+- The Galactic Executive has its own heavy units, made at the Mech Lab: the **Battle Tank** replaces both the Medium Mech and the Heavy Mech, and the **Land Fortress** replaces the Assault Mech. David's models, in military paint with the side's marks.
+- Battle Tank: exactly the Heavy Mech's stats (strength 450, sight 34, BV 4, cost 220, 75mm MLRS Rack), one attach point on the turret.
+- Land Fortress: exactly the Assault Mech's stats (strength 950, sight 36, BV 6, cost 420, two 120mm Cannons in the turret), three attach points: two in the turret, one on the front of the hull (free for a Lab variant).
+- Both turrets turn on their own, so they fire while driving; shots leave from the guns on the turret. Wrecks settle with the turret knocked askew.
+- Research (Weapon / Engine Upgrade), the Lab designer and the enemy AI use them for GalEx; the GalEx starting force is a Light Mech, a Battle Tank, a Land Fortress and an Engineer.
+
 ## v119 Science Academy, Insectoid Bomber, Insect Assault 120mm
 - Playing the Insectoids, your Engineers build the Science Academy instead of the Mech Lab: David's model, textured as living blue chitin with ribbed walls, two rows of glowing amber cells along its crown, glowing doorways and four pale egg pods lit from inside. All Insectoid combat units are made there. Destroyed, it turns charred and dark.
 - New unit, the Insectoid Bomber (made at the Science Academy): the Artillery's rules (deploy to fire, can't move deployed, range 50, needs spotters) and the same damage and splash, but it throws an arcing stream of fire that sets the ground alight where it lands. Strength 1200 (as the Insect Assault). David's model, its four legs walking in Travel and splayed out when Deployed.

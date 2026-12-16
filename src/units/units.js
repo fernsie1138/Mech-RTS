@@ -55,7 +55,7 @@ import { lineOfSight, coverAt, inFoxhole } from '../combat/los.js';
 import { FEATURE } from '../terrain/surface.js';
 import { Projectiles } from '../combat/projectiles.js';
 import { arm, rerank, reach, minReach, anyIndirect, usable, hasEquip, guns } from './weapons.js';
-import { mountMuzzle, mountCount } from './mounts.js';
+import { mountMuzzle, mountPivot, mountCount } from './mounts.js';
 import { researchedType, bonusFor, fillLoadout } from '../game/research.js';
 import { planBridge, spanAt, spanReach, isBridge, bedProfile } from '../world/bridging.js';
 
@@ -80,7 +80,8 @@ export const MUZZLES = {
   infantry: [[0, 0, 0]],                           // (from the soldiers' rifles: Units.muzzle)
   medium: [[0.91, 0.73, 0.91]],
   artillery: [[-0.59, 1.75, 3.05]],                // the end of the barrel, deployed (units/artilleryview.js muzzle(): 4.2 up = TORSO_Y + 1.75)
-  ibomber: [[0, 1.6, 1.4]],                        // (v119) the launcher's mouth, deployed (set from the model: mech.js loadModels)
+  ibomber: [[0, 1.6, 1.4]],
+  gtank: [[0, 0.2, 1]], gfortress: [[0, 0.2, 1.5]],      // (v120: their guns fire from their own models)                        // (v119) the launcher's mouth, deployed (set from the model: mech.js loadModels)
 };
 export const TORSO_Y = 2.45;          // torso pivot height in model units (x scale)
 export const MECH_HEIGHT = 3.6;       // model height in model units
@@ -807,9 +808,12 @@ export class Units {
     }
     // (no slot given, on a vehicle with weapon models: each of its weapons in turn)
     if (slot == null && u.weapons?.length && mountCount(u.type)) slot = u.gun = (u.gun + 1) % u.weapons.length;
-    const mz = (slot != null && mountMuzzle(u.type, slot, u.weapons?.[slot]?.id, TORSO_Y)) || (u.t.muzzles || MUZZLES[u.type])[u.gun = (u.gun + 1) % (u.t.muzzles || MUZZLES[u.type]).length], s = u.t.scale, a = u.yaw + u.torsoYaw;
-    const c = Math.cos(a), sn = Math.sin(a);
-    return { x: u.x + (mz[0] * c + mz[2] * sn) * s, y: u.y + (TORSO_Y + mz[1]) * s, z: u.z + (-mz[0] * sn + mz[2] * c) * s };
+    const mz = (slot != null && mountMuzzle(u.type, slot, u.weapons?.[slot]?.id, TORSO_Y)) || (u.t.muzzles || MUZZLES[u.type])[u.gun = (u.gun + 1) % (u.t.muzzles || MUZZLES[u.type]).length], s = u.t.scale;
+    // (A turret off the middle, v120: the guns turn about it, mountPivot; then the whole about the unit.)
+    const P = mountPivot(u.type) || [0, 0], ct = Math.cos(u.torsoYaw), st = Math.sin(u.torsoYaw);
+    const bx = P[0] + (mz[0] - P[0]) * ct + (mz[2] - P[1]) * st, bz = P[1] - (mz[0] - P[0]) * st + (mz[2] - P[1]) * ct;
+    const c = Math.cos(u.yaw), sn = Math.sin(u.yaw);
+    return { x: u.x + (bx * c + bz * sn) * s, y: u.y + (TORSO_Y + mz[1]) * s, z: u.z + (-bx * sn + bz * c) * s };
   }
 
   // A unit's accuracy: its own (with rank), or for the enemy on a harder Enemy Difficulty (v109, DIFFICULTY[..].accuracy,

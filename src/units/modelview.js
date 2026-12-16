@@ -176,6 +176,42 @@ export const MODELS = {
     walk: { bob: 0.22, swing: 0.22, lift: 0.22, strike: 0 },
     attach: ['Attach_Point_1', 'Attach_Point_2', 'Attach_Point_3'], mounts: 'iassault',
   },
+  // The Galactic Executive's tracked vehicles (v120): a hull on tracks and a turret that turns (the torso). No legs:
+  // walk.bob is a slight rock as it drives, crouch.drop how far it settles in Defend. Their weapons are separate models on
+  // their attach points (units/mounts.js, same origin, K and yaw).
+  // The Battle Tank: its front is the model's -z (the exhaust stack at the back), the turret over the rear half with its
+  // weapon on top; sensors on the front deck.
+  gtank: {
+    url: 'assets/galex-battle-tank.gltf', scale: 4, origin: [0, -0.641, 0.3], yaw: Math.PI,
+    parts: {
+      hull: ['Chassis', 'body', 'team'], skirts: ['Box', 'body', 0x2e3338], turret: ['Turret', 'torso', 'team'],
+      track0: ['Left_track', 'body', 0x23272b], track1: ['Right_track', 'body', 0x23272b],
+      sensors: ['Sensors', 'body', 0x8a949c], exhaust: ['Exhaust', 'body', 0x3a3f45],
+    },
+    attach: ['Attach_Point'], mounts: 'gtank',
+    walk: { bob: 0.05 }, crouch: { drop: 0.12 },
+    torsoPivot: 'turret',
+    military: {
+      kind: { hull: 'CAMO', turret: 'CAMO', skirts: 'DARK', track0: 'DARK', track1: 'DARK', sensors: 'FRAME', exhaust: 'DARK' },
+      marks: { hull: { roundel: { dx: 0.8, dz: 1.75, r: 0.7 } }, turret: { twin: { off: 0.78, w: 0.12 } } },
+    },
+  },
+  // The Land Fortress: front +z (the hull gun's attach point there); a broad turret in the middle with a well where its
+  // two 120mm Cannons sit side by side, four track units at the corners.
+  gfortress: {
+    url: 'assets/galex-land-fortress.gltf', scale: 6, origin: [0, -0.537, 0.12], yaw: 0,
+    parts: {
+      hull: ['Chassis', 'body', 'team'], turret: ['Turret', 'torso', 'team'],
+      track0: ['TRack_2', 'body', 0x23272b], track1: ['Track', 'body', 0x23272b], track2: ['Track_3', 'body', 0x23272b], track3: ['Track_4', 'body', 0x23272b],
+    },
+    attach: ['Attach_Point', 'Attach_Point_Copy', 'Attach_Point_Copy_Copy'], mounts: 'gfortress',
+    walk: { bob: 0.04 }, crouch: { drop: 0.15 },
+    torsoPivot: 'turret',
+    military: {
+      kind: { hull: 'CAMO', turret: 'CAMO', track0: 'DARK', track1: 'DARK', track2: 'DARK', track3: 'DARK' },
+      marks: { hull: { roundel: { dx: -1.3, dz: 2.4, r: 0.8 } }, turret: { ring: 0.55 } },
+    },
+  },
   // Buildings: every part stays put. Their front (+z) faces the middle of the map (units come out that way).
   // The HQ: the main building on a big pad that spreads out in front of it (the pad is open ground).
   hq: {

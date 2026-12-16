@@ -76,7 +76,7 @@ export class EnemyAI {
   makeVariants() {
     const rng = this.units.rng;
     for (const base of [...VARIANT.mechs, ...VARIANT.infantry]) {
-      if (UNIT_TYPES[base].research || rng() > AI.variantChance) continue;     // (not Mobile Infantry: it doesn't use them yet)
+      if (UNIT_TYPES[base].research || !this.match.allows(this.team, base) || rng() > AI.variantChance) continue;   // (its own faction's units only, v120)     // (not Mobile Infantry: it doesn't use them yet)
       const armour = VARIANT.mechs.includes(base) ? Math.floor(rng() * 3) - 1 : 0;
       const T = variantType(base, '?', this.team, { loadout: [], armour });
       const pool = Object.keys(WEAPONS).filter(id => !WEAPONS[id].equip && offered(WEAPONS[id], T));   // (no equipment: v74)
@@ -109,6 +109,7 @@ export class EnemyAI {
       : (r < 0.3 ? 'scout' : r < 0.45 ? 'infantry' : r < 0.65 ? 'medium' : r < 0.88 ? 'assault' : 'titan');
     // (Light Mechs first, fast enough to claim every capture point, until it has a claim on all of them.)
     if (!late && this._unclaimed(all).length && (all.length < AI.claimFirst || rng() < 0.7)) pick = 'scout';
+    pick = F.swap?.[pick] || pick;                               // (GalEx: its tanks in place of the UE's mechs, v120)
     if (!m.canMake(this.team, pick)) pick = m.canMake(this.team, 'scout') ? 'scout' : 'infantry';
     const vs = variantsOf(this.team, pick);                       // sometimes one of its own variants of it
     if (vs.length && rng() < AI.useVariant) pick = vs[Math.floor(rng() * vs.length)];
@@ -169,7 +170,7 @@ export class EnemyAI {
       const res = keep && m.bvLeft(this.team) - (UNIT_TYPES[pick].bv || 0) < keep ? 'bv'
         : T.credits - this._reserve() < UNIT_TYPES[pick].cost ? 'saving' : m.enqueue(this.team, pick);
       // At the Battle Value limit: something smaller, if it fits.
-      if (res === 'bv') { for (const k of this.F.infantry ? ['medium', 'infantry', 'scout'] : ['ibuller', 'idrone']) if (k !== pick && m.bvLeft(this.team) - (UNIT_TYPES[k].bv || 0) >= keep && m.enqueue(this.team, k) === true) break; }
+      if (res === 'bv') { for (const k of this.F.infantry ? [this.F.swap?.medium || 'medium', 'infantry', 'scout'] : ['ibuller', 'idrone']) if (k !== pick && m.bvLeft(this.team) - (UNIT_TYPES[k].bv || 0) >= keep && m.enqueue(this.team, k) === true) break; }
       else if (res === 'poor' && rng() < 0.25) m.enqueue(this.team, !this.F.infantry ? this.F.claim : m.canMake(this.team, 'scout') ? 'scout' : 'infantry');
     }
 
@@ -791,7 +792,7 @@ export class EnemyAI {
   _research() {
     const m = this.match, T = m.teams[this.team];
     if (m.queued(this.team, true).some(k => RESEARCH[k]) || !m.producersOf(this.team, 'reslab').length) return;
-    const left = RESEARCH_KEYS.filter(id => !RESEARCH[id].unlock && !researched(this.team, id) && T.credits >= RESEARCH[id].cost + AI.researchSpare);
+    const left = RESEARCH_KEYS.filter(id => !RESEARCH[id].unlock && m.allows(this.team, RESEARCH[id].unit) && !researched(this.team, id) && T.credits >= RESEARCH[id].cost + AI.researchSpare);
     if (left.length) m.research(this.team, left[Math.floor(this.units.rng() * left.length)]);
   }
 
@@ -960,7 +961,7 @@ export class EnemyAI {
     // Fill empty slots from the pool's idle units (Infantry first, then sturdy ones; no Artillery or Heavy Mechs).
     if (guards.length < want) {
       const free = slots.filter(s => !guards.some(g => same(g.guardSlot, s)));
-      const rank = u => (u.t.infantry ? 2 : u.type === 'assault' || u.type === 'medium' ? 1 : 0);
+      const rank = u => (u.t.infantry ? 2 : u.type === 'assault' || u.type === 'medium' || u.type === 'gtank' ? 1 : 0);
       const pick = all.filter(u => !u.aiRole && u.order === 'idle' && !u.t.deploy && !anyIndirect(u)).sort((a, b) => rank(b) - rank(a));
       for (const s of free) {
         if (guards.length >= want) break;
