@@ -2,11 +2,11 @@
 // side. Tap a Spawn item, then tap the ground (again and again; tap the item again, or Close, to stop). Also: the
 // enemy AI on / off (off to start with), the fog of war on / off (off to start with), and power to the full.
 //   new Spawner(el, { units, commander, nav, team: () => side, onAI(on), onFog(on), fogOn(), aiOn(), addPower() })
-import { UNIT_TYPES, BUILD, INSECT_KEYS } from '../config.js';
+import { UNIT_TYPES, BUILD, INSECT_KEYS, GALEX_KEYS } from '../config.js';
 import { STRUCTURE_TYPES } from '../units/units.js';
 import { variantsOf } from '../units/variants.js';
 
-const UNITS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'infantry', 'minf', 'builder', ...INSECT_KEYS];   // (and the Insectoids', v109)
+const UNITS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'bridger', 'infantry', 'minf', 'builder', ...GALEX_KEYS, ...INSECT_KEYS];   // (and the Insectoids', v109)
 const BUILDINGS = Object.keys(STRUCTURE_TYPES).filter(k => k !== 'hq');
 
 export class Spawner {

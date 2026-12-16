@@ -50,6 +50,20 @@ export const MOUNT_MODELS = {
     attach: [[-0.123112, 0.75, -0.198905], [-0.563248, 0.847458, 0.123014], [0.379202, 0.217725, 0.125056]],
     normal: [[0, 1, 0], [0, 1, 0], [0, -0.92, -0.38]],
   },
+  // The Galactic Executive's tracked vehicles (v120). Their fronts are the models' -z (the Battle Tank: its exhaust
+  // stack at the back) and +z (the Land Fortress: its hull gun at the front). pivot: the middle of the turret ([x, z],
+  // model units), which the turret (and the guns on it) turns about.
+  gtank: {         // Battle Tank: on top of the turret
+    origin: [0, -0.641, 0.3], K: 4, yaw: Math.PI, pivot: [0, 0.5685],
+    attach: [[0, -0.067883, 0.643968]],
+    normal: [[0, 1, 0]],
+  },
+  gfortress: {     // Land Fortress: the two 120mm Cannons side by side on the floor of the turret's well, a third on the
+                   // hull's sloping front
+    origin: [0, -0.537, 0.12], K: 6, pivot: [0.003, -0.0025],
+    attach: [[-0.092246, -0.173292, 0.054054], [0.089049, -0.173292, 0.054054], [0.102059, -0.272291, 0.605293]],
+    normal: [[0, 1, 0], [0, 1, 0], [0, 0.96, 0.28]],
+  },
 };
 
 // Weapon models: the weapon's node, its attach point's node, the face its attach point is on ([x, y]: side or
@@ -104,4 +118,13 @@ export function mountMuzzle(type, slot, id, torsoY) {
   const M = MOUNT_MODELS[type], q = mountPoint(P, WEAPON_MODELS[id].tip), k = M.K / UNIT_TYPES[type].scale;
   const d = turnY([q[0] - M.origin[0], q[1] - M.origin[1], q[2] - M.origin[2]], M.yaw || 0);
   return [d[0] * k, d[1] * k - torsoY, d[2] * k];
+}
+
+// Where a turret turns (v120, MOUNT_MODELS[..].pivot): [x, z] in the unit's frame in units of its scale (as
+// mountMuzzle), or null (it turns about the unit's middle).
+export function mountPivot(type) {
+  const M = MOUNT_MODELS[type];
+  if (!M?.pivot) return null;
+  const k = M.K / UNIT_TYPES[type].scale, d = turnY([M.pivot[0] - M.origin[0], 0, M.pivot[1] - M.origin[2]], M.yaw || 0);
+  return [d[0] * k, d[2] * k];
 }

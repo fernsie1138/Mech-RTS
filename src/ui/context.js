@@ -217,7 +217,8 @@ export class ContextArea {
 
   // The building's own build buttons only (a variant's too), each with its unit's picture.
   _cards(type) {
-    for (const c of Object.values(this.rcards)) c.style.display = type === 'reslab' ? '' : 'none';
+    const m = this.getMatch();
+    for (const [id, c] of Object.entries(this.rcards)) c.style.display = type === 'reslab' && (!m || m.allows(0, RESEARCH[id].unit)) ? '' : 'none';   // (the side's own units' research, v120)
     if (type === 'reslab') this._research();
     for (const k of this.hud.keys) {
       const c = this.hud.cards[k];

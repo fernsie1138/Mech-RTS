@@ -811,7 +811,7 @@ costsReady = true;
 refreshCosts();
 // Build buttons for your variants; the Mech Lab / Barracks menu (tap one of yours).
 for (const k of variantsOf(0)) hud.addCard(k);
-const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k), allows: k => !match || match.allows(0, k) });
+const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k), allows: k => match ? match.allows(0, k) : config.FACTIONS.human.units.includes(k) });
 // The designer for a producer: a PFL hidden HQ designs Infantry squads (v115).
 const openLab = h => workshop.open(h.hidden ? 'barracks' : h.type);
 commander.onWorkshop = openLab;
