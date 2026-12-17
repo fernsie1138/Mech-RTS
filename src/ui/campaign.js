@@ -3,11 +3,14 @@
 //    Enemy Difficulty starts on Normal and gets harder every 2 regions taken, v128). With one: the planet (regions joined by routes, yours blue, the enemy's red, the ones you can
 //    attack ringed in yellow); tap a region, then Attack; the Veterans roster; Abandon Campaign; Back.
 //  - showDebrief: on the end screen of a campaign battle: won, a list of your surviving units with a tick box each
-//    (keep up to CAMPAIGN.keep veterans), then Save and Return to the Planet; lost, the veterans lost, then Return.
+//    (keep up to CAMPAIGN.keep veterans), then Save and Return to the Planet; lost, the veterans lost, then Return;
+//    a retreat (v129), the units that got away on the dropship to keep, and the veterans killed or left behind.
 import { UNIT_TYPES, CAMPAIGN, FACTIONS, TILESETS, DIFFICULTY } from '../config.js';
 import { factionButtons, storeFactions } from './faction.js';
 import { newCampaign, attackable, saveCampaign, clearCampaign, rankOf, RANK_TITLES, vetCost, campaignDifficulty, untilHarder } from '../game/campaign.js';
 import { portraitStyle } from '../units/names.js';
+import { clearStashPrefix } from '../game/savegame.js';
+import { WORLD_PREFIX } from '../game/campaign.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large', long: 'Long' };
@@ -93,6 +96,7 @@ export class CampaignScreen {
     el.querySelector('#btnCampAbandon').addEventListener('pointerup', () => {
       if (!c.won && !confirm('Abandon this campaign? Its regions and veterans are lost.')) return;
       clearCampaign(); this.c = null; this._new();
+      clearStashPrefix(WORLD_PREFIX).catch(() => {});      // (its battlefields, v129)
     });
     el.querySelector('#btnCampBack').addEventListener('pointerup', () => this.onBack?.());
   }
@@ -106,22 +110,25 @@ export function battleQuery(c, r) {
   return `map=@random&size=${r.size}&seed=${r.seed}&ts=${r.tileset}&hq=0&start=1&campaign=${r.id}`;
 }
 
-// The end of a campaign battle, on the end screen (box). won; region (its name); units: your surviving units that
-// can be kept ({ key, entry: roster entry, vet: was a veteran }); lost: the veterans killed. onDone(kept entries).
-export function showDebrief(box, { won, region, units, lost, roster, onDone }) {
+// The end of a campaign battle, on the end screen (box). won; retreat (v129: pulled out on the dropship); region (its
+// name); units: your units that came through and can be kept ({ key, entry: roster entry, vet: was a veteran });
+// lost: the veterans killed (or left behind). onDone(kept entries).
+export function showDebrief(box, { won, retreat = false, region, units, lost, roster, onDone }) {
+  const keep = won || retreat;
   const stay = roster - units.filter(u => u.vet).length;      // (veterans not in this battle stay on the roster)
   const room = Math.max(0, CAMPAIGN.keep - stay);
   // (Ticked to start: the veterans that fought, then the highest ranked, up to the room on the roster.)
   const order = [...units].sort((a, b) => (b.vet - a.vet) || (b.entry.kills - a.entry.kills));
-  const ticked = new Set(won ? order.slice(0, room).map(u => u.key) : []);
-  box.innerHTML = `<h1 id="endTitle" style="color:${won ? '#7cb8ff' : '#ff6a58'}">${won ? 'VICTORY' : 'DEFEAT'}</h1>
-    <p>${won ? `${esc(region.name)} is yours.` : `${esc(region.name)} is still the enemy's. You can attack it again.`}</p>
-    ${won ? `<p class="cNote">Keep units as veterans: they can be bought in later battles at their rank (up to ${CAMPAIGN.keep} on the roster; ${stay} already there).</p>
+  const ticked = new Set(keep ? order.slice(0, room).map(u => u.key) : []);
+  const lostList = `<p class="cNote">${lost.length ? (retreat ? 'Veterans killed or left behind:' : 'Veterans lost:') : 'No veterans were lost.'}</p><div class="cRoster scroll" id="campLost">${lost.map(v => vetRow(v)).join('')}</div>`;
+  box.innerHTML = `<h1 id="endTitle" style="color:${won ? '#7cb8ff' : retreat ? '#ffd25a' : '#ff6a58'}">${won ? 'VICTORY' : retreat ? 'RETREAT' : 'DEFEAT'}</h1>
+    <p>${won ? `${esc(region.name)} is yours.` : retreat ? `You pulled out of ${esc(region.name)}. It is still the enemy's: you can attack it again.` : `${esc(region.name)} is still the enemy's. You can attack it again.`}</p>
+    ${keep ? `<p class="cNote">${retreat ? 'These units got away on the dropship. ' : ''}Keep units as veterans: they can be bought in later battles at their rank (up to ${CAMPAIGN.keep} on the roster; ${stay} already there).</p>
       <p class="cNote" id="campRoom"></p>
-      <div class="cRoster scroll" id="campKeep">${order.length ? order.map(u => `<label class="ktick" data-key="${u.key}">${vetRow(u.entry, `<input type="checkbox" ${ticked.has(u.key) ? 'checked' : ''}>`)}</label>`).join('') : '<p class="cNote">None of your fighting units came through.</p>'}</div>`
-      : `<p class="cNote">${lost.length ? 'Veterans lost:' : 'No veterans were lost.'}</p><div class="cRoster scroll">${lost.map(v => vetRow(v)).join('')}</div>
-         <p class="cNote">Veterans who came through keep their new kills.</p>`}
-    <div class="btn go" id="btnCampDone">${won ? 'Save and Return to the Planet' : 'Return to the Planet'}</div>`;
+      <div class="cRoster scroll" id="campKeep">${order.length ? order.map(u => `<label class="ktick" data-key="${u.key}">${vetRow(u.entry, `<input type="checkbox" ${ticked.has(u.key) ? 'checked' : ''}>`)}</label>`).join('') : `<p class="cNote">${retreat ? 'None of your fighting units got away.' : 'None of your fighting units came through.'}</p>`}</div>
+      ${retreat ? lostList : ''}`
+      : `${lostList}<p class="cNote">Veterans who came through keep their new kills.</p>`}
+    <div class="btn go" id="btnCampDone">${keep ? 'Save and Return to the Planet' : 'Return to the Planet'}</div>`;
   const room$ = () => { const r = box.querySelector('#campRoom'); if (r) r.textContent = `${ticked.size} of ${room} picked.`; };
   for (const l of box.querySelectorAll('.ktick')) {
     const cb = l.querySelector('input');

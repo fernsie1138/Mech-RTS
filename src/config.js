@@ -355,6 +355,19 @@ export const CAMPAIGN = {
   harderEvery: 2,           // (v128) the enemy gets one Enemy Difficulty step harder every this many regions taken: Normal, then Advanced, then Expert
 };
 
+// Retreat (v129, game/dropship.js): in a campaign battle the player can call a dropship to pull their forces out.
+export const DROPSHIP = {
+  arrive: 15,               // seconds from the call to touchdown
+  launch: 5,                // seconds from Launch until it is gone (the battle ends then)
+  pad: 6.5,                 // radius of open, level ground it needs to land
+  flat: 2.2,                // most the ground may rise or fall across that
+  search: 40,               // how far from the spot tapped it looks for such ground
+  board: 7.5,               // a unit sent aboard boards once this close to its middle
+  ramp: 4,                  // ... or this close to the foot of its ramp (behind it)
+  rampAt: 8.5,              // the ramp's foot, this far behind its middle
+  confirm: 3,               // seconds the second tap on Launch has to come in
+};
+
 export const COMBAT = {
   ambushSpot: 15,            // Infantry in Ambush can't be spotted further away than this (whatever their detection)
   missileAngle: 30,

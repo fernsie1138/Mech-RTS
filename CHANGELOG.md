@@ -1,5 +1,13 @@
 # Changelog
 
+## v129 Retreat by dropship; battlefields remembered
+- Campaign battles have a **Retreat** tab (next to Pause, Ranges, Nav and FPS). Tap it, then tap where the dropship should land: it comes down on the nearest open, level ground there 15 seconds later. The tab counts down, and a ring marks the landing zone (yellow on its way, green once down).
+- Once it has landed, select units and tap **Board Dropship** (or tap the dropship itself): they walk to its ramp and go aboard, leaving the field. The tab reads **Launch (n)** with the number aboard. Tap it, then tap again within 3 seconds to confirm, and it takes off.
+- The battle then ends in a **Retreat** debrief: the units aboard can be kept as veterans as after a win, the veterans left behind (or killed) are lost, and the region stays the enemy's (counted as a loss). If your HQ falls while units are aboard, the dropship gets away with them.
+- The dropship can't be shot down; units walking to it can. Units aboard can't get off again.
+- A campaign region now keeps its battlefield: craters, scorch and rubble marks, ruined buildings, felled trees, sandbags and wrecks are all still there when you fight over it again. Abandoning a campaign clears them.
+- Saved games keep the dropship, who is aboard and who is on the way. Saves also keep ground marks still waiting for their pictures to load.
+
 ## v128 Bigger Small maps; campaign difficulty climbs
 - Small maps are now 192 across (halfway between the old Small, 128, and Medium, 256). This covers Random Map, the editor's New and campaign regions. Small random layouts get the towns, rivers and farms a Medium one would.
 - Campaign: the Enemy Difficulty is no longer chosen. It starts on Normal and gets one step harder every 2 regions you take: Normal, Normal, Advanced, Advanced, then Expert. Losing a battle doesn't change it. The planet screen shows the current difficulty and how many more regions until it gets harder. The Pause menu has no difficulty buttons in a campaign battle.

@@ -114,6 +114,14 @@ export class Commander {
       this.onPlaced?.({ jobs: [], refused: ok ? null : t ? 'infantry' : 'none', repair: ok ? t : null }, kind);
       return;
     }
+    if (this.placing === 'dropship' && this.dropship) {
+      // Retreat (v129): the dropship comes down on open, level ground near the spot tapped.
+      const g = this.view.pickGround(cx, cy);
+      this.setPlacing(null);
+      const r = g ? this.dropship.call(g.x, g.z) : { error: 'nosite' };
+      this.onPlaced?.({ jobs: [], ...r }, 'dropship');
+      return;
+    }
     if (this.placing === 'jump') {
       // Jump (v113): the selected Mobile Infantry fly to the spot tapped (a marker where each lands).
       const g = this.view.pickGround(cx, cy);
@@ -208,6 +216,9 @@ export class Commander {
     this.lastTap = { t: now, unit: null };
     const sel = [...this.selected].filter(u => u.alive);
     if (!sel.length) { this.onEmpty?.(); return; }     // (a tap on nothing: the console's context area clears)
+    // A tap on the landed dropship (v129): the selection goes aboard.
+    const gs = !enemy && this.dropship?.state === 'landed' ? this.view.pickGround(cx, cy) : null;
+    if (gs && this.dropship.near(gs.x, gs.z) && this.dropship.board(sel)) { const r = this.dropship.ramp; this.effects.orderMarker(r.x, this.units.world.hf.heightAt(r.x, r.z), r.z, 'move'); return; }
     if (enemy) { this.units.attack(sel.filter(u => !u.t.unarmed), enemy); this.effects.orderMarker(enemy.x, enemy.y + enemy.height, enemy.z, 'attack'); return; }
     const g = this.view.pickGround(cx, cy);
     if (!g) return;
@@ -251,7 +262,7 @@ export class Commander {
   boxStart(cx, cy) {
     if (this.state.weapon !== 'move') return;
     // Repair mode: a press that lasts a moment or drifts a little (easy with a finger) is still a tap on the mech.
-    if (['repair', 'demolish', 'ground', 'smoke', 'bridge', 'jump'].includes(this.placing)) { this.repairPress = { cx, cy }; return; }
+    if (['repair', 'demolish', 'ground', 'smoke', 'bridge', 'jump', 'dropship'].includes(this.placing)) { this.repairPress = { cx, cy }; return; }
     if (this.placing && this.construction && BUILD[this.placing]) {
       const a = this.view.pickGround(cx, cy);
       if (a) { this.line = { a }; this.mechView.preview = this._plan(a, null, cx, cy); }

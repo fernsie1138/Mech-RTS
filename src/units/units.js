@@ -1036,6 +1036,14 @@ export class Units {
     this.list = this.list.filter(o => o !== u);
   }
 
+  // Taken off the field alive (gone aboard a dropship, v129, game/dropship.js): no wreck, no kill, no 'death'.
+  withdraw(u) {
+    if (!u.alive || u.isStructure) return;
+    u.alive = false; u.withdrawn = true; u.garrison = null;
+    if (u.mover) { this.movers.remove(u.mover); u.mover = null; }
+    this.list = this.list.filter(o => o !== u);
+  }
+
   counts() {
     const c = [0, 0];
     for (const u of this.list) if (u.alive) c[u.team]++;
