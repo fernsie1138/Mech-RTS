@@ -227,7 +227,7 @@ function attempt(seed, name, size, force = false, hook = null, width = size) {
 }
 
 // A random map. `seed` picks it (the same seed gives the same map).
-// `size`: world units across (MAP_SIZES: 128, 256, 512).
+// `size`: world units across (MAP_SIZES: 192, 256, 512).
 // hook: see attempt (maps/layout.js: randomLayout).
 // `width`: the width played (x), less than `size` on a Long map (v104, LONG_MAP).
 export function randomMap(seed = Math.floor(Math.random() * 1e9), name = 'Random map', size = 256, hook = null, width = size) {

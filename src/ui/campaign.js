@@ -1,13 +1,12 @@
 // Campaign Mode's screens (v127; the rules are in game/campaign.js).
-//  - CampaignScreen: on the title screen (Campaign). With no campaign: New Campaign (factions, Enemy Difficulty,
-//    Start Campaign). With one: the planet (regions joined by routes, yours blue, the enemy's red, the ones you can
+//  - CampaignScreen: on the title screen (Campaign). With no campaign: New Campaign (factions, Start Campaign; the
+//    Enemy Difficulty starts on Normal and gets harder every 2 regions taken, v128). With one: the planet (regions joined by routes, yours blue, the enemy's red, the ones you can
 //    attack ringed in yellow); tap a region, then Attack; the Veterans roster; Abandon Campaign; Back.
 //  - showDebrief: on the end screen of a campaign battle: won, a list of your surviving units with a tick box each
 //    (keep up to CAMPAIGN.keep veterans), then Save and Return to the Planet; lost, the veterans lost, then Return.
-import { UNIT_TYPES, CAMPAIGN, FACTIONS, TILESETS } from '../config.js';
+import { UNIT_TYPES, CAMPAIGN, FACTIONS, TILESETS, DIFFICULTY } from '../config.js';
 import { factionButtons, storeFactions } from './faction.js';
-import { initDifficulty, storedDifficulty } from './difficulty.js';
-import { newCampaign, attackable, saveCampaign, clearCampaign, rankOf, RANK_TITLES, vetCost } from '../game/campaign.js';
+import { newCampaign, attackable, saveCampaign, clearCampaign, rankOf, RANK_TITLES, vetCost, campaignDifficulty, untilHarder } from '../game/campaign.js';
 import { portraitStyle } from '../units/names.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -35,14 +34,13 @@ export class CampaignScreen {
     const f = ['human', 'human'];
     el.innerHTML = `<p class="setTitle">New Campaign</p>
       <p class="cNote">Fight across a planet, region by region. Units that come through a battle can be kept as veterans and bought again in later battles, at their rank. A veteran killed is gone for good.</p>
-      <div id="cMine"></div><div id="cEnemy"></div><div id="cDiff"></div>
+      <div id="cMine"></div><div id="cEnemy"></div>
+      <p class="cNote" id="cDiffNote">The enemy starts on Normal difficulty and gets harder every ${CAMPAIGN.harderEvery} regions you take: Advanced, then Expert.</p>
       <div class="setGo"><div class="btn go" id="btnCampNew">Start Campaign</div><div class="btn" id="btnCampBack">Back</div></div>`;
     factionButtons(el.querySelector('#cMine'), 'Your Faction', 'cmine', f[0], k => { f[0] = k; });
     factionButtons(el.querySelector('#cEnemy'), 'Enemy Faction', 'cenemy', f[1], k => { f[1] = k; });
-    initDifficulty(el.querySelector('#cDiff'), () => null, 'cdiff').refresh();
-    el.querySelector('#cDiff').classList.add('optBox');
     el.querySelector('#btnCampNew').addEventListener('pointerup', () => {
-      this.c = newCampaign(Math.floor(Math.random() * 1e9) + 1, f, storedDifficulty());
+      this.c = newCampaign(Math.floor(Math.random() * 1e9) + 1, f);
       saveCampaign(this.c);
       this.pick = null;
       this._planet();
@@ -69,6 +67,7 @@ export class CampaignScreen {
     const sel = this.pick != null ? c.regions[this.pick] : null;
     el.innerHTML = `<p class="setTitle">Campaign: ${esc(c.planet)}</p>
       <p class="cNote">${esc(FACTIONS[c.factions[0]]?.name)} against ${esc(FACTIONS[c.factions[1]]?.name)} · ${owned} of ${c.regions.length} regions held · ${c.wins} won, ${c.losses} lost</p>
+      <p class="cNote" id="campDiff">Enemy difficulty: <b>${DIFFICULTY[campaignDifficulty(c)].name}</b>${c.won ? '' : untilHarder(c) == null ? ' (the hardest)' : ` · harder after ${untilHarder(c)} more region${untilHarder(c) === 1 ? '' : 's'}`}</p>
       <div class="planetWrap"><svg id="planet" viewBox="0 0 300 300">
         <defs><radialGradient id="pg" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#5d6e5a"/><stop offset=".55" stop-color="#34402f"/><stop offset="1" stop-color="#0d120d"/></radialGradient></defs>
         <circle cx="150" cy="150" r="140" fill="url(#pg)" stroke="#8aa08a" stroke-opacity=".35"/>
@@ -103,7 +102,7 @@ export class CampaignScreen {
 // match is made with them. Returns the URL query.
 export function battleQuery(c, r) {
   storeFactions(c.factions);
-  try { localStorage.setItem('mechrts.difficulty', c.difficulty); } catch { /* not remembered */ }
+  try { localStorage.setItem('mechrts.difficulty', campaignDifficulty(c)); } catch { /* not remembered */ }   // (v128: from the regions taken)
   return `map=@random&size=${r.size}&seed=${r.seed}&ts=${r.tileset}&hq=0&start=1&campaign=${r.id}`;
 }
 

@@ -995,6 +995,7 @@ function setUserPause(on, msg = '') {
 }
 // Enemy Difficulty (v95): Normal / Advanced / Expert in the Pause menu (ui/difficulty.js); hidden in the sandbox.
 const difficulty = initDifficulty(document.getElementById('diffBox'), () => match);
+if (campaignBattle) document.getElementById('diffBox').style.display = 'none';   // (a campaign sets it from the regions taken, v128)
 document.getElementById('btnPause').addEventListener('pointerup', () => setUserPause(!userPaused));
 document.getElementById('btnResume').addEventListener('pointerup', () => setUserPause(false));
 const saveParts = {

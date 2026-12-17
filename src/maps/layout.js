@@ -46,7 +46,7 @@ function layout(ctx) {
 
   // ---------- rivers ----------
   // A path across the map, roughly square to the line between the HQs, meandering; clear of the HQs and points.
-  const nRivers = size <= 128 ? (R() < 0.5 ? 1 : 0) : size >= 512 ? 1 + (R() < 0.5 ? 1 : 0) : (R() < 0.8 ? 1 : 0);
+  const nRivers = size < 256 ? (R() < 0.5 ? 1 : 0) : size >= 512 ? 1 + (R() < 0.5 ? 1 : 0) : (R() < 0.8 ? 1 : 0);
   const rivers = [];
   for (let r = 0, tries = 0; rivers.length < nRivers && tries < 30; tries++) {
     const a = Math.atan2(dir.z, dir.x) + Math.PI / 2 + rand(-0.45, 0.45), ux = Math.cos(a), uz = Math.sin(a);
@@ -179,7 +179,7 @@ function layout(ctx) {
   addRoad(route(gP, toPoint(gE)), LAYOUT.road.main, gP, gE);
   for (const c of caps) if (!onRoad[cellOf(c.x, c.z)]) addRoad(route(c, toNetwork()), LAYOUT.road.country, c, null);
   // Towns: on the roads, away from the HQs and points; more on bigger maps.
-  const nTowns = size <= 128 ? 1 : size >= 512 ? 4 + Math.floor(R() * 3) : 2 + Math.floor(R() * 2);
+  const nTowns = size < 256 ? 1 : size >= 512 ? 4 + Math.floor(R() * 3) : 2 + Math.floor(R() * 2);
   const towns = [];
   const roadPts = () => roads.flatMap(r => r.pts.map(p => ({ ...p, r })));
   for (let tries = 0; towns.length < nTowns && tries < 80; tries++) {
@@ -238,7 +238,7 @@ function layout(ctx) {
   const sites = [];
   const spaceport = size >= 512 || (size >= 256 && R() < 0.6) ? (size >= 512 ? open(30, 60) : open(22, 12)) : null;
   if (spaceport) sites.push({ ...spaceport, r: 30, kind: 'spaceport' });
-  for (let m = 0, want = size <= 128 ? 0 : size >= 512 ? 2 : (R() < 0.6 ? 1 : 0); m < want; m++) { const s = open(20); if (s) sites.push({ ...s, r: 20, kind: 'industry' }); }
+  for (let m = 0, want = size < 256 ? 0 : size >= 512 ? 2 : (R() < 0.6 ? 1 : 0); m < want; m++) { const s = open(20); if (s) sites.push({ ...s, r: 20, kind: 'industry' }); }
   for (let m = 0, want = tileset().farms ? Math.round((2 + R() * 3) * k) : 0; m < want; m++) { const s = open(14, 20); if (s) sites.push({ ...s, r: 14, kind: 'farm' }); }
   for (const s of sites) {
     // A track to the roads, ending at the site's edge.

@@ -25,7 +25,7 @@ await page.goto(server.url);
 await ready();
 await page.tap('#btnCampaign');
 await page.waitForSelector('#btnCampNew', { state: 'visible' });
-check(await page.isVisible('#cmine-human') && await page.isVisible('#cenemy-insectoid') && await page.isVisible('#cdiff-normal'), 'New Campaign: factions and difficulty');
+check(await page.isVisible('#cmine-human') && await page.isVisible('#cenemy-insectoid') && await page.isVisible('#cDiffNote') && !await page.isVisible('#cdiff-normal'), 'New Campaign: factions, and a note on the difficulty (no choice)');
 await page.tap('#btnCampNew');
 await page.waitForSelector('#planet', { state: 'visible' });
 // (Small maps for the test: quicker to make.)
@@ -46,7 +46,8 @@ await page.waitForFunction(() => window.__game.game.started, null, { timeout: 60
 const b1 = await g(() => ({ ver: document.getElementById('ver').textContent, cb: window.__game.campaignBattle, size: window.__game.map.hf.size, ts: window.__game.map.meta.tileset }));
 const c0 = await camp();
 check(b1.cb?.region === target && b1.ver.includes(c0.regions[target].name), 'the battle for that region', b1.ver);
-check(b1.size === 128 && b1.ts === c0.regions[target].tileset, "on the region's own map (size and tile set)", [b1.size, b1.ts]);
+check(await g(() => window.__game.match.difficulty) === 'normal' && await g(() => getComputedStyle(document.getElementById('diffBox')).display) === 'none', 'first battle on Normal; no difficulty buttons in its Pause menu');
+check(b1.size === 192 && b1.ts === c0.regions[target].tileset, "on the region's own map (size and tile set)", [b1.size, b1.ts]);
 // Win, with three units that came through (one with kills) and an Engineer (not kept).
 await g(() => {
   const G = window.__game, U = G.units, P = G.match.teams[0].hq;
