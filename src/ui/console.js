@@ -3,10 +3,10 @@
 // command buttons (whichever the selection can use: Move, Defend, Deploy, ...) and a big context area (empty for now).
 // It moves the existing HUD elements into place, so all their handlers keep working. Styles: #console in index.html.
 
-const TABS = ['btnPause', 'btnRanges', 'btnNav', 'btnDebug'];
+const TABS = ['btnPause', 'btnRanges', 'btnNav', 'btnDebug', 'btnRetreat'];        // (Retreat: campaign battles only, v129)
 // The command grid, in reading order. Hidden buttons (not for this selection) take no cell, so the rest pack up.
 const COMMANDS = ['btnKind', 'btnStop', 'btnAll', 'btnDefend', 'btnHoldFire', 'btnTarget',
-  'btnDeploy', 'btnSmoke', 'btnJump', 'btnTransfer', 'btnBridge', 'btnAmbush', 'btnResupply', 'btnUp', 'btnDown'];
+  'btnBoard', 'btnDeploy', 'btnSmoke', 'btnJump', 'btnTransfer', 'btnBridge', 'btnAmbush', 'btnResupply', 'btnUp', 'btnDown'];
 export const CONSOLE_CELLS = 12;          // 3 columns x 4 rows (the sketch); 9 would be grid-template-rows: repeat(3, ...)
 
 // A tileable worn-metal picture drawn on a canvas: olive gunmetal, brushed grain, mottling, scratches and grime.

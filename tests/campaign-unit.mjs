@@ -13,7 +13,7 @@ import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { TERRAIN, MAP_SIZE, UNIT_TYPES, PRODUCER, CAMPAIGN, TILESETS, MAP_SIZES } from '../src/config.js';
-import { newCampaign, attackable, campaignDifficulty, untilHarder, registerVets, vetKey, vetCost, rankOf, entryOf, keepable, afterBattle } from '../src/game/campaign.js';
+import { newCampaign, attackable, campaignDifficulty, untilHarder, registerVets, vetKey, vetCost, rankOf, entryOf, keepable, afterBattle, worldKey, WORLD_PREFIX } from '../src/game/campaign.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
@@ -137,4 +137,15 @@ function world() {
   for (const r of c.regions) afterBattle(c, r.id, true, {});
   check(c.won, 'every region taken: campaign won');
 }
+// A retreat (v129): v1 got away (kept, with new kills), v2 left behind, v3 sat it out; one new unit got away too.
+{
+  const c = newCampaign(6, ['human', 'human']);
+  c.roster = [v1, v2, v3].map(v => ({ ...v })); c.nextVet = 4;
+  const target = attackable(c)[0];
+  afterBattle(c, target, false, { retreat: true, out: [1, 2], alive: [{ ...v1, kills: 9 }], kept: [{ ...v1, kills: 9 }, { id: null, base: 'scout', loadout: [], kills: 1, name: 'E F', portrait: 5 }] });
+  check(c.regions[target].owner === 1 && c.losses === 1 && c.wins === 0 && c.retreats === 1, 'a retreat: the region stays the enemy\'s, a loss');
+  check(c.roster.map(v => v.id).join() === '3,1,4' && c.roster.find(v => v.id === 1).kills === 9, 'a retreat: those aboard kept (new kills, new ids), the one left behind gone', c.roster.map(v => v.id));
+}
+// Battlefields are kept per campaign and region.
+check(worldKey(77, 3) === 'campaign-world:77:3' && worldKey(77, 3).startsWith(WORLD_PREFIX), 'worldKey');
 done();

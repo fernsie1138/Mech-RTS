@@ -58,10 +58,11 @@ export async function captureSave(G) {
         : [i, r2(p.hp), p.alive ? 1 : 0, p.marks.map(m => m.map(r3)), p.brk ? p.brk.map(r3) : null])).filter(Boolean),
       chunks: B.chunks.filter(c => c.alive).map(c => [r2(c.x), r2(c.z), r2(c.s), c.color, r2(c.rot), r2(c.lift || 0)]),
     },
-    decals: decals.log,
+    decals: [...decals.log, ...decals.queue],                 // (stamps still waiting for their picture sheet too: the same form)
     smoke: (G.world?.smoke?.list || []).map(c => ({ x: r2(c.x), z: r2(c.z), t: r2(c.t), life: r2(c.life) })),
     // A campaign battle (v127, game/campaign.js): its region, its veterans' unit types, and those already fielded.
     campaign: G.campaign ? { ...G.campaign, out: [...(units.vetsOut || [])] } : null,
+    dropship: G.dropship?.save() || null,                       // (Retreat, v129: game/dropship.js)
     variants: [saveVariants(0), saveVariants(1)],             // each side's own unit variants (units/variants.js)
     research: [saveResearch(0), saveResearch(1)],             // what each side has researched (v86, game/research.js)
     structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known, ...(h.free ? { free: 1, lift: h.lift } : {}),
@@ -72,7 +73,7 @@ export async function captureSave(G) {
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
       hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), ...(u.jumpCool > 0 || u.jump ? { jumpCool: r2(u.jump ? JUMP.cooldown : u.jumpCool) } : {}), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
-      selected: G.selected.has(u), kills: u.kills || 0, ...(u.big ? { big: 1 } : {}), ...(u.lay ? { lay: { ...u.lay } } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
+      selected: G.selected.has(u), kills: u.kills || 0, ...(u.boarding ? { board: 1 } : {}), ...(u.big ? { big: 1 } : {}), ...(u.lay ? { lay: { ...u.lay } } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null, pp: u.postPt ?? null } } : {}),
     })),
     wrecks: units.wrecks.map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),
@@ -117,12 +118,37 @@ export function checkSave(json) {
 // The map to start the game on.
 export function saveMap(save) { return deserializeMap(save.pristine); }
 
-// ---------- apply ----------
-// After the game has started up on saveMap(save): put everything back as it was. G: the game's parts, plus
-// newMatch() (sets up a Match and AI with their HQs, no units) and clearUnits().
-export async function applySave(G, save) {
-  const { map, view, units, construction, decals, vision, rts, state, nav } = G;
-  const hf = map.hf, surface = map.surface, V = hf.verts, N = V * V, g = save.ground;
+// ---------- the battlefield alone (v129) ----------
+// The ground, trees, buildings, ground pictures, sandbags and wrecks, as captureSave has them, without units or the
+// match. Campaign Mode keeps one per region (game/campaign.js, worldKey), so a region fought over again keeps its scars.
+const WORLD_WRECKS = 160;
+export async function captureWorld(G) {
+  const { map, view, decals, units, construction } = G, hf = map.hf, surface = map.surface, V = hf.verts;
+  const [height, base, features, damage, scorch, char, cliff] = await Promise.all([
+    encodeHeights(hf.h, V), encodeBytes(surface.base), encodeBytes(surface.features), encodeF32(surface.damage), encodeF32(surface.scorch), encodeF32(surface.char), encodeBytes(surface.cliff),
+  ]);
+  const B = view.buildings;
+  return {
+    kind: 'mech-rts-world', gameVersion: G.version, verts: V, savedAt: new Date().toISOString(),
+    ground: { height, base, features, damage, scorch, char, cliff },
+    trees: view.forest.trees.map(t => [r2(t.x), r2(t.z), r2(t.s), t.t, t.state, r3(t.dir || 0), r2(t.burn || 0), t.charred ? 1 : 0, t.short ? 1 : 0, t.snag ? 1 : 0]),
+    buildings: {
+      defs: B.list.map(b => ({ ...b.def, y: r3(b.y) })),
+      pieces: B.pieces.map((p, i) => (p.alive && p.hp >= p.maxHp && !p.marks.length ? null
+        : [i, r2(p.hp), p.alive ? 1 : 0, p.marks.map(m => m.map(r3)), p.brk ? p.brk.map(r3) : null])).filter(Boolean),
+      chunks: B.chunks.filter(c => c.alive).map(c => [r2(c.x), r2(c.z), r2(c.s), c.color, r2(c.rot), r2(c.lift || 0)]),
+    },
+    decals: [...decals.log, ...decals.queue],                 // (stamps still waiting for their picture sheet too: the same form)
+    sandbags: construction.bags.map(b => [r2(b.x), r2(b.z), r3(b.rot), b.k]),
+    wrecks: units.wrecks.slice(-WORLD_WRECKS).map(w => ({ ...w, x: r2(w.x), y: r2(w.y), z: r2(w.z) })),     // (the newest)
+  };
+}
+// Put the ground, trees, buildings and ground pictures back (w: captureWorld's, or a saved game). Before the match is
+// made (its HQ pads are levelled on it). Returns false if it isn't for a map this size.
+export async function applyWorld(G, w) {
+  if (w.verts != null && w.verts !== G.map.hf.verts) return false;
+  const { map, view, decals } = G;
+  const hf = map.hf, surface = map.surface, V = hf.verts, N = V * V, g = w.ground;
   const [h, base, features, damage, scorch] = await Promise.all([
     decodeHeights(g.height, V), decodeBytes(g.base, N, 'ground'), decodeBytes(g.features, N, 'features'), decodeF32(g.damage, N, 'wear'), decodeF32(g.scorch, N, 'scorch'),
   ]);
@@ -134,27 +160,42 @@ export async function applySave(G, save) {
   view.terrain.rebuildAll();
   view.rebuildWater();
   // Trees as they were (standing, fallen, burning, gone).
-  view.forest.setTrees(save.trees.map(([x, z, s, t, st, dir, burn, charred, short, snag]) => ({ x, z, s, t, state: st, dir, burn, charred: !!charred, short: !!short, snag: !!snag })));
+  view.forest.setTrees(w.trees.map(([x, z, s, t, st, dir, burn, charred, short, snag]) => ({ x, z, s, t, state: st, dir, burn, charred: !!charred, short: !!short, snag: !!snag })));
   view.trees.setForest(view.forest);
   // Buildings, piece by piece, and the rubble round them.
-  const B = new Buildings(save.buildings.defs, hf);
+  const B = new Buildings(w.buildings.defs, hf);
   // Before v39 a wall had ten pieces (now five segments): in such a save the pieces no longer line up, so its
   // buildings come back undamaged.
-  const oldWalls = (parseInt(String(save.gameVersion).replace(/\D/g, ''), 10) || 0) < 39 && save.buildings.defs.some(d => d.type === 'wall');
-  for (const [i, hp, alive, marks, brk] of oldWalls ? [] : save.buildings.pieces) {
+  const oldWalls = (parseInt(String(w.gameVersion).replace(/\D/g, ''), 10) || 0) < 39 && w.buildings.defs.some(d => d.type === 'wall');
+  for (const [i, hp, alive, marks, brk] of oldWalls ? [] : w.buildings.pieces) {
     const p = B.pieces[i];
     if (!p) continue;
     p.hp = hp; p.alive = !!alive; p.marks = marks || []; p.brk = brk || null;
   }
   for (const b of B.list) B._settle(b);
   B.falling.length = 0; B.changed.clear(); B._rubble = [];
-  B.chunks = save.buildings.chunks.map(([x, z, s, color, rot, lift]) => ({ x, z, s, color, rot, lift, alive: true }));
+  B.chunks = w.buildings.chunks.map(([x, z, s, color, rot, lift]) => ({ x, z, s, color, rot, lift, alive: true }));
   B.heaps.length = 0;
   for (const c of B.chunks) { const key = Math.round(c.x / 0.8) * 4096 + Math.round(c.z / 0.8); B.piles.set(key, (B.piles.get(key) || 0) + 1); }
   view.buildings = B;
   view.buildingView.setBuildings(B);
   decals.clear();
-  decals.replay(save.decals);
+  decals.replay(w.decals);
+  return true;
+}
+// The sandbags and wrecks, once the match's units are set up (clearing the units clears these too).
+export function applyWorldLate(G, w) {
+  G.construction.bags = (w.sandbags || []).map(([x, z, rot, k]) => ({ x, z, rot, k }));
+  G.construction.bagsVersion++;
+  G.units.wrecks.push(...(w.wrecks || []).map(o => ({ ...o })));
+}
+
+// ---------- apply ----------
+// After the game has started up on saveMap(save): put everything back as it was. G: the game's parts, plus
+// newMatch() (sets up a Match and AI with their HQs, no units) and clearUnits().
+export async function applySave(G, save) {
+  const { view, units, construction, vision, rts, state, nav } = G;
+  await applyWorld(G, save);
   // Units.
   G.clearUnits();
   const byId = new Map();
@@ -225,6 +266,8 @@ export async function applySave(G, save) {
     byId.set(s.id, u);
     if (s.selected) G.selected.add(u);
   }
+  if (save.dropship) G.dropship?.load(save.dropship);
+  for (const s of save.units) if (s.board && byId.get(s.id)) byId.get(s.id).boarding = true;      // (on their way aboard)
   if (save.campaign) units.vetsOut = new Set([...(units.vetsOut || []), ...(save.campaign.out || [])]);   // (veterans fielded, killed ones too)
   G.groups?.restore(save.groups, byId);
   units.wrecks.push(...save.wrecks.map(w => ({ ...w })));
@@ -297,5 +340,15 @@ export async function takeStash(key = 'resume') {
 export async function clearStash(key) {
   const d = await db();
   await new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(key); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  d.close();
+}
+// Every key starting with prefix (a finished or abandoned campaign's battlefields, v129).
+export async function clearStashPrefix(prefix) {
+  const d = await db();
+  await new Promise((res, rej) => {
+    const t = d.transaction('kv', 'readwrite'), q = t.objectStore('kv').openCursor();
+    q.onsuccess = () => { const c = q.result; if (!c) return; if (String(c.key).startsWith(prefix)) c.delete(); c.continue(); };
+    t.oncomplete = res; t.onerror = () => rej(t.error);
+  });
   d.close();
 }

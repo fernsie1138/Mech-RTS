@@ -35,7 +35,7 @@ import { Vision } from './game/vision.js';
 import { StatsEditor } from './ui/stats.js';
 import { FogView } from './world/fogview.js';
 import { Decals } from './world/decals.js';
-import { captureSave, applySave, checkSave, saveMap, saveFileName, stashSave, takeStash, clearStash } from './game/savegame.js';
+import { captureSave, applySave, checkSave, saveMap, saveFileName, stashSave, takeStash, clearStash, captureWorld, applyWorld, applyWorldLate } from './game/savegame.js';
 import { downloadJSON } from './maps/loader.js';
 import { HelpPage } from './ui/help.js';
 import { Smoke } from './combat/smoke.js';
@@ -51,7 +51,9 @@ import { initTactics, storedTactics } from './ui/tactics.js';
 import { storedFactions } from './ui/faction.js';
 import { SetupScreen } from './ui/setup.js';
 import { CampaignScreen, battleQuery, showDebrief } from './ui/campaign.js';
-import { loadCampaign, saveCampaign, registerVets, vetKey, entryOf, keepable, afterBattle } from './game/campaign.js';
+import { loadCampaign, saveCampaign, registerVets, vetKey, entryOf, keepable, afterBattle, worldKey } from './game/campaign.js';
+import { Dropship } from './game/dropship.js';
+import { DropshipView } from './world/dropshipview.js';
 import { roofOf } from './game/hideout.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
@@ -94,7 +96,7 @@ const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
 // before the match and its build buttons.
 const campaignBattle = resumeSave ? resumeSave.campaign || null : params.has('campaign') ? (() => {
   const c = loadCampaign(), id = +params.get('campaign');
-  return c?.regions[id] ? { region: id, name: c.regions[id].name, vets: c.roster.map(v => ({ ...v })) } : null;
+  return c?.regions[id] ? { region: id, name: c.regions[id].name, seed: c.seed, vets: c.roster.map(v => ({ ...v })) } : null;
 })() : null;
 const vetKeys = campaignBattle ? registerVets(campaignBattle.vets) : [];
 if (campaignBattle) verEl.textContent += ` · ${campaignBattle.name}`;
@@ -313,7 +315,20 @@ function startUnits() {
   const sq = spawnSquad(0, P.x, P.z - 18);
   selected.clear(); sq.forEach(u => selected.add(u));
 }
+// A campaign region fought over before (v129): its battlefield as it was left (craters, ruins, felled trees, wrecks),
+// put back before the match (whose HQ pads are levelled on it). (A loaded game brings its own.)
+let campaignWorld = null;
+if (campaignBattle && !resumeSave) {
+  try {
+    const t = await takeStash(worldKey(campaignBattle.seed ?? loadCampaign()?.seed, campaignBattle.region));
+    if (t) { campaignWorld = JSON.parse(t); if (await applyWorld({ map, view, decals }, campaignWorld)) nav.rebuild(); else campaignWorld = null; }
+  } catch (e) { console.warn('Campaign battlefield:', e.message); campaignWorld = null; }
+}
 startUnits();
+if (campaignWorld) applyWorldLate({ construction, units }, campaignWorld);
+// Retreat (v129, game/dropship.js): a campaign battle's dropship (drawn by world/dropshipview.js).
+const dropship = campaignBattle ? new Dropship(units, nav, hf, 0) : null;
+const dropshipView = campaignBattle ? new DropshipView(scene, heightAt, effects) : null;
 // Nav overlay: tint ground the selected (or medium) class can't cross red, slow ground yellow.
 const navOverlay = { on: false };
 function overlayClass() { const s = [...selected][0]; return s ? s.t.cls : 1; }
@@ -381,6 +396,7 @@ function simStep(dt) {
   world.smoke.step(dt);
   for (const c of world.smoke.list) if (world.smoke.blocking(c) && Math.random() < dt * 8) effects.smokeScreen(c.x, c.y, c.z, world.smoke.radius(c));
   if (fog.on) vision.update(dt);
+  if (dropship) { dropship.step(dt); shipEvents(); }
   for (const e of construction.events) {
     if (e.type === 'work') { if (e.kind === 'trench' || e.kind === 'fpos' || e.kind === 'foxhole') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + (e.kind === 'repair' ? 0 : 0.8), e.z, e.kind === 'repair' ? 6 : 2); }
     else if (e.type === 'built' && e.job.team === 0) hud.banner(`${buildName(e.job.kind, match?.factions?.[0])} finished`, '#e8b02a', 1.5);
@@ -437,7 +453,7 @@ function simStep(dt) {
       else if (e.type === 'breached' && e.team === 0) hud.banner('The enemy has broken through your wall!', '#ff8a70', 2.2);   // (v126)
     }
     ai.events.length = 0;
-    if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; if (campaignBattle && loadCampaign()) campaignEnd(match.over.winner === 0); else hud.end(match.over.winner === 0, match); clearStash('continue').catch(() => {}); }   // (nothing left to continue)
+    if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; if (campaignBattle && loadCampaign()) campaignEnd(match.over.winner === 0 ? 'won' : 'lost'); else hud.end(match.over.winner === 0, match); clearStash('continue').catch(() => {}); }   // (nothing left to continue)
   }
   // While your Engineers are mending something, a cyan marker pulses on it.
   if ((game.repairPulse = (game.repairPulse || 0) - dt) <= 0) {
@@ -553,6 +569,7 @@ function setPlacing(kind) {
   document.getElementById('btnSmoke')?.classList.remove('on');
   document.getElementById('btnBridge')?.classList.remove('on');
   document.getElementById('btnJump')?.classList.remove('on');
+  document.getElementById('btnRetreat')?.classList.remove('on');
   document.getElementById('btnRepair')?.classList.remove('on');
   document.getElementById('btnDemolish')?.classList.remove('on');
   buildBtns.forEach(b => b.classList.toggle('on', b.dataset.build === kind));
@@ -596,6 +613,7 @@ buildBtns.forEach(b => b.addEventListener('pointerup', () => { selectWeapon('mov
 commander.onPlaced = (r, kind) => {
   if (!r.keep) { setPlacing(null); commander.onPending(null); }
   if (kind === 'repair') { hud.banner(r.repair ? `Repairing ${r.repair.t.name}` : r.refused === 'infantry' ? "Infantry can't be repaired: Resupply them at the HQ" : 'Tap one of your mechs to repair it', '#e8b02a', r.refused === 'infantry' ? 2.5 : 1.5); return; }
+  if (kind === 'dropship') { if (r.error) hud.banner(r.error === 'nosite' ? 'No room for the dropship to land there: try open, level ground' : 'The dropship is already on its way', '#ffd25a', 2.2); else shipEvents(); return; }
   if (kind === 'ground') { hud.banner(r.sent.length ? `${r.sent.length > 1 ? r.sent.length + ' units' : r.sent[0].t.name} firing at the ground` : 'Tap the ground to fire at', '#ff9a7a', 1.5); return; }
   if (kind === 'jump') {
     if (r.sent.length) hud.banner(`Jump packs lit: ${r.sent.length > 1 ? r.sent.length + ' squads' : 'Mobile Infantry'} in the air`, '#ffb45a', 1.5);
@@ -714,6 +732,58 @@ for (const [btn, kind, hint] of [[btnTarget, 'ground', 'Tap the ground to fire a
     setPlacing(null);
     if (on) { commander.setPlacing(kind); btn.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = hint; }
   });
+}
+// Retreat (v129, campaign battles; game/dropship.js): the Retreat tab, then a tap, calls the dropship down there; it
+// counts down to touchdown, then reads Launch (n aboard): a second tap within DROPSHIP.confirm s takes off. Board
+// Dropship (or a tap on the dropship) sends the selected units aboard.
+const btnRetreat = document.getElementById('btnRetreat'), btnBoard = document.getElementById('btnBoard');
+btnRetreat.style.display = dropship ? '' : 'none';
+commander.dropship = dropship;
+let launchArm = -1;
+btnRetreat.addEventListener('pointerup', () => {
+  if (!dropship || game.campaignOver || match?.over) return;
+  if (!dropship.state) {
+    selectWeapon('move');
+    const on = commander.placing !== 'dropship';
+    setPlacing(null);
+    if (on) { commander.setPlacing('dropship'); btnRetreat.classList.add('on'); buildHint.style.display = 'block'; buildHint.textContent = 'Retreat: tap where the dropship should land (open, level ground). Tap Retreat again to call it off'; }
+    return;
+  }
+  if (dropship.state !== 'landed') return;
+  const now = performance.now();
+  if (now - launchArm < config.DROPSHIP.confirm * 1000) { launchArm = -1; dropship.launch(); shipEvents(); }
+  else {
+    launchArm = now;
+    const n = dropship.aboard.length;
+    hud.banner(`Tap Launch again to take off with ${n} unit${n === 1 ? '' : 's'} aboard: anyone left behind is lost`, '#ffd25a', config.DROPSHIP.confirm);
+  }
+  updateRetreatBtn();
+});
+const boardable = () => (dropship?.state === 'landed' ? [...selected].filter(u => dropship.canBoard(u)) : []);
+btnBoard.addEventListener('pointerup', () => {
+  const n = dropship ? dropship.board(boardable()) : 0;
+  if (n) { const r = dropship.ramp; effects.orderMarker(r.x, heightAt(r.x, r.z), r.z, 'move'); hud.banner(`${n > 1 ? n + ' units' : 'Unit'} heading for the dropship`, '#9dffb0', 1.5); }
+});
+function updateRetreatBtn() {
+  if (!dropship) return;
+  const st = dropship.state, armed = performance.now() - launchArm < config.DROPSHIP.confirm * 1000;
+  const txt = !st ? 'Retreat' : st === 'inbound' ? `Dropship ${Math.ceil(dropship.eta)}s` : st === 'landed' ? (armed ? 'Confirm' : `Launch (${dropship.aboard.length})`) : 'Launching';
+  if (btnRetreat.textContent !== txt) btnRetreat.textContent = txt;
+  btnRetreat.classList.toggle('wait', st === 'inbound');
+  btnRetreat.classList.toggle('launch', st === 'landed');
+  btnRetreat.classList.toggle('dis', st === 'launch' || st === 'gone');
+  btnBoard.style.display = boardable().length ? '' : 'none';
+}
+// The dropship's news: banners; units gone aboard leave the selection; gone: the battle ends.
+function shipEvents() {
+  for (const e of dropship.events) {
+    if (e.type === 'shipCalled') hud.banner(`Dropship on its way: it lands in ${e.eta} s`, '#ffd25a', 2.5);
+    else if (e.type === 'shipLanded') hud.banner('The dropship has landed: send units aboard (Board Dropship, or tap it), then Launch', '#9dffb0', 3.5);
+    else if (e.type === 'boarded') { selected.delete(e.unit); groups?.update(); }
+    else if (e.type === 'shipLaunch') hud.banner(`Dropship lifting off with ${e.aboard} unit${e.aboard === 1 ? '' : 's'} aboard. Anyone left behind is lost`, '#ffd25a', 3);
+    else if (e.type === 'shipGone') campaignEnd('retreat');
+  }
+  dropship.events.length = 0;
 }
 const btnTransfer = document.getElementById('btnTransfer');
 // The building a selected squad of yours is in, if your PFL HQ can move there.
@@ -875,17 +945,30 @@ function showCampaign(on) {
 document.getElementById('btnCampaign').addEventListener('pointerup', () => showCampaign(true));
 if (params.has('planet') && !resumeSave && !params.has('start')) showCampaign(true);
 // The end of a campaign battle: pick the survivors to keep (a win), the veterans lost are gone; then the planet.
-function campaignEnd(won) {
+// result: 'won' | 'lost' | 'retreat' (v129: the dropship took off). Units aboard the dropship came through whatever
+// the result (a lost battle with units aboard counts as a retreat: it gets away with them); on a retreat those left on
+// the field are lost. The region's battlefield is kept for its next battle (worldKey).
+function campaignEnd(result) {
+  if (result === true || result === false) result = result ? 'won' : 'lost';
+  if (game.campaignOver) return;
+  game.campaignOver = true; game.endAt = null;
   if (userPaused) setUserPause(false);          // (the Pause menu would sit over the debrief)
+  setPlacing(null);
   const c = loadCampaign(), region = c.regions[campaignBattle.region];
+  const aboard = dropship?.aboard || [];
+  const won = result === 'won', retreat = !won && (result === 'retreat' || aboard.length > 0);
   const out = [...(units.vetsOut || [])];
-  const mine = units.list.filter(keepable);
-  const alive = mine.filter(u => u.vet != null).map(entryOf);
+  const field = retreat ? [] : units.list.filter(keepable);
+  const came = [...field.map(u => ({ key: String(u.id), entry: entryOf(u), vet: u.vet != null })),
+    ...aboard.filter(a => a.keep).map((a, k) => ({ key: `a${k}`, entry: a.entry, vet: a.vet != null }))];
+  const alive = came.filter(u => u.vet).map(u => u.entry);
   const lost = c.roster.filter(v => out.includes(v.id) && !alive.some(e => e.id === v.id));
+  // (Kept as it is now, for the next battle here: waited for before leaving the page.)
+  const kept$ = captureWorld({ ...saveParts }).then(w => stashSave(JSON.stringify(w), worldKey(c.seed, region.id))).catch(e => console.warn('Campaign battlefield:', e.message));
+  clearStash('continue').catch(() => {});          // (nothing left to continue)
   showDebrief(document.querySelector('#endScreen .box'), {
-    won, region, lost, roster: c.roster.length,
-    units: mine.map(u => ({ key: String(u.id), entry: entryOf(u), vet: u.vet != null })),
-    onDone: kept => { afterBattle(c, region.id, won, { out, alive, kept }); saveCampaign(c); location.href = `${location.pathname}?planet`; },
+    won, retreat, region, lost, roster: c.roster.length, units: came,
+    onDone: async kept => { afterBattle(c, region.id, won, { out, alive, kept, retreat }); saveCampaign(c); await kept$; location.href = `${location.pathname}?planet`; },
   });
   document.getElementById('endScreen').style.display = 'flex';
 }
@@ -1003,6 +1086,7 @@ const saveParts = {
   get match() { return match; }, get ai() { return ai; }, newMatch, clearUnits, setFog, groups,
   onVariants: () => { hud.clearVariantCards(); for (const k of [...variantsOf(0), ...vetKeys]) hud.addCard(k); },
   campaign: campaignBattle,
+  get dropship() { return dropship; },
 };
 async function saveGame() {
   pauseMsg.textContent = 'Saving…';
@@ -1067,12 +1151,14 @@ function frame(now) {
   decals.flush();
   mechView.update(units, selected, camera);
   sandbagView.update(construction);
+  dropshipView?.update(dropship, dt);
   updateMatchView(dt);
   updateBuildPanel();
   updateDefendBtn();
   updateDeployBtn();
   updateResupplyBtn();
   updateTargetBtns();
+  updateRetreatBtn();
   updateHoldFireBtn();
   if ((groupsPlaceT -= dt) <= 0) { groupsPlaceT = 0.25; groups.place(); updateSelInfo(); }      // (the Engineer's panel comes and goes; kills change)
   view.render();
@@ -1113,5 +1199,7 @@ window.__game = {
   render(limit = Infinity) { view.update(0, limit); updateFogView(1); decals.flush(); mechView.update(units, selected, camera); sandbagView.update(construction); updateMatchView(0.3); view.render(); return debug.stats(); },
   stats: () => debug.stats(),
   campaignBattle, campaignEnd, campaignScreen, showCampaign,      // (Campaign Mode, v127)
+  dropship, dropshipView,                                          // (Retreat, v129)
+  pristine,                                                         // (the map as it was made: tests compare the ground with it)
   ready: true,
 };

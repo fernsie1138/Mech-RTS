@@ -11,6 +11,10 @@
 // loadout, and costs CAMPAIGN.rankCost (25%) more per rank. Each can be fielded once a battle. A veteran killed is
 // gone for good (won or lost); one that survives a lost battle stays on the roster with its new kills.
 //
+// Retreat (v129, game/dropship.js): a dropship pulls the player's forces out; those aboard come through (kept as after
+// a win), those left behind are lost, and the region stays the enemy's. A region's battlefield is kept between its
+// battles (worldKey), so its craters and ruins are still there when it is fought over again.
+//
 // The campaign is kept on the device (localStorage CAMPAIGN_KEY). A battle's page has ?campaign=<region id>; its
 // veterans' types are registered (registerVets) before the match, and a saved game of it keeps them (save.campaign).
 import { UNIT_TYPES, PRODUCER, CAMPAIGN, RANK, TILESETS, FACTIONS, DIFFICULTY_KEYS } from '../config.js';
@@ -141,25 +145,34 @@ export function entryOf(u) {
 // Can this unit be kept as a veteran? (Fighting units: not Engineers, turrets, structures or a laid bridge.)
 export const keepable = u => u.alive && u.team === 0 && !u.isStructure && !u.jobs && !(u.lay && u.lay.state === 'laid') && !!UNIT_TYPES[u.type];
 
-// After a battle in region id. out: ids of the veterans fielded; alive: the roster entries of those still standing
-// (updated kills); kept (a win): the entries the player chose to keep (veterans and new ones, id null for new).
-// Returns the campaign (changed in place).
-export function afterBattle(c, id, won, { out = [], alive = [], kept = [] } = {}) {
+// After a battle in region id. out: ids of the veterans fielded; alive: the roster entries of those that came through
+// (updated kills); kept (a win or a retreat): the entries the player chose to keep (veterans and new ones, id null for
+// new). retreat (v129): the player pulled out on a dropship: the region stays the enemy's (a loss), but the units
+// aboard (alive) are kept as after a win; the veterans left behind are gone. Returns the campaign (changed in place).
+export function afterBattle(c, id, won, { out = [], alive = [], kept = [], retreat = false } = {}) {
   const region = c.regions[id];
   c.battles++;
   const living = new Map(alive.filter(e => e.id != null).map(e => [e.id, e]));
-  if (won) {
-    if (region) region.owner = 0;
-    c.wins++;
+  if (won || retreat) {
     const outSet = new Set(out);
     const stay = c.roster.filter(v => !outSet.has(v.id));
     const fresh = kept.slice(0, Math.max(0, CAMPAIGN.keep - stay.length)).map(e => ({ ...e, id: e.id ?? c.nextVet++ }));
     c.roster = [...stay, ...fresh];
+  }
+  if (won) {
+    if (region) region.owner = 0;
+    c.wins++;
     c.won = c.regions.every(r => r.owner === 0);
   } else {
     c.losses++;
+    if (retreat) c.retreats = (c.retreats || 0) + 1;
     // The veterans killed are gone; the ones that came through keep their new kills.
-    c.roster = c.roster.filter(v => !out.includes(v.id) || living.has(v.id)).map(v => (living.has(v.id) ? { ...v, ...living.get(v.id), id: v.id } : v));
+    else c.roster = c.roster.filter(v => !out.includes(v.id) || living.has(v.id)).map(v => (living.has(v.id) ? { ...v, ...living.get(v.id), id: v.id } : v));
   }
   return c;
 }
+
+// The battlefield of a region as it was left (v129, savegame.js captureWorld), kept in IndexedDB under this key, so a
+// region fought over again keeps its craters, ruins and wrecks. (WORLD_PREFIX: every campaign's.)
+export const WORLD_PREFIX = 'campaign-world:';
+export const worldKey = (seed, id) => `${WORLD_PREFIX}${seed}:${id}`;
