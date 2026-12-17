@@ -132,7 +132,10 @@ export class Match {
   // The side's HQ in a building (the PFL), or null.
   hideout(team) { const h = this.teams[team]?.hq; return h?.hidden ? h : null; }
   // A unit type (or a variant of one) still waiting for its research (v113: Mobile Infantry).
-  locked(team, type) { const r = UNIT_TYPES[String(type).split(':')[0]]?.research; return !!r && !researched(team, r); }
+  // (A campaign veteran is never locked: it already exists.)
+  locked(team, type) { if (UNIT_TYPES[type]?.vet != null) return false; const r = UNIT_TYPES[String(type).split(':')[0]]?.research; return !!r && !researched(team, r); }
+  // A campaign veteran (v127) already fielded this battle (on the map, killed, or queued): it can't be built again.
+  vetOut(team, type) { const v = UNIT_TYPES[type]?.vet; return v != null && (!!this.units.vetsOut?.has(v) || this.queued(team).includes(type)); }
   // Is this unit type (or a variant of one) one of this side's faction's?
   // Whether a side's faction lets its Engineers build this (BUILD kind, v115): its own buildings only, turrets if it
   // has them; walls, trenches, foxholes and fighting positions always.
@@ -177,6 +180,7 @@ export class Match {
     if (this.over || !T.hq.alive) return 'over';
     if (!this.allows(team, type)) return 'faction';
     if (this.locked(team, type)) return 'research';
+    if (this.vetOut(team, type)) return 'fielded';
     const kind = this.producerKind(team, type), ps = this.producersOf(team, kind).map(h => this._prod(h));
     if (!ps.length) return NEEDS[kind];
     const h = ps.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));

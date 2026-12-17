@@ -132,6 +132,14 @@ export class Units {
     if (t.bridger) { u.deploy = 0; u.lay = null; }                          // Bridging Tank: 0 = Travel .. 1 = bridge laid
     if (t.infantry) { u.soldiers = t.squad; u.garrison = null; u.big = big; }
     nameUnit(u, this.usedPortraits[team] ||= new Set());   // its name and portrait (an Infantry squad's commander's)
+    // A campaign veteran (v127, game/campaign.js): its name, portrait, kills and rank come with it; fielded once a battle.
+    const V = t0.veteran;
+    if (V) {
+      u.vet = V.id;
+      (this.vetsOut ||= new Set()).add(V.id);
+      if (V.name) { this.usedPortraits[team]?.delete(u.portrait); u.name = V.name; u.portrait = V.portrait; this.usedPortraits[team]?.add(u.portrait); }
+      if (V.kills) this.setKills(u, V.kills, false);
+    }
     this.list.push(u);
     return u;
   }

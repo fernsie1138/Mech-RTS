@@ -1,0 +1,137 @@
+// Campaign Mode's screens (v127; the rules are in game/campaign.js).
+//  - CampaignScreen: on the title screen (Campaign). With no campaign: New Campaign (factions, Enemy Difficulty,
+//    Start Campaign). With one: the planet (regions joined by routes, yours blue, the enemy's red, the ones you can
+//    attack ringed in yellow); tap a region, then Attack; the Veterans roster; Abandon Campaign; Back.
+//  - showDebrief: on the end screen of a campaign battle: won, a list of your surviving units with a tick box each
+//    (keep up to CAMPAIGN.keep veterans), then Save and Return to the Planet; lost, the veterans lost, then Return.
+import { UNIT_TYPES, CAMPAIGN, FACTIONS, TILESETS } from '../config.js';
+import { factionButtons, storeFactions } from './faction.js';
+import { initDifficulty, storedDifficulty } from './difficulty.js';
+import { newCampaign, attackable, saveCampaign, clearCampaign, rankOf, RANK_TITLES, vetCost } from '../game/campaign.js';
+import { portraitStyle } from '../units/names.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large', long: 'Long' };
+const chev = kills => '▲'.repeat(rankOf(kills));
+
+// One veteran's row: portrait, name, unit, rank and kills (and price, or a tick box).
+function vetRow(v, extra = '') {
+  const B = UNIT_TYPES[v.base];
+  return `<div class="vrow">${v.portrait != null ? `<div class="vpt" style="${portraitStyle(v.portrait)}"></div>` : '<div class="vpt"></div>'}
+    <div class="vtx"><b>${esc(v.name)}</b><span>${esc(B?.name || v.base)}</span><span class="vrk"><i>${chev(v.kills)}</i> ${RANK_TITLES[rankOf(v.kills)]} · ${v.kills || 0} kill${v.kills === 1 ? '' : 's'}</span></div>${extra}</div>`;
+}
+
+export class CampaignScreen {
+  // el: the box to fill. getCampaign(): the campaign kept on the device (or null). onAttack(campaign, region),
+  // onBack().
+  constructor({ el, getCampaign, onAttack, onBack }) {
+    Object.assign(this, { el, getCampaign, onAttack, onBack });
+    this.pick = null;
+  }
+  show() { this.c = this.getCampaign(); this.c ? this._planet() : this._new(); }
+
+  _new() {
+    const el = this.el;
+    const f = ['human', 'human'];
+    el.innerHTML = `<p class="setTitle">New Campaign</p>
+      <p class="cNote">Fight across a planet, region by region. Units that come through a battle can be kept as veterans and bought again in later battles, at their rank. A veteran killed is gone for good.</p>
+      <div id="cMine"></div><div id="cEnemy"></div><div id="cDiff"></div>
+      <div class="setGo"><div class="btn go" id="btnCampNew">Start Campaign</div><div class="btn" id="btnCampBack">Back</div></div>`;
+    factionButtons(el.querySelector('#cMine'), 'Your Faction', 'cmine', f[0], k => { f[0] = k; });
+    factionButtons(el.querySelector('#cEnemy'), 'Enemy Faction', 'cenemy', f[1], k => { f[1] = k; });
+    initDifficulty(el.querySelector('#cDiff'), () => null, 'cdiff').refresh();
+    el.querySelector('#cDiff').classList.add('optBox');
+    el.querySelector('#btnCampNew').addEventListener('pointerup', () => {
+      this.c = newCampaign(Math.floor(Math.random() * 1e9) + 1, f, storedDifficulty());
+      saveCampaign(this.c);
+      this.pick = null;
+      this._planet();
+    });
+    el.querySelector('#btnCampBack').addEventListener('pointerup', () => this.onBack?.());
+  }
+
+  _planet() {
+    const c = this.c, el = this.el, can = new Set(attackable(c));
+    if (this.pick != null && !can.has(this.pick)) this.pick = null;
+    if (this.pick == null && can.size) this.pick = [...can][0];
+    const P = r => ({ x: 150 + r.x * 120, y: 150 + r.y * 120 });
+    const owned = c.regions.filter(r => r.owner === 0).length;
+    const lines = [];
+    for (const r of c.regions) for (const j of r.links) if (j > r.id) {
+      const a = P(r), b = P(c.regions[j]);
+      lines.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="route"/>`);
+    }
+    const nodes = c.regions.map(r => {
+      const p = P(r), cls = `reg ${r.owner === 0 ? 'mine' : 'foe'}${can.has(r.id) ? ' can' : ''}${this.pick === r.id ? ' pick' : ''}`;
+      return `<g class="${cls}" data-region="${r.id}"><circle cx="${p.x}" cy="${p.y}" r="22" class="hit"/><circle cx="${p.x}" cy="${p.y}" r="11" class="dot"/>
+        ${r.id === c.home ? `<text x="${p.x}" y="${p.y + 4}" class="home">★</text>` : ''}<text x="${p.x}" y="${p.y + 27}" class="lbl">${esc(r.name)}</text></g>`;
+    }).join('');
+    const sel = this.pick != null ? c.regions[this.pick] : null;
+    el.innerHTML = `<p class="setTitle">Campaign: ${esc(c.planet)}</p>
+      <p class="cNote">${esc(FACTIONS[c.factions[0]]?.name)} against ${esc(FACTIONS[c.factions[1]]?.name)} · ${owned} of ${c.regions.length} regions held · ${c.wins} won, ${c.losses} lost</p>
+      <div class="planetWrap"><svg id="planet" viewBox="0 0 300 300">
+        <defs><radialGradient id="pg" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#5d6e5a"/><stop offset=".55" stop-color="#34402f"/><stop offset="1" stop-color="#0d120d"/></radialGradient></defs>
+        <circle cx="150" cy="150" r="140" fill="url(#pg)" stroke="#8aa08a" stroke-opacity=".35"/>
+        ${lines.join('')}${nodes}</svg></div>
+      <p class="cInfo" id="campInfo">${c.won ? '<b>The planet is yours.</b> Every region has been taken.'
+        : sel ? `<b>${esc(sel.name)}</b>: ${SIZE_NAMES[sel.size] || sel.size} map, ${esc(TILESETS[sel.tileset]?.name || '')}. Held by the enemy.`
+        : 'Tap a region next to yours (ringed in yellow) to attack it.'}</p>
+      <div class="setGo">${c.won ? '' : `<div class="btn go${sel ? '' : ' dis'}" id="btnCampAttack">Attack</div>`}<div class="btn" id="btnCampRoster">Veterans (${c.roster.length})</div></div>
+      <div id="campRoster" class="cRoster scroll" style="display:none"></div>
+      <div class="setGo"><div class="btn" id="btnCampAbandon">${c.won ? 'New Campaign' : 'Abandon Campaign'}</div><div class="btn" id="btnCampBack">Back</div></div>`;
+    for (const g of el.querySelectorAll('[data-region]')) g.addEventListener('pointerup', () => {
+      const id = +g.dataset.region;
+      if (can.has(id)) { this.pick = id; this._planet(); }
+      else el.querySelector('#campInfo').innerHTML = `<b>${esc(c.regions[id].name)}</b>: ${c.regions[id].owner === 0 ? 'yours.' : 'not next to a region you hold yet.'}`;
+    });
+    el.querySelector('#btnCampAttack')?.addEventListener('pointerup', () => { if (sel) this.onAttack?.(c, sel); });
+    el.querySelector('#btnCampRoster').addEventListener('pointerup', () => {
+      const box = el.querySelector('#campRoster'), on = box.style.display === 'none';
+      box.style.display = on ? '' : 'none';
+      box.innerHTML = c.roster.length ? c.roster.map(v => vetRow(v, `<div class="vcost">⚡${vetCost(v)}</div>`)).join('')
+        : '<p class="cNote">No veterans yet. Win a battle to keep the units that came through it.</p>';
+    });
+    el.querySelector('#btnCampAbandon').addEventListener('pointerup', () => {
+      if (!c.won && !confirm('Abandon this campaign? Its regions and veterans are lost.')) return;
+      clearCampaign(); this.c = null; this._new();
+    });
+    el.querySelector('#btnCampBack').addEventListener('pointerup', () => this.onBack?.());
+  }
+}
+
+// Start a campaign battle on this page's next load: both factions and the difficulty become the device's, so the
+// match is made with them. Returns the URL query.
+export function battleQuery(c, r) {
+  storeFactions(c.factions);
+  try { localStorage.setItem('mechrts.difficulty', c.difficulty); } catch { /* not remembered */ }
+  return `map=@random&size=${r.size}&seed=${r.seed}&ts=${r.tileset}&hq=0&start=1&campaign=${r.id}`;
+}
+
+// The end of a campaign battle, on the end screen (box). won; region (its name); units: your surviving units that
+// can be kept ({ key, entry: roster entry, vet: was a veteran }); lost: the veterans killed. onDone(kept entries).
+export function showDebrief(box, { won, region, units, lost, roster, onDone }) {
+  const stay = roster - units.filter(u => u.vet).length;      // (veterans not in this battle stay on the roster)
+  const room = Math.max(0, CAMPAIGN.keep - stay);
+  // (Ticked to start: the veterans that fought, then the highest ranked, up to the room on the roster.)
+  const order = [...units].sort((a, b) => (b.vet - a.vet) || (b.entry.kills - a.entry.kills));
+  const ticked = new Set(won ? order.slice(0, room).map(u => u.key) : []);
+  box.innerHTML = `<h1 id="endTitle" style="color:${won ? '#7cb8ff' : '#ff6a58'}">${won ? 'VICTORY' : 'DEFEAT'}</h1>
+    <p>${won ? `${esc(region.name)} is yours.` : `${esc(region.name)} is still the enemy's. You can attack it again.`}</p>
+    ${won ? `<p class="cNote">Keep units as veterans: they can be bought in later battles at their rank (up to ${CAMPAIGN.keep} on the roster; ${stay} already there).</p>
+      <p class="cNote" id="campRoom"></p>
+      <div class="cRoster scroll" id="campKeep">${order.length ? order.map(u => `<label class="ktick" data-key="${u.key}">${vetRow(u.entry, `<input type="checkbox" ${ticked.has(u.key) ? 'checked' : ''}>`)}</label>`).join('') : '<p class="cNote">None of your fighting units came through.</p>'}</div>`
+      : `<p class="cNote">${lost.length ? 'Veterans lost:' : 'No veterans were lost.'}</p><div class="cRoster scroll">${lost.map(v => vetRow(v)).join('')}</div>
+         <p class="cNote">Veterans who came through keep their new kills.</p>`}
+    <div class="btn go" id="btnCampDone">${won ? 'Save and Return to the Planet' : 'Return to the Planet'}</div>`;
+  const room$ = () => { const r = box.querySelector('#campRoom'); if (r) r.textContent = `${ticked.size} of ${room} picked.`; };
+  for (const l of box.querySelectorAll('.ktick')) {
+    const cb = l.querySelector('input');
+    cb.addEventListener('change', () => {
+      if (cb.checked && ticked.size >= room) { cb.checked = false; return; }
+      cb.checked ? ticked.add(l.dataset.key) : ticked.delete(l.dataset.key);
+      room$();
+    });
+  }
+  room$();
+  box.querySelector('#btnCampDone').addEventListener('pointerup', () => onDone(order.filter(u => ticked.has(u.key)).map(u => u.entry)));
+}

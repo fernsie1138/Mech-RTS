@@ -50,6 +50,8 @@ import { initDifficulty, storedDifficulty } from './ui/difficulty.js';
 import { initTactics, storedTactics } from './ui/tactics.js';
 import { storedFactions } from './ui/faction.js';
 import { SetupScreen } from './ui/setup.js';
+import { CampaignScreen, battleQuery, showDebrief } from './ui/campaign.js';
+import { loadCampaign, saveCampaign, registerVets, vetKey, entryOf, keepable, afterBattle } from './game/campaign.js';
 import { roofOf } from './game/hideout.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
@@ -87,6 +89,15 @@ if (testArea) { verEl.textContent += ' · Testing Area'; document.body.classList
 document.body.classList.add('cui'); buildConsole();
 let consoleCtx = null;            // (the console's context area, ui/context.js)   // (v80: the new bottom console, tried here first)
 const wantSandbox = resumeSave ? resumeSave.sandbox : params.has('sandbox');
+// Campaign Mode (v127, game/campaign.js): a battle for one of the planet's regions (?campaign=<region id>; a saved
+// game of one brings its own). Its veterans (the roster when the battle began) are unit types of their own, made
+// before the match and its build buttons.
+const campaignBattle = resumeSave ? resumeSave.campaign || null : params.has('campaign') ? (() => {
+  const c = loadCampaign(), id = +params.get('campaign');
+  return c?.regions[id] ? { region: id, name: c.regions[id].name, vets: c.roster.map(v => ({ ...v })) } : null;
+})() : null;
+const vetKeys = campaignBattle ? registerVets(campaignBattle.vets) : [];
+if (campaignBattle) verEl.textContent += ` · ${campaignBattle.name}`;
 
 async function loadChosenMap() {
   if (resumeSave) return saveMap(resumeSave);
@@ -96,7 +107,7 @@ async function loadChosenMap() {
     // strip the Medium map's width and the Large map's length, LONG_MAP). Made here; saved games keep it.
     const sz = params.get('size') in MAP_SIZES || params.get('size') === 'long' ? params.get('size') : 'medium';
     const seed = (+params.get('seed') >>> 0) || Math.floor(Math.random() * 1e9), R = rng(seed + 31);
-    const sets = Object.keys(TILESETS), ts = sets[Math.floor(R() * sets.length) % sets.length];
+    const sets = Object.keys(TILESETS), pickTs = sets[Math.floor(R() * sets.length) % sets.length], ts = TILESETS[params.get('ts')] ? params.get('ts') : pickTs;   // (?ts: a campaign region's own, v127)
     const size = sz === 'long' ? LONG_MAP.size : MAP_SIZES[sz], width = sz === 'long' ? LONG_MAP.width : size;
     loading.textContent = 'Making a random map…';
     await new Promise(r => setTimeout(r, 30));          // (let the message show)
@@ -426,7 +437,7 @@ function simStep(dt) {
       else if (e.type === 'breached' && e.team === 0) hud.banner('The enemy has broken through your wall!', '#ff8a70', 2.2);   // (v126)
     }
     ai.events.length = 0;
-    if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; hud.end(match.over.winner === 0, match); clearStash('continue').catch(() => {}); }   // (nothing left to continue)
+    if (game.endAt !== null && state.time >= game.endAt) { game.endAt = null; if (campaignBattle && loadCampaign()) campaignEnd(match.over.winner === 0); else hud.end(match.over.winner === 0, match); clearStash('continue').catch(() => {}); }   // (nothing left to continue)
   }
   // While your Engineers are mending something, a cyan marker pulses on it.
   if ((game.repairPulse = (game.repairPulse || 0) - dt) <= 0) {
@@ -814,6 +825,7 @@ costsReady = true;
 refreshCosts();
 // Build buttons for your variants; the Mech Lab / Barracks menu (tap one of yours).
 for (const k of variantsOf(0)) hud.addCard(k);
+for (const k of vetKeys) hud.addCard(k);           // (a campaign battle's veterans, v127)
 const workshop = new Workshop({ team: 0, onAdd: k => hud.addCard(k), allows: k => match ? match.allows(0, k) : config.FACTIONS.human.units.includes(k) });
 // The designer for a producer: a PFL hidden HQ designs Infantry squads (v115).
 const openLab = h => workshop.open(h.hidden ? 'barracks' : h.type);
@@ -826,7 +838,7 @@ commander.onWorkshop = openLab;
     onResearch: id => { if (!match) return; const r = match.research(0, id); if (r === true) hud.banner(`Researching ${config.RESEARCH[id].name}`, '#9dffb0', 1.5); else hud.refused(r); },
     onUnresearch: id => { if (match?.dequeue(0, id)) hud.banner(`${config.RESEARCH[id].name}: cancelled, ⚡${config.RESEARCH[id].cost} back`, '#ffd25a', 1.8); },
   builds: [...buildPanel.querySelectorAll('[data-build]'), btnRepair, btnDemolish],
-    cardFor: (k, type) => match ? match.producerKind(0, k) === type && match.allows(0, k) : config.PRODUCER[k] === type,
+    cardFor: (k, type) => match ? match.producerKind(0, k) === type && match.allows(0, k) && !match.vetOut(0, k) : config.PRODUCER[k] === type,   // (a veteran already in the battle: no card, v127)
     hasLab: h => workshop.basesFor(h.hidden ? 'barracks' : h.type).length > 0 });
   commander.hideoutAt = bi => { const h = match?.hideout(0); return h && h.alive && h.bi === bi ? h : null; };
   commander.prodTypes = ['mechlab', 'barracks', 'reslab', 'hq'];
@@ -847,6 +859,36 @@ const tactics = initTactics(document.getElementById('tacticsBox'), () => match);
 if (!sandbox && !resumeSave) { if (fromEditor || params.has('start')) hud.startNow(); else hud.showStart(); }   // (Test from the editor: straight into the match)
 // Title screen: New Game (hud: btnStart), Load Game (file, below), Map Editor, Instructions.
 // (The editor first asks which map to open: ?pick.)
+// Campaign Mode (v127, ui/campaign.js): the planet screen, from Campaign on the title screen (and ?planet, after a
+// campaign battle).
+const campaignMenu = document.getElementById('campaignMenu');
+const campaignScreen = new CampaignScreen({
+  el: campaignMenu, getCampaign: loadCampaign, onBack: () => showCampaign(false),
+  onAttack: (c, r) => { location.href = `${location.pathname}?${battleQuery(c, r)}`; },
+});
+function showCampaign(on) {
+  campaignMenu.style.display = on ? '' : 'none';
+  document.getElementById('titleMenu').style.display = on ? 'none' : '';
+  document.querySelector('#startScreen .box').classList.toggle('wide', on);
+  if (on) campaignScreen.show();
+}
+document.getElementById('btnCampaign').addEventListener('pointerup', () => showCampaign(true));
+if (params.has('planet') && !resumeSave && !params.has('start')) showCampaign(true);
+// The end of a campaign battle: pick the survivors to keep (a win), the veterans lost are gone; then the planet.
+function campaignEnd(won) {
+  if (userPaused) setUserPause(false);          // (the Pause menu would sit over the debrief)
+  const c = loadCampaign(), region = c.regions[campaignBattle.region];
+  const out = [...(units.vetsOut || [])];
+  const mine = units.list.filter(keepable);
+  const alive = mine.filter(u => u.vet != null).map(entryOf);
+  const lost = c.roster.filter(v => out.includes(v.id) && !alive.some(e => e.id === v.id));
+  showDebrief(document.querySelector('#endScreen .box'), {
+    won, region, lost, roster: c.roster.length,
+    units: mine.map(u => ({ key: String(u.id), entry: entryOf(u), vet: u.vet != null })),
+    onDone: kept => { afterBattle(c, region.id, won, { out, alive, kept }); saveCampaign(c); location.href = `${location.pathname}?planet`; },
+  });
+  document.getElementById('endScreen').style.display = 'flex';
+}
 document.getElementById('btnTestArea').addEventListener('pointerup', () => { location.href = `${location.pathname}?map=@testarea&start=1`; });
 document.getElementById('btnTitleEditor').addEventListener('pointerup', () => { location.href = 'editor.html?pick'; });
 // Continue Game: the game left with Main Menu, if there is one.
@@ -958,7 +1000,8 @@ document.getElementById('btnResume').addEventListener('pointerup', () => setUser
 const saveParts = {
   version: VERSION, mapId: mapParam, sandbox, map, pristine, view, units, world, construction, decals, vision, fogView, rts, state, nav, selected, fog,
   get match() { return match; }, get ai() { return ai; }, newMatch, clearUnits, setFog, groups,
-  onVariants: () => { hud.clearVariantCards(); for (const k of variantsOf(0)) hud.addCard(k); },
+  onVariants: () => { hud.clearVariantCards(); for (const k of [...variantsOf(0), ...vetKeys]) hud.addCard(k); },
+  campaign: campaignBattle,
 };
 async function saveGame() {
   pauseMsg.textContent = 'Saving…';
@@ -1068,5 +1111,6 @@ window.__game = {
   // Rebuild dirty chunks (all, or up to `limit`) and render one frame immediately.
   render(limit = Infinity) { view.update(0, limit); updateFogView(1); decals.flush(); mechView.update(units, selected, camera); sandbagView.update(construction); updateMatchView(0.3); view.render(); return debug.stats(); },
   stats: () => debug.stats(),
+  campaignBattle, campaignEnd, campaignScreen, showCampaign,      // (Campaign Mode, v127)
   ready: true,
 };

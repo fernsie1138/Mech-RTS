@@ -60,6 +60,8 @@ export async function captureSave(G) {
     },
     decals: decals.log,
     smoke: (G.world?.smoke?.list || []).map(c => ({ x: r2(c.x), z: r2(c.z), t: r2(c.t), life: r2(c.life) })),
+    // A campaign battle (v127, game/campaign.js): its region, its veterans' unit types, and those already fielded.
+    campaign: G.campaign ? { ...G.campaign, out: [...(units.vetsOut || [])] } : null,
     variants: [saveVariants(0), saveVariants(1)],             // each side's own unit variants (units/variants.js)
     research: [saveResearch(0), saveResearch(1)],             // what each side has researched (v86, game/research.js)
     structures: units.structures.map(h => ({ type: h.type, team: h.team, x: r2(h.x), z: r2(h.z), hp: r2(h.hp), alive: h.alive, built: h.built, yaw: r3(h.yaw), known: !!h.known, ...(h.free ? { free: 1, lift: h.lift } : {}),
@@ -223,6 +225,7 @@ export async function applySave(G, save) {
     byId.set(s.id, u);
     if (s.selected) G.selected.add(u);
   }
+  if (save.campaign) units.vetsOut = new Set([...(units.vetsOut || []), ...(save.campaign.out || [])]);   // (veterans fielded, killed ones too)
   G.groups?.restore(save.groups, byId);
   units.wrecks.push(...save.wrecks.map(w => ({ ...w })));
   // Engineers' unfinished jobs.
