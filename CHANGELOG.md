@@ -1,5 +1,16 @@
 # Changelog
 
+## v127 Campaign Mode
+- New **Campaign** button on the title screen. Start a campaign by choosing both factions and the Enemy Difficulty. You then fight across a planet of 8 regions joined by routes.
+- The planet screen: your regions are blue and the enemy's are red. The regions you can attack (next to one of yours) are ringed in yellow. Tap one, then **Attack**.
+- Each region is its own random map, with its size and tile set fixed for the whole campaign. Win the battle and the region is yours, which opens up its neighbours. Take every region to win the campaign. A lost battle can be fought again.
+- **Veterans:** after a win you pick, with tick boxes, which surviving units to keep (up to 12 on the roster; Engineers aren't kept).
+  - In later battles each veteran gets its own build card at the building that makes its unit, at its rank and with its name and portrait. Its gold chevrons show on the card.
+  - A veteran costs 25% more per rank. It can be fielded once per battle.
+  - A veteran killed is gone for good. Veterans who come through a lost battle keep their new kills.
+- **Veterans** on the planet screen lists your roster with prices.
+- Main Menu and Continue Game keep a campaign battle as it was. **Abandon Campaign** starts over.
+
 ## v126 The enemy sometimes breaches walls
 - Most enemy attack groups still go round your walls, but about one in three will, if a wall is in its way, stop and shoot a hole in it wide enough for its biggest unit, then go through. If the wall holds out for 45 seconds they give up and go round.
 - Insectoids break walls with their legs (leg strikes now damage buildings, including a building with a squad inside).

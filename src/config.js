@@ -343,6 +343,17 @@ export const RANK = {
   deploy: 0.5,               // deploys / packs up 0.5 s faster (never quicker than 0.5 s)
 };
 
+// Campaign Mode (v127, game/campaign.js, ui/campaign.js): battles across a planet of regions joined by routes.
+//   regions: how many; sizes: the random map sizes a region can be (picked per region); rankCost: a veteran costs
+//   this much more per rank (+25%: a rank 2 Light Mech costs 1.5 x a Light Mech); keep: at most this many veterans
+//   on the roster.
+export const CAMPAIGN = {
+  regions: 8,
+  sizes: ['small', 'medium', 'medium', 'medium', 'large', 'long'],
+  rankCost: 0.25,
+  keep: 12,
+};
+
 export const COMBAT = {
   ambushSpot: 15,            // Infantry in Ambush can't be spotted further away than this (whatever their detection)
   missileAngle: 30,

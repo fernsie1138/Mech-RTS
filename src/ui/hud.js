@@ -1,6 +1,7 @@
 // Match HUD (CLAUDE.md §9): credits and income, capture points held, build buttons with queue counts and
 // progress, banners for events, and the start and end screens. The DOM lives in index.html.
 import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, GALEX_KEYS, ECONOMY } from '../config.js';
+import { rankOf } from '../game/campaign.js';
 
 const HOLD_MS = 500;                // press and hold a build button this long to cancel one
 const $ = id => document.getElementById(id);
@@ -30,9 +31,11 @@ export class Hud {
     if (this.cards[k]) return;
     {
       const t = UNIT_TYPES[k], c = document.createElement('div');
-      c.className = 'card btn' + (t.variant ? ' variant' : '');
+      c.className = 'card btn' + (t.variant ? ' variant' : '') + (t.vet != null ? ' vet' : '');
       c.dataset.type = k;
-      c.innerHTML = `<div class="nm">${t.short || t.name}</div><div class="cost">⚡${t.cost}</div><div class="tm">⏱ ${t.build} s</div><div class="bv">BV ${t.bv}</div><div class="q"></div><div class="pb"></div>`;
+      // (A campaign veteran, v127: its rank's chevrons on its picture.)
+      const rk = t.vet != null ? `<div class="rk">${'▲'.repeat(rankOf(t.veteran.kills)) || '·'}</div>` : '';
+      c.innerHTML = `<div class="nm">${t.short || t.name}</div><div class="cost">⚡${t.cost}</div><div class="tm">⏱ ${t.build} s</div><div class="bv">BV ${t.bv}</div><div class="q"></div><div class="pb"></div>${rk}`;
       const base = k.split(':')[0], after = [...this.keys].reverse().find(q => q.split(':')[0] === base);
       if (after) { this.cards[after].after(c); this.keys.splice(this.keys.indexOf(after) + 1, 0, k); }
       else { this.el.build.appendChild(c); this.keys.push(k); }
@@ -79,7 +82,7 @@ export class Hud {
     const m = this.getMatch();
     const msg = { poor: 'Not enough power', full: 'Build queue full', over: 'The match is over',
       nolab: 'Needs a Mech Lab: a Engineer can put one up near your HQ', nobarracks: 'Needs Barracks: a Engineer can put them up near your HQ',
-      nohq: 'No HQ', faction: 'Your faction can\'t make that', research: 'Research it first at a Research Lab', noreslab: 'Needs a Research Lab', done: 'Already researched', queued: 'Already being researched',
+      nohq: 'No HQ', faction: 'Your faction can\'t make that', research: 'Research it first at a Research Lab', noreslab: 'Needs a Research Lab', fielded: 'That veteran is already in this battle', done: 'Already researched', queued: 'Already being researched',
       bv: m ? `Battle Value limit (${m.bvUsed(0)}/${m.bvCap(0)}): take capture points to raise it` : 'Battle Value limit' }[reason];
     if (msg) this.banner(msg, '#ffd25a', reason === 'bv' || reason === 'nolab' || reason === 'nobarracks' ? 2.5 : 1.8);
   }
