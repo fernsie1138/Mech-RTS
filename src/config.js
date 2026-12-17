@@ -1,7 +1,7 @@
 // Tunable numbers. Gameplay values (unit stats, damage, costs) will be added here as systems arrive.
 
 // Map sizes (v72): New in the editor offers three. Cells are 0.5 units apart on every size.
-export const MAP_SIZES = { small: 128, medium: 256, large: 512 };
+export const MAP_SIZES = { small: 192, medium: 256, large: 512 };   // (v128: Small 192, was 128)
 // World units across: the size of the map being played or edited (setMapSize, when a map loads; an ES module
 // binding, so every module reading MAP_SIZE sees the new value).
 export let MAP_SIZE = 256;
@@ -352,6 +352,7 @@ export const CAMPAIGN = {
   sizes: ['small', 'medium', 'medium', 'medium', 'large', 'long'],
   rankCost: 0.25,
   keep: 12,
+  harderEvery: 2,           // (v128) the enemy gets one Enemy Difficulty step harder every this many regions taken: Normal, then Advanced, then Expert
 };
 
 export const COMBAT = {

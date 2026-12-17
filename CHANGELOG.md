@@ -1,5 +1,9 @@
 # Changelog
 
+## v128 Bigger Small maps; campaign difficulty climbs
+- Small maps are now 192 across (halfway between the old Small, 128, and Medium, 256). This covers Random Map, the editor's New and campaign regions. Small random layouts get the towns, rivers and farms a Medium one would.
+- Campaign: the Enemy Difficulty is no longer chosen. It starts on Normal and gets one step harder every 2 regions you take: Normal, Normal, Advanced, Advanced, then Expert. Losing a battle doesn't change it. The planet screen shows the current difficulty and how many more regions until it gets harder. The Pause menu has no difficulty buttons in a campaign battle.
+
 ## v127 Campaign Mode
 - New **Campaign** button on the title screen. Start a campaign by choosing both factions and the Enemy Difficulty. You then fight across a planet of 8 regions joined by routes.
 - The planet screen: your regions are blue and the enemy's are red. The regions you can attack (next to one of yours) are ringed in yellow. Tap one, then **Attack**.

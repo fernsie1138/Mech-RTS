@@ -1,5 +1,5 @@
 // Map sizes and the Random building tools (v72), in the browser. Editor: New offers Small / Medium / Large; a
-// Small random map is 128 across and a Large flat map 512; Buildings -> Random and Infrastructure -> Random place a
+// Small random map is 192 across and a Large flat map 512; Buildings -> Random and Infrastructure -> Random place a
 // different building each tap. Then Test: the game runs on the Small map and on the Large one, everything sized to
 // the map (camera bounds, minimap, fog of war, crater texture capped at 2048), water flat. Screenshots. No errors.
 // Run: node tests/mapsize.mjs
@@ -27,9 +27,9 @@ const sizes = await page.$$eval('#newSize [data-size]', bs => bs.map(b => b.text
 check(sizes.join() === 'Small,Medium*,Large', `New offers ${sizes.join(', ')} (Medium picked)`);
 await page.tap('#newSize [data-size="small"]');
 await page.tap('#btnNewRandom');
-await page.waitForFunction(() => window.__editor.map.hf.size === 128 && /Random map/.test(document.getElementById('status').textContent), null, { timeout: 30000 });
+await page.waitForFunction(() => window.__editor.map.hf.size === 192 && /Random map/.test(document.getElementById('status').textContent), null, { timeout: 30000 });
 const sm = await page.evaluate(() => { const E = window.__editor, m = E.map; return { size: m.hf.size, cells: m.hf.cells, cfg: E.config.MAP_SIZE, cam: E.view.rts.mapSize, marks: E.view.roadMarks.size, caps: m.markers.capturePoints.length }; });
-check(sm.size === 128 && sm.cells === 256 && sm.cfg === 128 && sm.cam === 128 && sm.marks === 128, `Small random map: ${sm.size} across, ${sm.cells} cells; MAP_SIZE, camera and road marks follow (${sm.cfg}, ${sm.cam}, ${sm.marks}); ${sm.caps} points`);
+check(sm.size === 192 && sm.cells === 384 && sm.cfg === 192 && sm.cam === 192 && sm.marks === 192, `Small random map: ${sm.size} across, ${sm.cells} cells; MAP_SIZE, camera and road marks follow (${sm.cfg}, ${sm.cam}, ${sm.marks}); ${sm.caps} points`);
 
 // ---- Buildings -> Random, Infrastructure -> Random, Farms -> Random ----
 const placeRandom = (tool, n) => page.evaluate(([tool, n]) => {
@@ -90,7 +90,7 @@ const inGame = async (label) => {
   });
 };
 const g1 = await inGame('small');
-check(g1.size === 128 && g1.cfg === 128 && g1.cam === 128 && g1.mini === 128 && Math.abs(g1.fog - 128) < 1e-6 && g1.nav === 128 && g1.decalN === 1024,
+check(g1.size === 192 && g1.cfg === 192 && g1.cam === 192 && g1.mini === 192 && Math.abs(g1.fog - 192) < 1e-6 && g1.nav === 192 && g1.decalN === 1536,
   `the Small map plays: MAP_SIZE ${g1.cfg}, camera ${g1.cam}, minimap ${g1.mini}, fog ${g1.fog}, nav ${g1.nav}, craters texture ${g1.decalN}`);
 await page.evaluate(() => { const g = window.__game; g.fireAt(10, 10, 'shell'); });
 await page.waitForTimeout(800);

@@ -830,10 +830,10 @@ function newMap(make) {
   m.meta = { ...(m.meta || {}), tileset: newTileset };
   return m;
 }
-// Map size (v72): Small is half the Medium map across, Large double (MAP_SIZES).
+// Map size (v72): Small is 3/4 of the Medium map across (v128; was half), Large double (MAP_SIZES).
 let newSize = 'medium';
 const SIZE_NOTES = {
-  small: 'Small: 128 x 128. A quick fight.',
+  small: 'Small: 192 x 192. A quick fight.',
   medium: 'Medium: 256 x 256, the usual size.',
   large: 'Large: 512 x 512. Four times the ground of Medium: slower to load and heavier on the iPad.',
 };

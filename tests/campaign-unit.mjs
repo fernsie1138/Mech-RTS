@@ -13,14 +13,14 @@ import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { TERRAIN, MAP_SIZE, UNIT_TYPES, PRODUCER, CAMPAIGN, TILESETS, MAP_SIZES } from '../src/config.js';
-import { newCampaign, attackable, registerVets, vetKey, vetCost, rankOf, entryOf, keepable, afterBattle } from '../src/game/campaign.js';
+import { newCampaign, attackable, campaignDifficulty, untilHarder, registerVets, vetKey, vetCost, rankOf, entryOf, keepable, afterBattle } from '../src/game/campaign.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
 
 // ---------- the planet ----------
 for (const seed of [1, 42, 977, 123456]) {
-  const c = newCampaign(seed, ['galex', 'insectoid'], 'advanced');
+  const c = newCampaign(seed, ['galex', 'insectoid']);
   check(c.regions.length === CAMPAIGN.regions, `seed ${seed}: ${CAMPAIGN.regions} regions`, c.regions.length);
   // Every region can be reached from home along the routes.
   const seen = new Set([c.home]), todo = [c.home];
@@ -31,9 +31,23 @@ for (const seed of [1, 42, 977, 123456]) {
   check(c.regions.every(r => (r.size in MAP_SIZES || r.size === 'long') && TILESETS[r.tileset] && r.seed > 0), `seed ${seed}: each region has a size, tile set and seed`);
   const min = Math.min(...c.regions.flatMap(a => c.regions.filter(b => b !== a).map(b => Math.hypot(a.x - b.x, a.y - b.y))));
   check(min > 0.3 && c.regions.every(r => Math.hypot(r.x, r.y) < 0.9), `seed ${seed}: regions spread over the disc`, min.toFixed(2));
-  check(JSON.stringify(newCampaign(seed, ['galex', 'insectoid'])) === JSON.stringify({ ...c, difficulty: 'normal' }), `seed ${seed}: the same planet from the same seed`);
+  check(JSON.stringify(newCampaign(seed, ['galex', 'insectoid'])) === JSON.stringify(c), `seed ${seed}: the same planet from the same seed`);
   const can = attackable(c);
   check(can.length >= 1 && can.every(id => c.regions[c.home].links.includes(id)), `seed ${seed}: the regions next to home can be attacked`, can);
+}
+
+// ---------- Enemy Difficulty: Normal, harder every 2 regions taken (v128) ----------
+{
+  const c = newCampaign(9), seen = [];
+  const others = c.regions.filter(r => r.id !== c.home);
+  for (let n = 0; n <= others.length; n++) {
+    others.forEach((r, k) => { r.owner = k < n ? 0 : 1; });
+    seen.push(`${campaignDifficulty(c)}/${untilHarder(c)}`);
+  }
+  check(seen.join() === 'normal/2,normal/1,advanced/2,advanced/1,expert/null,expert/null,expert/null,expert/null', 'difficulty by regions taken', seen.join());
+  others.forEach(r => { r.owner = 1; });
+  afterBattle(c, others[0].id, false, {}); afterBattle(c, others[0].id, false, {}); afterBattle(c, others[0].id, false, {});
+  check(campaignDifficulty(c) === 'normal', 'lost battles leave it as it was');
 }
 
 // ---------- veterans as unit types ----------

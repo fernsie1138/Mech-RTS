@@ -13,7 +13,7 @@
 //
 // The campaign is kept on the device (localStorage CAMPAIGN_KEY). A battle's page has ?campaign=<region id>; its
 // veterans' types are registered (registerVets) before the match, and a saved game of it keeps them (save.campaign).
-import { UNIT_TYPES, PRODUCER, CAMPAIGN, RANK, TILESETS, FACTIONS } from '../config.js';
+import { UNIT_TYPES, PRODUCER, CAMPAIGN, RANK, TILESETS, FACTIONS, DIFFICULTY_KEYS } from '../config.js';
 import { variantType } from '../units/variants.js';
 
 export const CAMPAIGN_KEY = 'mechrts.campaign';
@@ -36,8 +36,8 @@ function crosses(a, b, c, d) {
   return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
 }
 
-// A new campaign. factions: [yours, the enemy's]; difficulty: Enemy Difficulty key.
-export function newCampaign(seed, factions = ['human', 'human'], difficulty = 'normal') {
+// A new campaign. factions: [yours, the enemy's]. (Its Enemy Difficulty follows the regions taken: campaignDifficulty.)
+export function newCampaign(seed, factions = ['human', 'human']) {
   const R = rng(seed + 7), n = CAMPAIGN.regions;
   // Regions spread over the planet's face (a disc of radius 1; x, y in -1..1), no two too close.
   const pts = [];
@@ -75,9 +75,19 @@ export function newCampaign(seed, factions = ['human', 'human'], difficulty = 'n
   }));
   return {
     version: 1, seed, planet: PLANET_NAMES[Math.floor(R() * PLANET_NAMES.length)],
-    factions: factions.map(f => (FACTIONS[f] ? f : 'human')), difficulty, home, regions,
+    factions: factions.map(f => (FACTIONS[f] ? f : 'human')), home, regions,
     roster: [], nextVet: 1, battles: 0, wins: 0, losses: 0, won: false,
   };
+}
+
+// Enemy Difficulty (v128): it starts on Normal and goes one step harder every CAMPAIGN.harderEvery (2) regions
+// taken (Normal, Normal, Advanced, Advanced, Expert...). Retrying a lost battle doesn't change it.
+export const taken = c => c.regions.filter(r => r.owner === 0 && r.id !== c.home).length;
+export const campaignDifficulty = c => DIFFICULTY_KEYS[Math.min(DIFFICULTY_KEYS.length - 1, Math.floor(taken(c) / CAMPAIGN.harderEvery))];
+// How many more regions to take before it gets harder (null: as hard as it gets).
+export function untilHarder(c) {
+  const step = Math.floor(taken(c) / CAMPAIGN.harderEvery);
+  return step >= DIFFICULTY_KEYS.length - 1 ? null : (step + 1) * CAMPAIGN.harderEvery - taken(c);
 }
 
 // Regions the player can attack: the enemy's, next to one of the player's.

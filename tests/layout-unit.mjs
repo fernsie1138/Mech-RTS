@@ -22,7 +22,7 @@ for (const [name, size] of Object.entries(MAP_SIZES)) for (const seed of [11, 22
   const L = m.meta.layout, B = m.buildings, tag = `${name} #${seed}`;
   spaceports += L.spaceport; rivers += L.rivers; bridges += B.filter(b => b.type === 'bridge').length;
   const houses = B.filter(b => /^(house|storey)/.test(b.type)).length;
-  check(houses >= (size <= 128 ? 1 : 8) && L.roads >= 3 && L.towns >= (size <= 128 ? 0 : 1) && m.trees.length > 50 && m.markers.capturePoints.length >= 3,
+  check(houses >= (size < 256 ? 1 : 8) && L.roads >= 3 && L.towns >= (size < 256 ? 0 : 1) && m.trees.length > 50 && m.markers.capturePoints.length >= 3,
     `${tag}: ${houses} houses, ${L.towns} towns, ${L.roads} roads, ${L.rivers} rivers, ${L.lakes} lakes, ${L.farms} farms, ${L.industry} industry, ${L.spaceport} spaceport, ${m.trees.length} trees (${ms.toFixed(0)} ms)`);
 
   // Nothing (but bridges) in water or on a road; no two buildings overlap (ships sit on their pads).

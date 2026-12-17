@@ -1,4 +1,4 @@
-// Map sizes (v72): New makes a Small (128), Medium (256) or Large (512) map, cells 0.5 apart on each; random maps
+// Map sizes (v72): New makes a Small (192; 128 before v128), Medium (256) or Large (512) map, cells 0.5 apart on each; random maps
 // of every size keep their HQs and capture points inside the map, apart and joined up; water stays flat.
 // Run: node tests/mapsize-unit.mjs
 import { blankMap } from '../src/maps/loader.js';
@@ -9,7 +9,7 @@ import * as config from '../src/config.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
-check(MAP_SIZES.small * 2 === MAP_SIZES.medium && MAP_SIZES.large === MAP_SIZES.medium * 2 && MAP_SIZE === 256, 'Small is half of Medium, Large double; Medium (256) is the default');
+check(MAP_SIZES.small === 192 && MAP_SIZES.large === MAP_SIZES.medium * 2 && MAP_SIZE === 256, 'Small 192 (v128: halfway between 128 and Medium), Large double; Medium (256) is the default');
 setMapSize(512);
 check(config.MAP_SIZE === 512, 'setMapSize changes MAP_SIZE for every module that reads it');
 setMapSize(256);
