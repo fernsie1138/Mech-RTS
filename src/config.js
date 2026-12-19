@@ -480,10 +480,12 @@ export const INSECT_HQ_TYPE = Object.assign(Object.create(HQ_TYPE), {
 // ramp faces), the ground levelled under it (pad), two turret pads beside it (a turret there costs no Battle Value),
 // its gun on the spine, units out down the ramp (exit).
 export const HOME_SHIP_TYPE = Object.assign(Object.create(HQ_TYPE), {
-  name: 'Dropship', home: true, radius: 6, height: 7.5,
-  blockers: [[0, -7, 3.6], [0, 0, 3.6], [0, 6.5, 3.6], [7.95, 2.4, 1.8], [-7.95, 2.4, 1.8]],
-  pad: { z: 1, half: 18, turn: 0, blend: 5 }, turretPads: [[-13.5, -4], [13.5, -4]], padTop: 0.45, exit: 17,
-  muzzles: [[-0.35, 5.35, 3.2], [0.35, 5.35, 3.2]],
+  // (v132: David's Tiger Class model at DROP_MODEL.homeK: hull about 19 square, lift engines at the corners, main
+  // engines behind, the ramp in front; the turret pads are its two turret bases, slid out to the sides)
+  name: 'Dropship', home: true, radius: 9.5, height: 13,
+  blockers: [[0, 0, 8.6], [6.5, 6, 3.6], [-6.5, 6, 3.6], [6.5, -6, 3.6], [-6.5, -6, 3.6], [11, 11, 2.6], [-11, 11, 2.6], [11, -11, 2.6], [-11, -11, 2.6], [0, -11, 3.6]],
+  pad: { z: 0, half: 18, turn: 0, blend: 5 }, turretPads: [[-11.93, 0], [12.22, 0]], padTop: 0.78, exit: 17,
+  muzzles: [[-0.35, 14.3, 3.4], [0.35, 14.3, 3.4]],
 });
 // Choosing where it lands (v130, game/landing.js): the pad's ground passable for every class, no water, level
 // within `flat` before it is levelled, at least `half` in from the line between the two halves of the map, `point`

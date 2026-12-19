@@ -8,7 +8,8 @@ import * as THREE from 'three';
 
 export const MIL_TEAM = [0x3d8fe0, 0xd9442e];
 // Part kinds: 0 camo armour, 1 gunmetal frame, 2 dark (joints, feet, vents), 3 gun (its instance colour).
-export const MIL = { CAMO: 0, FRAME: 1, DARK: 2, GUN: 3 };
+// 4 (v132): grey hull paint, heavily worn (the dropship): faded grey panels, soot from its engines, streaks, chips.
+export const MIL = { CAMO: 0, FRAME: 1, DARK: 2, GUN: 3, GREY: 4 };
 
 // Per-triangle data the shader needs for edge wear: barycentrics (aBary), the triangle's three heights (aHt) and
 // which of its edges are real edges of the model (aSharp) rather than diagonals splitting a flat face.
@@ -142,17 +143,24 @@ export function militaryMaterial(kind, marks = null, { instanced = true, deploy 
             base = mix(base, brown, smoothstep(0.60, 0.62, c3));
           } else if (uKind < 1.5) base = vec3(0.25, 0.26, 0.25);
           else if (uKind < 2.5) base = vec3(0.12, 0.12, 0.115);
+          else if (uKind > 3.5) {
+            // grey hull: panels repainted at different times (blocky patches of slightly different greys), faded
+            vec3 cell = floor(p * vec3(0.36, 0.42, 0.36));
+            float pc = mh31(cell + 3.7), fade = mfbm(p * 0.35 + 21.0);
+            base = mix(vec3(0.44, 0.45, 0.46), vec3(0.36, 0.37, 0.385), pc) * (0.9 + 0.2 * fade);
+            base = mix(base, vec3(0.30, 0.31, 0.32), smoothstep(0.55, 0.6, mfbm(p * 0.8 - 4.0)) * 0.6);
+          }
           else base = diffuseColor.rgb;                    // a gun: its own colour (instance colour)
-          if (uKind < 2.5) base *= 0.66;                    // (the game has no tone mapping: darker paint under its bright lights)
+          if (uKind < 2.5 || uKind > 3.5) base *= 0.66;                    // (the game has no tone mapping: darker paint under its bright lights)
           // panel seams on the armour and frame
-          vec3 q = abs(fract(p * vec3(1.15, 0.95, 1.15)) - 0.5), aN = abs(N);
+          vec3 q = abs(fract(p * (uKind > 3.5 ? vec3(0.36, 0.42, 0.36) : vec3(1.15, 0.95, 1.15))) - 0.5), aN = abs(N);
           float sx = aN.x > max(aN.y, aN.z) ? max(q.y, q.z) : aN.y > aN.z ? max(q.x, q.z) : max(q.x, q.y);
-          float seam = uKind < 1.5 ? smoothstep(0.475, 0.492, sx) : 0.0;
+          float seam = uKind > 3.5 ? smoothstep(0.488, 0.496, sx) : uKind < 1.5 ? smoothstep(0.475, 0.492, sx) : 0.0;
           // team markings, chipped
           float chipM = smoothstep(0.14, 0.3, mfbm(vMP * 7.0 + 40.0));
           float mark = 0.0, dark = 0.0;
           if (uRing.z > 0.5) mark = 1.0 - smoothstep(uRing.y - 0.012, uRing.y, abs(vMP.y - uRing.x));
-          if (uTop.w > 0.5 && N.y > 0.55) {
+          if (uTop.w > 0.5 && N.y > 0.55 && (uKind < 3.5 || vMP.y > uRing.x)) {   // (grey hull: only on its roof, above uRing.x)
             vec2 c = vMP.xz - uTop.xy;
             if (uTop.w < 1.5) {
               float r = length(c);
@@ -174,12 +182,24 @@ export function militaryMaterial(kind, marks = null, { instanced = true, deploy 
           base *= 1.0 - 0.22 * smoothstep(0.45, 0.8, streak) - 0.25 * down * mfbm(p * 2.5 + 9.0);
           base = mix(base, vec3(0.16, 0.13, 0.10), down * 0.35 * smoothstep(0.35, 0.7, mfbm(p * 4.0)));
           base *= 1.0 - 0.35 * seam;
+          if (uKind > 3.5) {
+            // hard use: long rust and oil streaks down the sides, soot round the bottom and the engines, dents
+            float st2 = mfbm(vec3(p.x * 3.5, p.y * 0.35, p.z * 3.5) + 30.0);
+            base = mix(base, vec3(0.20, 0.14, 0.09), smoothstep(0.5, 0.72, st2) * 0.7 * (1.0 - smoothstep(0.6, 0.95, N.y)));
+            // rust blooms and scorched, blistered patches; dirt caked on the tops
+            base = mix(base, vec3(0.30, 0.17, 0.08), smoothstep(0.64, 0.72, mfbm(p * 1.7 + 70.0)) * 0.75);
+            base = mix(base, vec3(0.07, 0.065, 0.06), smoothstep(0.66, 0.74, mfbm(p * 0.9 - 33.0)) * 0.8);
+            base = mix(base, vec3(0.24, 0.2, 0.15), smoothstep(0.75, 0.95, N.y) * smoothstep(0.45, 0.7, mfbm(p * 1.1 + 12.0)) * 0.6);
+            float soot = (1.0 - smoothstep(1.0, 5.5, vMP.y)) * smoothstep(0.3, 0.7, mfbm(p * 1.3 + 2.0));
+            base = mix(base, vec3(0.05, 0.05, 0.05), soot * 0.7);
+            base *= 1.0 - 0.18 * smoothstep(0.62, 0.7, mfbm(p * 2.2 + 50.0));
+          }
           // worn edges and scratches: bare steel
           float chip = mfbm(p * 14.0 + 5.0);
-          float wear = (1.0 - smoothstep(0.004, 0.02 + 0.05 * chip, ed)) * smoothstep(0.42, 0.62, chip);
+          float wear = (1.0 - smoothstep(0.004, (uKind > 3.5 ? 0.06 : 0.02) + (uKind > 3.5 ? 0.12 : 0.05) * chip, ed)) * smoothstep(uKind > 3.5 ? 0.34 : 0.42, 0.62, chip);
           float sc = mvn(vec3(p.x * 3.0 + p.y * 30.0, p.y * 3.0, p.z * 3.0 - p.y * 30.0));
           wear = max(wear, smoothstep(0.93, 0.97, sc) * step(0.55, mvn(p * 2.0 + 11.0)) * 0.8);
-          base = mix(base, vec3(0.42, 0.41, 0.39) * (0.85 + 0.3 * fine), wear * (uKind < 2.5 ? 0.9 : 0.6));
+          base = mix(base, vec3(0.42, 0.41, 0.39) * (0.85 + 0.3 * fine), wear * (uKind < 2.5 || uKind > 3.5 ? 0.9 : 0.6));
           gRough = 0.8 - 0.1 * fine - 0.3 * wear + 0.1 * down;
           gMetal = (uKind < 0.5 ? 0.05 : 0.15) + 0.25 * wear;
           // a wreck: burnt dark; a hit: a white flash
