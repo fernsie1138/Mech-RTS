@@ -1,5 +1,10 @@
 # Changelog
 
+## v131 Squads settle into foxholes; sandbags stay on top
+- An Infantry squad that stops right next to a free foxhole now steps into it by itself, even if you didn't tap the hole exactly. Once in, its soldiers bunch up in the bottom of the hole and crouch behind the sandbags, and a green marker pops up on the hole, so you can see they're in it.
+- Moving off climbs out again. A foxhole another unit is standing in is left alone.
+- Sandbags round foxholes and along trenches are set back on the ground every time it changes, so a crater's raised rim nearby no longer buries them. Bags right where a shell lands are still knocked down, as before.
+
 ## v130 Your base lands by dropship
 - You no longer start with an HQ building. Your base is a big dropship, and you choose where it lands.
 - After **Start**, the match waits. Your half of the map is shown (the enemy's half stays dark): tap where the dropship should land, anywhere on open, level ground in your half. A green ring marks a good site; a red one, a spot it can't use (over the halfway line, on a capture point, too near the edge, or on cliffs, buildings or water). A tap close to a good spot moves to it. Tap **Land Here** and it flies in from behind you, turns round as it hovers, and sets down with its ramp toward the front; then the match starts.

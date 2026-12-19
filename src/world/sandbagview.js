@@ -34,9 +34,11 @@ export class SandbagView {
   }
 
   // Redraw if the bags changed since last time.
+  // stale: the ground changed (a crater, a blast's rim, more digging), so every bag is set on the ground again (v131).
   update(construction) {
-    if (!construction || construction.bagsVersion === this.version) return;
+    if (!construction || (construction.bagsVersion === this.version && !this.stale)) return;
     this.version = construction.bagsVersion;
+    this.stale = false;
     const bags = construction.bags, n = bags.length;
     if (!this.mesh || this.mesh.instanceMatrix.count < n) {
       if (this.mesh) { this.scene.remove(this.mesh); this.mesh.dispose(); }
@@ -49,9 +51,10 @@ export class SandbagView {
     const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color();
     bags.forEach((b, i) => {
       const h = (Math.sin(b.x * 12.9898 + b.z * 78.233) * 43758.5453) % 1, j = h - Math.floor(h);
-      // On the highest ground under the bag (so it never sinks into the bank), the top layer on the bottom one.
-      const c = Math.cos(b.rot), s = Math.sin(b.rot), hl = SANDBAG.len * 0.4;
-      const y = Math.max(this.heightAt(b.x, b.z), this.heightAt(b.x + c * hl, b.z - s * hl), this.heightAt(b.x - c * hl, b.z + s * hl)) - 0.03;
+      // On the highest ground under the bag (its ends and sides, so it never sinks into the bank or a crater's
+      // rim and always shows), the top layer on the bottom one.
+      const c = Math.cos(b.rot), s = Math.sin(b.rot), hl = SANDBAG.len * 0.45, hw = SANDBAG.wid * 0.45, H = this.heightAt;
+      const y = Math.max(H(b.x, b.z), H(b.x + c * hl, b.z - s * hl), H(b.x - c * hl, b.z + s * hl), H(b.x + s * hw, b.z + c * hw), H(b.x - s * hw, b.z - c * hw)) - 0.02;
       E.set(0, b.rot + (j - 0.5) * 0.18, 0);
       M.compose(P.set(b.x, y + b.k * SANDBAG.h * 0.92, b.z), Q.setFromEuler(E), S.set(SANDBAG.len * (0.88 + j * 0.1), SANDBAG.h, SANDBAG.wid * 0.92));
       this.mesh.setMatrixAt(i, M);

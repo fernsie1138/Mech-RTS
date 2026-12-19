@@ -238,6 +238,7 @@ const construction = new Construction(world, {
 });
 mechView.construction = construction;
 const sandbagView = new SandbagView(scene, heightAt);      // sandbags along trenches and round foxholes
+hf.onChange(() => { sandbagView.stale = true; });          // (v131: set on the ground again after every crater)
 world.units = units;
 const selected = new Set();
 let groups = null;            // unit groups (ui/groups.js; set up with the HUD below)
@@ -510,6 +511,7 @@ function simStep(dt) {
     else if (e.type === 'impact') { if (e.kind === 'rail') effects.shockwave(e.x, e.y, e.z); else if (e.kind === 'flamearc') effects.burn(e.x, hf.heightAt(e.x, e.z) + 0.2, e.z, FLAME_FIRE.size * 1.8, FLAME_FIRE.secs); else effects.burn(e.x, hf.heightAt(e.x, e.z) + 0.2, e.z, FLAME_FIRE.size, FLAME_FIRE.secs); }   // the Flamethrower leaves a fire burning on the ground
     else if (e.type === 'smoke') effects.smokeScreen(e.x, e.y, e.z, config.SMOKE.radius * 0.5, true);
     else if (e.type === 'soldierDown') effects.dust(e.x, e.y + 0.3, e.z, 0.5);
+    else if (e.type === 'foxholeIn') { if (e.team === 0) effects.orderMarker(e.x, e.y, e.z, 'move'); }   // (a squad settled into a foxhole, v131)
     else if (e.type === 'jumpOff' || e.type === 'jumpLand') { effects.dust(e.x, e.y + 0.2, e.z, 1.3); effects.smokePuff(e.x, e.y + 0.4, e.z, 0.8, 0.5); }   // (Mobile Infantry's jump packs, v113)
     else if (e.type === 'entered' && e.unit.team === 0) hud.banner('Infantry in the building', '#7cff9a', 1.4);
     else if (e.type === 'exposed' && e.unit.team === 0) hud.banner('Building destroyed: your Infantry are exposed', '#ff8a70', 2);

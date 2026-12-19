@@ -20,7 +20,7 @@
 // fires from the windows, and it can't be hurt (shots at it hit the building). Any move order brings it out; so does
 // the building being reduced to rubble ('exposed').
 import { nameUnit } from './names.js';
-import { snapPlaces } from './dugin.js';
+import { snapPlaces, foxholeNear, SNAP } from './dugin.js';
 import { UNIT_TYPES, COMBAT, HQ_TYPE, TURRET_TYPE, MECHLAB_TYPE, INSECT_LAB_TYPE, BARRACKS_TYPE, FOB_TYPE, RESLAB_TYPE, INFANTRY, SMOKE, RANK, SENSORS, JUMP } from '../config.js';
 import { soldierCount, soldierPos, soldierWeapons, weaponMuzzle } from './infantry.js';
 
@@ -510,6 +510,27 @@ export class Units {
     return sent;
   }
   // Per step for infantry: soldiers lost or got back, and resupply next to the HQ.
+  // Settling into a foxhole (v131): a squad that has stopped with a free foxhole next to it (SNAP.settle) slides
+  // into its middle; there (u.inFox) its soldiers bunch up and crouch in the hole (infantry.js), and an event
+  // ('foxholeIn') marks it. Moving off clears it.
+  _foxhole(u, m, dt) {
+    if (m.state !== 'idle' || u.boarding || u.order === 'enter') { u.inFox = u.foxTo = null; return; }
+    if (!u.foxTo) {
+      if ((u.foxLook = (u.foxLook || 0) - dt) > 0) return;
+      u.foxLook = 0.5;
+      const c = foxholeNear(this.world, u.x, u.z, SNAP.settle);
+      if (!c || this.list.some(o => o !== u && o.alive && o.garrison == null && Math.hypot(o.x - c.x, o.z - c.z) < SNAP.taken)) return;
+      u.foxTo = c;
+    }
+    const c = u.foxTo, d = Math.hypot(c.x - m.x, c.z - m.z);
+    if (d > 0.05) {
+      const k = Math.min(1, SNAP.speed * dt / d);
+      m.x += (c.x - m.x) * k; m.z += (c.z - m.z) * k; m.y = this.world.hf.heightAt(m.x, m.z);
+      u.x = m.x; u.z = m.z; u.y = m.y;
+    }
+    if (d <= 0.3 && !u.inFox) { u.inFox = c; this.events.push({ type: 'foxholeIn', unit: u, team: u.team, x: c.x, z: c.z, y: this.world.hf.heightAt(c.x, c.z) }); }
+  }
+
   _squad(u, dt) {
     const home = this.inHomeHQ(u);
     if (!u.big && ((u.garrison == null && this.nearSupply(u)) || home)) this.grow(u);
@@ -698,6 +719,7 @@ export class Units {
       if (u.lay && this._bridger(u, dt)) continue;          // (a Bridging Tank turning, laying or laid)
       const m = u.mover;
       u.x = m.x; u.z = m.z; u.y = m.y;
+      if (u.t.infantry) this._foxhole(u, m, dt);
       for (const wi of u.weapons) if (wi.salvo) this._salvoStep(u, wi, dt);          // a missile salvo still launching
       // Infantry ordered into a building: in once they reach its wall (or as close as they could get).
       if (u.order === 'enter') {
@@ -722,7 +744,7 @@ export class Units {
       if (art) this._artillery(u, target, dt);
       // Movement decisions.
       const close = u.t.closeIn && target && !art ? this._closeIn(u, target, dt) : false;   // (an Insectoid: on until right next to it)
-      m.planted = !!u.standOff && m.state === 'idle';      // (v110: standing off, it isn't shoved forward by those going in)
+      m.planted = (!!u.standOff || !!u.foxTo) && m.state === 'idle';      // (v110: standing off, it isn't shoved forward by those going in)
       if (close) { /* walking in on its target */ }
       else if (u.order === 'attack' && u.attackTarget) {
         if (target === u.attackTarget) { if (m.state !== 'idle') this.movers.stop(m); }
@@ -772,7 +794,7 @@ export class Units {
       u.amp += (Math.min(1, sp / 3) - u.amp) * Math.min(1, dt * 6);
       u.phase += dt * sp / (u.t.stride || 2.4 * u.t.scale) * Math.PI * 2;
       if (u.hitT > 0) u.hitT -= dt;
-      u.crouch = (u.crouch || 0) + ((u.defend ? 1 : 0) - (u.crouch || 0)) * Math.min(1, dt * 5);
+      u.crouch = (u.crouch || 0) + ((u.defend || u.inFox ? 1 : 0) - (u.crouch || 0)) * Math.min(1, dt * 5);
     }
     for (const h of this.structures) {
       if (h.hitT > 0) h.hitT -= dt;           // (the hit flash fades on every structure, unarmed ones too: Mech Lab, Barracks)
