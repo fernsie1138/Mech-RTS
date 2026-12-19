@@ -24,7 +24,7 @@ import { Minimap } from './ui/minimap.js';
 import { Groups } from './ui/groups.js';
 import { Workshop } from './ui/workshop.js';
 import { variantsOf } from './units/variants.js';
-import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, buildName, TERRAIN, TURRET_TYPE, MAP_SIZES, LONG_MAP, TILESETS } from './config.js';
+import { MAP_SIZE, setMapSize, setTileset, BUILD, BUILD_KEYS, buildName, TERRAIN, TURRET_TYPE, MAP_SIZES, LONG_MAP, TILESETS, LANDING, HOME_SHIP_TYPE, CAMERA } from './config.js';
 import { DECK } from './world/bridging.js';
 import { randomLayout } from './maps/layout.js';
 import { rng } from './maps/random.js';
@@ -54,6 +54,7 @@ import { CampaignScreen, battleQuery, showDebrief } from './ui/campaign.js';
 import { loadCampaign, saveCampaign, registerVets, vetKey, entryOf, keepable, afterBattle, worldKey } from './game/campaign.js';
 import { Dropship } from './game/dropship.js';
 import { DropshipView } from './world/dropshipview.js';
+import { siteNear, halfView, intoHalf } from './game/landing.js';
 import { roofOf } from './game/hideout.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
@@ -247,6 +248,11 @@ function spawnSquad(team, x, z, types = SQUAD) {
 // Match or sandbox.
 const sandbox = wantSandbox || !map.markers.playerHQ || !map.markers.enemyHQ;
 document.body.classList.toggle('match', !sandbox);
+// The player's home dropship (v130, game/landing.js): in a new match (not the Testing Area, a loaded game or a PFL
+// side, whose HQ is a building) the player first chooses where it lands, in their half of the map; until then their
+// HQ waits at the map's marker, its ground not levelled. (?land=0: no choice, it lands at the marker; tests.)
+const landing = { pending: !sandbox && !testArea && !resumeSave && params.get('land') !== '0' && !config.FACTIONS[storedFactions()[0]]?.hideout,
+  choosing: false, site: null, anim: null, landedT: 99, get hide() { return this.choosing || !!this.anim; } };
 let match = null, ai = null;
 // Fog of war: on in a match (?fog=0 or the Dev "Fog" button turns it off), off in the sandbox.
 const vision = new Vision(world, units, { teams: [0] });
@@ -254,7 +260,7 @@ const fogView = new FogView(vision.n);
 const fog = { on: !sandbox && !testArea && params.get('fog') !== '0' };      // (the Testing Area starts with it off: v88)
 fogView.enabled = fog.on;
 const seesEnemy = u => !fog.on || u.team === 0 || vision.sees(0, u);
-mechView.shown = u => seesEnemy(u) || (u.isStructure && u.known);
+mechView.shown = u => !(landing.hide && u.team === 0) && (seesEnemy(u) || (u.isStructure && u.known));
 mechView.blipped = u => fog.on && u.team !== 0 && !u.isStructure && units.blip(0, u);   // (sensor blips: v74)
 mechView.inView = (x, z, explored) => !fog.on || vision.isVisible(0, x, z) || (explored && vision.isExplored(0, x, z));
 mechView.factionOf = team => match?.factions?.[team] || 'human';   // (an Insectoid side's Engineers: their own model, v112)
@@ -285,11 +291,11 @@ function clearUnits() {
 // factions: [yours, the enemy's] (v115: chosen on the New Game screen; a saved game brings its own).
 // hideouts: a loaded game's PFL HQ buildings ([team] = building index).
 function newMatch(factions = storedFactions(), hideouts = null) {
-  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics(), factions, hideouts });
+  match = new Match(units, map.markers, { size: MAP_SIZE, difficulty: storedDifficulty(), tactics: storedTactics(), factions, hideouts, noLevel: [landing.pending] });
   // A PFL side (v115): its HQ is a building (one was put down if none stood near its HQ spot), so no HQ model there.
   if (match.addedBuilding) view.buildingView.setBuildings(view.buildings);
   view.markers.setFactions(match.factions);                 // (an Insectoid side's HQ is its hive, v118)
-  match.teams.forEach(T => view.markers.showHQ(T.team, !T.hq.hidden));
+  match.teams.forEach(T => view.markers.showHQ(T.team, !T.hq.hidden && !T.hq.t?.home));   // (your home dropship: drawn by homeView, v130)
   // Turrets ordered but not started yet count against the Battle Value limit too.
   match.pendingBV = team => construction.jobs.filter(j => j.kind === 'turret' && !j.pad && j.team === team && !j.done && !j.structure).length * TURRET_TYPE.bv;
   ai = new EnemyAI(match, 1, { construction });
@@ -329,6 +335,87 @@ if (campaignWorld) applyWorldLate({ construction, units }, campaignWorld);
 // Retreat (v129, game/dropship.js): a campaign battle's dropship (drawn by world/dropshipview.js).
 const dropship = campaignBattle ? new Dropship(units, nav, hf, 0) : null;
 const dropshipView = campaignBattle ? new DropshipView(scene, heightAt, effects) : null;
+// ---------- the home dropship (v130) ----------
+// Your HQ is a dropship (HOME_SHIP_TYPE): drawn by homeView. A new match begins with you choosing where it lands
+// (startLanding: your half of the map shown, a tap picks a site, siteNear), then it flies in (LANDING.arrive) and the
+// match starts there (land: the HQ marker moved there, the match made again on it, trees under the pad flattened).
+const homeView = new DropshipView(scene, heightAt, effects, { home: true });
+const btnLand = document.getElementById('btnLand');
+const homeHQ = () => { const h = match?.teams[0].hq; return h?.t?.home ? h : null; };
+const LAND_WHY = { edge: 'Too near the edge of the map', half: 'Your dropship must land in your half of the map', point: 'Not on a capture point',
+  ground: 'No room to land there: try open, level ground' };
+// Your half of the map is shown (explored) while you choose, and stays known after.
+function revealHalf() {
+  if (!match || !fog.on) return;
+  const n = vision.n, E = vision.explored[0], V = vision.visible[0], m = map.markers;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n - 0.5) * MAP_SIZE, z = ((j + 0.5) / n - 0.5) * MAP_SIZE, k = j * n + i;
+    const mine = intoHalf(m, x, z) > 0 && hf.inPlay(x, z);
+    if (mine) E[k] = 1;
+    if (landing.choosing) V[k] = mine ? 1 : 0;        // (while choosing: all of it in full view, the same everywhere)
+  }
+  fogView.snap(vision);
+}
+function startLanding() {
+  landing.choosing = true; landing.site = null;
+  document.body.classList.add('landing');
+  selected.clear(); commander.onSelect?.();
+  const h = homeHQ();
+  if (h) { units._unblock(h); nav.flush(); }                  // (its own obstacles at the marker don't count)
+  revealHalf();
+  const v = halfView(map.markers, hf);
+  rts.target.set(v.x, heightAt(v.x, v.z), v.z); rts.yaw = v.yaw; rts.distance = Math.min(CAMERA.maxDistance, v.span * 0.95); rts.update(0);
+  commander.setPlacing('landing');
+  btnLand.classList.add('dis');
+  hud.banner('Choose your landing site', '#9dd0ff', 3);
+}
+function landTap(g) {
+  const r = siteNear({ hf, nav, water: view.water, markers: map.markers }, g.x, g.z);
+  landing.site = r.why ? { x: g.x, z: g.z, good: false } : { x: r.x, z: r.z, good: true };
+  btnLand.classList.toggle('dis', !!r.why);
+  if (r.why) hud.banner(LAND_WHY[r.why], '#ffd25a', 2.2);
+  return r;
+}
+// Bring it down at (x, z) and start the match there (anim false: at once).
+function land(x, z, anim = true) {
+  landing.choosing = false; landing.pending = false; landing.site = null;
+  document.body.classList.remove('landing');
+  commander.setPlacing(null);
+  map.markers.playerHQ = { x, z };
+  view.markers.move('playerHQ', 0, x, z);
+  const P = HOME_SHIP_TYPE.pad, cx = x + Math.sin(Math.atan2(-x, -z)) * P.z, cz = z + Math.cos(Math.atan2(-x, -z)) * P.z;
+  if (view.forest) for (let k = 0; k < 2; k++) view.forest.blast(cx, cz, { fallR: P.half + 4, stumpR: P.half + 2 });   // (blown flat as it comes down)
+  startUnits();
+  if (campaignWorld) applyWorldLate({ construction, units }, campaignWorld);
+  revealHalf();
+  rts.distance = CAMERA.startDistance;
+  lookFromHQ();
+  if (anim) landing.anim = { t: 0 }; else touchdown();
+}
+function touchdown() {
+  landing.anim = null; landing.landedT = 0;
+  const h = homeHQ();
+  if (h) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.4, r = 5 + (k % 2) * 4; decals.scorch(h.x + Math.cos(a) * r, h.z + Math.sin(a) * r, 11); }
+  game.started = true;
+  hud.banner('Dropship down: build mechs and take the capture points', '#9dffb0', 3);
+}
+btnLand.addEventListener('pointerup', () => { if (landing.choosing && landing.site?.good) land(landing.site.x, landing.site.z); });
+// What homeView draws this frame.
+function homeState(dt) {
+  if (landing.anim && (landing.anim.t += dt) >= LANDING.arrive) touchdown();
+  if (landing.choosing) { if (commander.placing !== 'landing') commander.setPlacing('landing'); return landing.site ? { state: 'site', ...landing.site } : null; }
+  const h = homeHQ();
+  if (!h) return null;
+  landing.landedT += dt;
+  homeView.setRuined(!h.alive);
+  const yaw = h.yaw + Math.PI;              // (the ship turned round: its ramp toward the HQ's front)
+  if (landing.anim) {
+    // (In nose first from behind you, then it turns round as it hovers, so its ramp faces the front.)
+    const k = Math.min(1, Math.max(0, (landing.anim.t / LANDING.arrive - 0.62) / 0.3)), turn = k * k * (3 - 2 * k);
+    return { state: 'inbound', t: landing.anim.t, x: h.x, z: h.z, yaw: h.yaw + Math.PI * turn, from: h.yaw, ring: false };
+  }
+  return { state: 'landed', t: landing.landedT, x: h.x, z: h.z, yaw, aim: h.torsoYaw, ring: false };
+}
 // Nav overlay: tint ground the selected (or medium) class can't cross red, slow ground yellow.
 const navOverlay = { on: false };
 function overlayClass() { const s = [...selected][0]; return s ? s.t.cls : 1; }
@@ -739,6 +826,7 @@ for (const [btn, kind, hint] of [[btnTarget, 'ground', 'Tap the ground to fire a
 const btnRetreat = document.getElementById('btnRetreat'), btnBoard = document.getElementById('btnBoard');
 btnRetreat.style.display = dropship ? '' : 'none';
 commander.dropship = dropship;
+commander.onLandTap = g => landTap(g);        // (choosing where your dropship lands, v130)
 let launchArm = -1;
 btnRetreat.addEventListener('pointerup', () => {
   if (!dropship || game.campaignOver || match?.over) return;
@@ -888,7 +976,7 @@ const hud = new Hud({
   getMatch: () => match,
   onBuild: type => { if (!match) return; const r = match.enqueue(0, type); if (r !== true) hud.refused(r); },
   onUnbuild: type => match?.dequeue(0, type),
-  onStart: () => { game.started = true; hud.banner(match?.teams[0].hq.hidden ? 'Your HQ is the building with the flag: tap it to raise squads' : 'Build mechs and take the capture points'); },
+  onStart: () => { if (landing.pending && homeHQ()) { startLanding(); return; } game.started = true; hud.banner(match?.teams[0].hq.hidden ? 'Your HQ is the building with the flag: tap it to raise squads' : 'Build mechs and take the capture points'); },
   onMenu: () => toMainMenu(),                 // (the end screen, v103: back to the title screen)
 });
 costsReady = true;
@@ -1152,6 +1240,8 @@ function frame(now) {
   mechView.update(units, selected, camera);
   sandbagView.update(construction);
   dropshipView?.update(dropship, dt);
+  homeView.update(homeState(dt), dt);
+  if (landing.anim) effects.update(dt);       // (dust from the landing, before the match has started)
   updateMatchView(dt);
   updateBuildPanel();
   updateDefendBtn();
@@ -1200,6 +1290,7 @@ window.__game = {
   stats: () => debug.stats(),
   campaignBattle, campaignEnd, campaignScreen, showCampaign,      // (Campaign Mode, v127)
   dropship, dropshipView,                                          // (Retreat, v129)
+  landing, homeView, landTap, land, startLanding,                  // (the home dropship, v130)
   pristine,                                                         // (the map as it was made: tests compare the ground with it)
   ready: true,
 };

@@ -6,7 +6,7 @@
 // the roster as picked. Then the same region again: its craters, wrecks and ground pictures are still there.
 // Not in a plain match. A phone: the Retreat tab fits. No errors.
 // Run: node tests/retreat.mjs
-import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -57,6 +57,7 @@ const target = await g(() => +document.querySelector('#planet .reg.pick').datase
 await page.tap('#btnCampAttack');
 await page.waitForURL(/campaign=/, { timeout: 20000 });
 await ready();
+await landNow(page);
 await page.waitForFunction(() => window.__game.game.started, null, { timeout: 60000 });
 check(await shown('#btnRetreat') && await g(() => document.getElementById('btnRetreat').parentElement.id) === 'conTabs', 'a campaign battle: Retreat on the console tabs');
 // The army: both veterans fielded, a scout and an Infantry squad near the HQ.
@@ -99,8 +100,9 @@ await g(() => { const G = window.__game; G.commander.setSelection(G.units.list.f
 const yaw = await g(() => window.__game.dropship.yaw);
 const shipAt = await onScreen(s1.x + Math.sin(yaw) * 4, s1.z + Math.cos(yaw) * 4);      // (its nose: units walking to the ramp are under its middle)
 await page.touchscreen.tap(shipAt.x, shipAt.y);
-const sent = await g(() => window.__game.units.list.filter(u => u.boarding).length);
-check(sent === 3, `three units on their way aboard (${sent})`);
+const sent = await g(() => window.__game.units.list.filter(u => u.boarding).length + window.__game.dropship.aboard.length);   // (on their way, or aboard already)
+const infDbg = await g(() => { const G = window.__game, i = G.units.list.filter(u => u.team === 0 && u.type === 'infantry'); return JSON.stringify(i.map(u => [Math.round(u.x), Math.round(u.z), Math.round(u.hp), !!u.boarding, u.garrison])) + ' hq ' + Math.round(G.match.teams[0].hq.x) + ',' + Math.round(G.match.teams[0].hq.z) + ' ship ' + Math.round(G.dropship.x) + ',' + Math.round(G.dropship.z) + ' sel ' + G.selected.size; });
+check(sent === 3, `three units on their way aboard (${sent}; infantry ${infDbg})`);
 await g(() => { const G = window.__game; for (let k = 0; k < 60 && G.units.list.some(u => u.boarding); k++) G.step(1); });
 const s2 = await g(() => {
   const G = window.__game, D = G.dropship, U = G.units;
@@ -147,6 +149,7 @@ await page.tap(`#planet [data-region="${target}"] .dot`);
 await page.tap('#btnCampAttack');
 await page.waitForURL(/campaign=/, { timeout: 20000 });
 await ready();
+await landNow(page);
 await page.waitForFunction(() => window.__game.game.started, null, { timeout: 60000 });
 const again = await g(async () => { const G = window.__game; const d = await new Promise(r => { const q = indexedDB.open('mechrts', 1); q.onsuccess = () => { const t = q.result.transaction('kv').objectStore('kv').getAllKeys(); t.onsuccess = () => r(t.result); }; }); return { keys: d, seed: G.campaignBattle.seed, decals: G.decals.log.length + G.decals.queue.length, wrecks: G.units.wrecks.length, dropship: G.dropship.state }; });
 const depth = await g(([x, z]) => {
@@ -173,6 +176,7 @@ await ctx.close();
   const p = await ctx2.newPage();
   const w2 = watchPage(p, server.url);
   await p.goto(url);
+  await landNow(p);
   await p.waitForFunction(() => window.__game?.ready && window.__game.game.started, null, { timeout: 120000 });
   const r = await p.evaluate(() => {
     const t = document.getElementById('conTabs').getBoundingClientRect(), b = document.getElementById('btnRetreat').getBoundingClientRect();

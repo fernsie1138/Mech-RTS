@@ -2,7 +2,7 @@
 // income and Battle Value at once, the choice is remembered on the device for the next new game, and it goes into
 // saved games and comes back on load. Fits on the iPad and on a phone. Not shown in the sandbox. No errors.
 // Run: node tests/difficulty.mjs
-import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -19,6 +19,7 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   await page.goto(server.url);
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
   await newGame(page);
+  await landNow(page);
   await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 30000 });
 
   await page.tap('#btnPause');
@@ -61,6 +62,7 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
     await page.goto(server.url);
     await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
     await newGame(page);
+    await landNow(page);
     await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 30000 });
     check(await g(() => window.__game.match.difficulty === 'advanced'), 'a new game starts on the remembered setting (Advanced)');
   }

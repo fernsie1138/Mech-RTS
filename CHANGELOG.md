@@ -1,5 +1,15 @@
 # Changelog
 
+## v130 Your base lands by dropship
+- You no longer start with an HQ building. Your base is a big dropship, and you choose where it lands.
+- After **Start**, the match waits. Your half of the map is shown (the enemy's half stays dark): tap where the dropship should land, anywhere on open, level ground in your half. A green ring marks a good site; a red one, a spot it can't use (over the halfway line, on a capture point, too near the edge, or on cliffs, buildings or water). A tap close to a good spot moves to it. Tap **Land Here** and it flies in from behind you, turns round as it hovers, and sets down with its ramp toward the front; then the match starts.
+- The dropship does the HQ's job: it makes Engineers, Infantry resupply at it, it has a gun on its spine, and losing it loses the match. It has the HQ's strength.
+- Two yellow turret pads stand beside it: a turret on either costs power but no Battle Value, as before.
+- Trees under it are flattened as it lands, the ground is levelled, and it leaves scorch marks.
+- The enemy keeps its HQ. A PFL side still has its hidden HQ in a building, and the Testing Area lands your dropship at once at the usual spot.
+- Saved games keep where it landed.
+- Fixed: with units selected, a tap on a landed Retreat dropship always sends them aboard, even when a unit or building is under your finger too.
+
 ## v129 Retreat by dropship; battlefields remembered
 - Campaign battles have a **Retreat** tab (next to Pause, Ranges, Nav and FPS). Tap it, then tap where the dropship should land: it comes down on the nearest open, level ground there 15 seconds later. The tab counts down, and a ring marks the landing zone (yellow on its way, green once down).
 - Once it has landed, select units and tap **Board Dropship** (or tap the dropship itself): they walk to its ramp and go aboard, leaving the field. The tab reads **Launch (n)** with the number aboard. Tap it, then tap again within 3 seconds to confirm, and it takes off.

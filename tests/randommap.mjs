@@ -2,7 +2,7 @@
 // and Long. Long: a new random layout on a random tile set, 512 long and 256 wide, HQs at the ends, all black at the
 // start (fog of war), the camera kept over the strip, units can't walk off it, the terrain off it isn't drawn.
 // A save of it loads back as a Long map. Screenshots (randommap-*.png). No errors. Run: node tests/randommap.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -25,6 +25,7 @@ await page.tap('#rnd-long');
 await page.screenshot({ path: join(out, 'randommap-menu.png') });
 await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
 await Promise.all([page.waitForURL(/map=@random&size=long/, { timeout: 60000 }), page.tap('#btnSetupGo')]);
+await landNow(page);
 await page.waitForFunction(() => window.__game?.ready && window.__game.game.started, null, { timeout: 180000 });
 await page.waitForTimeout(1500);
 const g = await page.evaluate(() => {

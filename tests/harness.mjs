@@ -55,12 +55,20 @@ export function watchPage(page, baseUrl) {
 }
 
 // Title screen -> New Game -> the map already loaded (marked "go" in the map list): starts the match.
-export async function newGame(page) {
+// (v130: then your dropship lands at the map's HQ spot at once, unless land is false: the choice is left open.)
+export async function newGame(page, { land = true } = {}) {
   await page.tap('#btnStart');
   // The one New Game screen (v115, ui/setup.js): factions, map, HQ, difficulty, tactics; it starts on the map this
   // page has loaded and its usual HQ, so Start begins the match here.
   await page.waitForSelector('#setupMenu #setMaps .btn.on', { state: 'visible', timeout: 40000 });
   await page.tap('#btnSetupGo');
+  if (land) await landNow(page);
+}
+// A new match first asks where your dropship lands (v130): land it at the map's HQ spot at once and start. (A match
+// that doesn't ask, e.g. a PFL side or the Testing Area: nothing to do.)
+export async function landNow(page, timeout = 180000) {
+  await page.waitForFunction(() => window.__game?.ready && (window.__game.landing?.choosing || window.__game.game.started), null, { timeout });
+  await page.evaluate(() => { const G = window.__game; if (G.landing?.choosing) { const P = G.map.markers.playerHQ; G.land(P.x, P.z, false); } });
 }
 
 // The editor's tool menu (v57): tools sit in category submenus. Open the tool's category, then tap the tool.

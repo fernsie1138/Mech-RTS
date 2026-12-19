@@ -2,7 +2,7 @@
 // research is done at a Research Lab; a squad selected shows Jump; Jump then a tap on the ground: the squad flies there
 // in an arc, jump packs burning (screenshots minf-air, minf-landed), then the button counts down the recharge. A saved
 // game keeps the recharge. No errors. Run: node tests/minf.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -15,6 +15,7 @@ const page = await ctx.newPage();
 const w = watchPage(page, server.url);
 
 await page.goto(server.url + '?map=@testarea&start=1&hq=0');
+await landNow(page);
 await page.waitForFunction(() => window.__game?.ready && window.__game.match && window.__game.game.started && window.__game.mechView.infantry.ready, null, { timeout: 60000 });
 await page.evaluate(() => {
   const G = window.__game, P = G.match.teams[0].hq;

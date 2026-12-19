@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="Mech RTS">
 <meta name="theme-color" content="#0b1015">
 <!-- Must match VERSION in src/version.js. If they differ, the HUD warns that Safari served stale code. -->
-<meta name="build" content="v129">
+<meta name="build" content="v130">
 <title>Mech RTS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=129">
+<link rel="stylesheet" href="style.css?v=130">
 <style>
   #topright { position:fixed; top:calc(env(safe-area-inset-top) + 10px); right:calc(env(safe-area-inset-right) + 12px);
               display:flex; gap:8px; z-index:35; }
@@ -135,6 +135,17 @@
   body.match.devopen.pending:not(.compact) #buildhint { bottom:calc(env(safe-area-inset-bottom) + 264px); }
   body.compact.pending #buildhint { bottom:calc(env(safe-area-inset-bottom) + 96px); }
   body.compact #placebar { bottom:calc(env(safe-area-inset-bottom) + 50px); gap:4px; padding:4px; border-radius:8px; }
+  /* Choosing where your dropship lands (v130): a panel at the top, under the banner. */
+  #landbar { position:fixed; top:calc(env(safe-area-inset-top) + 96px); left:50%; transform:translateX(-50%); display:none;
+             gap:12px; padding:8px 12px; align-items:center; z-index:8; max-width:calc(100vw - 24px); }
+  body.landing #landbar { display:flex; }
+  #landText { font-size:14px; color:#fff; }
+  #btnLand { white-space:nowrap; }
+  #btnLand.dis { opacity:0.45; pointer-events:none; }
+  body.compact #landbar { top:calc(env(safe-area-inset-top) + 70px); padding:5px 8px; gap:8px; }
+  body.compact #landText { font-size:12px; }
+  body.mobile #landbar { top:calc(env(safe-area-inset-top) + 56px); }
+  body.landing #console #cmdGrid, body.landing #ctxArea { visibility:hidden; }
   #buildhint { position:fixed; bottom:calc(env(safe-area-inset-bottom) + 146px); left:50%; transform:translateX(-50%);
                font-size:14px; color:#fff; text-shadow:0 1px 4px #000; pointer-events:none; white-space:nowrap; display:none; }
   /* Dev: unit stats dialog */
@@ -459,103 +470,104 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.js?v=129",
-    "./editor/editor.js": "./editor/editor.js?v=129",
-    "./editor/history.js": "./editor/history.js?v=129",
-    "./editor/tools/features.js": "./editor/tools/features.js?v=129",
-    "./editor/tools/markers.js": "./editor/tools/markers.js?v=129",
-    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=129",
-    "./src/ai/enemy.js": "./src/ai/enemy.js?v=129",
-    "./src/combat/damage.js": "./src/combat/damage.js?v=129",
-    "./src/combat/effects.js": "./src/combat/effects.js?v=129",
-    "./src/combat/los.js": "./src/combat/los.js?v=129",
-    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=129",
-    "./src/combat/smoke.js": "./src/combat/smoke.js?v=129",
-    "./src/config.js": "./src/config.js?v=129",
-    "./src/game/campaign.js": "./src/game/campaign.js?v=129",
-    "./src/game/dropship.js": "./src/game/dropship.js?v=129",
-    "./src/game/hideout.js": "./src/game/hideout.js?v=129",
-    "./src/game/match.js": "./src/game/match.js?v=129",
-    "./src/game/research.js": "./src/game/research.js?v=129",
-    "./src/game/savegame.js": "./src/game/savegame.js?v=129",
-    "./src/game/vision.js": "./src/game/vision.js?v=129",
-    "./src/main.js": "./src/main.js?v=129",
-    "./src/maps/format.js": "./src/maps/format.js?v=129",
-    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=129",
-    "./src/maps/layout.js": "./src/maps/layout.js?v=129",
-    "./src/maps/library.js": "./src/maps/library.js?v=129",
-    "./src/maps/loader.js": "./src/maps/loader.js?v=129",
-    "./src/maps/random.js": "./src/maps/random.js?v=129",
-    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=129",
-    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=129",
-    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=129",
-    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=129",
-    "./src/terrain/roads.js": "./src/terrain/roads.js?v=129",
-    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=129",
-    "./src/terrain/surface.js": "./src/terrain/surface.js?v=129",
-    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=129",
-    "./src/terrain/water.js": "./src/terrain/water.js?v=129",
-    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=129",
-    "./src/ui/camera.js": "./src/ui/camera.js?v=129",
-    "./src/ui/campaign.js": "./src/ui/campaign.js?v=129",
-    "./src/ui/command.js": "./src/ui/command.js?v=129",
-    "./src/ui/console.js": "./src/ui/console.js?v=129",
-    "./src/ui/context.js": "./src/ui/context.js?v=129",
-    "./src/ui/debug.js": "./src/ui/debug.js?v=129",
-    "./src/ui/difficulty.js": "./src/ui/difficulty.js?v=129",
-    "./src/ui/faction.js": "./src/ui/faction.js?v=129",
-    "./src/ui/groups.js": "./src/ui/groups.js?v=129",
-    "./src/ui/help.js": "./src/ui/help.js?v=129",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=129",
-    "./src/ui/minimap.js": "./src/ui/minimap.js?v=129",
-    "./src/ui/mobile.js": "./src/ui/mobile.js?v=129",
-    "./src/ui/setup.js": "./src/ui/setup.js?v=129",
-    "./src/ui/spawner.js": "./src/ui/spawner.js?v=129",
-    "./src/ui/stats.js": "./src/ui/stats.js?v=129",
-    "./src/ui/tactics.js": "./src/ui/tactics.js?v=129",
-    "./src/ui/thumbs.js": "./src/ui/thumbs.js?v=129",
-    "./src/ui/workshop.js": "./src/ui/workshop.js?v=129",
-    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=129",
-    "./src/units/dugin.js": "./src/units/dugin.js?v=129",
-    "./src/units/infantry.js": "./src/units/infantry.js?v=129",
-    "./src/units/infantryview.js": "./src/units/infantryview.js?v=129",
-    "./src/units/insectpaint.js": "./src/units/insectpaint.js?v=129",
-    "./src/units/mech.js": "./src/units/mech.js?v=129",
-    "./src/units/mediummech.js": "./src/units/mediummech.js?v=129",
-    "./src/units/milpaint.js": "./src/units/milpaint.js?v=129",
-    "./src/units/modelview.js": "./src/units/modelview.js?v=129",
-    "./src/units/mounts.js": "./src/units/mounts.js?v=129",
-    "./src/units/movers.js": "./src/units/movers.js?v=129",
-    "./src/units/names.js": "./src/units/names.js?v=129",
-    "./src/units/units.js": "./src/units/units.js?v=129",
-    "./src/units/variants.js": "./src/units/variants.js?v=129",
-    "./src/units/weapons.js": "./src/units/weapons.js?v=129",
-    "./src/units/weaponview.js": "./src/units/weaponview.js?v=129",
-    "./src/version.js": "./src/version.js?v=129",
-    "./src/view.js": "./src/view.js?v=129",
-    "./src/world/academypaint.js": "./src/world/academypaint.js?v=129",
-    "./src/world/bridging.js": "./src/world/bridging.js?v=129",
-    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=129",
-    "./src/world/buildings.js": "./src/world/buildings.js?v=129",
-    "./src/world/buildingview.js": "./src/world/buildingview.js?v=129",
-    "./src/world/construction.js": "./src/world/construction.js?v=129",
-    "./src/world/decals.js": "./src/world/decals.js?v=129",
-    "./src/world/dropshipview.js": "./src/world/dropshipview.js?v=129",
-    "./src/world/farms.js": "./src/world/farms.js?v=129",
-    "./src/world/fogview.js": "./src/world/fogview.js?v=129",
-    "./src/world/forest.js": "./src/world/forest.js?v=129",
-    "./src/world/hqview.js": "./src/world/hqview.js?v=129",
-    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=129",
-    "./src/world/insecthqview.js": "./src/world/insecthqview.js?v=129",
-    "./src/world/markers.js": "./src/world/markers.js?v=129",
-    "./src/world/roadside.js": "./src/world/roadside.js?v=129",
-    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=129",
-    "./src/world/rocks.js": "./src/world/rocks.js?v=129",
-    "./src/world/rockview.js": "./src/world/rockview.js?v=129",
-    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=129",
-    "./src/world/shapes.js": "./src/world/shapes.js?v=129",
-    "./src/world/trees.js": "./src/world/trees.js?v=129",
-    "./src/world/yards.js": "./src/world/yards.js?v=129"
+    "three": "./lib/three.module.js?v=130",
+    "./editor/editor.js": "./editor/editor.js?v=130",
+    "./editor/history.js": "./editor/history.js?v=130",
+    "./editor/tools/features.js": "./editor/tools/features.js?v=130",
+    "./editor/tools/markers.js": "./editor/tools/markers.js?v=130",
+    "./editor/tools/terrain.js": "./editor/tools/terrain.js?v=130",
+    "./src/ai/enemy.js": "./src/ai/enemy.js?v=130",
+    "./src/combat/damage.js": "./src/combat/damage.js?v=130",
+    "./src/combat/effects.js": "./src/combat/effects.js?v=130",
+    "./src/combat/los.js": "./src/combat/los.js?v=130",
+    "./src/combat/projectiles.js": "./src/combat/projectiles.js?v=130",
+    "./src/combat/smoke.js": "./src/combat/smoke.js?v=130",
+    "./src/config.js": "./src/config.js?v=130",
+    "./src/game/campaign.js": "./src/game/campaign.js?v=130",
+    "./src/game/dropship.js": "./src/game/dropship.js?v=130",
+    "./src/game/hideout.js": "./src/game/hideout.js?v=130",
+    "./src/game/landing.js": "./src/game/landing.js?v=130",
+    "./src/game/match.js": "./src/game/match.js?v=130",
+    "./src/game/research.js": "./src/game/research.js?v=130",
+    "./src/game/savegame.js": "./src/game/savegame.js?v=130",
+    "./src/game/vision.js": "./src/game/vision.js?v=130",
+    "./src/main.js": "./src/main.js?v=130",
+    "./src/maps/format.js": "./src/maps/format.js?v=130",
+    "./src/maps/imageimport.js": "./src/maps/imageimport.js?v=130",
+    "./src/maps/layout.js": "./src/maps/layout.js?v=130",
+    "./src/maps/library.js": "./src/maps/library.js?v=130",
+    "./src/maps/loader.js": "./src/maps/loader.js?v=130",
+    "./src/maps/random.js": "./src/maps/random.js?v=130",
+    "./src/nav/navgrid.js": "./src/nav/navgrid.js?v=130",
+    "./src/nav/pathfinding.js": "./src/nav/pathfinding.js?v=130",
+    "./src/terrain/chunks.js": "./src/terrain/chunks.js?v=130",
+    "./src/terrain/heightfield.js": "./src/terrain/heightfield.js?v=130",
+    "./src/terrain/roads.js": "./src/terrain/roads.js?v=130",
+    "./src/terrain/roadview.js": "./src/terrain/roadview.js?v=130",
+    "./src/terrain/surface.js": "./src/terrain/surface.js?v=130",
+    "./src/terrain/testmap.js": "./src/terrain/testmap.js?v=130",
+    "./src/terrain/water.js": "./src/terrain/water.js?v=130",
+    "./src/terrain/watermesh.js": "./src/terrain/watermesh.js?v=130",
+    "./src/ui/camera.js": "./src/ui/camera.js?v=130",
+    "./src/ui/campaign.js": "./src/ui/campaign.js?v=130",
+    "./src/ui/command.js": "./src/ui/command.js?v=130",
+    "./src/ui/console.js": "./src/ui/console.js?v=130",
+    "./src/ui/context.js": "./src/ui/context.js?v=130",
+    "./src/ui/debug.js": "./src/ui/debug.js?v=130",
+    "./src/ui/difficulty.js": "./src/ui/difficulty.js?v=130",
+    "./src/ui/faction.js": "./src/ui/faction.js?v=130",
+    "./src/ui/groups.js": "./src/ui/groups.js?v=130",
+    "./src/ui/help.js": "./src/ui/help.js?v=130",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=130",
+    "./src/ui/minimap.js": "./src/ui/minimap.js?v=130",
+    "./src/ui/mobile.js": "./src/ui/mobile.js?v=130",
+    "./src/ui/setup.js": "./src/ui/setup.js?v=130",
+    "./src/ui/spawner.js": "./src/ui/spawner.js?v=130",
+    "./src/ui/stats.js": "./src/ui/stats.js?v=130",
+    "./src/ui/tactics.js": "./src/ui/tactics.js?v=130",
+    "./src/ui/thumbs.js": "./src/ui/thumbs.js?v=130",
+    "./src/ui/workshop.js": "./src/ui/workshop.js?v=130",
+    "./src/units/artilleryview.js": "./src/units/artilleryview.js?v=130",
+    "./src/units/dugin.js": "./src/units/dugin.js?v=130",
+    "./src/units/infantry.js": "./src/units/infantry.js?v=130",
+    "./src/units/infantryview.js": "./src/units/infantryview.js?v=130",
+    "./src/units/insectpaint.js": "./src/units/insectpaint.js?v=130",
+    "./src/units/mech.js": "./src/units/mech.js?v=130",
+    "./src/units/mediummech.js": "./src/units/mediummech.js?v=130",
+    "./src/units/milpaint.js": "./src/units/milpaint.js?v=130",
+    "./src/units/modelview.js": "./src/units/modelview.js?v=130",
+    "./src/units/mounts.js": "./src/units/mounts.js?v=130",
+    "./src/units/movers.js": "./src/units/movers.js?v=130",
+    "./src/units/names.js": "./src/units/names.js?v=130",
+    "./src/units/units.js": "./src/units/units.js?v=130",
+    "./src/units/variants.js": "./src/units/variants.js?v=130",
+    "./src/units/weapons.js": "./src/units/weapons.js?v=130",
+    "./src/units/weaponview.js": "./src/units/weaponview.js?v=130",
+    "./src/version.js": "./src/version.js?v=130",
+    "./src/view.js": "./src/view.js?v=130",
+    "./src/world/academypaint.js": "./src/world/academypaint.js?v=130",
+    "./src/world/bridging.js": "./src/world/bridging.js?v=130",
+    "./src/world/buildingpaint.js": "./src/world/buildingpaint.js?v=130",
+    "./src/world/buildings.js": "./src/world/buildings.js?v=130",
+    "./src/world/buildingview.js": "./src/world/buildingview.js?v=130",
+    "./src/world/construction.js": "./src/world/construction.js?v=130",
+    "./src/world/decals.js": "./src/world/decals.js?v=130",
+    "./src/world/dropshipview.js": "./src/world/dropshipview.js?v=130",
+    "./src/world/farms.js": "./src/world/farms.js?v=130",
+    "./src/world/fogview.js": "./src/world/fogview.js?v=130",
+    "./src/world/forest.js": "./src/world/forest.js?v=130",
+    "./src/world/hqview.js": "./src/world/hqview.js?v=130",
+    "./src/world/infrastructure.js": "./src/world/infrastructure.js?v=130",
+    "./src/world/insecthqview.js": "./src/world/insecthqview.js?v=130",
+    "./src/world/markers.js": "./src/world/markers.js?v=130",
+    "./src/world/roadside.js": "./src/world/roadside.js?v=130",
+    "./src/world/roadsideview.js": "./src/world/roadsideview.js?v=130",
+    "./src/world/rocks.js": "./src/world/rocks.js?v=130",
+    "./src/world/rockview.js": "./src/world/rockview.js?v=130",
+    "./src/world/sandbagview.js": "./src/world/sandbagview.js?v=130",
+    "./src/world/shapes.js": "./src/world/shapes.js?v=130",
+    "./src/world/trees.js": "./src/world/trees.js?v=130",
+    "./src/world/yards.js": "./src/world/yards.js?v=130"
   }
 }
 </script>
@@ -619,6 +631,8 @@
 </div>
 <div id="buildhint"></div>
 <div id="spawner" class="panel scroll"></div>
+<!-- Choosing where your dropship lands, before the match starts (v130, game/landing.js). -->
+<div id="landbar" class="panel"><div id="landText">Choose where your dropship lands: tap open, level ground in your half of the map</div><div class="btn go dis" id="btnLand">Land Here</div></div>
 <div id="placebar" class="panel">
   <div class="btn" id="btnRotL" title="Turn left 15°">⟲ 15°</div>
   <div class="btn" id="btnRotR" title="Turn right 15°">15° ⟳</div>
@@ -655,6 +669,7 @@
   <div id="instructions" style="display:none">
     <p><b>Destroy the enemy HQ</b> (red). Hold the yellow capture points for more income.</p>
     <div class="help scroll">
+    <b>Landing</b><span>your base is a dropship: before the match starts, tap where it lands, anywhere on open, level ground in your half of the map, then <b>Land Here</b>. It makes Engineers, Infantry resupply at it, and its two yellow pads each take a turret free of BV. Lose it and you lose the match.</span>
     <b>Build</b><span>tap a unit on the left (mechs, Artillery, Engineer, Infantry). Hold to cancel one.</span>
     <b>Select</b><span>tap a mech; double-tap for all of that type; drag one finger to box-select.</span>
     <b>Orders</b><span>tap the ground to go there (they shoot on the way, then hold); <b>A-Move</b> makes them stop to fight; tap an enemy or its HQ to attack.</span>
@@ -695,10 +710,10 @@
 <div id="boxsel"></div>
 </div>
 <div id="selinfo" class="panel"></div>
-<div id="ver">v129</div>
+<div id="ver">v130</div>
 <div id="loading">Loading map…</div>
 <div id="fatal"></div>
-<script src="src/ui/page.js?v=129"></script>
-<script type="module" src="src/main.js?v=129"></script>
+<script src="src/ui/page.js?v=130"></script>
+<script type="module" src="src/main.js?v=130"></script>
 </body>
 </html>

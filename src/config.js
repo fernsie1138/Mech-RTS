@@ -473,6 +473,23 @@ export const INSECT_HQ_TYPE = Object.assign(Object.create(HQ_TYPE), {
   radius: 3.4, height: 5.6, blockers: [[0, 6.0, 2.7], [0, -6.0, 2.7], [6.0, 0, 2.7], [-6.0, 0, 2.7]],
   pad: { z: 0, half: 9.2, turn: 0, blend: 4 }, turretPads: [], exit: 12.5, muzzles: [[0, 2.95, 0], [0, 2.95, 0.3]],
 });
+// The player's home base (v130): no HQ building; a big dropship lands where the player chooses, anywhere in their half of
+// the map, before the match starts (game/landing.js; drawn by world/dropshipview.js at HOME_SHIP.scale). The HQ's
+// stats (live: edits to HQ_TYPE carry over) and its job (Engineers, resupply, lose it and you lose), its own shape:
+// the hull and the two wing engines as obstacles (in the HQ's frame: +z toward the middle of the map, where the
+// ramp faces), the ground levelled under it (pad), two turret pads beside it (a turret there costs no Battle Value),
+// its gun on the spine, units out down the ramp (exit).
+export const HOME_SHIP_TYPE = Object.assign(Object.create(HQ_TYPE), {
+  name: 'Dropship', home: true, radius: 6, height: 7.5,
+  blockers: [[0, -7, 3.6], [0, 0, 3.6], [0, 6.5, 3.6], [7.95, 2.4, 1.8], [-7.95, 2.4, 1.8]],
+  pad: { z: 1, half: 18, turn: 0, blend: 5 }, turretPads: [[-13.5, -4], [13.5, -4]], padTop: 0.45, exit: 17,
+  muzzles: [[-0.35, 5.35, 3.2], [0.35, 5.35, 3.2]],
+});
+// Choosing where it lands (v130, game/landing.js): the pad's ground passable for every class, no water, level
+// within `flat` before it is levelled, at least `half` in from the line between the two halves of the map, `point`
+// from any capture point; a tap off a good site moves to the nearest good one within `search`. `arrive`: seconds
+// from the choice to touchdown.
+export const LANDING = { flat: 6, half: 12, point: 20, search: 24, step: 3, arrive: 7 };
 // Production buildings, put up by Engineers within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
 // assets/barracks.gltf). Unarmed. A side needs a Mech Lab to build mechs (and Artillery) and Barracks to train
 // Infantry; with more than one, each has its own queue.

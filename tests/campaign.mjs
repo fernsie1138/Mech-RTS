@@ -5,7 +5,7 @@
 // once fielded; Main Menu and Continue Game keep all that; lose with it killed -> it is gone from the roster.
 // The planet screen fits on a phone too. No errors.
 // Run: node tests/campaign.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -42,6 +42,7 @@ check(await g(t => document.querySelector(`#planet [data-region="${t}"]`).classL
 await page.tap('#btnCampAttack');
 await page.waitForURL(/campaign=/, { timeout: 20000 });
 await ready();
+await landNow(page);
 await page.waitForFunction(() => window.__game.game.started, null, { timeout: 60000 });
 const b1 = await g(() => ({ ver: document.getElementById('ver').textContent, cb: window.__game.campaignBattle, size: window.__game.map.hf.size, ts: window.__game.map.meta.tileset }));
 const c0 = await camp();
@@ -84,6 +85,7 @@ await page.screenshot({ path: join(out, 'campaign-roster.png') });
 await page.tap('#btnCampAttack');
 await page.waitForURL(/campaign=/, { timeout: 20000 });
 await ready();
+await landNow(page);
 await page.waitForFunction(() => window.__game.game.started, null, { timeout: 60000 });
 const vet = c1.roster.find(v => v.base === 'assault'), key = `assault:V${vet.id}:0`;
 const r2 = await g(k => {

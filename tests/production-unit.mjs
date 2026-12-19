@@ -47,11 +47,11 @@ check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ 
 // ---------- where they can go ----------
 {
   const w = world(), C = w.construction, hq = w.match.teams[0].hq;
-  // The player's HQ at (0, 100) faces the middle of the map (-z): its units come out at about (0, 89).
+  // The player's HQ (its dropship, v130) at (0, 100) faces the middle of the map (-z): its units come out at about (0, 83).
   const at = (x, z) => C.plan('mechlab', x, z, null, null, 0, 0)[0];
-  check(at(15, 100).ok && at(-14, 104).ok && at(40, 30).ok, 'beside the HQ or well away from it, within 100: allowed');
+  check(at(27, 106).ok && at(-27, 108).ok && at(40, 30).ok, 'beside the HQ or well away from it, within 100: allowed');
   check(at(0, -5).why === 'far' && at(-60, 10).why === 'far', `farther than 100 from it: refused ("far")`);
-  check(!at(0, 86).ok, "where the HQ's units come out: refused");
+  check(!at(0, 80).ok, "where the HQ's units come out: refused");
   check(!at(3, 100).ok, 'on top of the HQ: refused');
   check(C.plan('barracks', 14, -100, null, null, 0, 0)[0].why === 'far' && C.plan('barracks', 14, -100, null, null, 0, 1)[0].ok, "only near your own HQ (the enemy's is not yours to build by)");
   void hq;
@@ -65,7 +65,7 @@ check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ 
   check(m.enqueue(0, 'scout') === 'nolab' && m.enqueue(0, 'infantry') === 'nobarracks' && m.enqueue(0, 'builder') === true, 'at first only Builders can be queued (at the HQ)');
   m.dequeue(0, 'builder');
   const c0 = T.credits;
-  const r = C.order([b], C.plan('mechlab', 15, 100, null, null, 0, 0));
+  const r = C.order([b], C.plan('mechlab', 27, 106, null, null, 0, 0));
   check(r.jobs.length === 1 && Math.abs(c0 - T.credits - 200) < 1e-6, `ordering it costs 200 (${c0} -> ${T.credits})`);
   w.run(12);
   const lab = r.jobs[0].structure;
@@ -109,7 +109,7 @@ check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ 
   const w = world(), m = w.match, T = m.teams[0], C = w.construction;
   T.credits = 1000;
   const b = w.units.spawn('builder', 0, -10, 86);
-  const r = C.order([b], C.plan('barracks', -14, 100, null, null, 0, 0));
+  const r = C.order([b], C.plan('barracks', -27, 108, null, null, 0, 0));
   w.run(60, () => r.jobs[0].done);
   const bar = r.jobs[0].structure;
   check(bar && bar.built >= 1, `a Builder puts up Barracks (${bar ? 'done' : 'none'})`);
@@ -125,7 +125,7 @@ check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ 
   // pay as the game does (main.js): turrets need room in the Battle Value, unless they go on a pad.
   C.pay = (team, cost, kind, plan) => { if (kind === 'turret' && !plan?.pad && m.bvLeft(team) < 1) return 'bv'; if (T.credits < cost) return false; T.credits -= cost; return true; };
   T.credits = 2000;
-  const c = Math.cos(hq.yaw), sn = Math.sin(hq.yaw), pads = HQ_TYPE.turretPads.map(([lx, lz]) => ({ x: hq.x + lx * c + lz * sn, z: hq.z - lx * sn + lz * c }));
+  const c = Math.cos(hq.yaw), sn = Math.sin(hq.yaw), pads = hq.t.turretPads.map(([lx, lz]) => ({ x: hq.x + lx * c + lz * sn, z: hq.z - lx * sn + lz * c }));
   const p0 = C.plan('turret', pads[0].x + 1.5, pads[0].z - 1, null, null, 0, 0)[0];
   check(p0.pad && Math.hypot(p0.x - pads[0].x, p0.z - pads[0].z) < 0.01 && p0.ok, 'a turret tapped near a yellow pad snaps onto it');
   // Use up the whole Battle Value, then build on both pads anyway.
@@ -140,7 +140,7 @@ check(BUILD.mechlab.cost === 200 && BUILD.barracks.cost === 200 && BUILD.nearHQ 
   check(!C.plan('turret', pads[0].x, pads[0].z, null, null, 0, 0)[0].ok, 'a pad takes only one turret');
   w.run(80, () => r.jobs.every(j => j.done));
   const built = w.units.structures.filter(h => h.type === 'turret' && h.free);
-  check(built.length === 2 && built.every(h => h.built >= 1 && h.lift > 1), 'they go up on the octagons (standing on them)');
+  check(built.length === 2 && built.every(h => h.built >= 1 && h.lift === hq.t.padTop), 'they go up on the octagons (standing on them)');
   check(m.bvUsed(0) === bv0, `and don't count in the Battle Value (${bv0} used before, ${m.bvUsed(0)} after)`);
 }
 
