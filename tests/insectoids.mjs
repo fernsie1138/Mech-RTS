@@ -3,7 +3,7 @@
 // an Insectoid Assault and an Engineer by its HQ; models drawn). Fits on the iPad and a phone. A saved game keeps the
 // faction. In a fight the Insectoids walk in and strike (screenshots). No errors.
 // Run: node tests/insectoids.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -39,6 +39,7 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
   await Promise.all([page.waitForURL(/start=1/, { timeout: 30000 }), page.tap('#btnSetupGo')]);
   check(await g(() => localStorage.getItem('mechrts.faction')) === 'insectoid', `${label}: remembered`);
+  await landNow(page);
   await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 30000 });
   const st = await g(() => { const G = window.__game; return { f: G.match.factions, e: G.units.list.filter(u => u.team === 1).map(u => u.type).sort(), p: G.units.list.filter(u => u.team === 0).map(u => u.type).sort() }; });
   check(st.f.join() === 'human,insectoid', `${label}: the match: you UE, the enemy Insectoids (${st.f})`);

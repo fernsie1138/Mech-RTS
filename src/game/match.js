@@ -11,7 +11,7 @@
 // Battle Value (BV): every mech and turret has one (bigger ones more). A side's mechs alive and queued, and its
 // turrets (standing, being built, or ordered), may add up to bvStart + bvPerPoint x capture points held. Losing a
 // point lowers the limit but takes nothing away: the side just can't build more until it is under the limit.
-import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, INSECT_HQ_TYPE, RESEARCH, DIFFICULTY, TACTICS, FACTIONS } from '../config.js';
+import { ECONOMY, CAPTURE, UNIT_TYPES, PRODUCER, HQ_TYPE, INSECT_HQ_TYPE, HOME_SHIP_TYPE, RESEARCH, DIFFICULTY, TACTICS, FACTIONS } from '../config.js';
 import { researched, addResearch, clearResearch } from './research.js';
 import { Hideout, startBuilding } from './hideout.js';
 
@@ -22,7 +22,8 @@ const timeOf = k => UNIT_TYPES[k]?.build ?? RESEARCH[k]?.time ?? 1;
 // Level the ground under an HQ's pad (HQ_TYPE.pad) to the height at the HQ, blending into the land round it, so the
 // pad sits flat on a slope. (The match's own copy of the ground: the map file is never changed.) P: another HQ's pad
 // (the Insectoids' hive stands on a levelled square under its arms, v118).
-export const hqTypeOf = faction => faction === 'insectoid' ? INSECT_HQ_TYPE : HQ_TYPE;
+// The player's (team 0) is the home dropship (v130, HOME_SHIP_TYPE), whatever the faction (but the PFL: a hideout).
+export const hqTypeOf = (faction, team = 1) => team === 0 ? HOME_SHIP_TYPE : faction === 'insectoid' ? INSECT_HQ_TYPE : HQ_TYPE;
 export function levelPad(hf, x, z, yaw, P = HQ_TYPE.pad) {
   const h0 = hf.heightAt(x, z), c = Math.cos(yaw), s = Math.sin(yaw);
   const cx = x + P.z * s, cz = z + P.z * c, R = P.half * Math.SQRT2 + P.blend;
@@ -44,7 +45,7 @@ export const NEEDS = { hq: 'nohq', mechlab: 'nolab', barracks: 'nobarracks', res
 
 export class Match {
   // units: Units   markers: { playerHQ, enemyHQ, capturePoints }
-  constructor(units, markers, { size = 256, difficulty = 'normal', tactics = 'cautious', faction = 'human', factions = null, hideouts = null } = {}) {
+  constructor(units, markers, { size = 256, difficulty = 'normal', tactics = 'cautious', faction = 'human', factions = null, hideouts = null, noLevel = [] } = {}) {
     this.markers = markers;
     this.units = units;
     this.difficulty = difficulty;
@@ -79,8 +80,9 @@ export class Match {
           return h;
         }
       }
-      const T = hqTypeOf(this.factions[team]);
-      if (hf && !units.world.keepGround) levelPad(hf, p.x, p.z, Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (team === 0 ? Math.PI : 0), T.pad);
+      const T = hqTypeOf(this.factions[team], team);
+      // (noLevel[team]: not yet, v130: the player's dropship hasn't chosen where to land)
+      if (hf && !units.world.keepGround && !noLevel[team]) levelPad(hf, p.x, p.z, Math.hypot(p.x, p.z) > 1 ? Math.atan2(-p.x, -p.z) : (team === 0 ? Math.PI : 0), T.pad);
       return units.addHQ(team, p.x, p.z, T);
     });
     this.teams = hqs.map((hq, team) => {

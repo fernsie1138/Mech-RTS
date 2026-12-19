@@ -3,7 +3,7 @@
 // remembered on the device, and it goes into saved games (with Mixed's current pick) and comes back on load. Fits on
 // the iPad and on a phone. Not in the sandbox's Pause menu. No errors.
 // Run: node tests/tactics.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -40,6 +40,7 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   await page.screenshot({ path: join(out, `tactics-${label}-new.png`) });
   await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
   await page.tap('#btnSetupGo');
+  await landNow(page);
   await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 30000 });
   const now0 = await think(page);
   check(await g(() => window.__game.match.tactics === 'rush') && now0 === 'rush', `${label}: the match starts on Rush, and so does the enemy AI (${now0})`);

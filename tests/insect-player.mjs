@@ -1,7 +1,7 @@
 // Playing as the Insectoids (v116): their finished Mech Lab shows the Drone, Buller and Insectoid Assault build
 // buttons (none of the UE's), and a tap queues one, which comes out of the Mech Lab. Their HQ makes Engineers. No errors.
 // Run: node tests/insect-player.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -17,6 +17,7 @@ await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
 await g(() => { localStorage.setItem('mechrts.myFaction', 'insectoid'); localStorage.setItem('mechrts.faction', 'human'); });
 await page.goto(server.url + '?map=sample&start=1&fog=0');
+await landNow(page);
 await page.waitForFunction(() => window.__game?.ready && window.__game.game.started, null, { timeout: 60000 });
 const f = await g(() => window.__game.match.factions.join());
 check(f === 'insectoid,human', `you are the Insectoids (${f})`);

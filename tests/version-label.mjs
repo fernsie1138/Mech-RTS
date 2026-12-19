@@ -2,7 +2,7 @@
 // choice, Instructions, How combat works, the match and its console, Pause, Dev stats, the end screen; the editor
 // and its dialogs), on the iPad and a phone. Checked by what is drawn at the label's own spot.
 // Run: node tests/version-label.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -47,6 +47,7 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
   await at('New Game screen (bottom)');
   await page.tap('#btnSetupGo');
+  await landNow(page);
   await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 30000 });
   await at('match (console)');
   await page.screenshot({ path: join(out, `version-${label}-match.png`) });

@@ -3,7 +3,7 @@
 // a match on it; it can be opened in the editor from there; saved maps can be deleted; with only one map New Game
 // starts straight away. No errors.
 // Run: node tests/library.mjs
-import { serve, outDir, playwright, checker, watchPage, newGame } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, newGame, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -20,7 +20,7 @@ await page.goto(server.url);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 await page.waitForTimeout(500);
 const menu = await page.evaluate(() => [...document.querySelectorAll('#titleMenu > .btn')].filter(b => b.offsetParent).map(b => b.textContent.trim()));
-check(menu.join('|') === 'New Game|Continue Game|Load Game|Map Editor|Testing Area|Instructions|Unit Stats', `the main menu: ${menu.join(', ')}`);
+check(menu.join('|') === 'New Game|Continue Game|Campaign|Load Game|Map Editor|Testing Area|Instructions|Unit Stats', `the main menu: ${menu.join(', ')}`);
 check(await page.evaluate(() => getComputedStyle(document.getElementById('startScreen')).backgroundColor) === 'rgb(0, 0, 0)', 'on a black background');
 check(await page.evaluate(() => document.getElementById('btnContinue').classList.contains('dis')), 'Continue Game is greyed out until a game is left with Main Menu');
 await page.screenshot({ path: join(out, 'title.png') });
@@ -54,6 +54,7 @@ await page.screenshot({ path: join(out, 'library-menu.png') });
 await page.tap('#setMaps [data-map="@saved:hill-fort"]');
 await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
 await Promise.all([page.waitForURL(/map=%40saved%3Ahill-fort|map=@saved:hill-fort/, { timeout: 30000 }), page.tap('#btnSetupGo')]);
+await landNow(page);
 await page.waitForFunction(() => window.__game?.ready && window.__game.game.started, null, { timeout: 30000 });
 await page.waitForTimeout(500);
 const g = await page.evaluate(() => ({ name: window.__game.map.name, started: window.__game.game.started, title: getComputedStyle(document.getElementById('startScreen')).display, h: window.__game.hf.h[window.__game.hf.index(256, 256)], match: !!window.__game.match }));
@@ -84,6 +85,7 @@ check(await page.evaluate(() => [...document.querySelectorAll('#setMaps .btn')].
 // Pause in a match: Resume, Save, Main Menu. Main Menu keeps the game for Continue Game.
 await page.tap('#btnSetupBack');
 await newGame(page);
+await landNow(page);
 await page.waitForFunction(() => window.__game.game.started, null, { timeout: 20000 });
 await page.evaluate(() => { window.__game.pause(true); window.__game.step(30); });
 const before = await page.evaluate(() => ({ t: window.__game.state.time, n: window.__game.units.list.length, cr: window.__game.match.teams[0].credits }));
@@ -97,6 +99,7 @@ await page.waitForFunction(() => !window.__before && window.__game?.ready, null,
 await page.waitForTimeout(500);
 check(await page.isVisible('#titleMenu') && !(await page.evaluate(() => document.getElementById('btnContinue').classList.contains('dis'))), 'Main Menu: back at the title screen, with Continue Game ready');
 await Promise.all([page.waitForURL(/continue=/, { timeout: 30000 }), page.tap('#btnContinue')]);
+await landNow(page);
 await page.waitForFunction(() => window.__game?.ready && window.__game.game.started, null, { timeout: 40000 });
 const after2 = await page.evaluate(() => ({ t: window.__game.state.time, n: window.__game.units.list.length, cr: window.__game.match.teams[0].credits, msg: document.getElementById('pauseMsg').textContent }));
 check(Math.abs(after2.t - before.t) < 1 && after2.n === before.n && Math.abs(after2.cr - before.cr) < 20, `Continue Game carries on where it was left (${after2.t.toFixed(0)} s, ${after2.n} units; "${after2.msg}")`);

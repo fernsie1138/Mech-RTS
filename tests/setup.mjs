@@ -3,7 +3,7 @@
 // sideways overflow). Then a PFL game against the Insectoids: four squads of 6, no HQ model on your side, a flag on
 // your HQ building, the Lab button and Infantry cards at it, Transfer HQ. No errors.
 // Run: node tests/setup.mjs
-import { serve, outDir, playwright, checker, watchPage } from './harness.mjs';
+import { serve, outDir, playwright, checker, watchPage, landNow } from './harness.mjs';
 import { join } from 'node:path';
 
 const { chromium, devices } = playwright;
@@ -61,6 +61,7 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   await page.tap('#enemy-insectoid');
   await page.locator('#btnSetupGo').scrollIntoViewIfNeeded();
   await Promise.all([page.waitForURL(/start=1/, { timeout: 30000 }), page.tap('#btnSetupGo')]);
+  await landNow(page);
   await page.waitForFunction(() => window.__game?.match && window.__game.game.started, null, { timeout: 60000 });
   const m = await g(() => {
     const G = window.__game, M = G.match, h = M.teams[0].hq, mine = G.units.list.filter(u => u.team === 0);
