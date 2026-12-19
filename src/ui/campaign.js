@@ -2,7 +2,7 @@
 //  - CampaignScreen: on the title screen (Campaign). With no campaign: New Campaign (factions, Start Campaign; the
 //    Enemy Difficulty starts on Normal and gets harder every 2 regions taken, v128). With one: the planet (regions joined by routes, yours blue, the enemy's red, the ones you can
 //    attack ringed in yellow); tap a region, then Attack; the Veterans roster; Abandon Campaign; Back.
-//  - showDebrief: on the end screen of a campaign battle: won, a list of your surviving units with a tick box each
+//  - showDebrief: on the end screen of a campaign battle: the whole roster to pick (v132), the survivors and the veterans who sat it out, a tick box each
 //    (keep up to CAMPAIGN.keep veterans), then Save and Return to the Planet; lost, the veterans lost, then Return;
 //    a retreat (v129), the units that got away on the dropship to keep, and the veterans killed or left behind.
 import { UNIT_TYPES, CAMPAIGN, FACTIONS, TILESETS, DIFFICULTY } from '../config.js';
@@ -111,24 +111,31 @@ export function battleQuery(c, r) {
 }
 
 // The end of a campaign battle, on the end screen (box). won; retreat (v129: pulled out on the dropship); region (its
-// name); units: your units that came through and can be kept ({ key, entry: roster entry, vet: was a veteran });
-// lost: the veterans killed (or left behind). onDone(kept entries).
-export function showDebrief(box, { won, retreat = false, region, units, lost, roster, onDone }) {
-  const keep = won || retreat;
-  const stay = roster - units.filter(u => u.vet).length;      // (veterans not in this battle stay on the roster)
-  const room = Math.max(0, CAMPAIGN.keep - stay);
-  // (Ticked to start: the veterans that fought, then the highest ranked, up to the room on the roster.)
-  const order = [...units].sort((a, b) => (b.vet - a.vet) || (b.entry.kills - a.entry.kills));
-  const ticked = new Set(keep ? order.slice(0, room).map(u => u.key) : []);
+// name); units: your units that came through ({ key, entry: roster entry, vet: was a veteran }); bench (v132): the
+// veterans on the roster who sat the battle out (roster entries); lost: the veterans killed (or left behind).
+// The player picks the whole roster (v132): every veteran still alive (fought or not) and, after a win or a retreat,
+// the new units that came through; at most CAMPAIGN.keep. onDone(picked entries).
+export function showDebrief(box, { won, retreat = false, region, units, bench = [], lost, onDone }) {
+  const fresh = won || retreat;
+  const came = [...units].filter(u => fresh || u.vet).sort((a, b) => (b.vet - a.vet) || (b.entry.kills - a.entry.kills));
+  const sat = [...bench].sort((a, b) => (b.kills || 0) - (a.kills || 0)).map(v => ({ key: `b${v.id}`, entry: v, vet: true }));
+  const all = [...came, ...sat], room = CAMPAIGN.keep;
+  // (Ticked to start: every veteran, then the new units with the most kills, up to the room on the roster.)
+  const ticked = new Set(all.filter(u => u.vet).slice(0, room).map(u => u.key));
+  for (const u of came) if (!u.vet && ticked.size < room) ticked.add(u.key);
+  const row = u => `<label class="ktick" data-key="${u.key}">${vetRow(u.entry, `${u.vet ? '<em class="vtag">Veteran</em>' : '<em class="vtag new">New</em>'}<input type="checkbox" ${ticked.has(u.key) ? 'checked' : ''}>`)}</label>`;
   const lostList = `<p class="cNote">${lost.length ? (retreat ? 'Veterans killed or left behind:' : 'Veterans lost:') : 'No veterans were lost.'}</p><div class="cRoster scroll" id="campLost">${lost.map(v => vetRow(v)).join('')}</div>`;
+  const none = fresh ? (retreat ? 'None of your fighting units got away.' : 'None of your fighting units came through.') : 'None of your veterans came through.';
   box.innerHTML = `<h1 id="endTitle" style="color:${won ? '#7cb8ff' : retreat ? '#ffd25a' : '#ff6a58'}">${won ? 'VICTORY' : retreat ? 'RETREAT' : 'DEFEAT'}</h1>
     <p>${won ? `${esc(region.name)} is yours.` : retreat ? `You pulled out of ${esc(region.name)}. It is still the enemy's: you can attack it again.` : `${esc(region.name)} is still the enemy's. You can attack it again.`}</p>
-    ${keep ? `<p class="cNote">${retreat ? 'These units got away on the dropship. ' : ''}Keep units as veterans: they can be bought in later battles at their rank (up to ${CAMPAIGN.keep} on the roster; ${stay} already there).</p>
-      <p class="cNote" id="campRoom"></p>
-      <div class="cRoster scroll" id="campKeep">${order.length ? order.map(u => `<label class="ktick" data-key="${u.key}">${vetRow(u.entry, `<input type="checkbox" ${ticked.has(u.key) ? 'checked' : ''}>`)}</label>`).join('') : `<p class="cNote">${retreat ? 'None of your fighting units got away.' : 'None of your fighting units came through.'}</p>`}</div>
-      ${retreat ? lostList : ''}`
-      : `${lostList}<p class="cNote">Veterans who came through keep their new kills.</p>`}
-    <div class="btn go" id="btnCampDone">${keep ? 'Save and Return to the Planet' : 'Return to the Planet'}</div>`;
+    <p class="cNote">Choose your roster: ticked units are kept as veterans and can be bought in later battles at their rank; unticked veterans are dismissed (up to ${room}).${retreat ? ' Those that got away on the dropship are listed first.' : ''}</p>
+    <p class="cNote" id="campRoom"></p>
+    <div class="cRoster scroll" id="campKeep">
+      <p class="cHead">${retreat ? 'Got away' : 'Came through this battle'}</p>${came.length ? came.map(row).join('') : `<p class="cNote">${none}</p>`}
+      ${sat.length ? `<p class="cHead">Did not fight</p>${sat.map(row).join('')}` : ''}
+    </div>
+    ${retreat || !won ? lostList : ''}
+    <div class="btn go" id="btnCampDone">Save and Return to the Planet</div>`;
   const room$ = () => { const r = box.querySelector('#campRoom'); if (r) r.textContent = `${ticked.size} of ${room} picked.`; };
   for (const l of box.querySelectorAll('.ktick')) {
     const cb = l.querySelector('input');
@@ -139,5 +146,5 @@ export function showDebrief(box, { won, retreat = false, region, units, lost, ro
     });
   }
   room$();
-  box.querySelector('#btnCampDone').addEventListener('pointerup', () => onDone(order.filter(u => ticked.has(u.key)).map(u => u.entry)));
+  box.querySelector('#btnCampDone').addEventListener('pointerup', () => onDone(all.filter(u => ticked.has(u.key)).map(u => u.entry)));
 }

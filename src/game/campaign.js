@@ -5,7 +5,8 @@
 // Random Map (its own seed, size and tile set, fixed when the campaign is made). Winning takes the region; taking
 // them all wins the campaign. A lost battle can be fought again.
 //
-// Veterans: after a won battle the player picks which surviving units to keep (at most CAMPAIGN.keep on the roster).
+// Veterans: after a battle the player picks the roster (at most CAMPAIGN.keep): the surviving units of a won battle
+// (or those that got away), and every veteran already on it, those that sat the battle out too (v132); one left out goes.
 // In later battles each veteran is a build card of its own at the building that makes its unit (a unit type in
 // UNIT_TYPES under '<base>:V<id>:0', like a variant: units/variants.js), at its rank, with its name, portrait and
 // loadout, and costs CAMPAIGN.rankCost (25%) more per rank. Each can be fielded once a battle. A veteran killed is
@@ -149,11 +150,21 @@ export const keepable = u => u.alive && u.team === 0 && !u.isStructure && !u.job
 // (updated kills); kept (a win or a retreat): the entries the player chose to keep (veterans and new ones, id null for
 // new). retreat (v129): the player pulled out on a dropship: the region stays the enemy's (a loss), but the units
 // aboard (alive) are kept as after a win; the veterans left behind are gone. Returns the campaign (changed in place).
-export function afterBattle(c, id, won, { out = [], alive = [], kept = [], retreat = false } = {}) {
+//
+// pick (v132): the whole roster as the player chose it at the debrief: the veterans kept (those that sat the battle out
+// and those that came through) and the new units kept (id null; only after a win or a retreat). Veterans left out are
+// dismissed; a veteran killed or left behind can't be picked. Without pick, the veterans that sat it out stay.
+export function afterBattle(c, id, won, { out = [], alive = [], kept = [], retreat = false, pick = null } = {}) {
   const region = c.regions[id];
   c.battles++;
   const living = new Map(alive.filter(e => e.id != null).map(e => [e.id, e]));
-  if (won || retreat) {
+  if (pick) {
+    const outSet = new Set(out), ok = new Set(c.roster.filter(v => !outSet.has(v.id) || living.has(v.id)).map(v => v.id));
+    const old = new Map(c.roster.map(v => [v.id, v])), seen = new Set();
+    c.roster = pick.filter(e => (e.id == null ? (won || retreat) : ok.has(e.id) && !seen.has(e.id) && seen.add(e.id)))
+      .slice(0, CAMPAIGN.keep)
+      .map(e => (e.id == null ? { ...e, id: c.nextVet++ } : { ...old.get(e.id), ...(living.get(e.id) || {}), id: e.id }));
+  } else if (won || retreat) {
     const outSet = new Set(out);
     const stay = c.roster.filter(v => !outSet.has(v.id));
     const fresh = kept.slice(0, Math.max(0, CAMPAIGN.keep - stay.length)).map(e => ({ ...e, id: e.id ?? c.nextVet++ }));
@@ -167,7 +178,7 @@ export function afterBattle(c, id, won, { out = [], alive = [], kept = [], retre
     c.losses++;
     if (retreat) c.retreats = (c.retreats || 0) + 1;
     // The veterans killed are gone; the ones that came through keep their new kills.
-    else c.roster = c.roster.filter(v => !out.includes(v.id) || living.has(v.id)).map(v => (living.has(v.id) ? { ...v, ...living.get(v.id), id: v.id } : v));
+    else if (!pick) c.roster = c.roster.filter(v => !out.includes(v.id) || living.has(v.id)).map(v => (living.has(v.id) ? { ...v, ...living.get(v.id), id: v.id } : v));
   }
   return c;
 }

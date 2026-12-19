@@ -123,8 +123,10 @@ check(r4.cb && r4.out && r4.u, 'Continue Game: still the campaign battle, the ve
 // Lose, with the veteran killed.
 await g(k => { const G = window.__game, u = G.units.list.find(x => x.vkey === k); u.hp = 0; G.units.kill(u); G.match.over = { winner: 1, time: G.match.time }; G.campaignEnd(false); }, key);
 await page.waitForSelector('#btnCampDone', { state: 'visible' });
-const d2 = await g(() => ({ title: document.getElementById('endTitle').textContent, lost: document.querySelectorAll('#endScreen .vrow').length }));
+const d2 = await g(() => ({ title: document.getElementById('endTitle').textContent, lost: document.querySelectorAll('#campLost .vrow').length,
+  keep: [...document.querySelectorAll('#campKeep .ktick')].map(l => ({ key: l.dataset.key, on: l.querySelector('input').checked })), heads: [...document.querySelectorAll('#campKeep .cHead')].map(h => h.textContent) }));
 check(d2.title === 'DEFEAT' && d2.lost === 1, 'the defeat debrief lists the veteran lost', d2);
+check(d2.keep.length === 1 && d2.keep[0].key.startsWith('b') && d2.keep[0].on && d2.heads.includes('Did not fight'), 'v132: the veteran who sat it out is on the debrief to keep or dismiss (ticked)', d2);
 await page.screenshot({ path: join(out, 'campaign-defeat.png') });
 await page.tap('#btnCampDone');
 await page.waitForURL(/planet/, { timeout: 20000 });

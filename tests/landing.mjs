@@ -64,11 +64,14 @@ async function run(device, name, full) {
       const mine = G.units.list.filter(u => u.team === 0);
       const pads = G.construction.turretPads(0);
       return { flat: Math.max(...hs) - Math.min(...hs), units: mine.length, near: mine.every(u => Math.hypot(u.x - h.x, u.z - h.z) < 50), pads: pads.length,
-        enemyHome: !!E.t.home, marker: { ...G.map.markers.playerHQ }, hq: { x: h.x, z: h.z }, bvUsed: G.match.bvUsed(0), shown: G.homeView.group.visible, pv: G.homeView.pads.visible };
+        enemyHome: !!E.t.home, marker: { ...G.map.markers.playerHQ }, hq: { x: h.x, z: h.z }, bvUsed: G.match.bvUsed(0), shown: G.homeView.group.visible,
+        // (v132: the model's turret bases are the pads: each drawn where a turret goes, its top at padTop)
+        pv: G.homeView.parts.filter(p => p.pad).map(p => { p.mesh.updateMatrixWorld(true); const b = new G.THREE.Box3().setFromObject(p.mesh), c = b.getCenter(new G.THREE.Vector3());
+          return { d: Math.min(...pads.map(q => Math.hypot(q.x - c.x, q.z - c.z))), top: b.max.y - G.hf.heightAt(c.x, c.z) }; }) };
     });
     check(s3.flat < 0.3, `its pad is levelled (heights within ${s3.flat.toFixed(2)})`);
     check(s3.units >= 3 && s3.near, `your starting units are beside it (${s3.units}, near ${s3.near})`);
-    check(s3.pads === 2 && s3.shown && s3.pv, `two turret pads, the ship drawn (${s3.pads}, ${s3.shown}, ${s3.pv})`);
+    check(s3.pads === 2 && s3.shown && s3.pv.length === 2 && s3.pv.every(p => p.d < 1 && Math.abs(p.top - 0.78) < 0.15), `two turret pads, the ship drawn, its turret bases on them (${s3.pads}, ${s3.shown}, ${JSON.stringify(s3.pv)})`);
     check(!s3.enemyHome, 'the enemy keeps its HQ');
     check(Math.hypot(s3.marker.x - s3.hq.x, s3.marker.z - s3.hq.z) < 0.01, 'your HQ marker moved to the landing site (saved games keep it)');
     // A turret on one of its pads: no Battle Value.

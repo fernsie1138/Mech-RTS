@@ -410,11 +410,7 @@ function homeState(dt) {
   landing.landedT += dt;
   homeView.setRuined(!h.alive);
   const yaw = h.yaw + Math.PI;              // (the ship turned round: its ramp toward the HQ's front)
-  if (landing.anim) {
-    // (In nose first from behind you, then it turns round as it hovers, so its ramp faces the front.)
-    const k = Math.min(1, Math.max(0, (landing.anim.t / LANDING.arrive - 0.62) / 0.3)), turn = k * k * (3 - 2 * k);
-    return { state: 'inbound', t: landing.anim.t, x: h.x, z: h.z, yaw: h.yaw + Math.PI * turn, from: h.yaw, ring: false };
-  }
+  if (landing.anim) return { state: 'inbound', t: landing.anim.t, x: h.x, z: h.z, yaw, from: h.yaw, ring: false };   // (in nose first, ramp toward the front, v132)
   return { state: 'landed', t: landing.landedT, x: h.x, z: h.z, yaw, aim: h.torsoYaw, ring: false };
 }
 // Nav overlay: tint ground the selected (or medium) class can't cross red, slow ground yellow.
@@ -1057,8 +1053,8 @@ function campaignEnd(result) {
   const kept$ = captureWorld({ ...saveParts }).then(w => stashSave(JSON.stringify(w), worldKey(c.seed, region.id))).catch(e => console.warn('Campaign battlefield:', e.message));
   clearStash('continue').catch(() => {});          // (nothing left to continue)
   showDebrief(document.querySelector('#endScreen .box'), {
-    won, retreat, region, lost, roster: c.roster.length, units: came,
-    onDone: async kept => { afterBattle(c, region.id, won, { out, alive, kept, retreat }); saveCampaign(c); await kept$; location.href = `${location.pathname}?planet`; },
+    won, retreat, region, lost, units: came, bench: c.roster.filter(v => !out.includes(v.id)),
+    onDone: async pick => { afterBattle(c, region.id, won, { out, alive, retreat, pick }); saveCampaign(c); await kept$; location.href = `${location.pathname}?planet`; },
   });
   document.getElementById('endScreen').style.display = 'flex';
 }

@@ -146,6 +146,22 @@ function world() {
   check(c.regions[target].owner === 1 && c.losses === 1 && c.wins === 0 && c.retreats === 1, 'a retreat: the region stays the enemy\'s, a loss');
   check(c.roster.map(v => v.id).join() === '3,1,4' && c.roster.find(v => v.id === 1).kills === 9, 'a retreat: those aboard kept (new kills, new ids), the one left behind gone', c.roster.map(v => v.id));
 }
+// The whole roster picked at the debrief (v132): v1 fought and came through, v2 killed, v3 sat it out.
+{
+  const c = newCampaign(7, ['human', 'human']);
+  c.roster = [v1, v2, v3].map(v => ({ ...v })); c.nextVet = 4;
+  const target = attackable(c)[0];
+  // Won: dismiss v3 (who didn't fight), keep v1 (new kills) and one new unit; v2 (killed) can't be picked.
+  afterBattle(c, target, true, { out: [1, 2], alive: [{ ...v1, kills: 11 }], pick: [{ ...v1, kills: 11 }, { ...v2 }, { id: null, base: 'scout', loadout: [], kills: 2, name: 'G H', portrait: 6 }] });
+  check(c.roster.map(v => v.id).join() === '1,4' && c.roster[0].kills === 11, 'pick: a veteran who sat it out can be dismissed; the dead can\'t be kept', c.roster.map(v => v.id));
+  // Lost: keep v4 (sat out) only; new units can't be kept after a loss; v1 (survived) dismissed.
+  c.roster.push({ ...v3 });
+  afterBattle(c, attackable(c)[0], false, { out: [1], alive: [{ ...c.roster[0], kills: 12 }], pick: [{ ...c.roster[1] }, { id: null, base: 'scout', loadout: [], kills: 0, name: 'I J', portrait: 7 }] });
+  check(c.roster.map(v => v.id).join() === '4' && c.losses === 1, 'pick after a loss: the chosen veterans only, no new units', c.roster.map(v => v.id));
+  // The limit holds.
+  afterBattle(c, attackable(c)[0], true, { pick: Array.from({ length: 20 }, (_, k) => ({ id: null, base: 'scout', loadout: [], kills: k, name: `N ${k}`, portrait: k })) });
+  check(c.roster.length === CAMPAIGN.keep, 'pick: no more than the roster limit', c.roster.length);
+}
 // Battlefields are kept per campaign and region.
 check(worldKey(77, 3) === 'campaign-world:77:3' && worldKey(77, 3).startsWith(WORLD_PREFIX), 'worldKey');
 done();

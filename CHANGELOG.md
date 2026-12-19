@@ -1,5 +1,12 @@
 # Changelog
 
+## v132 New dropship model; pick your whole veteran roster
+- The dropship is now your model (Tiger Class), both your home base and the Retreat ship. It flies in with its legs folded and the ramp shut, lowers its four landing legs as it comes down, and then drops the ramp at the front. On take-off the ramp closes and the legs fold away. Flames show under the lift engines and behind the main engines while it flies.
+- It is painted grey with heavy wear like the mechs: worn and repainted panels, chipped edges, rust and oil streaks, scorch marks, soot low down and dirt on top. Your side's ring and star are on the roof.
+- The two free turret pads are now the round pads on each side of the ship (from the model), and turrets stand on them.
+- The ship no longer spins round as it lands. It flies straight in from behind your side, nose first.
+- At the end of a campaign battle you now choose your whole roster. The debrief lists everyone who came through (new units and veterans) and, under **Did not fight**, the veterans who sat the battle out. Tick who to keep (up to 12). An unticked veteran is dismissed. All veterans start ticked. This works after a victory, a retreat and a defeat too, though after a defeat only veterans can be kept, as before.
+
 ## v131 Squads settle into foxholes; sandbags stay on top
 - An Infantry squad that stops right next to a free foxhole now steps into it by itself, even if you didn't tap the hole exactly. Once in, its soldiers bunch up in the bottom of the hole and crouch behind the sandbags, and a green marker pops up on the hole, so you can see they're in it.
 - Moving off climbs out again. A foxhole another unit is standing in is left alone.
