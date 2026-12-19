@@ -11,6 +11,8 @@ import { WEAPONS } from '../config.js';
 export const SLOTS = [[0, 0.75], [-0.95, 0.05], [0.95, 0.05], [-0.55, -0.9], [0.55, -0.9], [0, -1.7]];
 // Inside a building: spread round the middle of the floor.
 const INSIDE = [[0, 0], [-1.3, 0.6], [1.3, 0.6], [-0.8, -1.1], [0.8, -1.1], [0, 1.4]];
+// In a foxhole (v131, u.inFox): bunched up in the bottom of the hole, facing out over the sandbags.
+const FOXHOLE = [[0, 0.5], [-0.5, 0.1], [0.5, 0.1], [-0.3, -0.45], [0.3, -0.45], [0, -0.05]];
 
 // Soldiers still standing (at least 1 while the squad is alive).
 export function soldierCount(u) {
@@ -21,8 +23,9 @@ export function soldierCount(u) {
 
 // Where soldier k stands now: { x, z, yaw }. time: the simulation clock (for the drift).
 export function soldierPos(u, k, time) {
-  const s = (u.garrison != null ? INSIDE : SLOTS)[k % SLOTS.length];
-  const still = u.garrison != null ? 0.15 : 1;
+  const fox = u.inFox && u.garrison == null;
+  const s = (u.garrison != null ? INSIDE : fox ? FOXHOLE : SLOTS)[k % SLOTS.length];
+  const still = u.garrison != null ? 0.15 : fox ? 0.25 : 1;
   // Each soldier wanders a little round its place (slow, different rhythm per soldier).
   const ph = k * 2.1 + u.id * 0.37;
   const ox = s[0] + Math.sin(time * 0.55 + ph) * 0.28 * still, oz = s[1] + Math.cos(time * 0.43 + ph * 1.3) * 0.24 * still;

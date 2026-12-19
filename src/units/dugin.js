@@ -11,7 +11,36 @@ export const SNAP = {
   search: 14,       // places are looked for this far round it
   core: 1.0,        // a trench place: every sample this close is trench too (the middle of the trench, not its edge)
   held: 1.6,        // a place this close to another unit of the side (not in the order) is taken
+  // Settling in (v131): an Infantry squad that has stopped with a foxhole's edge within `settle` slides into its
+  // middle at `speed` (Units._foxhole), unless another unit stands within `taken` of the middle.
+  settle: 2.5, speed: 2.5, taken: 1.4,
 };
+
+// The middle of the foxhole nearest (x, z), if any of it lies within r: { x, z }, else null.
+export function foxholeNear(world, x, z, r) {
+  const { hf, surface } = world;
+  if (!surface || !hf.inside(x, z)) return null;
+  const F = surface.features, R = hf.rect(x, z, r);
+  let best = null, bd = Infinity;
+  for (let gj = R.j0; gj <= R.j1; gj++) for (let gi = R.i0; gi <= R.i1; gi++) {
+    if (!(F[gj * hf.verts + gi] & FEATURE.FOXHOLE)) continue;
+    const d = Math.hypot(hf.wx(gi) - x, hf.wz(gj) - z);
+    if (d <= r && d < bd) { bd = d; best = [gi, gj]; }
+  }
+  if (!best) return null;
+  // The joined patch of foxhole samples round it (kept within 3 of where it was found: one hole).
+  const seen = new Set([best[1] * hf.verts + best[0]]), stack = [best], lim = Math.ceil(3 / hf.spacing);
+  let sx = 0, sz = 0, n = 0;
+  while (stack.length) {
+    const [gi, gj] = stack.pop(); sx += hf.wx(gi); sz += hf.wz(gj); n++;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = gi + di, j = gj + dj, k = j * hf.verts + i;
+      if (i < 0 || j < 0 || i >= hf.verts || j >= hf.verts || seen.has(k) || Math.abs(i - best[0]) > lim || Math.abs(j - best[1]) > lim) continue;
+      if (F[k] & FEATURE.FOXHOLE) { seen.add(k); stack.push([i, j]); }
+    }
+  }
+  return { x: sx / n, z: sz / n };
+}
 
 // The foxholes (their middles) and trench places round (x, z), each sorted nearest the spot first.
 // spacing: how far apart trench places must be. null if there is no foxhole or trench near the spot.
