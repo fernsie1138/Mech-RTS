@@ -81,7 +81,7 @@ export const MUZZLES = {
   medium: [[0.91, 0.73, 0.91]],
   artillery: [[-0.59, 1.75, 3.05]],                // the end of the barrel, deployed (units/artilleryview.js muzzle(): 4.2 up = TORSO_Y + 1.75)
   ibomber: [[0, 1.6, 1.4]],
-  gtank: [[0, 0.2, 1]], gfortress: [[0, 0.2, 1.5]], gmortar: [[0, 0.98, 1.88]],      // (v120: their guns fire from their own models)                        // (v119) the launcher's mouth, deployed (set from the model: mech.js loadModels)
+  gtank: [[0, 0.2, 1]], gfortress: [[0, 0.2, 1.5]], gmortar: [[0, 0.98, 1.88]], technical: [[0, 1.4, -0.5], [-0.6, 0.6, 2.6]],      // (v120: their guns fire from their own models)                        // (v119) the launcher's mouth, deployed (set from the model: mech.js loadModels)
 };
 export const TORSO_Y = 2.45;          // torso pivot height in model units (x scale)
 export const MECH_HEIGHT = 3.6;       // model height in model units
@@ -187,7 +187,8 @@ export class Units {
   order(units, kind, x, z, opts = {}) {
     const live = units.filter(u => u.alive && !this.committed(u));        // (a Bridging Tank laying or laid stays put)
     for (const u of live) if (u.garrison != null) this._exit(u, x, z);      // infantry leave the building
-    for (const u of live) { u.order = kind; u.goal = { x, z }; u.attackTarget = null; u.hold = false; u.defend = false; if (u.t.deploy) { u.deployWant = false; u.idleT = 0; } }
+    // (opts.face, v140: the way to face on arriving: a long press and drag; any other order forgets it)
+    for (const u of live) { u.order = kind; u.goal = { x, z }; u.attackTarget = null; u.hold = false; u.defend = false; u.face = opts.face ?? null; if (u.t.deploy) { u.deployWant = false; u.idleT = 0; } }
     const seats = opts.snap && live.length ? snapPlaces(this.world, live, x, z, this.list.filter(o => o.team === live[0].team && o.garrison == null && !live.includes(o))) : null;
     const rest = seats ? live.filter(u => !seats.has(u)) : live;
     if (rest.length) this.movers.order(rest.map(u => u.mover), x, z);
@@ -195,10 +196,19 @@ export class Units {
     // Remember each unit's formation slot as its goal.
     for (const u of live) if (u.mover.goal) u.goal = { ...u.mover.goal };
   }
+  // Turn in place to face `yaw` (v140: a long press on the units, then drag the arrow): they stop where they are and
+  // turn (the hull and its legs; the torso follows once nothing is in its sights), then keep that facing.
+  face(units, yaw) {
+    for (const u of units) {
+      if (!u.alive || u.isStructure || this.committed(u) || u.garrison != null) continue;
+      u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; u.face = yaw;
+      if (u.mover) this.movers.stop(u.mover);
+    }
+  }
   attack(units, target) {
     for (const u of units) {
       if (!u.alive || u.team === target.team) continue;
-      u.order = 'attack'; u.attackTarget = target; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.ambush = false;
+      u.order = 'attack'; u.attackTarget = target; u.goal = null; u.face = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.ambush = false;
     }
   }
   // A spot on the ground to fire at (Target Ground): looks like a unit that is always spotted and can't be hurt.
@@ -210,7 +220,7 @@ export class Units {
     const g = this.groundTarget(x, z), sent = [];
     for (const u of units) {
       if (!u.alive || u.isStructure || u.t.unarmed) continue;
-      u.order = 'attack'; u.attackTarget = g; u.goal = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.ambush = false; u.smokeShot = false;
+      u.order = 'attack'; u.attackTarget = g; u.goal = null; u.face = null; u.chaseT = 0; u.hold = false; u.defend = false; u.holdFire = false; u.ambush = false; u.smokeShot = false;
       sent.push(u);
     }
     return sent;
@@ -252,7 +262,7 @@ export class Units {
   }
   // Hold fire on or off: the units keep their orders but don't shoot (an attack order lifts it).
   holdFire(units, on = true) { for (const u of units) if (u.alive && !u.isStructure && !u.t.unarmed) u.holdFire = on; }
-  stop(units) { for (const u of units) { if (this.committed(u)) continue; u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; u.enterB = null; if (u.mover) this.movers.stop(u.mover); } }
+  stop(units) { for (const u of units) { if (this.committed(u)) continue; u.order = 'idle'; u.goal = null; u.attackTarget = null; u.guard = { x: u.x, z: u.z }; u.hold = true; u.enterB = null; u.face = null; if (u.mover) this.movers.stop(u.mover); } }
 
   // ---------- Mobile Infantry's jump (v113, JUMP in config.js) ----------
   // Jump the selected Mobile Infantry squads to (x, z): each one ready (not in the air, its jump recharged) flies in
@@ -772,12 +782,15 @@ export class Units {
       // Facing: legs follow the walk; the torso turns toward the target independently.
       const moving = m.state === 'moving' && m.speedNow > 0.1;
       const aim = target ? Math.atan2(target.x - u.x, target.z - u.z) : u.yaw + u.torsoYaw;
+      // (A facing ordered, u.face, v140: once stopped with nothing to shoot at it turns to it and keeps it.)
+      const faceTo = !moving && !target && u.face != null && m.state === 'idle' ? u.face : null;
       if (u.t.noTorso) {
         // (An Insectoid, v109: no torso; the whole body turns to face its target, walking sideways if need be.)
-        u.yaw = turnToward(u.yaw, target ? aim : moving ? m.heading : u.yaw, u.t.turn * dt);
+        u.yaw = turnToward(u.yaw, target ? aim : moving ? m.heading : faceTo ?? u.yaw, u.t.turn * dt);
         u.torsoYaw = 0;
       } else {
         if (moving) u.yaw = turnToward(u.yaw, m.heading, u.t.turn * dt);
+        else if (faceTo != null) u.yaw = turnToward(u.yaw, faceTo, u.t.turn * (art && u.deploy > 0 ? 0.3 : 1) * dt);
         else if (target && !(art && u.deploy > 0) && !u.t.turret) u.yaw = turnToward(u.yaw, aim, u.t.turn * 0.5 * dt);   // a deployed gun's hull is anchored
         // (A vehicle's turret, t.turret, v121: it turns all the way round; a mech's torso only so far.)
         const rel = u.t.turret ? wrap(aim - u.yaw) : Math.max(-2.3, Math.min(2.3, wrap(aim - u.yaw)));
@@ -841,7 +854,7 @@ export class Units {
     if (slot == null && u.weapons?.length && mountCount(u.type)) slot = u.gun = (u.gun + 1) % u.weapons.length;
     const mz = (slot != null && mountMuzzle(u.type, slot, u.weapons?.[slot]?.id, TORSO_Y)) || (u.t.muzzles || MUZZLES[u.type])[u.gun = (u.gun + 1) % (u.t.muzzles || MUZZLES[u.type]).length], s = u.t.scale;
     // (A turret off the middle, v120: the guns turn about it, mountPivot; then the whole about the unit.)
-    const P = mountPivot(u.type) || [0, 0], ct = Math.cos(u.torsoYaw), st = Math.sin(u.torsoYaw);
+    const P = mountPivot(u.type, slot) || [0, 0], ct = Math.cos(u.torsoYaw), st = Math.sin(u.torsoYaw);
     const bx = P[0] + (mz[0] - P[0]) * ct + (mz[2] - P[1]) * st, bz = P[1] - (mz[0] - P[0]) * st + (mz[2] - P[1]) * ct;
     const c = Math.cos(u.yaw), sn = Math.sin(u.yaw);
     return { x: u.x + (bx * c + bz * sn) * s, y: u.y + (TORSO_Y + mz[1]) * s, z: u.z + (-bx * sn + bz * c) * s };

@@ -30,7 +30,7 @@ export class Workshop {
 
   _bases() { return this.basesFor(this.kind); }
   // The units a Mech Lab ('mechlab') or Barracks ('barracks') designs variants of, for this side's faction.
-  basesFor(kind) { return (kind === 'barracks' ? VARIANT.infantry : VARIANT.mechs).filter(k => this.allows(k)); }
+  basesFor(kind) { return (kind === 'barracks' ? [...VARIANT.infantry, ...VARIANT.vehicles] : VARIANT.mechs).filter(k => this.allows(k)); }   // (the Technical: v140, the PFL's)
   _pick(base) {
     this.base = base;
     this.draft = { loadout: [...UNIT_TYPES[base].loadout], armour: 0 };
@@ -74,7 +74,7 @@ export class Workshop {
     const el = this.el, B = UNIT_TYPES[this.base], d = this.draft, inf = !!B.infantry;
     const T = researchedType(variantType(this.base, '·', this.team, d), this.base, this.team, true), used = loadoutSize(d.loadout), rating = T.weaponRating, st = loadoutStats(T, d.loadout);
     const ok = checkVariant(this.base, d).ok && d.loadout.length > 0;
-    el.querySelector('h2').textContent = this.kind === 'barracks' ? 'Barracks: Infantry variants' : 'Mech Lab: mech variants';
+    el.querySelector('h2').textContent = this.kind === 'barracks' ? (this._bases().some(k => VARIANT.vehicles.includes(k)) ? 'Variants: Infantry and vehicles' : 'Barracks: Infantry variants') : 'Mech Lab: mech variants';
     // Units to choose from, each with its variants so far.
     const tabs = this._bases().map(k => {
       const vs = variantsOf(this.team, k).map(v => `<div class="vrow"><b>${UNIT_TYPES[v].marks}</b> ${loadoutNames(UNIT_TYPES[v].loadout) || 'unarmed'}${UNIT_TYPES[v].armour ? ` · armour ${UNIT_TYPES[v].armour > 0 ? '+' : ''}${UNIT_TYPES[v].armour} (${UNIT_TYPES[v].hp} hp)` : ''}</div>`).join('');
@@ -92,6 +92,8 @@ export class Workshop {
       while (slots.length < T.squad) slots.push(null);
       extra = `<div class="squad">${slots.map(s => (s ? (s.first ? `<div class="sol w" style="flex:${s.span}">${WEAPONS[s.id].name}</div>` : '') : '<div class="sol u">unarmed</div>')).join('')}</div>
         <p class="sub">Soldiers fall smallest weapons first (the unarmed before them). A weapon with fewer soldiers left than its size can't fire.</p>`;
+    } else if (VARIANT.vehicles.includes(this.base)) {
+      extra = `<p class="sub">strength ${T.hp} · weapon rating ${rating} · ${d.loadout.length} of ${T.mounts} weapon mounts used · infantry and vehicle weapons both fit</p>`;
     } else {
       extra = `<div class="armour">Armour <span class="btn small" data-act="armour" data-d="-1">−</span> <b>${d.armour > 0 ? '+' : ''}${d.armour}</b> <span class="btn small" data-act="armour" data-d="1">+</span>
         <span class="sub">strength ${T.hp} · weapon rating ${rating} (one unit of armour = ${VARIANT.armourHp} strength for 1 weapon rating)${T.mounts != null ? ` · ${d.loadout.length} of ${T.mounts} weapon mounts used` : ''}</span></div>`;

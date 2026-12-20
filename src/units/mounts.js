@@ -64,6 +64,15 @@ export const MOUNT_MODELS = {
     attach: [[-0.092246, -0.173292, 0.054054], [0.089049, -0.173292, 0.054054], [0.102059, -0.272291, 0.605293]],
     normal: [[0, 1, 0], [0, 1, 0], [0, 0.96, 0.28]],
   },
+  // The PFL's Technical (v140): a pickup truck, front +z. Attach point 1 on top of the weapon pylon in the bed (it
+  // turns with the pylon, the torso), 2 on the dashboard in front of the passenger seat: that one swivels about its own
+  // attach point (swivel), the truck's body under it staying put. Its weapons are infantry weapons as well.
+  technical: {
+    origin: [0, -0.757, 0.098], K: 2.2, pivot: [0, -0.5225],
+    attach: [[0, 0.77793, -0.51894], [-0.277706, 0.174158, 1.187816]],
+    normal: [[0, 1, 0], [0, 0.65, 0.76]],     // (the dashboard slopes up to the windscreen: the gun still stands upright)
+    swivel: [false, true],
+  },
 };
 
 // Weapon models: the weapon's node, its attach point's node, the face its attach point is on ([x, y]: side or
@@ -78,6 +87,23 @@ export const WEAPON_MODELS = {
   rail:   { node: 'Rail_Gun', attach: 'Rail_Gun_Attach_Point', face: [1, 0], tip: [-0.066, -0.042, 0.986], color: 0x56606a },
 };
 
+// Infantry weapons on a vehicle's mounts (v140, the Technical): the Infantry file's weapon models (assets/infantry.gltf,
+// nodes: merged into one shape), each standing on its underside (face [0, -1]) on the mount, larger than a soldier
+// carries them (k: world units per file unit; a soldier's is about 0.59). base: the middle of the weapon's underside,
+// tip: the muzzle from it (file units). Checked against the file by tests/technical-unit.mjs.
+export const INF_WEAPON_K = 0.75;
+const INF = (nodes, base, tip, color) => ({ file: 'infantry', nodes, base, tip, color, face: [0, -1], k: INF_WEAPON_K });
+export const INF_MOUNT_WEAPONS = {
+  rifle:  INF(['Assault_Rifle'], [0.245, -0.089, 1.621], [0, 0.313, 0.415], 0x2a2e33),
+  lmg:    INF(['Light_Machine_Gun'], [1.37, -0.089, 1.951], [0, 0.451, 0.745], 0x2a2e33),
+  flamer: INF(['Light_Machine_Gun'], [1.37, -0.089, 1.951], [0, 0.451, 0.745], 0x4a4038),
+  hmg:    INF(['Heavy_Machine_Gun'], [2.667, -0.753, 2.167], [0, 1.115, 0.962], 0x2a2e33),
+  atm:    INF(['AT_launcher', 'AT_Missile'], [-1.043, 0.25, 1.202], [0.021, 1.046, 1.893], 0x4a5240),   // (its grip post half sunk in the mount)
+  mortar: INF(['Mortar'], [-2.72, -1.144, 1.478], [0, 0.012, 1.11], 0x3a3f36),
+};
+// A weapon's model on a mount: the weapon file's, else the Infantry file's.
+export const weaponModel = id => WEAPON_MODELS[id] ?? INF_MOUNT_WEAPONS[id] ?? null;
+
 // How many weapons a vehicle type can carry (its attach points), or null if it isn't built that way.
 export const mountCount = type => MOUNT_MODELS[type]?.attach.length ?? null;
 
@@ -85,7 +111,7 @@ export const mountCount = type => MOUNT_MODELS[type]?.attach.length ?? null;
 // weapon model unit), mirror (x flipped), then turned by `roll` radians about the forward axis (cos c, sin sn).
 // A weapon point p (relative to its attach point) goes to a + s * Rz(roll) * (mirror ? (-x, y, z) : p).
 export function mountPlace(type, k, id) {
-  const M = MOUNT_MODELS[type], W = WEAPON_MODELS[id];
+  const M = MOUNT_MODELS[type], W = weaponModel(id);
   if (!M || !W || k == null || k >= M.attach.length) return null;
   const a = M.attach[k], yaw = M.yaw || 0, af = turnY(a, yaw);   // (af, nx, ny: in the frame facing its front)
   let [nx, ny] = turnY(M.normal[k], yaw);
@@ -94,7 +120,7 @@ export function mountPlace(type, k, id) {
   const ang = (fx, fy) => { let r = Math.atan2(-ny, -nx) - Math.atan2(fy, fx); while (r > Math.PI) r -= 2 * Math.PI; while (r <= -Math.PI) r += 2 * Math.PI; return r; };
   let mirror = false, roll = ang(W.face[0], W.face[1]);
   if (Math.abs(roll) > Math.PI * 0.56) { mirror = true; roll = ang(-W.face[0], W.face[1]); }   // not upside down: mirrored
-  return { a, s: WEAPON_K / M.K, mirror, roll, c: Math.cos(roll), sn: Math.sin(roll), yaw };
+  return { a, s: (W.k ?? WEAPON_K) / M.K, mirror, roll, c: Math.cos(roll), sn: Math.sin(roll), yaw };
 }
 // A point turned by `yaw` about y (as three.js makeRotationY).
 export function turnY(p, yaw) {
@@ -115,16 +141,18 @@ export function mountPoint(P, p) {
 export function mountMuzzle(type, slot, id, torsoY) {
   const P = mountPlace(type, slot, id);
   if (!P) return null;
-  const M = MOUNT_MODELS[type], q = mountPoint(P, WEAPON_MODELS[id].tip), k = M.K / UNIT_TYPES[type].scale;
+  const M = MOUNT_MODELS[type], q = mountPoint(P, weaponModel(id).tip), k = M.K / UNIT_TYPES[type].scale;
   const d = turnY([q[0] - M.origin[0], q[1] - M.origin[1], q[2] - M.origin[2]], M.yaw || 0);
   return [d[0] * k, d[1] * k - torsoY, d[2] * k];
 }
 
 // Where a turret turns (v120, MOUNT_MODELS[..].pivot): [x, z] in the unit's frame in units of its scale (as
-// mountMuzzle), or null (it turns about the unit's middle).
-export function mountPivot(type) {
+// mountMuzzle), or null (it turns about the unit's middle). A swivel mount (v140, given its slot) turns about its own
+// attach point instead.
+export function mountPivot(type, slot = null) {
   const M = MOUNT_MODELS[type];
-  if (!M?.pivot) return null;
-  const k = M.K / UNIT_TYPES[type].scale, d = turnY([M.pivot[0] - M.origin[0], 0, M.pivot[1] - M.origin[2]], M.yaw || 0);
+  const p = slot != null && M?.swivel?.[slot] ? [M.attach[slot][0], M.attach[slot][2]] : M?.pivot;
+  if (!p) return null;
+  const k = M.K / UNIT_TYPES[type].scale, d = turnY([p[0] - M.origin[0], 0, p[1] - M.origin[2]], M.yaw || 0);
   return [d[0] * k, d[2] * k];
 }

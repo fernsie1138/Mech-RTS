@@ -1,5 +1,19 @@
 # Changelog
 
+## v140 The Technical; setting a unit's facing
+- **Technical** (People's Freedom League only, your model): a pickup truck with a weapon on a pylon in the back and a second weapon on the dashboard in front of the passenger seat. Two fighters sit in the front seats.
+  - BV 2, build time 5 s, speed 8, strength 150, weapon rating 5, sight 50, detection 45, accuracy 0.5, turn speed 6.
+  - Stock weapons: infantry AT Missile (on the pylon) and infantry Light Machine Gun (on the dashboard).
+  - It can carry infantry and vehicle weapons alike, two at most (two mounts). Design variants of it in the Lab (from the HQ).
+  - The pylon gun turns all the way round; the dashboard gun swivels on its own mount. Both fire on the move. Its wheels roll as it drives.
+  - Cost ⚡120 (you didn't give one; easy to change in Dev -> Stats).
+  - A PFL enemy builds Technicals too, alongside its squads.
+- **Facing**:
+  - Press and hold one of your units for about half a second, then drag: a green arrow follows your finger. Let go and the unit turns on the spot to face that way, and keeps facing it. If the unit is one of several selected, they all turn.
+  - Press and hold open ground with units selected, then drag: they go there, then turn to face the arrow.
+  - A unit with an enemy in its sights fights first. Any other order (or Stop) forgets the facing. Saved games keep it.
+  - A quick tap and a quick drag (box select) work as before.
+
 ## v139 Natural rivers and canyons
 - Rivers and canyons on random maps no longer look like an even tube. Along the way:
   - the width swells and narrows;

@@ -102,7 +102,9 @@ export class MechView {
       ibuilder: new ModelView(this.group, MODELS.iengineer, 60),     // (an Insectoid side's Engineer, v112: viewOf)
       iacademy: new ModelView(this.group, MODELS.iacademy, 24),     // (an Insectoid side's Mech Lab: their Science Academy, v119)
       // The Galactic Executive's tracked vehicles (v120).
-      gtank: new ModelView(this.group, MODELS.gtank, 120, mo), gfortress: new ModelView(this.group, MODELS.gfortress, 80, mo), gmortar: new ModelView(this.group, MODELS.gmortar, 120, mo) };
+      gtank: new ModelView(this.group, MODELS.gtank, 120, mo), gfortress: new ModelView(this.group, MODELS.gfortress, 80, mo), gmortar: new ModelView(this.group, MODELS.gmortar, 120, mo),
+      // The PFL's Technical (v140).
+      technical: new ModelView(this.group, MODELS.technical, 120, mo) };
     this.factionOf = () => 'human';                      // (the game: each side's faction, match.factions)
     this.group.name = 'mechs';
     scene.add(this.group);
@@ -255,6 +257,12 @@ export class MechView {
     return Promise.all([this.medium.load(`${base}assets/medium-mech.gltf`), this.artillery.load(base), this.bridger.load(base), this.ibomber.load(base), this.infantry.load(`${base}assets/infantry.gltf`), ...Object.values(this.models).map(m => m.load(base))]);
   }
   // The model view drawing a type, if its model is loaded.
+  // A vehicle's seated crew (v140, UNIT_TYPES[..].crew: [x, y, z] seats in the unit's frame, world units at scale 1;
+  // crewSize: how big they are drawn against the Infantry).
+  _crew(u) {
+    const c = Math.cos(u.yaw), sn = Math.sin(u.yaw), k = u.t.scale / UNIT_TYPES[u.type].scale, y = u.y - 0.08 * (u.crouch || 0);
+    for (const [x, h, z] of u.t.crew) this.infantry.seated(u.team, u.x + (x * c + z * sn) * k, y + h * k, u.z + (-x * sn + z * c) * k, u.yaw, u.hitT, u.t.crewSize || 1);
+  }
   _model(type) { const m = this.models[type]; return m && m.ready ? m : null; }
 
   // (v124) Placing a building or turret: a see-through green copy of its model where it would go (red where it
@@ -309,7 +317,9 @@ export class MechView {
       const mv = this._model(this.viewOf(u.type, u.team));
       // (strike: an Insectoid's leg lunge, counting down from its last melee strike)
       if (mv) { mv.pose(u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch, weapons: u.weapons,
-        strike: u.strikeT != null ? Math.max(0, 1 - (units.time - u.strikeT) / 0.35) : 0 }); continue; }
+        strike: u.strikeT != null ? Math.max(0, 1 - (units.time - u.strikeT) / 0.35) : 0 });
+        if (u.t.crew) this._crew(u);
+        continue; }
       n = this._pose(n, u.type, u.team, { x: u.x, y: u.y, z: u.z, yaw: u.yaw, torsoYaw: u.torsoYaw, phase: u.phase, amp: u.amp, flash: u.hitT, crouch: u.crouch });
     }
     for (const h of units.structures || []) {

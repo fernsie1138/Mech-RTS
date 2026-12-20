@@ -2,7 +2,7 @@
 // Each unit type has a weaponRating and a loadout (weapon ids); the sizes of the weapons in it may add up to no
 // more than the rating. Infantry: the loadout is the squad's, a weapon's size is how many soldiers carry it (rating =
 // the squad); soldiers fall smallest weapons first, and a weapon with fewer soldiers left than its size can't fire.
-// Vehicle weapons (mechs, Artillery, turrets) and infantry weapons can't be mixed; turretOnly ones are for turrets,
+// Vehicle weapons (mechs, Artillery, turrets) and infantry weapons can't be mixed (except on a Technical, v140); turretOnly ones are for turrets,
 // artilleryOnly ones for the Artillery. A vehicle with weapon models (t.mounts) carries one weapon per attach point.
 //   checkLoadout(t, ids)  is this loadout allowed for unit type t? { ok, used, rating, why }
 //   setLoadout(t, ids)    make it t's loadout (if allowed): units built from now on carry it
@@ -15,6 +15,8 @@
 import { WEAPONS, RANK } from '../config.js';
 
 export const weaponClass = t => (t.infantry ? 'infantry' : 'vehicle');
+// Can unit type t carry weapons of this class? (v140: t.anyClass, the Technical, carries both.)
+export const classOk = (w, t) => !!t.anyClass || w.class === weaponClass(t);
 
 // A weapon's numbers at a rank (live: changes to WEAPONS or RANK apply at once).
 export function rankedWeapon(base, r = 0) {
@@ -33,7 +35,7 @@ export const equipLast = ids => [...ids.filter(id => !WEAPONS[id]?.equip), ...id
 
 // Can unit type t carry this weapon at all (leaving size and mounts aside)? The 30mm Autocannon is the turret's, the
 // 155mm Howitzer the Artillery's.
-export const offered = (w, t) => !w.internal && w.class === weaponClass(t) && (!w.turretOnly || !!t.isTurret) && (!w.artilleryOnly || !!t.vehicle);
+export const offered = (w, t) => !w.internal && classOk(w, t) && (!w.turretOnly || !!t.isTurret) && (!w.artilleryOnly || !!t.vehicle);
 // Room for one more weapon of this size? (weapon rating left, and on a vehicle with weapon models a free attach point)
 export const fits = (t, ids, w) => w.size <= (t.weaponRating || 0) - loadoutSize(ids) && (w.equip || t.mounts == null || gunCount(ids) < t.mounts);
 
@@ -42,7 +44,7 @@ export function checkLoadout(t, ids) {
   for (const id of ids) {
     const w = WEAPONS[id];
     if (!w) return { ok: false, used, rating, why: `no weapon called "${id}"` };
-    if (!w.internal && !t.fixedLoadout && w.class !== weaponClass(t)) return { ok: false, used, rating, why: `${w.name} is ${w.class === 'infantry' ? 'an infantry' : 'a vehicle'} weapon` };
+    if (!w.internal && !t.fixedLoadout && !classOk(w, t)) return { ok: false, used, rating, why: `${w.name} is ${w.class === 'infantry' ? 'an infantry' : 'a vehicle'} weapon` };
     if (w.turretOnly && !t.isTurret) return { ok: false, used, rating, why: `${w.name} is for turrets only` };
     if (w.artilleryOnly && !t.vehicle) return { ok: false, used, rating, why: `${w.name} is for the Artillery only` };
   }
