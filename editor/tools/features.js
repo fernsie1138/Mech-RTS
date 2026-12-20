@@ -19,17 +19,39 @@ import { tileset } from '../../src/config.js';
 export const RIVER_DEPTH = 3;
 const smooth01 = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 
+// Smooth value noise, -1..1 (fixed per place, so a stroke drawn twice over the same ground gives the same banks).
+const vhash = (i, j) => { let h = (i * 374761393 + j * 668265263 + 977) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+const vnoise = (x, z) => {
+  const i = Math.floor(x), j = Math.floor(z), tx = smooth01(x - i), tz = smooth01(z - j);
+  return ((vhash(i, j) * (1 - tx) + vhash(i + 1, j) * tx) * (1 - tz) + (vhash(i, j + 1) * (1 - tx) + vhash(i + 1, j + 1) * tx) * tz) * 2 - 1;
+};
+const fbm = (x, z) => (vnoise(x, z) + 0.5 * vnoise(x * 2.03 + 17, z * 2.03) + 0.25 * vnoise(x * 4.1, z * 4.1 + 31)) / 1.75;
+export const RIVER_BANK = { ragged: 0.22, wobble: 0.25 };    // (v139: edge noise as a share of the radius; width change)
+
 export function riverStamp(hf, surface, x, z, radius, before) {
   const depth = tileset().water ? RIVER_DEPTH : tileset().canyonDepth;     // (Moonscape, v96: a dry canyon, deeper, cliff-walled)
-  const { i0, i1, j0, j1 } = hf.rect(x, z, radius * 1.15);
+  const dry = !tileset().water;
+  // Natural banks (v139): the width and the grade come from where the stamp is (slow noise), so they change along a
+  // stroke: gentle shelving banks in one stretch, steep cut banks (canyons: cliffs, and ledges) in the next; the
+  // edge is ragged and the slopes broken.
+  const g = smooth01(0.5 + 1.4 * fbm(x / 40 + 3, z / 40));
+  const R = radius * (1 + RIVER_BANK.wobble * fbm(x / 28, z / 28 - 9));
+  const inner = R * 0.65, bank = R * 0.3 + (1 - g) * Math.max(R * 0.45, depth * 1.6 - R * 0.3);
+  const ledges = dry && fbm(x / 35 - 5, z / 35) > 0.1;
+  const reach = inner + bank + R * RIVER_BANK.ragged * 1.2;
+  const { i0, i1, j0, j1 } = hf.rect(x, z, reach);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const d = Math.hypot(hf.wx(i) - x, hf.wz(j) - z), k = j * hf.verts + i;
-    // Full depth in the middle, steep banks: the water level comes from the bank height, so banks must stay high.
-    const p = 1 - smooth01((d - radius * 0.7) / (radius * 0.4));
+    const wx = hf.wx(i), wz = hf.wz(j), k = j * hf.verts + i;
+    const d = Math.hypot(wx - x, wz - z) + R * RIVER_BANK.ragged * (fbm(wx / 6, wz / 6) + 0.45 * vnoise(wx / 2.2, wz / 2.2));
+    let u = (d - inner) / bank;
+    if (ledges && u > 0 && u < 1) { const v = u * 2, f = v - Math.floor(v); u = (Math.floor(v) + smooth01((f - 0.45) / 0.55)) / 2; }
+    const p = u <= 0 ? 1 : u >= 1 ? 0 : 1 - (smooth01(u) * (0.35 + 0.65 * g) + u * (0.65 - 0.65 * g));
     if (p <= 0) continue;
-    const target = Math.max(hf.bedrock, before[k] - depth * p);
+    // The water level comes from the bank height, so the rough ground is kept off the water's edge and the floor.
+    const rough = u > 0.4 && u < 1 ? Math.sin(Math.PI * u) * vnoise(wx / 2.6, wz / 2.6 + 50) * depth * 0.12 * (0.4 + g) : 0;
+    const target = Math.max(hf.bedrock, before[k] - depth * p + rough);
     if (hf.h[k] > target) hf.h[k] = target;
-    if (d < radius * 0.9) surface.features[k] = (surface.features[k] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
+    if (p > 0.4) surface.features[k] = (surface.features[k] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
   }
   recheckCliffs(surface, i0, j0, i1, j1);
   hf.changed(i0, j0, i1, j1); surface.changed(i0, j0, i1, j1);

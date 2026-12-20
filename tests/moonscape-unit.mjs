@@ -58,7 +58,9 @@ for (const [size, seed, TS] of [[256, 11, 'moon'], [256, 22, 'moon'], [256, 33, 
   // No hedges round the houses.
   const yards = yardRects(hf, sf, B, new RoadField(hf, sf));
   const kinds = new Set(yards.map(y => y.kind));
-  check(yards.length && !kinds.has('hedge'), `${tag}: ${yards.length} yards, fences ${[...kinds].join(', ')} (no hedge)`);
+  // (v139: a seed whose towns are all Industrial (v138) has no yards: Frontier houses only get them)
+  const frontier = B.some(b => /^(house|storey)/.test(b.type));
+  check((yards.length || !frontier) && !kinds.has('hedge'), `${tag}: ${yards.length} yards, fences ${[...kinds].join(', ')} (no hedge)${frontier ? '' : ', no Frontier houses'}`);
   if (seed === 11 && size === 256) {
     const back = await deserializeMap(JSON.parse(JSON.stringify(await serializeMap(m))));
     check(back.meta.tileset === TS, `saved and loaded: tile set ${back.meta.tileset}`);
