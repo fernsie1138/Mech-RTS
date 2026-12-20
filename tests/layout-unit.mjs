@@ -21,13 +21,13 @@ for (const [name, size] of Object.entries(MAP_SIZES)) for (const seed of [11, 22
   const t0 = performance.now(), m = randomLayout(seed, 'r', size), ms = performance.now() - t0;
   const L = m.meta.layout, B = m.buildings, tag = `${name} #${seed}`;
   spaceports += L.spaceport; rivers += L.rivers; bridges += B.filter(b => b.type === 'bridge').length;
-  const houses = B.filter(b => /^(house|storey)/.test(b.type)).length;
+  const houses = B.filter(b => /^(house|storey|ihouse|iblock)/.test(b.type)).length;
   check(houses >= (size < 256 ? 1 : 8) && L.roads >= 3 && L.towns >= (size < 256 ? 0 : 1) && m.trees.length > 50 && m.markers.capturePoints.length >= 3,
-    `${tag}: ${houses} houses, ${L.towns} towns, ${L.roads} roads, ${L.rivers} rivers, ${L.lakes} lakes, ${L.farms} farms, ${L.industry} industry, ${L.spaceport} spaceport, ${m.trees.length} trees (${ms.toFixed(0)} ms)`);
+    `${tag}: ${houses} houses, ${L.towns} towns, ${L.roads} roads, ${L.rivers} rivers, ${L.lakes} lakes, ${L.farms} farms, ${L.industry} industry, ${L.spaceport} spaceport, ${L.industrialTowns} industrial towns, ${L.links} links, ${m.trees.length} trees (${ms.toFixed(0)} ms)`);
 
   // Nothing (but bridges) in water or on a road; no two buildings overlap (ships sit on their pads).
   const sf = m.surface, hf = m.hf, at = (x, z) => hf.index(Math.round(hf.gx(x)), Math.round(hf.gz(z)));
-  const solid = B.filter(b => b.type !== 'bridge');
+  const solid = B.filter(b => b.type !== 'bridge' && !/^i(catwalk|conduit|gantry)$/.test(b.type));
   const wet = solid.filter(b => sf.features[at(b.x, b.z)] & FEATURE.WATER);
   const onRoad = solid.filter(b => !SHIPS.has(b.type) && sf.base[at(b.x, b.z)] === SURFACE.ROAD);
   check(!wet.length && !onRoad.length, `${tag}: no building in water (${wet.map(b => b.type)}) or on a road (${onRoad.map(b => b.type)})`);

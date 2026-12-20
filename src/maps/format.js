@@ -153,6 +153,7 @@ function cleanBuildings(list) {
   return list.filter(b => b && BUILDING_TYPES.includes(b.type) && Number.isFinite(b.x) && Number.isFinite(b.z)).map(b => {
     const o = { type: b.type, x: +b.x, z: +b.z, rot: +b.rot || 0 };
     for (const k of ['len', 'drop', 'y', 'width']) if (Number.isFinite(b[k])) o[k] = +b[k];
+    if (Array.isArray(b.legs)) o.legs = b.legs.map(Number).filter(Number.isFinite);      // a link's supports (v138)
     return o;
   });
 }

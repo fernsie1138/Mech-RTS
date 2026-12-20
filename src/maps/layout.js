@@ -16,7 +16,8 @@
 import { SURFACE, FEATURE } from '../terrain/surface.js';
 import { RoadField, carveDitches } from '../terrain/roads.js';
 import { Water } from '../terrain/water.js';
-import { blueprint, flattenFootprint, autoBridges } from '../world/buildings.js';
+import { blueprint, flattenFootprint, autoBridges, planLink } from '../world/buildings.js';
+import { LINKS } from '../world/industrial.js';
 import { PAD_TOP, INFRA, SPACECRAFT } from '../world/infrastructure.js';
 import { FARM_FIELDS, FARM_YARDS } from '../world/farms.js';
 import { tileset } from '../config.js';
@@ -28,6 +29,9 @@ export const LAYOUT = {
   houses: { gap: 11, back: 4 },
 };
 
+// The Industrial set (v138, world/industrial.js): a town is built in it now and then (more often on the dry tile sets).
+const IND_HOUSES = [['ihouse1', 3], ['ihouse2', 2], ['ihouse3', 2], ['ihouse4', 1], ['ihouse5', 2], ['iblock2', 1.6], ['iblock3', 0.7], ['iblock4', 0.35]];
+const IND_TOWN = { wet: 0.35, dry: 0.55, link: 0.55, linkNear: 26 };
 const HOUSES = [['house', 3], ['house2', 2], ['house3', 2], ['house4', 1], ['house5', 2], ['house6', 1], ['storey2', 2], ['storey3', 1.2], ['storey4', 0.6], ['storey5', 0.3]];
 const weighted = (R, list) => { let t = R() * list.reduce((a, [, w]) => a + w, 0); for (const [v, w] of list) if ((t -= w) <= 0) return v; return list[0][0]; };
 
@@ -42,7 +46,12 @@ function layout(ctx) {
   const wet = (x, z) => !!(F[idx(x, z)] & FEATURE.WATER);
   const markClear = (x, z, r) => { const { i0, i1, j0, j1 } = hf.rect(x, z, r); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(hf.wx(i) - x, hf.wz(j) - z) <= r) clear[j * V + i] = 1; };
   const dir = { x: E.x - P.x, z: E.z - P.z }, dPE = Math.hypot(dir.x, dir.z); dir.x /= dPE; dir.z /= dPE;
-  const meta = { layout: { rivers: 0, lakes: 0, roads: 0, towns: 0, houses: 0, farms: 0, industry: 0, spaceport: 0 } };
+  const meta = { layout: { rivers: 0, lakes: 0, roads: 0, towns: 0, houses: 0, farms: 0, industry: 0, spaceport: 0, industrialTowns: 0, links: 0 } };
+  // Style choices (v138: Frontier or Industrial towns, links) from their own numbers, so the rest of the layout
+  // made from R stays as it was for a seed.
+  let s2 = (Math.floor(Math.abs(P.x * 7919 + P.z * 104729 + E.x * 1299709 + E.z * 15485863 + size * 31)) % 2147483646) + 1;
+  const S = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; };
+  const ys = new Map();                            // building def -> its base height once levelled (for links)
 
   // ---------- rivers ----------
   // A path across the map, roughly square to the line between the HQs, meandering; clear of the HQs and points.
@@ -216,11 +225,32 @@ function layout(ctx) {
   const place = (def, margin = 3) => {
     const fp = blueprint(def).footprint, rr = Math.hypot(fp.hw, fp.hd);
     const y = def.type === 'bridge' ? null : flattenFootprint(hf, def, margin);
+    if (y !== null) ys.set(def, y);
     buildings.push(def);
     placed.push({ x: def.x, z: def.z, r: rr });
     markClear(def.x, def.z, rr + 4);
-    meta.layout.houses += def.type.startsWith('house') || def.type.startsWith('storey') ? 1 : 0;
+    meta.layout.houses += /^(house|storey|ihouse|iblock)/.test(def.type) ? 1 : 0;
     return y;
+  };
+  // Join some of these buildings to their neighbours with catwalks, conduits and pipe gantries (v138): each pair
+  // nearer than maxD, by chance, if the line between them crosses no other building and the decks fit.
+  const footIn = (d, x, z, pad) => { const fp = blueprint(d).footprint, c = Math.cos(d.rot || 0), s = Math.sin(d.rot || 0), dx = x - d.x, dz = z - d.z;
+    return Math.abs(dx * c - dz * s) < fp.hw + pad && Math.abs(dx * s + dz * c) < fp.hd + pad; };
+  const linkUp = (defs, maxD, chance, kinds = LINKS) => {
+    const done = new Set();
+    for (const a of defs) for (const b of defs) {
+      if (a === b || done.has(b) || !ys.has(a) || !ys.has(b) || Math.hypot(a.x - b.x, a.z - b.z) > maxD || S() > chance) continue;
+      const def = planLink(hf, kinds[Math.floor(S() * kinds.length)], { ...a, y: ys.get(a) }, { ...b, y: ys.get(b) });
+      if (def.error || def.legs.some(h => h > 9)) continue;
+      const ux = Math.cos(def.rot), uz = -Math.sin(def.rot);
+      let clearLine = true;
+      for (let t = -def.len / 2; t <= def.len / 2 && clearLine; t += 1) {
+        const x = def.x + ux * t, z = def.z + uz * t;
+        if (buildings.some(o => o !== a && o !== b && o.type !== 'bridge' && Math.hypot(o.x - x, o.z - z) < 40 && footIn(o, x, z, 0.8))) clearLine = false;
+      }
+      if (!clearLine) continue;
+      buildings.push(def); meta.layout.links++; done.add(a);
+    }
   };
 
   // Farms, industry and the spaceport: their spots first (so a track can reach them), built after the roads.
@@ -277,6 +307,7 @@ function layout(ctx) {
   // ---------- towns: houses along the roads ----------
   for (const t of towns) {
     let n0 = buildings.length;
+    const ind = S() < (tileset().water ? IND_TOWN.wet : IND_TOWN.dry), list = ind ? IND_HOUSES : HOUSES;
     for (const rd of roads) {
       let walked = rand(0, LAYOUT.houses.gap);
       for (let a = 0; a + 1 < rd.pts.length; a++) {
@@ -286,7 +317,7 @@ function layout(ctx) {
           if (Math.hypot(x0 - t.x, z0 - t.z) > t.r) continue;
           for (const side of [-1, 1]) {
             if (R() < 0.2) continue;
-            const type = weighted(R, HOUSES), fp = blueprint({ type, x: 0, z: 0 }).footprint;
+            const type = weighted(R, list), fp = blueprint({ type, x: 0, z: 0 }).footprint;
             const rot = Math.atan2(-uz, ux) + (R() < 0.5 ? 0 : Math.PI), off = rd.radius + fp.hd + LAYOUT.houses.back + rand(0, 2);
             const def = { type, x: x0 - uz * side * off, z: z0 + ux * side * off, rot };
             if (fits(def)) place(def);
@@ -296,7 +327,8 @@ function layout(ctx) {
       }
     }
     // A factory on the edge of town, and now and then a bunker.
-    for (const [type, chance] of [['factory', 0.7], ['bunker', 0.35]]) {
+    for (const [kind, chance] of [['factory', 0.7], ['bunker', 0.35]]) {
+      const type = ind && kind === 'factory' ? 'ihall' : kind;
       if (R() > chance) continue;
       for (let tries = 0; tries < 20; tries++) {
         const a = rand(0, Math.PI * 2), d = t.r * rand(0.7, 1.1), def = { type, x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, rot: Math.round(rand(0, 4)) * Math.PI / 2 };
@@ -304,6 +336,10 @@ function layout(ctx) {
       }
     }
     if (buildings.length === n0) meta.layout.towns--;
+    if (ind && buildings.length > n0) {
+      meta.layout.industrialTowns++;
+      linkUp(buildings.slice(n0).filter(d => /^(iblock|ihall|ihouse1|ihouse2)/.test(d.type)), IND_TOWN.linkNear, IND_TOWN.link);
+    }
   }
   // A bunker by some of the capture points.
   for (const c of caps) {
@@ -344,8 +380,12 @@ function layout(ctx) {
       }
     } else if (s.kind === 'industry') {
       paint(s, s.r, SURFACE.INDUSTRIAL);
-      near(s, 'factory', 0, 6);
-      for (const type of ['gastank', 'gastank', 'crane', 'crates', 'crates', 'fence', R() < 0.5 ? 'generator' : 'cargo']) near(s, type, 8, s.r);
+      // v138: most industry sites are an Industrial works: a process plant, tanks, a fusion core or hall, joined up.
+      const works = S() < 0.65, list = works ? ['itanks', 'iblock2', 'crane', 'crates', 'ireactor', 'fence', R() < 0.5 ? 'ihall' : 'iblock4']
+        : ['gastank', 'gastank', 'crane', 'crates', 'crates', 'fence', R() < 0.5 ? 'generator' : 'cargo'];
+      const here = [near(s, works ? 'iblock3' : 'factory', 0, 6)];
+      for (const type of list) here.push(works ? near(s, type, 13, s.r + 10) : near(s, type, 8, s.r));
+      if (works) linkUp(here.filter(d => d && !['crane', 'crates', 'fence'].includes(d.type)), 30, 0.8);
       meta.layout.industry++;
     } else if (s.kind === 'spaceport') {
       paint(s, s.r, SURFACE.INDUSTRIAL);

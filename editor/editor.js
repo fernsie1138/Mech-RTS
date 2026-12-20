@@ -25,9 +25,10 @@ import { riverStamp, roadStamp, forestStamp, treeStamp, eraseStamp, biomeStamp }
 import { SURFACE } from '../src/terrain/surface.js';
 import { randomMap } from '../src/maps/random.js';
 import { randomLayout } from '../src/maps/layout.js';
-import { blueprint, flattenFootprint, fitBridge, fillLots, BUILDING_NAMES } from '../src/world/buildings.js';
+import { blueprint, flattenFootprint, fitBridge, fillLots, BUILDING_NAMES, planLink } from '../src/world/buildings.js';
 import { SPACECRAFT, INFRA, PAD_TOP } from '../src/world/infrastructure.js';
 import { FARMS } from '../src/world/farms.js';
+import { INDUSTRIAL, IND_HOUSES, IND_BLOCKS, LINKS, isLink } from '../src/world/industrial.js';
 import { History, copyRect, pasteRect } from './history.js';
 
 const $ = id => document.getElementById(id);
@@ -84,12 +85,13 @@ const BIOME_TOOLS = { desert: SURFACE.DESERT, rocky: SURFACE.ROCKY, industrial: 
 const FEATURE_TOOLS = new Set(['river', 'road', 'forest', 'tree', 'erase', ...Object.keys(BIOME_TOOLS)]);
 const BRUSH_TOOLS = new Set([...HEIGHT_TOOLS, ...FEATURE_TOOLS]);
 const BUILD_TOOLS = new Set(['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker', 'wall', 'bridge',
-  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', ...FARMS, ...INFRA, ...SPACECRAFT, 'randbuilding', 'randinfra', 'randfarm']);
+  'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', ...FARMS, ...INFRA, ...SPACECRAFT, ...INDUSTRIAL, ...LINKS, 'randbuilding', 'randinfra', 'randfarm', 'randindustrial']);
 // Random (v72): each tap places a building (or piece of infrastructure) picked at random, at a random angle.
 const RANDOM_TOOLS = {
   randbuilding: ['house', 'house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'factory', 'bunker'],
   randinfra: ['gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', ...INFRA],
   randfarm: FARMS,                       // (v76: farms have their own menu)
+  randindustrial: [...IND_HOUSES, ...IND_HOUSES, ...IND_BLOCKS],   // (v138: the Industrial set; houses twice as likely)
 };
 const NO_SIZE = new Set(['tree', ...BUILD_TOOLS]);
 const HINTS = {
@@ -117,8 +119,12 @@ const HINTS = {
   ...Object.fromEntries(SPACECRAFT.map(t => [t, `Tap a landing pad to set the ${BUILDING_NAMES[t].toLowerCase()} down on it (or tap open ground) · tap a building to select it`])),
   ...Object.fromEntries(['house2', 'house3', 'house4', 'house5', 'house6', 'storey2', 'storey3', 'storey4', 'storey5', 'gastank', 'crane', 'crates', 'fence', 'biodome', 'landingpad', ...FARMS, ...INFRA]
     .map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
-  randbuilding: 'Tap to place a random building (house, tower, factory or bunker) · tap again for another',
+  randbuilding: 'Tap to place a random Frontier building (house, tower, factory or bunker) · tap again for another',
   randinfra: 'Tap to place a random piece of infrastructure · tap again for another',
+  ...Object.fromEntries(INDUSTRIAL.map(t => [t, `Tap to place: ${BUILDING_NAMES[t].toLowerCase()} · tap a building to select it`])),
+  ...Object.fromEntries(LINKS.map(t => [t, `${BUILDING_NAMES[t]}: tap a building, then the building to join it to`])),
+  linkNext: 'Now tap the building to join it to (tap the first again to start over)',
+  randindustrial: 'Tap to place a random industrial building · tap again for another',
   randfarm: 'Tap to place a random farm (field, orchard, barn, silos...) · tap again for another',
   select: 'Selected: drag it to move · Angle slider or ⟲ ⟳ to turn · Delete',
   arrow: 'Tap a building, bridge, wall, tree, HQ or capture point to select it, then drag it to move it or Delete it',
@@ -130,6 +136,7 @@ const HINTS_WET = { river: HINTS.river, erase: HINTS.erase, bridge: HINTS.bridge
 
 function selectTool(t) {
   state.tool = t;
+  state.linkFrom = null;
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   $('hint').textContent = HINTS[t];
   document.getElementById('brush').style.visibility = BRUSH_TOOLS.has(t) && !NO_SIZE.has(t) ? 'visible' : 'hidden';
@@ -485,6 +492,7 @@ function editBuildings(fn, before = buildingSnapshot()) {
 
 // Level the ground for a building and clear trees under it. Returns the changed rect.
 function settle(def) {
+  if (isLink(def.type)) return map.hf.rect(def.x, def.z, 1);      // links stand on their own legs (v138)
   if (def.type !== 'bridge') flattenFootprint(map.hf, def);
   const fp = blueprint(def).footprint, R = Math.hypot(fp.hw, fp.hd) + 3;
   view.forest.removeNear(def.x, def.z, def.type === 'bridge' ? 0 : Math.hypot(fp.hw, fp.hd) + 1.8);   // + canopy
@@ -501,8 +509,28 @@ function padSpot(i, self = -1) {
   return { x: d.x, z: d.z, rot: d.rot || 0, y: view.buildings.list[i].y + PAD_TOP[d.type] };
 }
 
+// Links (v138): a catwalk, conduit or pipe gantry from one building to another, two taps.
+const LINK_ERR = { same: 'Pick two different buildings', short: 'Those buildings are too close to join', long: 'Those buildings are too far apart to join (60 at most)' };
+function linkTap(hit) {
+  if (hit < 0 || isLink(map.buildings[hit].type)) { state.linkFrom = null; status('Tap a building to start the link'); $('hint').textContent = HINTS[state.tool]; return; }
+  if (state.linkFrom == null || state.linkFrom === hit || !map.buildings[state.linkFrom]) {
+    state.linkFrom = state.linkFrom === hit ? null : hit;
+    if (state.linkFrom != null) { select(hit); $('hint').textContent = HINTS.linkNext; } else $('hint').textContent = HINTS[state.tool];
+    return;
+  }
+  const a = { ...map.buildings[state.linkFrom], y: view.buildings.list[state.linkFrom].y }, b = { ...map.buildings[hit], y: view.buildings.list[hit].y };
+  const def = planLink(map.hf, state.tool, a, b);
+  state.linkFrom = null;
+  $('hint').textContent = HINTS[state.tool];
+  if (def.error) { status(LINK_ERR[def.error]); return; }
+  editBuildings(() => { map.buildings.push(def); return map.hf.rect(def.x, def.z, 1); });
+  select(map.buildings.length - 1);
+  status(`${BUILDING_NAMES[def.type]} built (${Math.round(def.len)} long)`);
+}
+
 function buildingTap(x, z) {
   const hit = view.buildings.at(x, z);
+  if (LINKS.includes(state.tool)) { linkTap(hit >= 0 ? hit : view.buildings.at(x, z)); return; }
   // A spacecraft tool on an empty landing pad: set the ship down in the middle of the pad, lined up with it.
   const spot = SPACECRAFT.includes(state.tool) && hit >= 0 ? padSpot(hit) : null;
   if (spot) {
