@@ -24,7 +24,7 @@ import { tileset } from '../config.js';
 import { randomMap, smoothstep } from './random.js';
 
 export const LAYOUT = {
-  river: { depth: 3, halfWidth: [4, 6], valley: 34, wall: 0.32 },
+  river: { depth: 3, halfWidth: [4, 6], valley: 34, wall: 0.32, wobble: 0.35, ragged: 1.6 },   // (wobble: width change along it; ragged: edge noise, units)
   road: { main: 3.0, country: 2.0, track: 1.1, cell: 4 },
   houses: { gap: 11, back: 4 },
 };
@@ -70,7 +70,7 @@ function layout(ctx) {
     if (pts.length < 8) continue;
     const far = (o, m) => pts.every(p => Math.hypot(p.x - o.x, p.z - o.z) > m);
     if (!keep.every(o => far(o, o.r + W + 10)) || !rivers.every(rv => rv.pts.every(p => far(p, 40)))) continue;
-    rivers.push({ pts, W });
+    rivers.push({ pts, W, s: s / 10 });
   }
   // Lakes: a round pond or two in open ground (medium and large maps).
   const lakes = [];
@@ -78,40 +78,58 @@ function layout(ctx) {
     const l = { x: rand(-hx + 30, hx - 30), z: rand(-half + 30, half - 30), r: rand(6, 12) };
     if (keep.every(o => Math.hypot(o.x - l.x, o.z - l.z) > o.r + l.r + 14) && rivers.every(rv => rv.pts.every(p => Math.hypot(p.x - l.x, p.z - l.z) > l.r + 30))) lakes.push(l);
   }
-  // Distance from each sample to a polyline (rasterised segment by segment, within `reach`).
-  const distField = (pts, reach) => {
+  // Distance from each sample to a polyline (rasterised segment by segment, within `reach`); with `T`, also how far
+  // along the line its nearest point lies (world units), so a river can change as it goes.
+  const distField = (pts, reach, T = null) => {
     const D = new Float32Array(N).fill(Infinity);
-    for (let n = 0; n + 1 < pts.length; n++) {
-      const a = pts[n], b = pts[n + 1], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
-      const { i0, i1, j0, j1 } = hf.rect((a.x + b.x) / 2, (a.z + b.z) / 2, Math.sqrt(L2) / 2 + reach);
+    for (let n = 0, run = 0; n + 1 < pts.length; n++) {
+      const a = pts[n], b = pts[n + 1], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1, len = Math.sqrt(L2);
+      const { i0, i1, j0, j1 } = hf.rect((a.x + b.x) / 2, (a.z + b.z) / 2, len / 2 + reach);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = hf.wx(i), z = hf.wz(j), t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
         const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t), q = j * V + i;
-        if (d < D[q]) D[q] = d;
+        if (d < D[q]) { D[q] = d; if (T) T[q] = run + t * len; }
       }
+      run += len;
     }
     return D;
   };
   const sm01 = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
   // (Moonscape, v96: dry canyons instead, deeper, their walls steep enough to be cliffs; lakes are dry basins)
   const riverDepth = tileset().water ? LAYOUT.river.depth : tileset().canyonDepth;
+  const RV = LAYOUT.river, dry = !tileset().water;
   for (const rv of rivers) {
-    const D = distField(rv.pts, rv.W + LAYOUT.river.valley), W = rv.W;
+    const T = new Float32Array(N), D = distField(rv.pts, rv.W * (1 + RV.wobble) + RV.valley + RV.ragged, T), W = rv.W, s = rv.s;
     // The valley floor: low ground along the river (its 20th percentile), so the water lies flat all the way.
     const along = rv.pts.filter(p => inMap(p.x, p.z, 4)).map(p => hf.heightAt(p.x, p.z)).sort((a, b) => a - b);
     const L = along.length ? along[Math.floor(along.length * 0.2)] : 0;
     for (let q = 0; q < N; q++) {
-      const d = D[q];
-      if (d === Infinity) continue;
-      // Valley walls rise from the bank (LAYOUT.river.wall a unit), blended back into the land further out.
-      const wall = L + Math.max(0, d - W) * LAYOUT.river.wall, w = 1 - smoothstep(LAYOUT.river.valley * 0.55, LAYOUT.river.valley, d - W);
+      if (D[q] === Infinity) continue;
+      const x = hf.wx(q % V), z = hf.wz((q - q % V) / V), t = T[q];
+      // Natural banks (v139): the width swells and narrows along the river, the edge is ragged (noise on the
+      // distance), and the grade changes from stretch to stretch: gentle shelving banks, steep cut banks, and
+      // (canyons) stepped ledges, with broken rock on the slopes.
+      const Wq = W * (1 + RV.wobble * noise(t / 30 + s, s * 0.37, 2));
+      const d = D[q] + RV.ragged * (noise(x / 7 + s, z / 7, 3) + 0.45 * noise(x / 2.3, z / 2.3 + s, 2));
+      const g = sm01(0.5 + 1.4 * noise(t / 46 - s, s * 0.71 + 5, 2));        // 0 gentle .. 1 steep
+      // Valley walls rise from the bank (RV.wall a unit, steeper on steep stretches), blended back into the land.
+      const wall = L + Math.max(0, d - Wq) * RV.wall * (0.55 + 0.9 * g), w = 1 - smoothstep(RV.valley * 0.55, RV.valley, d - Wq);
       if (h[q] > wall) h[q] += (wall - h[q]) * w;
-      else if (d < W * 1.4) h[q] += (Math.max(h[q], L) - h[q]) * (1 - sm01((d - W) / (W * 0.4)));   // (low ground beside it: banks at the floor)
-      // The channel: full depth in the middle, steep banks.
-      const p = 1 - sm01((d - W * 0.7) / (W * 0.4));
-      if (p > 0) h[q] = Math.min(h[q], Math.max(hf.bedrock, L - riverDepth * p));
-      if (d < W * 0.9) F[q] = (F[q] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
-      if (d < W + 2) clear[q] = 1;
+      else if (d < Wq * 1.4) h[q] += (Math.max(h[q], L) - h[q]) * (1 - sm01((d - Wq) / (Wq * 0.4)));   // (low ground beside it: banks at the floor)
+      // The channel: full depth in the middle, out to a bank as wide as the grade asks.
+      const inner = Wq * 0.6, bank = Wq * 0.3 + (1 - g) * Math.max(Wq * 0.7, riverDepth * 1.9 - Wq * 0.3);
+      let u = (d - inner) / bank;
+      // Ledges on a canyon's steeper stretches: two flat-ish steps on the way down.
+      if (dry && u > 0 && u < 1 && noise(t / 38 + s * 1.3, 2.5, 2) > 0.1) { const v = u * 2, f = v - Math.floor(v); u = (Math.floor(v) + sm01((f - 0.45) / 0.55)) / 2; }
+      const prof = u <= 0 ? 1 : u >= 1 ? 0 : 1 - (sm01(u) * (0.35 + 0.65 * g) + u * (0.65 - 0.65 * g));
+      if (prof > 0) {
+        // Broken ground on the slope (not at the water's edge or on the floor, so the water still lies flat).
+        const rough = u > 0.4 && u < 1 ? Math.sin(Math.PI * u) * noise(x / 2.6 - s, z / 2.6, 2) * riverDepth * 0.12 * (0.4 + g) : 0;
+        const floor = dry && u <= 0 ? noise(x / 5, z / 5 - s, 2) * 0.35 : 0;
+        h[q] = Math.min(h[q], Math.max(hf.bedrock, L - riverDepth * prof + rough + floor));
+      }
+      if (prof > 0.4) F[q] = (F[q] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
+      if (d < inner + bank + 2) clear[q] = 1;
     }
     meta.layout.rivers++;
   }
@@ -120,10 +138,13 @@ function layout(ctx) {
     let lo = Infinity;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(hf.wx(i) - l.x, hf.wz(j) - l.z) < l.r + 4) lo = Math.min(lo, h[j * V + i]);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const x = hf.wx(i), z = hf.wz(j), d = Math.hypot(x - l.x, z - l.z) * (1 + 0.15 * noise(x / 7, z / 7, 2)), q = j * V + i;
-      const bank = 1 - sm01((d - l.r) / 9);
+      // (v139: a ragged shore, and shores that shelve gently on one side and drop steeply on another)
+      const x = hf.wx(i), z = hf.wz(j), q = j * V + i;
+      const d = Math.hypot(x - l.x, z - l.z) * (1 + 0.2 * noise(x / 8, z / 8, 3)) + 1.2 * noise(x / 2.4, z / 2.4 + l.r, 2);
+      const g = sm01(0.5 + 1.4 * noise(Math.atan2(z - l.z, x - l.x) * 1.3 + l.x, l.z, 2));
+      const bank = 1 - sm01((d - l.r) / (5 + 8 * (1 - g)));
       if (h[q] > lo) h[q] += (lo - h[q]) * bank;
-      const p = 1 - sm01((d - l.r * 0.65) / (l.r * 0.4));
+      const p = 1 - sm01((d - l.r * 0.65) / (l.r * (0.25 + 0.4 * (1 - g))));
       if (p > 0) h[q] = Math.min(h[q], Math.max(hf.bedrock, lo - 2.5 * (riverDepth / LAYOUT.river.depth) * p));
       if (d < l.r * 0.92) F[q] = (F[q] | FEATURE.WATER) & ~(FEATURE.FOREST | FEATURE.TREES);
       if (d < l.r + 2) clear[q] = 1;

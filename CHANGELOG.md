@@ -1,5 +1,15 @@
 # Changelog
 
+## v139 Natural rivers and canyons
+- Rivers and canyons on random maps no longer look like an even tube. Along the way:
+  - the width swells and narrows;
+  - the banks are ragged, not smooth curves;
+  - the grade changes from stretch to stretch: gentle shelving banks, steep cut banks, and in canyons cliffs and stepped rock ledges;
+  - the slopes are broken and uneven, and a canyon floor is no longer dead flat.
+- Lakes and dry basins get ragged shores, gentle on one side and steep on another.
+- The editor's River / Canyon tool draws the same way: one stroke gets ragged banks that change in width and steepness as it goes. Going over the same ground again gives the same banks.
+- Rivers still block units the same as before (bridges are still the way across), and the water still lies flat.
+
 ## v138 Industrial buildings
 - The editor's buildings are now two sets. **Frontier** has the houses you had before (and the factory, bunker, wall and bridge). **Industrial** is new.
 - Industrial houses, low and blocky with a sci-fi touch (glowing cyan energy lines, power cells and lamps):
