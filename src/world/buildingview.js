@@ -318,6 +318,8 @@ function patchPieces(m) {
             gRough += 0.25 * dirt;
           } else if ( cls < 3.5 ) {
             gRough = 0.5; gMetal = 0.0;                                     // lights: as they are
+          } else if ( cls > 5.5 ) {
+            gRough = 0.35; gMetal = 0.0;                                    // lit (glow): as they are, and they shine
           } else if ( cls > 4.5 ) {
             // painted markings: faded, scuffed and worn through in places
             base *= 0.8 + 0.2 * bfbm( p * 1.5 );
@@ -344,9 +346,10 @@ function patchPieces(m) {
         diffuseColor.rgb += vec3( 0.25, 0.08, 0.0 ) * edge * edge * 0.6;          // hot edge
         if ( !gl_FrontFacing ) diffuseColor.rgb *= 0.28;                      // the dark inside, seen through a hole`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gMetal;');
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gMetal;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ( vPaint.x > 5.5 ) totalEmissiveRadiance += diffuseColor.rgb * 1.2;');
   };
-  m.customProgramCacheKey = () => 'buildingPieces3';
+  m.customProgramCacheKey = () => 'buildingPieces4';
   return m;
 }
 
@@ -360,6 +363,7 @@ const ROUND = new Set(['tower', 'cyl', 'dome', 'sphere', 'hcyl', 'cone', 'bell',
 const CONCRETE = new Set([0x5e636a, 0x8f948f, 0x9aa0a2, 0x6b6258, 0x7c7a74, 0x737a80, 0x8e8b84]);
 const PLAIN_ROLES = new Set(['crop', 'animal', 'fruit', 'bale', 'trunk', 'cloth', 'water', 'canopy', 'feed', 'hat']);
 export function paintClass(p) {
+  if (p.role === 'glow') return 6;            // lit (v138): energy conduits, power cells, lamps
   if (p.role === 'light') return 3;
   if (p.role === 'mark') return 5;
   if (PLAIN_ROLES.has(p.role)) return 4;

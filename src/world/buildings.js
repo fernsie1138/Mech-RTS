@@ -13,6 +13,7 @@ import { FEATURE, SURFACE } from '../terrain/surface.js';
 import { infraBlueprints, INFRA_NAMES } from './infrastructure.js';
 import { farmBlueprints, FARM_NAMES } from './farms.js';
 import { spanHeight } from './bridging.js';
+import { industrialBlueprints, INDUSTRIAL_NAMES, LINK, linkLegs, isLink } from './industrial.js';
 
 export const BUILDING = {
   ruinFrac: 0.5,       // structural pieces left below this: the building counts as a ruin
@@ -448,6 +449,9 @@ Object.assign(BLUEPRINTS, infraBlueprints({ piece, C, pick }));
 // Farms (world/farms.js, v76): fields, orchards, barns, silos...
 Object.assign(BLUEPRINTS, farmBlueprints({ piece, C, pick }));
 Object.assign(BUILDING_NAMES, FARM_NAMES);
+// The Industrial set (world/industrial.js, v138): industrial houses, works blocks, tank farm, fusion core, hall; links.
+Object.assign(BLUEPRINTS, industrialBlueprints({ piece, C, pick, wallRing, strut }));
+Object.assign(BUILDING_NAMES, INDUSTRIAL_NAMES);
 export const BUILDING_TYPES = Object.keys(BLUEPRINTS);
 // Volume of a cosine mound of height h and radius r is h * pi * r^2 * MOUND_SHAPE.
 const MOUND_SHAPE = 0.5 - 2 / (Math.PI * Math.PI);
@@ -816,6 +820,46 @@ export function flattenFootprint(hf, def, margin = 3, skip = null) {
   hf.changed(i0, j0, i1, j1);
   return y;
 }
+
+// Links (v138, world/industrial.js): a catwalk, conduit or pipe gantry between buildings a and b (defs). Each end
+// meets the building's main walls (blueprint `body`, else its footprint) on the line between their middles, at the
+// lower of the two buildings' link heights (blueprint `link`, else 70% of its height); the supports reach down to
+// the ground (hf) under them. Returns the link's def, or { error: 'same' | 'short' | 'long' }.
+export function linkLevel(def) {
+  const bp = blueprint(def);
+  if (Number.isFinite(bp.link)) return bp.link;
+  let top = 0;
+  for (const p of bp.pieces) if (p.structural) top = Math.max(top, p.y + p.sy / 2);
+  return Math.max(1.5, top * 0.7);
+}
+export function planLink(hf, type, a, b) {
+  if (a === b || (a.x === b.x && a.z === b.z)) return { error: 'same' };
+  // Where the line from d's middle toward (tx, tz) leaves the building: past its main walls and any solid part
+  // (tanks, annexes) standing on that line.
+  const edge = (d, tx, tz) => {
+    const bp = blueprint(d), r = bp.body || bp.footprint, c = Math.cos(d.rot || 0), s = Math.sin(d.rot || 0);
+    const dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz);
+    const lx = (dx * c - dz * s) / l, lz = (dx * s + dz * c) / l;
+    let k = Math.min(Math.abs(lx) > 1e-6 ? r.hw / Math.abs(lx) : Infinity, Math.abs(lz) > 1e-6 ? r.hd / Math.abs(lz) : Infinity);
+    const solid = bp.pieces.filter(p => p.structural && p.role !== 'floor' && p.role !== 'pillar');
+    for (let t = k; t < Math.hypot(bp.footprint.hw, bp.footprint.hd); t += 0.1) {
+      const px = lx * t, pz = lz * t;
+      if (solid.some(p => { const pc = Math.cos(p.yaw || 0), ps = Math.sin(p.yaw || 0), qx = px - p.x, qz = pz - p.z;
+        return Math.abs(qx * pc - qz * ps) <= p.sx / 2 && Math.abs(qx * ps + qz * pc) <= p.sz / 2; })) k = t + 0.1;
+    }
+    k -= 0.15;
+    return { x: d.x + dx / l * k, z: d.z + dz / l * k };
+  };
+  const A = edge(a, b.x, b.z), B = edge(b, a.x, a.z), len = Math.hypot(B.x - A.x, B.z - A.z);
+  if (len < LINK.min || Math.hypot(b.x - a.x, b.z - a.z) < Math.hypot(B.x - a.x, B.z - a.z)) return { error: 'short' };
+  if (len > LINK.max) return { error: 'long' };
+  const base = d => d.y ?? footprintHeight(hf, d);
+  const y = Math.min(base(a) + linkLevel(a), base(b) + linkLevel(b));
+  const x = (A.x + B.x) / 2, z = (A.z + B.z) / 2, ux = (B.x - A.x) / len, uz = (B.z - A.z) / len, rot = Math.atan2(-uz, ux);
+  const legs = linkLegs(type, len).map(t => Math.round(Math.max(0.3, y - hf.heightAt(x + ux * t, z + uz * t)) * 100) / 100);
+  return { type, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rot, len: Math.round(len * 100) / 100, y: Math.round(y * 100) / 100, legs };
+}
+export { isLink };
 
 // Fit a bridge across water (or a dry canyon, Moonscape v96: Water.crossing) at (x, z): try directions, pick the shortest span; deck at the bank height.
 // Returns a def { type: 'bridge', x, z, rot, len, drop, y } or null if there's no water here.

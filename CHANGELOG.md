@@ -1,5 +1,29 @@
 # Changelog
 
+## v138 Industrial buildings
+- The editor's buildings are now two sets. **Frontier** has the houses you had before (and the factory, bunker, wall and bridge). **Industrial** is new.
+- Industrial houses, low and blocky with a sci-fi touch (glowing cyan energy lines, power cells and lamps):
+  - **Workshop**: roller-shutter bay, saw-tooth skylights, chimney stack, power cell.
+  - **Twin-bay garage**: two roller doors, antenna array, charging pylon.
+  - **Container hab**: three cargo modules round a lit airlock, solar panels.
+  - **Pump house**: water tower on legs, glowing filter column.
+  - **Barrel hut**: half-round ribbed roof, lit door.
+- Multi-storey industrial buildings. Infantry can go in and move up and down storeys, as in the tall houses. If a storey is blown away, the storeys above it collapse.
+  - **Works block** (2 storeys): outside stair and balcony.
+  - **Process plant** (3 storeys): storage tanks joined by a pipe rack, balconies.
+  - **Refinery tower** (4 storeys): distillation column, flare stack.
+- Works:
+  - **Tank farm**: four tanks with a catwalk over them. The tanks explode.
+  - **Fusion core**: glowing containment drum. Its core explodes.
+  - **Fabrication hall**: gantry crane over its yard.
+- **Connect** (in the Industrial menu): **Catwalk**, **Conduit** and **Gantry**. Tap one building, then another, and the link is built between them.
+  - It meets both buildings at the lower one's upper level and stands on its own legs down to the ground.
+  - Units walk and see under it. It breaks under fire.
+  - Moving a building afterwards doesn't move its links.
+- Random maps:
+  - Some towns are built in the Industrial style.
+  - Most industry sites are now industrial works joined by catwalks, conduits and gantries.
+
 ## v137 No rocket
 - The Rocket is gone from the editor's Spacecraft menu, and random maps no longer put one on a landing pad. Shuttle, Lander and Freighter remain.
 - A map or saved game that already has a rocket still loads and shows it.

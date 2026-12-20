@@ -319,7 +319,8 @@ export const factionOf = type => UNIT_TYPES[String(type).split(':')[0]]?.faction
 export const INFANTRY = {
   resupplyRange: 8,
   resupplyTime: 4,
-  capacity: { house: 2, storey2: 3, storey3: 4, storey4: 5, storey5: 6, house2: 2, house3: 3, house4: 2, house5: 2, house6: 2, bunker: 2, factory: 4, biodome: 3 },
+  capacity: { house: 2, storey2: 3, storey3: 4, storey4: 5, storey5: 6, house2: 2, house3: 3, house4: 2, house5: 2, house6: 2, bunker: 2, factory: 4, biodome: 3,
+    ihouse1: 2, ihouse2: 2, ihouse3: 2, ihouse4: 2, ihouse5: 2, iblock2: 3, iblock3: 4, iblock4: 5, ihall: 4 },     // (v138: the Industrial set)
   enterDist: 3,              // a squad goes in once this close to the building's wall
   windowHeight: 1.6,         // soldiers inside fire (and are seen) from windows this high above the floor
   storeySight: 0.07,         // in a multi-storey house: +7% sight for each storey up
