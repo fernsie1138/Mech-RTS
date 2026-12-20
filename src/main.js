@@ -54,7 +54,7 @@ import { CampaignScreen, battleQuery, showDebrief } from './ui/campaign.js';
 import { loadCampaign, saveCampaign, registerVets, vetKey, entryOf, keepable, afterBattle, worldKey } from './game/campaign.js';
 import { Dropship } from './game/dropship.js';
 import { DropshipView } from './world/dropshipview.js';
-import { siteNear, halfView, intoHalf } from './game/landing.js';
+import { siteNear, intoHalf, landingZone, zoneView } from './game/landing.js';
 import { roofOf } from './game/hideout.js';
 
 // ---------- version label (warns if index.html and the JS are from different builds) ----------
@@ -250,10 +250,10 @@ function spawnSquad(team, x, z, types = SQUAD) {
 const sandbox = wantSandbox || !map.markers.playerHQ || !map.markers.enemyHQ;
 document.body.classList.toggle('match', !sandbox);
 // The player's home dropship (v130, game/landing.js): in a new match (not the Testing Area, a loaded game or a PFL
-// side, whose HQ is a building) the player first chooses where it lands, in their half of the map; until then their
+// side, whose HQ is a building) the player first chooses where it lands, in their landing zone (v133); until then their
 // HQ waits at the map's marker, its ground not levelled. (?land=0: no choice, it lands at the marker; tests.)
 const landing = { pending: !sandbox && !testArea && !resumeSave && params.get('land') !== '0' && !config.FACTIONS[storedFactions()[0]]?.hideout,
-  choosing: false, site: null, anim: null, landedT: 99, get hide() { return this.choosing || !!this.anim; } };
+  choosing: false, site: null, zone: null, anim: null, landedT: 99, get hide() { return this.choosing || !!this.anim; } };
 let match = null, ai = null;
 // Fog of war: on in a match (?fog=0 or the Dev "Fog" button turns it off), off in the sandbox.
 const vision = new Vision(world, units, { teams: [0] });
@@ -343,7 +343,7 @@ const dropshipView = campaignBattle ? new DropshipView(scene, heightAt, effects)
 const homeView = new DropshipView(scene, heightAt, effects, { home: true });
 const btnLand = document.getElementById('btnLand');
 const homeHQ = () => { const h = match?.teams[0].hq; return h?.t?.home ? h : null; };
-const LAND_WHY = { edge: 'Too near the edge of the map', half: 'Your dropship must land in your half of the map', point: 'Not on a capture point',
+const LAND_WHY = { edge: 'Too near the edge of the map', zone: 'Land inside your landing zone (the ring)', half: 'Your dropship must land in your half of the map', point: 'Not on a capture point',
   ground: 'No room to land there: try open, level ground' };
 // Your half of the map is shown (explored) while you choose, and stays known after.
 function revealHalf() {
@@ -353,9 +353,32 @@ function revealHalf() {
     const x = ((i + 0.5) / n - 0.5) * MAP_SIZE, z = ((j + 0.5) / n - 0.5) * MAP_SIZE, k = j * n + i;
     const mine = intoHalf(m, x, z) > 0 && hf.inPlay(x, z);
     if (mine) E[k] = 1;
-    if (landing.choosing) V[k] = mine ? 1 : 0;        // (while choosing: all of it in full view, the same everywhere)
+    if (landing.choosing) V[k] = mine && inZone(x, z) ? 1 : 0;        // (while choosing: the landing zone in full view, the rest of your half dimmed)
   }
   fogView.snap(vision);
+}
+// The landing zone (v133, game/landing.js landingZone): a circle round the middle of your end of the map, its radius
+// picked at random (LANDING.zoneMin..zoneMax); drawn as a ring on the ground while you choose.
+const inZone = (x, z) => !landing.zone || Math.hypot(x - landing.zone.x, z - landing.zone.z) <= landing.zone.r;
+const landWorld = () => ({ hf, nav, water: view.water, markers: map.markers, zone: landing.zone });
+let zoneRing = null;
+function showZone(on) {
+  if (zoneRing) { scene.remove(zoneRing); zoneRing.geometry.dispose(); zoneRing = null; }
+  const Z = landing.zone;
+  if (!on || !Z) return;
+  // A ribbon following the ground round the circle (the part inside the map).
+  const pos = [], idx = [], n = Math.ceil(Z.r * 1.2), w = 0.9;
+  for (let k = 0; k <= n; k++) {
+    const a = k / n * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+    for (const d of [-w, w]) { const x = Z.x + cx * (Z.r + d), z = Z.z + cz * (Z.r + d); pos.push(x, heightAt(x, z) + 0.45, z); }
+    const x = Z.x + cx * Z.r, z = Z.z + cz * Z.r;
+    if (k < n && hf.inPlay(x, z)) { const b = k * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+  zoneRing = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  zoneRing.renderOrder = 5;
+  scene.add(zoneRing);
 }
 function startLanding() {
   landing.choosing = true; landing.site = null;
@@ -363,15 +386,17 @@ function startLanding() {
   selected.clear(); commander.onSelect?.();
   const h = homeHQ();
   if (h) { units._unblock(h); nav.flush(); }                  // (its own obstacles at the marker don't count)
+  landing.zone = landingZone(landWorld());
+  showZone(true);
   revealHalf();
-  const v = halfView(map.markers, hf);
+  const v = zoneView(landing.zone, hf);
   rts.target.set(v.x, heightAt(v.x, v.z), v.z); rts.yaw = v.yaw; rts.distance = Math.min(CAMERA.maxDistance, v.span * 0.95); rts.update(0);
   commander.setPlacing('landing');
   btnLand.classList.add('dis');
-  hud.banner('Choose your landing site', '#9dd0ff', 3);
+  hud.banner('Choose a landing site inside the ring', '#9dd0ff', 3);
 }
 function landTap(g) {
-  const r = siteNear({ hf, nav, water: view.water, markers: map.markers }, g.x, g.z);
+  const r = siteNear(landWorld(), g.x, g.z);
   landing.site = r.why ? { x: g.x, z: g.z, good: false } : { x: r.x, z: r.z, good: true };
   btnLand.classList.toggle('dis', !!r.why);
   if (r.why) hud.banner(LAND_WHY[r.why], '#ffd25a', 2.2);
@@ -380,6 +405,7 @@ function landTap(g) {
 // Bring it down at (x, z) and start the match there (anim false: at once).
 function land(x, z, anim = true) {
   landing.choosing = false; landing.pending = false; landing.site = null;
+  showZone(false);
   document.body.classList.remove('landing');
   commander.setPlacing(null);
   map.markers.playerHQ = { x, z };

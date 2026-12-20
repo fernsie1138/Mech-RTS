@@ -1,5 +1,6 @@
 // The home dropship (v130) in the browser: New Game -> Start: the match doesn't start yet; your half of the map is
-// shown and a tap picks where your dropship lands (a tap in the enemy's half or on a cliff is refused, a tap near a
+// shown and a tap picks where your dropship lands, inside its landing zone (v133: a ring round the middle of your end
+// of the map; a tap outside it, in the enemy's half or on a cliff is refused, a tap near a
 // good spot moves to it) -> Land Here: it flies in, then the match starts with your HQ (a dropship, HOME_SHIP_TYPE)
 // there, its pad levelled, its two turret pads (a turret on one costs no Battle Value), your starting units out of it
 // and Engineers made at it. The enemy's HQ is as before. A saved game keeps it where it landed. A phone: the panel
@@ -34,18 +35,32 @@ async function run(device, name, full) {
   // The panel fits on screen and doesn't cover the console.
   const box = await g(() => { const r = document.getElementById('landbar').getBoundingClientRect(), c = document.getElementById('console')?.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, W: innerWidth, ct: c ? c.top : 1e9 }; });
   check(box.l >= 0 && box.r <= box.W && box.b < box.ct, `${name}: the landing panel fits (${Math.round(box.l)}..${Math.round(box.r)} of ${box.W}, bottom ${Math.round(box.b)} above console ${Math.round(box.ct)})`);
+  // The landing zone (v133): round the middle of your end of the map, radius 50..100.
+  const Z = await g(() => ({ ...window.__game.landing.zone, half: window.__game.hf.half, ring: !!window.__game.scene.children.find(o => o.isMesh && o.renderOrder === 5 && o.geometry.index?.count > 0) }));
+  const endZ = Math.sign(s0.P.z - s0.E.z) * Z.half;
+  check(Z.x === 0 && Z.z === endZ && Z.r >= 50 && Z.r <= 100 && Z.ring, `${name}: the landing zone is round the middle of your end (${JSON.stringify(Z)}, end z ${endZ})`);
   if (full) {
-    // A tap in the enemy's half: refused.
+    // A tap in the enemy's half, and one in your half but outside the zone: refused.
     const far = { x: s0.E.x * 0.8, z: s0.E.z * 0.8 };
     const r1 = await g(p => window.__game.landTap(p), far);
-    check(r1.why === 'half' || r1.why === 'edge', `a site in the enemy's half is refused (${JSON.stringify(r1)})`);
-    // A real tap on screen near the middle of your half: a good site (maybe moved a little).
-    const want = { x: s0.P.x * 0.55 + 20, z: s0.P.z * 0.55 };
+    check(r1.why === 'zone' || r1.why === 'edge', `a site in the enemy's half is refused (${JSON.stringify(r1)})`);
+    const outside = { x: 0, z: Z.z - Math.sign(Z.z) * (Z.r + 30) };
+    const r0 = await g(p => window.__game.landTap(p), outside);
+    check(r0.why === 'zone' && !(await g(() => window.__game.landing.site.good)), `a site in your half but outside the ring is refused (${JSON.stringify(r0)})`);
+    // Fog while choosing: the zone in full view, nothing outside it.
+    const fv = await g(() => { const G = window.__game, V = G.vision.visible[0], n = G.vision.n, Z = G.landing.zone, S = G.hf.size; let out = 0, inn = 0;
+      for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) { if (!V[j * n + i]) continue; const x = ((i + 0.5) / n - 0.5) * S, z = ((j + 0.5) / n - 0.5) * S; Math.hypot(x - Z.x, z - Z.z) <= Z.r + 2 ? inn++ : out++; } return { inn, out }; });
+    check(fv.inn > 0 && fv.out === 0, `while choosing only the landing zone is in full view (${JSON.stringify(fv)})`);
+    // A real tap on screen inside the zone: a good site (maybe moved a little).
+    const want = await g(Z => { const G = window.__game, sz = -Math.sign(Z.z);
+      for (const f of [0.5, 0.35, 0.65, 0.25, 0.8]) for (const x of [12, -12, 25, -25, 0, 40, -40]) { const p = { x, z: Z.z + sz * Z.r * f }; if (!G.landTap(p).why) return p; }
+      return { x: 12, z: Z.z + sz * Z.r * 0.5 }; }, Z);
+    await g(() => { const G = window.__game; G.landing.site = null; });
     const p = await onScreen(want.x, want.z);
     await page.touchscreen.tap(p.x, p.y);
     await page.waitForTimeout(300);
     const s1 = await g(() => ({ site: window.__game.landing.site, dis: document.getElementById('btnLand').classList.contains('dis') }));
-    check(s1.site?.good && !s1.dis, `a tap in your half picks a site (${JSON.stringify(s1)})`);
+    check(s1.site?.good && !s1.dis, `a tap in the zone picks a site (${JSON.stringify(s1)})`);
     check(s1.site && Math.hypot(s1.site.x - want.x, s1.site.z - want.z) < 30, `the site is near the tap (${Math.round(s1.site?.x)}, ${Math.round(s1.site?.z)} for ${Math.round(want.x)}, ${Math.round(want.z)})`);
     await g(() => window.__game.render());
     await page.screenshot({ path: join(out, `landing-${name}-site.png`) });

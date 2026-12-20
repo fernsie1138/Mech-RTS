@@ -1,5 +1,10 @@
 # Changelog
 
+## v133 Landing zone at your end of the map
+- Your dropship no longer lands anywhere in your half. Each match it gets a landing zone: a circle round the middle of your end of the map, reaching out 50 to 100 units from that point (picked at random every match).
+- The zone is lit up and ringed in blue while you choose. The rest of your half stays dimmed. A tap outside the ring is refused ("Land inside your landing zone").
+- If nothing in the zone is level enough to land on, the zone grows until there is room. It never crosses into the enemy's half.
+
 ## v132 New dropship model; pick your whole veteran roster
 - The dropship is now your model (Tiger Class), both your home base and the Retreat ship. It flies in with its legs folded and the ramp shut, lowers its four landing legs as it comes down, and then drops the ramp at the front. On take-off the ramp closes and the legs fold away. Flames show under the lift engines and behind the main engines while it flies.
 - It is painted grey with heavy wear like the mechs: worn and repainted panels, chipped edges, rust and oil streaks, scorch marks, soot low down and dirt on top. Your side's ring and star are on the roof.
