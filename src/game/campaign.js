@@ -82,7 +82,30 @@ export function newCampaign(seed, factions = ['human', 'human']) {
     version: 1, seed, planet: PLANET_NAMES[Math.floor(R() * PLANET_NAMES.length)],
     factions: factions.map(f => (FACTIONS[f] ? f : 'human')), home, regions,
     roster: [], nextVet: 1, battles: 0, wins: 0, losses: 0, won: false,
+    art: pickArt(R()),
   };
+}
+
+// The planet's picture (v135): one of David's planet images (PLANETS) and one quarter of it (0 top right, 1 top
+// left, 2 bottom left, 3 bottom right), picked at random for each campaign and kept with it. Each image's disc:
+// centre (cx, cy) and radius r as fractions of the image's width.
+export const PLANETS = [
+  { url: 'assets/planets/planet1.jpg', cx: 0.5156, cy: 0.5000, r: 0.4717 },
+  { url: 'assets/planets/planet2.jpg', cx: 0.5156, cy: 0.5000, r: 0.4717 },
+  { url: 'assets/planets/planet3.jpg', cx: 0.5156, cy: 0.5000, r: 0.4717 },
+  { url: 'assets/planets/planet4.jpg', cx: 0.5098, cy: 0.4922, r: 0.4639 },
+  { url: 'assets/planets/planet5.jpg', cx: 0.5159, cy: 0.5000, r: 0.4721 },
+  { url: 'assets/planets/planet6.jpg', cx: 0.5195, cy: 0.5004, r: 0.4749 },
+  { url: 'assets/planets/planet7.jpg', cx: 0.5227, cy: 0.5020, r: 0.4701 },
+];
+export function pickArt(rand = Math.random()) {
+  const n = Math.min(PLANETS.length * 4 - 1, Math.floor(rand * PLANETS.length * 4));
+  return { img: n >> 2, quarter: n & 3 };
+}
+// The campaign's picture; an older campaign (or one whose image has gone) is given one now (and kept when next saved).
+export function planetArt(c) {
+  if (!c.art || !PLANETS[c.art.img] || !(c.art.quarter >= 0 && c.art.quarter < 4)) c.art = pickArt(Math.random());
+  return c.art;
 }
 
 // Enemy Difficulty (v128): it starts on Normal and goes one step harder every CAMPAIGN.harderEvery (2) regions

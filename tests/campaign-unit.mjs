@@ -13,8 +13,9 @@ import { Units } from '../src/units/units.js';
 import { Damage } from '../src/combat/damage.js';
 import { Match } from '../src/game/match.js';
 import { TERRAIN, MAP_SIZE, UNIT_TYPES, PRODUCER, CAMPAIGN, TILESETS, MAP_SIZES } from '../src/config.js';
-import { newCampaign, attackable, campaignDifficulty, untilHarder, registerVets, vetKey, vetCost, rankOf, entryOf, keepable, afterBattle, worldKey, WORLD_PREFIX } from '../src/game/campaign.js';
+import { newCampaign, attackable, campaignDifficulty, untilHarder, registerVets, vetKey, vetCost, rankOf, entryOf, keepable, afterBattle, worldKey, WORLD_PREFIX, PLANETS, pickArt, planetArt } from '../src/game/campaign.js';
 import { checker } from './harness.mjs';
+import { existsSync } from 'node:fs';
 
 const { check, done } = checker();
 
@@ -163,5 +164,16 @@ function world() {
   check(c.roster.length === CAMPAIGN.keep, 'pick: no more than the roster limit', c.roster.length);
 }
 // Battlefields are kept per campaign and region.
+// (v135) Planet pictures: every image and quarter can come up; a new campaign keeps one.
+{
+  const seen = new Set();
+  for (let i = 0; i < 4000; i++) { const a = pickArt(i / 4000); seen.add(`${a.img}:${a.quarter}`); }
+  check(seen.size === PLANETS.length * 4 && pickArt(0.999999).img === PLANETS.length - 1, `pickArt: all ${PLANETS.length * 4} looks`, seen.size);
+  const c = newCampaign(99, ['human', 'human']);
+  check(c.art && PLANETS[c.art.img] && c.art.quarter >= 0 && c.art.quarter < 4, 'a new campaign has a planet picture', c.art);
+  const old = { ...c }; delete old.art;
+  check(planetArt(old) === old.art && PLANETS[old.art.img], 'an older campaign gets one');
+  for (const P of PLANETS) check(existsSync(new URL('../' + P.url, import.meta.url)), `${P.url} is there`);
+}
 check(worldKey(77, 3) === 'campaign-world:77:3' && worldKey(77, 3).startsWith(WORLD_PREFIX), 'worldKey');
 done();

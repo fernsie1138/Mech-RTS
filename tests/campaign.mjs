@@ -35,9 +35,13 @@ const p1 = await g(() => ({ regs: document.querySelectorAll('#planet [data-regio
 check(p1.regs === 8 && p1.mine === 1 && p1.can >= 1 && p1.pick === 1, 'the planet: 8 regions, home, the ones next to it ringed, one picked', p1);
 check(/Small map/.test(p1.info), 'picked region described', p1.info);
 // (v134) The planet fills the screen as a quarter: its centre at the bottom left corner, its edge across most of it.
-const q = await g(() => { const c = document.querySelector('#planet circle[fill="url(#pgLit)"]'), W = innerWidth, H = innerHeight;
+const q = await g(() => { const c = document.getElementById('planetDisc'), W = innerWidth, H = innerHeight;
   return { cx: +c.getAttribute('cx'), cy: +c.getAttribute('cy'), r: +c.getAttribute('r'), W, H, name: document.querySelector('.pvName')?.getBoundingClientRect().right }; });
 check(q.cx < q.W * 0.1 && q.cy >= q.H && q.r > q.H * 0.7 && q.name > q.W * 0.9, 'the planet: a quarter from the bottom left, big; its name top right', q);
+// (v135) One of David's planet images, one quarter of it, kept with the campaign; the image loads.
+const art = await g(async () => { const im = document.getElementById('planetImg'), c = JSON.parse(localStorage.getItem('mechrts.campaign'));
+  const res = await fetch(im.getAttribute('href')); return { href: im.getAttribute('href'), img: +im.dataset.img, quarter: +im.dataset.quarter, saved: c.art, ok: res.ok, type: res.headers.get('content-type') }; });
+check(art.ok && /image/.test(art.type) && art.saved && art.saved.img === art.img && art.saved.quarter === art.quarter && art.quarter >= 0 && art.quarter < 4, 'the planet: a picture and a quarter of it, kept with the campaign', art);
 await page.screenshot({ path: join(out, 'campaign-planet.png') });
 // Tap a ringed region, then Attack.
 const target = await g(() => +document.querySelector('#planet .reg.can:not(.pick)')?.dataset.region || +document.querySelector('#planet .reg.can').dataset.region);

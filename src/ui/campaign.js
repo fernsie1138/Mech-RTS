@@ -10,7 +10,7 @@ import { factionButtons, storeFactions } from './faction.js';
 import { newCampaign, attackable, saveCampaign, clearCampaign, rankOf, RANK_TITLES, vetCost, campaignDifficulty, untilHarder } from '../game/campaign.js';
 import { portraitStyle } from '../units/names.js';
 import { clearStashPrefix } from '../game/savegame.js';
-import { WORLD_PREFIX } from '../game/campaign.js';
+import { WORLD_PREFIX, PLANETS, planetArt } from '../game/campaign.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large', long: 'Long' };
@@ -54,6 +54,7 @@ export class CampaignScreen {
 
   _planet() {
     const c = this.c, el = this.el, can = new Set(attackable(c));
+    if (!c.art) { planetArt(c); saveCampaign(c); }          // (v135: an older campaign gets its picture now)
     if (this.pick != null && !can.has(this.pick)) this.pick = null;
     if (this.pick == null && can.size) this.pick = [...can][0];
     const owned = c.regions.filter(r => r.owner === 0).length;
@@ -152,30 +153,28 @@ function planetSvg(c, G, W, H, can, pick) {
   const lines = [];
   for (const r of c.regions) for (const j of r.links) if (j > r.id) {
     const a = P(r), b = P(c.regions[j]);
-    lines.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" class="route"/>`);
+    const xy = `x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"`;
+    lines.push(`<line ${xy} class="routeBg"/><line ${xy} class="route"/>`);           // (a dark edge, v135: seen on bright ground)
   }
   const nodes = c.regions.map(r => {
     const p = P(r), cls = `reg ${r.owner === 0 ? 'mine' : 'foe'}${can.has(r.id) ? ' can' : ''}${pick === r.id ? ' pick' : ''}`;
     return `<g class="${cls}" data-region="${r.id}"><circle cx="${p.x}" cy="${p.y}" r="${nr * 2.1}" class="hit"/><circle cx="${p.x}" cy="${p.y}" r="${pick === r.id ? nr * 1.2 : nr}" class="dot"/>
       ${r.id === c.home ? `<text x="${p.x}" y="${p.y + nr * 0.38}" class="home" style="font-size:${nr * 1.1}px">★</text>` : ''}<text x="${p.x}" y="${p.y + nr + fs * 1.15}" class="lbl" style="font-size:${fs}px">${esc(r.name)}</text></g>`;
   }).join('');
-  const { cx, cy, r } = G, f = (3.5 / r).toFixed(5), sx = (cx + r * 0.55).toFixed(1), sy = (cy - r * 0.85).toFixed(1);
+  // The planet (v135): the campaign's image turned so its chosen quarter is the one showing (top right of a circle
+  // centred at the bottom left), its disc fitted to the circle, faded out just past the edge.
+  const { cx, cy, r } = G, art = planetArt(c), A = PLANETS[art.img], S = r / A.r;
+  const fade = r * 1.06;
   return `<defs>
-      <radialGradient id="pgLit" gradientUnits="userSpaceOnUse" cx="${sx}" cy="${sy}" r="${(r * 1.5).toFixed(1)}">
-        <stop offset="0" stop-color="#7d8f6c"/><stop offset=".45" stop-color="#4a5a3e"/><stop offset=".8" stop-color="#1d2619"/><stop offset="1" stop-color="#070a06"/></radialGradient>
-      <radialGradient id="pgShade" gradientUnits="userSpaceOnUse" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}">
-        <stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
-      <filter id="pgNoise" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="5" seed="${c.seed % 1000}"/>
-        <feColorMatrix type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.13  0 0 0 0 0.08  3.2 0 0 0 -1.45"/></filter>
-      <filter id="pgGlow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${(u * 0.012).toFixed(1)}"/></filter>
-      <clipPath id="pgClip"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>
+      <radialGradient id="pgFade" gradientUnits="userSpaceOnUse" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${fade.toFixed(1)}">
+        <stop offset="${(r * 0.995 / fade).toFixed(4)}" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <mask id="pgMask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#pgFade)"/></mask>
     </defs>
     <rect width="${W}" height="${H}" fill="#000"/>${stars}
-    <circle cx="${cx}" cy="${cy}" r="${r + u * 0.012}" fill="none" stroke="#7fc4ff" stroke-width="${(u * 0.02).toFixed(1)}" opacity=".45" filter="url(#pgGlow)"/>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#pgLit)"/>
-    <g clip-path="url(#pgClip)" opacity=".55"><rect width="${W}" height="${H}" filter="url(#pgNoise)"/></g>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#pgShade)"/>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#a9dcff" stroke-opacity=".55" stroke-width="1.5"/>
+    <circle id="planetDisc" cx="${cx}" cy="${cy}" r="${r}" fill="#0b0f14"/>
+    <g mask="url(#pgMask)"><image id="planetImg" href="${A.url}" data-img="${art.img}" data-quarter="${art.quarter}" x="${(cx - A.cx * S).toFixed(1)}" y="${(cy - A.cy * S).toFixed(1)}"
+      width="${S.toFixed(1)}" height="${S.toFixed(1)}" preserveAspectRatio="none" transform="rotate(${art.quarter * 90} ${cx.toFixed(1)} ${cy.toFixed(1)})"/></g>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#000" opacity=".12"/>
     ${lines.join('')}${nodes}`;
 }
 

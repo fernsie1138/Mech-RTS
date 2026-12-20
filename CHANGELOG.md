@@ -1,5 +1,11 @@
 # Changelog
 
+## v135 Campaign planets from David's pictures
+- The campaign planet is now one of David's planet pictures (seven different planets; one picture was sent twice), and only one quarter of it is shown. That gives 28 different looks.
+- Each new campaign picks the picture and the quarter at random and keeps them. A campaign started before v135 is given one the first time its planet is shown.
+- The quarter is turned so it always sits in the same place (the planet's centre at the bottom left corner). The planet's edge fades softly into space.
+- The routes between regions have a dark edge, so they show on bright deserts and clouds.
+
 ## v134 Campaign planet screen redrawn
 - The campaign's planet screen follows David's sketch. A quarter of the planet fills the screen from the bottom left corner, with a starfield, a lit surface and a blue atmosphere at its edge.
 - The regions and their routes are spread across the visible part of the planet, sized to the screen.
