@@ -12,7 +12,7 @@ const out = await outDir();
 const server = await serve();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const INFRA = ['bigpad', 'gantry', 'fueldepot', 'cargo', 'mast', 'radar', 'generator'];
-const SHIPS = ['shuttle', 'lander', 'freighter', 'rocket'];
+const SHIPS = ['shuttle', 'lander', 'freighter'];
 let mapJson = null;
 
 // ---- Editor ----
@@ -33,7 +33,7 @@ let mapJson = null;
     INFRA.forEach((t, k) => put(t, -96 + k * 32, -60));
     const pads = [put('landingpad', -60, 30), put('bigpad', -20, 30), put('landingpad', 20, 30), put('landingpad', 52, 30)];
     const shipOn = {};
-    for (const [t, pi] of [['shuttle', pads[0]], ['freighter', pads[1]], ['rocket', pads[2]], ['lander', pads[3]]]) {
+    for (const [t, pi] of [['shuttle', pads[0]], ['freighter', pads[1]], ['lander', pads[3]]]) {
       const p = E.map.buildings[pi], i = put(t, p.x + 2.5, p.z - 1.5), d = E.map.buildings[i];
       const pb = E.view.buildings.list[pi];
       shipOn[t] = { centred: Math.hypot(d.x - p.x, d.z - p.z) < 1e-6, y: d.y - pb.y, sel: E.selected === i };
@@ -51,9 +51,10 @@ let mapJson = null;
     const v = E.view;
     v.rts.target.set(-10, 0, -10); v.rts.distance = 150; v.rts.yaw = 0.3; v.rts.pitch = 0.8; v.rts.update(0); v.update(0, Infinity); v.render();
     return { placed, shipOn, occupied, ground: gd.y === undefined, saved: back.buildings.map(b => b.type), ys: back.buildings.filter(b => b.y !== undefined).length,
-      buttons: [...INFRA, ...SHIPS].filter(t => document.querySelector(`#sub [data-tool="${t}"]`)).length, cat: !!document.querySelector('#tools .cat[data-cat="ships"]'), json };
+      buttons: [...INFRA, ...SHIPS].filter(t => document.querySelector(`#sub [data-tool="${t}"]`)).length, cat: !!document.querySelector('#tools .cat[data-cat="ships"]'), rocket: !!document.querySelector('#sub [data-tool="rocket"]'), json };
   }, { INFRA, SHIPS });
   mapJson = r.json;
+  check(!r.rocket, 'v137: no Rocket in the Spacecraft menu');
   check(r.buttons === INFRA.length + SHIPS.length && r.cat, `the editor has a button for each (${r.buttons}), the ships under a Spacecraft category`);
   check(r.placed.every(Boolean), `each can be placed (${r.placed.filter(Boolean).length} placed)`);
   for (const t of SHIPS) {
@@ -62,7 +63,7 @@ let mapJson = null;
   }
   check(r.occupied, 'tapping a pad that already has a ship selects the ship (no second one)');
   check(r.ground, 'a ship placed on open ground stands on the ground');
-  check([...INFRA, ...SHIPS].every(t => r.saved.includes(t)) && r.ys === 4, `they are saved in the map file and load back (the 4 ships on pads keep their height)`);
+  check([...INFRA, ...SHIPS].every(t => r.saved.includes(t)) && r.ys === 3, `they are saved in the map file and load back (the 3 ships on pads keep their height)`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(out, 'spaceport-editor.png') });
   // Close-ups.

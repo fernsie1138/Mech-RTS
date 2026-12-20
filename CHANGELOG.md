@@ -1,5 +1,9 @@
 # Changelog
 
+## v137 No rocket
+- The Rocket is gone from the editor's Spacecraft menu, and random maps no longer put one on a landing pad. Shuttle, Lander and Freighter remain.
+- A map or saved game that already has a rocket still loads and shows it.
+
 ## v136 Title screen picture
 - The title screen shows David's picture of a mech in battle, filling the screen.
 - MECH RTS is large in the top right corner, and the main menu buttons sit in the bottom right corner. On a short screen, such as a phone held sideways, the buttons go in two columns.

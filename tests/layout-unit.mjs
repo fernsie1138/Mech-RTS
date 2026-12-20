@@ -13,7 +13,7 @@ import { SURFACE, FEATURE } from '../src/terrain/surface.js';
 import { checker } from './harness.mjs';
 
 const { check, done } = checker();
-const SHIPS = new Set(['shuttle', 'lander', 'freighter', 'rocket']);
+const SHIPS = new Set(['shuttle', 'lander', 'freighter', 'rocket']);   // (rocket: older maps; no longer made, v137)
 let spaceports = 0, bridges = 0, rivers = 0;
 
 for (const [name, size] of Object.entries(MAP_SIZES)) for (const seed of [11, 22]) {
