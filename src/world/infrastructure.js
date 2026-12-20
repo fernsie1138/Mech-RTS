@@ -5,8 +5,9 @@
 // (high, thin or see-through parts: they block neither sight nor movement) and `explosive` (fuel tanks, a reactor
 // core: they blow up when destroyed, damage.js).
 //   infrastructure: bigpad, gantry, fueldepot, cargo, mast, radar, generator
-//   spacecraft (set down on a landing pad in the editor: PAD_TOP): shuttle, lander, freighter, rocket
-export const SPACECRAFT = ['shuttle', 'lander', 'freighter', 'rocket'];
+//   spacecraft (set down on a landing pad in the editor: PAD_TOP): shuttle, lander, freighter (the rocket's blueprint
+//   stays below so older maps and saved games holding one still load, but it is no longer offered: v137)
+export const SPACECRAFT = ['shuttle', 'lander', 'freighter'];
 export const INFRA = ['bigpad', 'gantry', 'fueldepot', 'cargo', 'mast', 'radar', 'generator'];
 // Landing pads: how high their deck is over the ground (a ship set down on one stands on it).
 export const PAD_TOP = { landingpad: 0.5, bigpad: 0.6 };
