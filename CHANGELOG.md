@@ -1,5 +1,11 @@
 # Changelog
 
+## v134 Campaign planet screen redrawn
+- The campaign's planet screen follows David's sketch. A quarter of the planet fills the screen from the bottom left corner, with a starfield, a lit surface and a blue atmosphere at its edge.
+- The regions and their routes are spread across the visible part of the planet, sized to the screen.
+- The planet's name is large in the top right corner. The details (factions, regions held, difficulty, the picked region) and the buttons sit under it, right-aligned, their lines following the planet's curve.
+- Veterans opens the roster as a panel in the bottom right corner.
+
 ## v133 Landing zone at your end of the map
 - Your dropship no longer lands anywhere in your half. Each match it gets a landing zone: a circle round the middle of your end of the map, reaching out 50 to 100 units from that point (picked at random every match).
 - The zone is lit up and ringed in blue while you choose. The rest of your half stays dimmed. A tap outside the ring is refused ("Land inside your landing zone").
