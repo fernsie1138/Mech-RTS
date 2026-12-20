@@ -1142,6 +1142,9 @@ hud.onNewGame = async () => {
   await setup.fill();
 };
 const titleMenu = document.getElementById('titleMenu'), instructions = document.getElementById('instructions');
+// The title screen's main-menu look (v136): .home on #startScreen while the main menu itself shows.
+{ const ss = document.getElementById('startScreen'), sync = () => ss.classList.toggle('home', titleMenu.style.display !== 'none');
+  new MutationObserver(sync).observe(titleMenu, { attributes: true, attributeFilter: ['style'] }); sync(); }
 function showInstructions(on) { titleMenu.style.display = on ? 'none' : ''; instructions.style.display = on ? '' : 'none'; }
 document.getElementById('btnInstructions').addEventListener('pointerup', () => showInstructions(true));
 // Unit Stats (the Dev stats list) from the title screen too.

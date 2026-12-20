@@ -22,7 +22,16 @@ for (const [label, dev] of [['iPad', 'iPad Pro 11 landscape'], ['phone', 'iPhone
   const lit = p => g(([p, ks]) => ks.filter(k => document.getElementById(`${p}-${k}`)?.classList.contains('on')), [p, FK]);
   await page.goto(server.url);
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
+  // (v136) The title screen: David's picture behind it, the heading top right, the buttons bottom right.
+  const t = await g(() => { const ss = document.getElementById('startScreen'), b = s => document.querySelector(s).getBoundingClientRect();
+    const h = b('#startScreen h1'), m = b('#titleMenu');
+    return { home: ss.classList.contains('home'), bg: getComputedStyle(ss).backgroundImage, h1: [h.left, h.top, h.right], menu: [m.left, m.top, m.right, m.bottom], W: innerWidth, H: innerHeight }; });
+  check(t.home && /title\.jpg/.test(t.bg) && t.h1[2] > t.W - 40 && t.h1[1] < 40 && t.menu[2] > t.W - 40 && t.menu[3] > t.H - 60 && t.menu[0] > t.W * 0.3,
+    `title screen: picture, heading top right, buttons bottom right (${label})`, t);
+  const titleBg = await g(() => fetch('assets/title.jpg').then(r => r.ok && r.headers.get('content-type')));
+  check(/image/.test(titleBg || ''), `title picture loads (${label})`, titleBg);
   await page.tap('#btnStart');
+  check(!(await g(() => document.getElementById('startScreen').classList.contains('home'))), `New Game: the usual panel, not the title layout (${label})`);
   await page.waitForSelector('#setupMenu #setMaps .btn.on', { state: 'visible', timeout: 40000 });
   const s = await g(() => ({
     title: getComputedStyle(document.getElementById('titleMenu')).display,
