@@ -347,6 +347,51 @@ Object.assign(BLUEPRINTS, {
     return { pieces: out, footprint: { hw: 2.5, hd: 2.5 } };
   },
 
+  // DRAFT (preview only): a low industrial house. A workshop-dwelling: a concrete base course under upright
+  // corrugated-metal cladding, a flat roof with a sawtooth skylight run, a roller-shutter bay, an extractor stack,
+  // a duct along the side, a lean-to store and a small tank on saddles.
+  ihouse1(rng) {
+    const w = 10, d = 7, out = [], clad = pick(rng, C.hangar), accent = pick(rng, C.accent);
+    out.push(piece({ role: 'floor', flat: true, x: 0, y: 0.15, z: 0, sx: w + 0.4, sy: 0.3, sz: d + 0.4, color: C.concrete, hp: 300 }));
+    const ring = wallRing(out, { w, d, colW: 2.5, y0: 0.3, rows: [
+      { kind: 'box', h: 0.8, t: 0.6, color: C.concrete, hp: 90 },
+      { kind: 'box', h: 1.7, t: 0.35, color: [clad, clad, C.panel[1]], hp: 60 },
+    ] });
+    // Front (edge 0): a roller-shutter bay over two tiles, with a hazard header; a man-door and a slit window.
+    const f0 = ring.tiles[0][0], f1 = ring.tiles[1][0];
+    for (const k of [0, 1]) { out[f0[k]].color = C.door; out[f1[k]].color = C.door; }
+    const hx = (out[f1[0]].x + out[f1[1]].x) / 2;
+    out.push(piece({ role: 'light', detail: true, x: hx, y: 2.62, z: -d / 2 - 0.05, sx: 5.0, sy: 0.22, sz: 0.25, color: C.hazard, hp: 25, supports: [f1[0], f1[1]] }));
+    for (let k = 0; k < 6; k++) out.push(piece({ role: 'light', detail: true, x: hx, y: 0.55 + k * 0.36, z: -d / 2 - 0.04, sx: 4.6, sy: 0.05, sz: 0.08, color: C.trim, hp: 15, supports: [f0[0], f0[1]] }));
+    out[f0[3]].color = C.door;
+    out[f1[2]].color = C.glass;
+    const roofY = ring.y;
+    const roof = out.push(piece({ role: 'roof', flat: true, x: 0, y: roofY + 0.18, z: 0, sx: w + 0.5, sy: 0.36, sz: d + 0.5, color: pick(rng, C.roof), hp: 100, supports: ring.top, need: 0.5 })) - 1;
+    // Sawtooth skylights: three low wedges, glazed faces to the back.
+    for (let k = 0; k < 3; k++) {
+      const z = -1.9 + k * 1.9;
+      const t = out.push(piece({ kind: 'wedge', role: 'roof', flat: true, x: -1, y: roofY + 0.36 + 0.4, z, sx: 6.4, sy: 0.8, sz: 1.7, yaw: Math.PI, color: C.trim, hp: 50, supports: [roof] })) - 1;
+      out.push(piece({ role: 'window', detail: true, x: -1, y: roofY + 0.36 + 0.38, z: z + 0.84, sx: 6.0, sy: 0.6, sz: 0.06, color: C.glass, hp: 15, supports: [t] }));
+    }
+    // Extractor stack at the back right, with a band, and a fan housing beside it.
+    out.push(piece({ kind: 'cyl', role: 'vent', detail: true, x: 3.6, y: roofY + 1.5, z: 2.2, sx: 0.6, sy: 2.6, sz: 0.6, color: C.steel, hp: 30, supports: [roof] }));
+    out.push(piece({ kind: 'cyl', role: 'band', detail: true, x: 3.6, y: roofY + 2.5, z: 2.2, sx: 0.68, sy: 0.18, sz: 0.68, color: accent, hp: 20, supports: [roof] }));
+    out.push(piece({ role: 'vent', detail: true, x: 3.3, y: roofY + 0.66, z: -1.6, sx: 1.4, sy: 0.6, sz: 1.2, color: C.panel[2], hp: 30, supports: [roof] }));
+    out.push(piece({ kind: 'cyl', role: 'vent', detail: true, x: 3.3, y: roofY + 1.0, z: -1.6, sx: 0.9, sy: 0.1, sz: 0.9, color: C.steel, hp: 20, supports: [roof] }));
+    // A duct along the left side (+x is the building's left looking from the front), turning down at the back.
+    const side = ring.tiles[1][1];
+    out.push(piece({ kind: 'hcyl', role: 'pipe', detail: true, x: w / 2 + 0.35, y: 2.2, z: 0, sx: d - 0.8, sy: 0.4, sz: 0.4, yaw: Math.PI / 2, color: accent, hp: 30, supports: side }));
+    out.push(piece({ kind: 'cyl', role: 'pipe', detail: true, x: w / 2 + 0.35, y: 1.25, z: d / 2 - 0.6, sx: 0.4, sy: 1.9, sz: 0.4, color: accent, hp: 25, supports: side }));
+    // Lean-to store on the right (-x): low cladding box under a sloped roof.
+    const lean = out.length;
+    out.push(piece({ role: 'wall', x: -w / 2 - 1.3, y: 1.15, z: 0.6, sx: 2.4, sy: 1.7, sz: 4.0, color: C.panel[3], hp: 50, structural: true }));
+    out.push(piece({ kind: 'wedge', role: 'roof', flat: true, x: -w / 2 - 1.3, y: 2.2, z: 0.6, sx: 4.4, sy: 0.4, sz: 2.6, yaw: Math.PI / 2, color: pick(rng, C.roof), hp: 40, supports: [lean] }));
+    // A small tank on saddles behind (not explosive: water or oil for the house).
+    const sad = [-1.0, 1.0].map(x => out.push(piece({ role: 'leg', x: -2 + x, y: 0.55, z: d / 2 + 1.3, sx: 0.3, sy: 0.5, sz: 1.2, color: C.concrete, hp: 40 })) - 1);
+    out.push(piece({ kind: 'hcyl', role: 'tank', x: -2, y: 1.35, z: d / 2 + 1.3, sx: 3.2, sy: 1.3, sz: 1.3, color: pick(rng, C.tank), hp: 60, supports: sad, need: 0.5 }));
+    return { pieces: out, footprint: { hw: w / 2 + 2.6, hd: d / 2 + 2.1 } };
+  },
+
   // ---------- multi-storey houses: the House, 2 to 5 storeys high ----------
   storey2: (rng) => storeyHouse(rng, 2), storey3: (rng) => storeyHouse(rng, 3), storey4: (rng) => storeyHouse(rng, 4), storey5: (rng) => storeyHouse(rng, 5),
 
