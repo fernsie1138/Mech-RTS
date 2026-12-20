@@ -491,7 +491,7 @@ export const HOME_SHIP_TYPE = Object.assign(Object.create(HQ_TYPE), {
 // within `flat` before it is levelled, at least `half` in from the line between the two halves of the map, `point`
 // from any capture point; a tap off a good site moves to the nearest good one within `search`. `arrive`: seconds
 // from the choice to touchdown.
-export const LANDING = { flat: 6, half: 12, point: 20, search: 24, step: 3, arrive: 7 };
+export const LANDING = { flat: 6, half: 12, point: 20, search: 24, step: 3, arrive: 7, zoneMin: 50, zoneMax: 100 };   // zoneMin / zoneMax (v133): the landing zone's radius, picked at random
 // Production buildings, put up by Engineers within BUILD.nearHQ of their HQ (David's models, assets/mech-lab.gltf and
 // assets/barracks.gltf). Unarmed. A side needs a Mech Lab to build mechs (and Artillery) and Barracks to train
 // Infantry; with more than one, each has its own queue.
