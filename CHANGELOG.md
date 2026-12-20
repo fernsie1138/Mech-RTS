@@ -1,5 +1,10 @@
 # Changelog
 
+## v136 Title screen picture
+- The title screen shows David's picture of a mech in battle, filling the screen.
+- MECH RTS is large in the top right corner, and the main menu buttons sit in the bottom right corner. On a short screen, such as a phone held sideways, the buttons go in two columns.
+- New Game, Campaign and Instructions still open their usual panel, over the same picture dimmed.
+
 ## v135 Campaign planets from David's pictures
 - The campaign planet is now one of David's planet pictures (seven different planets; one picture was sent twice), and only one quarter of it is shown. That gives 28 different looks.
 - Each new campaign picks the picture and the quarter at random and keeps them. A campaign started before v135 is given one the first time its planet is shown.
