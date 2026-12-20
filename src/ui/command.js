@@ -1,6 +1,8 @@
 // Selecting and ordering mechs (CLAUDE.md §9 orders and touch controls).
 //   Tap one of your mechs: select it. Double-tap: select all of that type on screen.
 //   One-finger drag (left-drag with a mouse): box-select.
+//   Long press (v140) on your unit, then drag: an arrow; let go and it (or the selection it is in) turns in place to
+//   face that way. Long press on open ground with units selected, then drag: they go there and then face the arrow.
 //   Tap an enemy: the selected mechs attack it. Tap the ground: they go there, by attack-move (default) or move.
 //   Two fingers pan / pinch / rotate the camera (right or middle drag with a mouse).
 // In a fire test mode (MG / Cannon / Shell) a tap fires at the ground or building instead.
@@ -33,6 +35,82 @@ export class Commander {
     rts.onStrokeStart = (cx, cy) => this.boxStart(cx, cy);
     rts.onStrokeMove = (cx, cy) => this.boxMove(cx, cy);
     rts.onStrokeEnd = (cx, cy) => this.boxEnd(cx, cy);
+    rts.onHold = (cx, cy) => this.hold(cx, cy);
+    rts.onHoldMove = (cx, cy) => this.holdMove(cx, cy);
+    rts.onHoldEnd = (cx, cy) => this.holdEnd(cx, cy);
+    rts.onHoldCancel = () => this._arrow(null);
+    this.facing = null;          // a long press being dragged: { units, kind 'turn' | 'move', at (ground), sx, sy (screen) }
+  }
+
+  // ---------- facing by a long press and a drag (v140) ----------
+  // The units a facing applies to: yours, alive, not structures, not inside a building.
+  _facers(list) { return list.filter(u => u.alive && u.team === this.team && !u.isStructure && u.garrison == null && u.mover); }
+  // A long press at (cx, cy): returns true if it is taken (on your unit, or on ground the selection can reach).
+  hold(cx, cy) {
+    if (this.state.weapon !== 'move' || this.placing || this.spawnTap) return false;
+    const own = this.mechView.pick(this.rts.screenRay(cx, cy), this.units, this.team) || this.nearestOnScreen(cx, cy, this.team);
+    if (own && this._facers([own]).length) {
+      if (!this.selected.has(own)) this.setSelection([own]);
+      const list = this._facers([...this.selected]), p = this.screen(own) || { x: cx, y: cy };
+      this.facing = { units: list, kind: 'turn', at: { x: own.x, y: own.y, z: own.z }, sx: p.x, sy: p.y };
+    } else {
+      const list = this._facers([...this.selected]), g = list.length ? this.view.pickGround(cx, cy) : null;
+      if (!g) return false;
+      const nav = this.units.world.nav, cls = Math.max(...list.map(u => u.t.cls ?? 0));
+      if (nav && !nav.passable(cls, g.x, g.z)) return false;          // (only ground they can get to)
+      this.facing = { units: list, kind: 'move', at: g, sx: cx, sy: cy };
+    }
+    this._arrow(this.facing.sx, this.facing.sy, this.facing.sx, this.facing.sy);
+    return true;
+  }
+  holdMove(cx, cy) { if (this.facing) this._arrow(this.facing.sx, this.facing.sy, cx, cy); }
+  // Let go: the way from where it was pressed to the finger (on the ground) is the facing.
+  holdEnd(cx, cy) {
+    const f = this.facing;
+    this.facing = null;
+    this._arrow(null);
+    if (!f) return;
+    const short = Math.hypot(cx - f.sx, cy - f.sy) < CAMERA.facingMin;
+    // (The arrow's end on the ground; failing that, the same screen direction from the camera's view of the ground.)
+    // (Measured on the ground from under the arrow's start, so the facing is the way the arrow points on screen.)
+    const g = short ? null : this.view.pickGround(cx, cy), o = g && (this.view.pickGround(f.sx, f.sy) || f.at);
+    const yaw = g ? Math.atan2(g.x - o.x, g.z - o.z) : short ? null : this._screenYaw(f.sx, f.sy, cx, cy);
+    if (f.kind === 'turn') {
+      if (yaw == null) return;
+      this.units.face(f.units, yaw);
+      this.effects.orderMarker(f.at.x, f.at.y, f.at.z, 'move');
+    } else {
+      this.units.order(f.units, this.moveKind, f.at.x, f.at.z, { snap: true, face: yaw ?? undefined });
+      this.effects.orderMarker(f.at.x, f.at.y, f.at.z, this.moveKind === 'amove' ? 'amove' : 'move');
+    }
+    this.onFace?.(f.kind, yaw, f.units);
+  }
+  // A screen direction as a facing on the ground (the arrow's end off the ground: in the sky): the ground's own
+  // directions for screen up and right, at the middle of the screen.
+  _screenYaw(x0, y0, x1, y1) {
+    const W = innerWidth / 2, H = innerHeight * 0.6, a = this.view.pickGround(W, H), u = this.view.pickGround(W, H - 60), r = this.view.pickGround(W + 60, H);
+    if (!a || !u || !r) return null;
+    const dx = (u.x - a.x) * (y0 - y1) + (r.x - a.x) * (x1 - x0), dz = (u.z - a.z) * (y0 - y1) + (r.z - a.z) * (x1 - x0);
+    return Math.atan2(dx, dz);
+  }
+  // The arrow on the screen (an SVG over the game), from (x0, y0) to (x1, y1); null hides it.
+  _arrow(x0, y0, x1, y1) {
+    if (typeof document === 'undefined') return;
+    let el = this._arrowEl;
+    if (!el) {
+      el = this._arrowEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      el.id = 'faceArrow';
+      el.innerHTML = '<circle r="14"/><line/><polygon/>';
+      document.body.appendChild(el);
+    }
+    if (x0 == null) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    const [c, l, h] = el.children, d = Math.hypot(x1 - x0, y1 - y0), ux = d ? (x1 - x0) / d : 0, uy = d ? (y1 - y0) / d : -1;
+    c.setAttribute('cx', x0); c.setAttribute('cy', y0);
+    const L = Math.max(d, 24), tx = x0 + ux * L, ty = y0 + uy * L, bx = tx - ux * 22, by = ty - uy * 22;
+    l.setAttribute('x1', x0); l.setAttribute('y1', y0); l.setAttribute('x2', bx); l.setAttribute('y2', by);
+    h.setAttribute('points', `${tx},${ty} ${bx - uy * 13},${by + ux * 13} ${bx + uy * 13},${by - ux * 13}`);
+    el.classList.toggle('short', d < CAMERA.facingMin);
   }
 
   setSelection(list) { this.selected.clear(); for (const u of list) if (u.alive) this.selected.add(u); this.onSelect?.(); }

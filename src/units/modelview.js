@@ -230,6 +230,26 @@ export const MODELS = {
       marks: { hull: { roundel: { dx: 0, dz: -1.8, r: 0.55 } }, mount: { ring: 0.35 } },
     },
   },
+  // The PFL's Technical (v140): a pickup truck, front +z, with a weapon pylon in the bed (the torso: it turns, with
+  // the weapon on its attach point) and a second weapon on the dashboard in front of the passenger seat (a swivel
+  // mount, units/mounts.js). Two soldiers sit on the seats (drawn by mech.js with the Infantry). The back wheels are
+  // bigger than the front ones; all roll with s.phase (UNIT_TYPES.technical.stride: the back wheels' rim).
+  technical: {
+    url: 'assets/technical.gltf', scale: 2.2, origin: [0, -0.757, 0.098], yaw: 0,
+    parts: {
+      chassis: ['chassis', 'body', 'team'], pylon: ['Weapon_pylon_', 'torso', 0x3a3f45],
+      seat0: ['Seat_1', 'body', 0x4a4038], seat1: ['Seat_2', 'body', 0x4a4038],
+      wheel0: ['Left_back_wheel', 'wheel', 0x23272b], wheel1: ['Right_back_wheel', 'wheel', 0x23272b],
+      wheel2: ['Left_front_wheel', 'wheel', 0x23272b], wheel3: ['Right_front_wheel', 'wheel', 0x23272b],
+    },
+    attach: ['Attach_Point_1', 'Attach_Point_2'], mounts: 'technical',
+    walk: { bob: 0.03 }, crouch: { drop: 0.08 },
+    torsoPivot: 'pylon',
+    military: {
+      kind: { chassis: 'CAMO', pylon: 'DARK', seat0: 'DARK', seat1: 'DARK', wheel0: 'DARK', wheel1: 'DARK', wheel2: 'DARK', wheel3: 'DARK' },
+      marks: { chassis: { roundel: { dx: 0, dz: 2.2, r: 0.45 } } },
+    },
+  },
   // Buildings: every part stays put. Their front (+z) faces the middle of the map (units come out that way).
   // The HQ: the main building on a big pad that spreads out in front of it (the pad is open ground).
   hq: {
@@ -490,7 +510,7 @@ export class ModelView {
       if (S.paint || this.mil || S.material === 'academy') mesh.geometry.attributes.aState.setXYZ(i, team, s.wreck ? 1 : 0, Math.max(0, flash));
     }
     // Its weapons, on its attach points in order (they turn with the torso).
-    if (s.weapons) this.weapons?.add(s.weapons, g.torso, s.wreck, flash);
+    if (s.weapons) this.weapons?.add(s.weapons, g.torso, s.wreck, flash, g.body, s.torsoYaw || 0);
   }
 
   end() {

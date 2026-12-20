@@ -100,6 +100,8 @@ export const CAMERA = {
   wheelZoomFactor: 0.0015,
   tapMaxMove: 12,                     // pixels: a touch that moves less than this is a tap
   tapMaxTime: 350,                    // ms
+  holdMs: 450,                        // ms: a finger held this long without moving is a long press (v140: set a facing)
+  facingMin: 24,                      // pixels: a long press dragged less than this sets no facing
   doubleTapMs: 400,                   // a second tap on the same type within this selects all of that type
   strokeHoldMs: 120,                  // editor: a finger held this long without moving starts painting
 };
@@ -167,6 +169,12 @@ export const UNIT_TYPES = {
   gmortar:   { name: 'Mobile Mortar', short: 'Mortar', faction: 'galex', wheeled: true, turret: true, cls: 1, detect: 65, bv: 2, cost: 160, build: 5.5, hp: 350, sight: 40, scale: 0.68, turn: 5, accuracy: 0.5, stride: 2.37, fixedLoadout: true, weaponRating: 6, loadout: ['mortar'] },
   gtank:     { name: 'Battle Tank', short: 'Battle Tank', faction: 'galex', tracked: true, turret: true, cls: 1, detect: 100, bv: 4, cost: 220, build: 7, hp: 450, sight: 34, scale: 0.75, turn: 4, accuracy: 0.5, weaponRating: 8, mounts: 1, loadout: ['mlrs75'] },
   gfortress: { name: 'Land Fortress', short: 'Fortress', faction: 'galex', tracked: true, turret: true, cls: 2, detect: 100, bv: 6, cost: 420, build: 12, hp: 950, sight: 36, scale: 0.85, turn: 2, accuracy: 0.5, weaponRating: 10, mounts: 3, loadout: ['c120', 'c120'] },
+  // The People's Freedom League's Technical (v140, David's model, assets/technical.gltf): a pickup truck with a weapon
+  // mount on the back (a pylon that turns all the way round) and one in front of the passenger seat; two of its crew in
+  // the front seats. anyClass: it carries infantry and vehicle weapons alike (one on each mount). wheeled, turret: as
+  // the Mobile Mortar. Made at the PFL's HQ.
+  technical: { name: 'Technical', short: 'Technical', faction: 'pfl', wheeled: true, turret: true, anyClass: true, cls: 0, detect: 45, bv: 2, cost: 120, build: 5, hp: 150, sight: 50, scale: 0.7, turn: 6, accuracy: 0.5, speed: 8 / 9, stride: 4.6, weaponRating: 5, mounts: 2, loadout: ['atm', 'lmg'],
+    crew: [[-0.6, 1.5, 0.95], [0.62, 1.5, 0.95]], crewSize: 1.15 },
   ibomber: { name: 'Insectoid Bomber', short: 'Bomber', faction: 'insectoid', cls: 2, detect: 100, bv: 6, cost: 500, build: 12, hp: 700, sight: 40, scale: 1.2, turn: 2, accuracy: 0.5, speed: 3 / 3.6, stride: 4.08, deploy: 3, vehicle: true, weaponRating: 12, loadout: ['firearc'] },
 };
 
@@ -226,7 +234,8 @@ export const SENSORS = {
 // Variants (units/variants.js): a player (or the enemy AI) builds its own versions of the mechs in the Mech Lab and of
 // the Infantry squad in the Barracks: their own loadout, and for mechs up to maxArmour units of armour traded for
 // weapon rating (each: armourHp strength for 1 weapon rating, either way). Named A, B, C... per unit.
-export const VARIANT = { armourHp: 75, maxArmour: 1, mechs: ['scout', 'medium', 'assault', 'titan', 'gtank', 'gfortress'], infantry: ['infantry', 'minf'] };
+// vehicles (v140): no armour trade, no research; designed at the Barracks (the PFL: at its HQ, with its squads).
+export const VARIANT = { armourHp: 75, maxArmour: 1, mechs: ['scout', 'medium', 'assault', 'titan', 'gtank', 'gfortress'], infantry: ['infantry', 'minf'], vehicles: ['technical'] };
 
 // Research (v86, game/research.js): upgrades a Research Lab works on, one at a time, for its side. cost: power, paid
 // when ordered (refunded if the lab falls first). time: seconds. unit: the unit type it improves (its variants too).
@@ -252,6 +261,8 @@ export const UNIT_KEYS = ['scout', 'medium', 'assault', 'titan', 'artillery', 'b
 export const INSECT_KEYS = ['idrone', 'ibuller', 'iassault', 'ibomber'];   // (the Bomber: v119)
 // The Galactic Executive's own units (v120).
 export const GALEX_KEYS = ['gmortar', 'gtank', 'gfortress'];
+// The People's Freedom League's own (v140).
+export const PFL_KEYS = ['technical'];
 // Factions (v109; v115: either side plays any of them, chosen on the New Game screen; kept in saved games).
 // Internal keys stay as they were: 'human' is the United Empire (UE).
 //   name / short: shown.   units: what it can make (the Engineer from the HQ, the rest from its Mech Lab / Barracks).
@@ -276,11 +287,13 @@ export const FACTIONS = {
     mix: [{ idrone: 0.5, ibuller: 0.35, iassault: 0.15 }, { idrone: 0.3, ibuller: 0.35, iassault: 0.25, ibomber: 0.1 }],
     tactics: 'insect',
     note: 'Drones, Bullers, Insectoid Assaults and Bombers: walkers that never retreat and close in to strike, and fire-throwing Bombers. Only a Science Academy: no Infantry, Barracks or turrets. As the enemy they change strategy every 5 to 10 minutes (Rush, Bombardment, Divert).' },
-  // (v115) The People's Freedom League: rebel guerrillas. Infantry only (light vehicles and more later), made at its HQ,
+  // (v115) The People's Freedom League: rebel guerrillas. Infantry and (v140) the Technical, made at its HQ,
   // which is one of the map's buildings and can be moved (Transfer HQ, PFL_HQ). No Engineers, buildings or turrets.
-  pfl: { name: "People's Freedom League", short: 'PFL', units: ['infantry'], buildings: [], turrets: false, infantry: true,
-    start: ['infantry', 'infantry', 'infantry', 'infantry'], claim: 'infantry', producer: 'hq', hideout: true, research: ['squad6'], ambush: true,
-    note: 'Rebel guerrillas: Infantry only, in squads of 6, designed and made at their HQ. No Engineers, buildings or turrets. Their HQ is an ordinary building (a flag only they can see) and can be moved to another one: put a squad inside and tap Transfer HQ (60 s).' },
+  // (v140) And Technicals: pickups with two weapon mounts. mix: its AI's build chances; the Technical claims points.
+  pfl: { name: "People's Freedom League", short: 'PFL', units: ['infantry', 'technical'], buildings: [], turrets: false, infantry: true,
+    start: ['infantry', 'infantry', 'infantry', 'infantry'], claim: 'technical', producer: 'hq', hideout: true, research: ['squad6'], ambush: true,
+    mix: [{ infantry: 0.6, technical: 0.4 }, { infantry: 0.6, technical: 0.4 }],
+    note: 'Rebel guerrillas: Infantry in squads of 6 and Technicals (armed pickups), designed and made at their HQ. No Engineers, buildings or turrets. Their HQ is an ordinary building (a flag only they can see) and can be moved to another one: put a squad inside and tap Transfer HQ (60 s).' },
 };
 // The PFL's HQ (v115, game/hideout.js): one of the map's buildings that squads can go into. At the start the one
 // nearest the map's HQ spot within `near` (else a `place` building is put there). Transfer HQ: a squad of its side
@@ -526,7 +539,7 @@ export const RESLAB_TYPE = { name: 'Research Lab', cls: 2, detect: 100, hp: 2500
   blockers: [[-1.6, -4.2, 2.4], [-1.6, 3.6, 2.6], [4.4, 4.4, 2.2], [-1.3, -9.5, 2.3]] };
 // Which building makes each unit type.
 export const PRODUCER = { builder: 'hq', infantry: 'barracks', minf: 'barracks', scout: 'mechlab', medium: 'mechlab', assault: 'mechlab', titan: 'mechlab', artillery: 'mechlab', bridger: 'mechlab',
-  idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab', ibomber: 'mechlab', gtank: 'mechlab', gfortress: 'mechlab', gmortar: 'mechlab' };
+  idrone: 'mechlab', ibuller: 'mechlab', iassault: 'mechlab', ibomber: 'mechlab', gtank: 'mechlab', gfortress: 'mechlab', gmortar: 'mechlab', technical: 'barracks' };
 // Auto turret, built by Engineers: twin machine guns on a pivot. Shoots enemies in range by itself.
 export const TURRET_TYPE = { name: 'Turret', isTurret: true, cls: 1, detect: 100, bv: 1, hp: 700, sight: 30, weaponRating: 6, loadout: ['ac30', 'ac30'],
   scale: 1, turn: 3, accuracy: 0.5, radius: 1.7, height: 3.4 };

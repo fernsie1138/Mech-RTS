@@ -71,7 +71,7 @@ export async function captureSave(G) {
     units: units.list.filter(u => u.alive).map(u => ({
       id: idOf(u), type: u.vkey || u.type, team: u.team, x: r2(u.jump ? u.jump.x1 : u.x), z: r2(u.jump ? u.jump.z1 : u.z), yaw: r3(u.yaw), torsoYaw: r3(u.torsoYaw), hp: r2(u.hp), maxHp: u.maxHp,
       order: u.order, goal: u.goal && { x: r2(u.goal.x), z: r2(u.goal.z) }, guard: u.guard && { x: r2(u.guard.x), z: r2(u.guard.z) },
-      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
+      hold: !!u.hold, defend: !!u.defend, deploy: u.deploy, deployWant: u.deployWant, holdFire: !!u.holdFire, ambush: !!u.ambush, face: u.face ?? null, garrison: u.garrison ?? null, floor: u.floor || 0, enterB: u.enterB ?? null, attack: u.attackTarget?.isGround ? null : idOf(u.attackTarget),
       attackGround: u.attackTarget?.isGround ? { x: r2(u.attackTarget.x), z: r2(u.attackTarget.z) } : null, smokeShot: !!u.smokeShot, smokeCool: r2(u.smokeCool || 0), ...(u.jumpCool > 0 || u.jump ? { jumpCool: r2(u.jump ? JUMP.cooldown : u.jumpCool) } : {}), jobs: u.jobs ? u.jobs.filter(j => jobIds.has(j)).map(j => jobIds.get(j)) : null,
       selected: G.selected.has(u), kills: u.kills || 0, ...(u.boarding ? { board: 1 } : {}), ...(u.big ? { big: 1 } : {}), ...(u.lay ? { lay: { ...u.lay } } : {}), name: u.name, portrait: u.portrait, weapons: u.weapons.map(wi => wi.id),
       ...(u.aiRole ? { ai: { role: u.aiRole, slot: u.guardSlot || null, spot: u.ambushSpot || null, sprung: !!u.ambushSprung, lie: !!u.lieLow, pt: u.expandPoint ?? null, wg: u.waveG ?? null, pp: u.postPt ?? null } } : {}),
@@ -256,7 +256,7 @@ export async function applySave(G, save) {
     if (s.name) { units.usedPortraits[u.team]?.delete(u.portrait); u.name = s.name; u.portrait = s.portrait; units.usedPortraits[u.team]?.add(u.portrait); }
     u.hp = s.hp; u.maxHp = s.maxHp; u.torsoYaw = s.torsoYaw;
     if (s.deploy !== undefined && u.t.deploy) { u.deploy = s.deploy; u.deployWant = !!s.deployWant; }
-    u.holdFire = !!s.holdFire; u.ambush = !!s.ambush;
+    u.holdFire = !!s.holdFire; u.ambush = !!s.ambush; u.face = s.face ?? null;
     if (s.ai) { u.aiRole = s.ai.role; u.guardSlot = s.ai.slot; u.ambushSpot = s.ai.spot; u.ambushSprung = s.ai.sprung; u.lieLow = s.ai.lie; u.expandPoint = s.ai.pt ?? null; u.waveG = s.ai.wg ?? null; u.postPt = s.ai.pp ?? null; }
     u.smokeCool = s.smokeCool || 0;
     if (s.jumpCool) u.jumpCool = s.jumpCool;                    // (Mobile Infantry's jump recharging, v113)

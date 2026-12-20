@@ -3,15 +3,15 @@
 // until "Reset to defaults". "Copy" puts the changed values on the clipboard as text (to paste into a message).
 // "Download spreadsheet" (v116) saves every table as it stands (changes included, the worked-out DPS and ranges, the
 // loadouts) to a .csv file, which Numbers and Excel open.
-import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, GALEX_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK, WEAPONS } from '../config.js';
+import { UNIT_TYPES, UNIT_KEYS, INSECT_KEYS, GALEX_KEYS, PFL_KEYS, HQ_TYPE, TURRET_TYPE, BUILD, ECONOMY, RANK, WEAPONS } from '../config.js';
 import { MOVE } from '../units/movers.js';
 import { arm, checkLoadout, setLoadout, loadoutSize, loadoutStats, weaponDps, offered, fits } from '../units/weapons.js';
 
 const KEY = 'mechrts.stats', LOADOUT_KEY = 'mechrts.loadouts';
 const WCOLS = Object.keys(WEAPONS).filter(id => !WEAPONS[id].equip);                    // (the HQ's own gun too, so it can be tuned)
-const LOADOUT_UNITS = [...UNIT_KEYS, ...GALEX_KEYS].filter(k => !UNIT_TYPES[k].unarmed && !UNIT_TYPES[k].fixedLoadout);     // (the turret's and the Mobile Mortar's loadouts are fixed)
-const TYPES = { ...Object.fromEntries([...UNIT_KEYS, ...GALEX_KEYS, ...INSECT_KEYS].map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
-const COLS = [...UNIT_KEYS, ...GALEX_KEYS, 'turret', 'hq', ...INSECT_KEYS];     // (the Insectoids last, v109; their loadouts aren't edited here)
+const LOADOUT_UNITS = [...UNIT_KEYS, ...GALEX_KEYS, ...PFL_KEYS].filter(k => !UNIT_TYPES[k].unarmed && !UNIT_TYPES[k].fixedLoadout);     // (the turret's and the Mobile Mortar's loadouts are fixed)
+const TYPES = { ...Object.fromEntries([...UNIT_KEYS, ...GALEX_KEYS, ...PFL_KEYS, ...INSECT_KEYS].map(k => [k, UNIT_TYPES[k]])), turret: TURRET_TYPE, hq: HQ_TYPE };
+const COLS = [...UNIT_KEYS, ...GALEX_KEYS, ...PFL_KEYS, 'turret', 'hq', ...INSECT_KEYS];     // (the Insectoids last, v109; their loadouts aren't edited here)
 
 // Rows of the unit table: [label, key, hint]. 'speed' is units per second; 'cost' / 'build' of a turret are the
 // Engineer's turret job (BUILD.turret.cost / work).
@@ -29,7 +29,7 @@ const ROWS = [
   ['Deploy time (s)', 'deploy', 'Artillery: seconds to deploy, or to pack up for travel'],
   ['Repair (hp/s)', 'repair', 'how fast a Engineer mends a damaged unit'],
 ];
-const MOVING = new Set([...UNIT_KEYS, ...GALEX_KEYS, ...INSECT_KEYS]);
+const MOVING = new Set([...UNIT_KEYS, ...GALEX_KEYS, ...PFL_KEYS, ...INSECT_KEYS]);
 const ARMED = k => !TYPES[k].unarmed;
 // Rows of the weapons table.
 const WROWS = [

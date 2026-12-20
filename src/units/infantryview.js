@@ -194,6 +194,12 @@ export class InfantryView {
         mobile: !!u.t.jump, jets: fly ? 1 : 0 });
     }
   }
+  // A soldier sitting (v140: the Technical's crew): hips at (x, y, z), facing yaw, legs forward, scaled by `size`.
+  seated(team, x, y, z, yaw, flash = 0, size = 1) {
+    if (!this.ready) return;
+    const J = this.joints.leg0;
+    this._soldier(team, { x, y: y - J.y * size, z, yaw, phase: 0, amp: 0, flash, sit: true, size });
+  }
   // A fallen soldier (a wreck of type 'soldier'): face down, fading into the ground at the end.
   body(team, w, sink) {
     if (!this.ready) return;
@@ -206,14 +212,15 @@ export class InfantryView {
     const mobile = s.mobile && this.mobile, i = mobile ? this.nm++ : this.n++, T = this._t, H = this.height;
     if (mobile && i >= this.max) return;
     this._e.set(s.tiltX || 0, s.yaw, 0, 'YXZ');
-    const bob = -Math.abs(Math.cos(s.phase)) * 0.05 * H * s.amp - 0.22 * H * (s.crouch || 0);
-    this._m.compose(this._p.set(s.x, s.y + bob, s.z), this._q.setFromEuler(this._e), this._s.set(1, 1, 1));
+    const bob = -Math.abs(Math.cos(s.phase)) * 0.05 * H * s.amp - 0.22 * H * (s.crouch || 0), z = s.size || 1;
+    this._m.compose(this._p.set(s.x, s.y + bob, s.z), this._q.setFromEuler(this._e), this._s.set(z, z, z));
     for (const [key, [, color, joint]] of mobile ? Object.entries({ ...PARTS, ...JETS }) : Object.entries(PARTS)) {
       const mesh = (mobile ? this.mobile : this.meshes)[key];
       if (joint) {
         const side = key.endsWith('0') ? 0 : 1, sw = Math.sin(s.phase + side * Math.PI);
         // Legs swing as it walks (and bend forward when crouched); arms swing a little against them.
-        const a = joint === 'hip' ? sw * 0.6 * s.amp - 0.9 * (s.crouch || 0) : -sw * 0.22 * s.amp;
+        // (Seated: thighs straight out in front, hands forward.)
+        const a = s.sit ? (joint === 'hip' ? -1.5 : -0.7) : joint === 'hip' ? sw * 0.6 * s.amp - 0.9 * (s.crouch || 0) : -sw * 0.22 * s.amp;
         const J = this.joints[key];
         T.copy(this._m).multiply(this._r.makeTranslation(J.x, J.y, J.z)).multiply(this._r.makeRotationX(a)).multiply(this._r.makeTranslation(-J.x, -J.y, -J.z));
         mesh.setMatrixAt(i, T);

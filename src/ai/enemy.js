@@ -75,7 +75,7 @@ export class EnemyAI {
   // random loadout that fits (a mech sometimes trading armour for weapon rating or back).
   makeVariants() {
     const rng = this.units.rng;
-    for (const base of [...VARIANT.mechs, ...VARIANT.infantry]) {
+    for (const base of [...VARIANT.mechs, ...VARIANT.infantry, ...VARIANT.vehicles]) {
       if (UNIT_TYPES[base].research || !this.match.allows(this.team, base) || rng() > AI.variantChance) continue;   // (its own faction's units only, v120)     // (not Mobile Infantry: it doesn't use them yet)
       const armour = VARIANT.mechs.includes(base) ? Math.floor(rng() * 3) - 1 : 0;
       const T = variantType(base, '?', this.team, { loadout: [], armour });

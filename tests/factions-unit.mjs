@@ -1,9 +1,9 @@
 // Factions (v115): United Empire (the old Human), Galactic Executive (the UE's units for now), Insectoids and the
-// People's Freedom League, either side any of them. The PFL: Infantry only, squads of 6 from the start, made at its
+// People's Freedom League, either side any of them. The PFL: Infantry (and v140 Technicals), squads of 6 from the start, made at its
 // HQ, which is one of the map's buildings (game/hideout.js; a house is put down if none stands near its HQ spot):
 // no HQ structure, so nothing targets it; Transfer HQ (60 s, a squad inside the other building; called off when it
 // leaves); losing the building loses the game; the enemy AI only learns which building it is by coming close. The PFL
-// enemy AI: Infantry only, no Engineers, buildings or turrets. A faction can't build what it doesn't have.
+// enemy AI: Infantry and (v140) Technicals, no Engineers, buildings or turrets. A faction can't build what it doesn't have.
 // Run: node tests/factions-unit.mjs
 import { Heightfield } from '../src/terrain/heightfield.js';
 import { Surface } from '../src/terrain/surface.js';
@@ -57,8 +57,8 @@ check(FACTIONS.human.name === 'United Empire' && FACTIONS.human.short === 'UE', 
 check(FACTIONS.galex.name === 'Galactic Executive' && FACTIONS.galex.short === 'GalEx' && FACTIONS.galex.buildings.join() === FACTIONS.human.buildings.join()
   && FACTIONS.galex.units.filter(k => !['gtank', 'gfortress', 'gmortar'].includes(k)).join() === FACTIONS.human.units.filter(k => !['scout', 'medium', 'assault', 'titan'].includes(k)).join()
   && ['gtank', 'gfortress', 'gmortar'].every(k => FACTIONS.galex.units.includes(k)), 'GalEx (v120, v121): the UE buildings, and its units but with Mobile Mortars, Battle Tanks and Land Fortresses for the Light, Medium, Heavy and Assault Mechs');
-check(FACTIONS.pfl.short === 'PFL' && FACTIONS.pfl.units.join() === 'infantry' && !FACTIONS.pfl.buildings.length && !FACTIONS.pfl.turrets && FACTIONS.pfl.start.length === 4,
-  'PFL: Infantry only, no buildings or turrets, four squads to start');
+check(FACTIONS.pfl.short === 'PFL' && FACTIONS.pfl.units.join() === 'infantry,technical' && !FACTIONS.pfl.buildings.length && !FACTIONS.pfl.turrets && FACTIONS.pfl.start.length === 4,
+  'PFL: Infantry and Technicals (v140), no buildings or turrets, four squads to start');
 {
   const w = world({ factions: ['galex', 'human'], ai: false }), m = w.match;
   const swap = ['scout', 'medium', 'assault', 'titan'];
@@ -135,7 +135,7 @@ check(FACTIONS.pfl.short === 'PFL' && FACTIONS.pfl.units.join() === 'infantry' &
   m.teams[1].credits = 2000;
   w.run(240);
   const mine = U.list.filter(u => u.team === 1);
-  check(mine.length > 4 && mine.every(u => u.type === 'infantry' || String(u.type).startsWith('infantry')), `the PFL AI made Infantry only (${mine.length} squads)`);
+  check(mine.length > 4 && mine.every(u => /^(infantry|technical)(:|$)/.test(String(u.type))) && mine.some(u => String(u.type).startsWith('technical')), `the PFL AI made Infantry and Technicals only (${mine.filter(u => u.t.infantry).length} squads, ${mine.filter(u => String(u.type).startsWith('technical')).length} Technicals)`);
   check(!U.structures.some(s => s.team === 1) && !w.construction.jobs.some(j => j.team === 1), 'no buildings, turrets or jobs of its own');
   check(finite(w) && (!m.over || m.over.winner === 1), `no NaNs; the PFL hold out (${JSON.stringify(m.over)}, UE HQ ${m.teams[0].hq.hp.toFixed(0)})`);
 }

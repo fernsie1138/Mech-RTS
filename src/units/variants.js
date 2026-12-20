@@ -50,7 +50,7 @@ export function variantType(base, letter, team, { loadout, armour = 0 }) {
 
 // Would this variant be allowed? { ok, why, used, rating }   (With the side's research: v86, game/research.js.)
 export function checkVariant(base, { loadout, armour = 0 }, team = 0) {
-  if (![...VARIANT.mechs, ...VARIANT.infantry].includes(base)) return { ok: false, why: `${UNIT_TYPES[base]?.name || base} can't have variants` };
+  if (![...VARIANT.mechs, ...VARIANT.infantry, ...VARIANT.vehicles].includes(base)) return { ok: false, why: `${UNIT_TYPES[base]?.name || base} can't have variants` };
   if (Math.abs(armour) > VARIANT.maxArmour || (armour && !VARIANT.mechs.includes(base))) return { ok: false, why: 'armour can change by 1 at most (mechs only)' };
   return checkLoadout(researchedType(variantType(base, '?', team, { loadout, armour }), base, team, true), loadout);
 }

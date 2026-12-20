@@ -102,7 +102,15 @@ export class RTSCamera {
       if (!this.oneFingerPan) {
         if (this.pointers.size === 1 && !(e.pointerType === 'mouse' && e.button !== 0)) {
           this.stroke = { x: e.clientX, y: e.clientY, t: performance.now(), started: false };
-        } else this._endStroke();     // second finger: this is a camera gesture
+          // A long press (v140): held still for CAMERA.holdMs, the press is the page's (onHold returns true), and the
+          // finger then drags an arrow (onHoldMove) until it lifts (onHoldEnd). No tap or box-select comes of it.
+          const st = this.stroke;
+          clearTimeout(this._holdTimer);
+          this._holdTimer = setTimeout(() => {
+            if (this.stroke !== st || st.started || this.pointers.size !== 1 || !this.onHold) return;
+            if (this.onHold(st.x, st.y)) { st.hold = true; this.held = true; }
+          }, CAMERA.holdMs);
+        } else { this._cancelHold(); this._endStroke(); }    // second finger: this is a camera gesture
       }
       if (this.pointers.size === 1) {
         this._gesture = { x: e.clientX, y: e.clientY, t: e.timeStamp, maxPointers: 1, moved: 0 };
@@ -118,8 +126,9 @@ export class RTSCamera {
       p.x = e.clientX; p.y = e.clientY;
       const c = this._centroid();
       if (this._gesture) this._gesture.moved = Math.max(this._gesture.moved, Math.hypot(c.x - this._gesture.x, c.y - this._gesture.y));
+      if (this.stroke?.hold) { this.onHoldMove?.(e.clientX, e.clientY); this._last = c; return; }
       if (this.stroke) {
-        if (!this.stroke.started && Math.hypot(e.clientX - this.stroke.x, e.clientY - this.stroke.y) > 6) this._startStroke();
+        if (!this.stroke.started && Math.hypot(e.clientX - this.stroke.x, e.clientY - this.stroke.y) > 6) { clearTimeout(this._holdTimer); this._startStroke(); }
         if (this.stroke?.started) this.onStrokeMove?.(e.clientX, e.clientY);
         this.stroke && (this.stroke.cx = e.clientX, this.stroke.cy = e.clientY);
         this._last = c;
@@ -144,6 +153,12 @@ export class RTSCamera {
       this.pointers.delete(e.pointerId);
       this._last = this.pointers.size ? this._centroid() : null;
       this._lastPair = this._pair();
+      clearTimeout(this._holdTimer);
+      if (this.stroke?.hold && this.pointers.size === 0) {
+        this.stroke = null; this.held = false;
+        if (this._gesture) this._gesture.maxPointers = 99;      // (not a tap)
+        if (e.type === 'pointerup') this.onHoldEnd?.(e.clientX, e.clientY); else this.onHoldCancel?.();
+      }
       if (this.stroke && this.pointers.size === 0) {
         if (this.stroke.started) this._endStroke();
         else this.stroke = null;          // never started: it's a tap (handled below)
@@ -167,6 +182,11 @@ export class RTSCamera {
     window.addEventListener('blur', () => this.keys.clear());
   }
 
+  _cancelHold() {
+    clearTimeout(this._holdTimer);
+    if (this.stroke?.hold) { this.stroke = null; this.held = false; this.onHoldCancel?.(); }
+  }
+
   _startStroke() {
     const s = this.stroke;
     s.started = true;
@@ -181,8 +201,9 @@ export class RTSCamera {
   }
 
   update(dt) {
-    // A finger held still in paint mode starts painting after a moment.
-    if (this.stroke && !this.stroke.started && performance.now() - this.stroke.t > CAMERA.strokeHoldMs) this._startStroke();
+    // A finger held still in paint mode starts painting after a moment (the editor; in the game a finger held still is a
+    // long press, v140, and a box-select starts only once it moves).
+    if (this.stroke && !this.stroke.started && !this.onHold && performance.now() - this.stroke.t > CAMERA.strokeHoldMs) this._startStroke();
     const k = this.keys;
     if (dt > 0 && k.size) {
       const speed = CAMERA.keyPanSpeed * this.distance * dt;
