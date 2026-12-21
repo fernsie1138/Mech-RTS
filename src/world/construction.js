@@ -704,15 +704,18 @@ export class Construction {
       const endFade = Math.min(1, j.capA === false ? 1 : (along + 0.6) / 1.2, j.capB === false ? 1 : (j.len + 0.6 - along) / 1.2);
       const k = gj * hf.verts + gi;
       // (Zig-zag: the distance to its zig-zag line; the bank runs straight along the enemy side, past the zigs.)
-      const a = zig ? zigDist(along, across, corners) : Math.abs(across), bankFrom = W + A;
+      // (v141b: the bank follows the zig-zag too, heaped along its enemy side: `side` is the signed distance from the
+      // zig-zag line, + toward the enemy.)
+      const a = zig ? zigDist(along, across, corners) : Math.abs(across);
+      const side = zig ? Math.sign(across - zigAt(along, j.len) || 1) * a : across;
       if (a < W) {
         const target = ref - spec.depth * endFade * 0.5 * (1 + Math.cos(Math.PI * a / W));
         if (hf.h[k] > target) hf.h[k] = Math.max(hf.bedrock, target);
         surface.features[k] |= bit;
         surface.damage[k] = Math.max(surface.damage[k], 0.9);
-      } else if (across > bankFrom && across < bankFrom + 2.4) {
+      } else if (side > W && side < W + 2.4) {
         // Spoil bank on the enemy side.
-        const u = (across - bankFrom) / 2.4, target = ref + B * endFade * Math.sin(Math.PI * u);
+        const u = (side - W) / 2.4, target = ref + B * endFade * Math.sin(Math.PI * u);
         if (hf.h[k] < target) hf.h[k] = target;
         surface.damage[k] = Math.max(surface.damage[k], 0.6);
       }
@@ -722,8 +725,20 @@ export class Construction {
     // Fresh dirt (v124) over what has been dug since the last stamp, and its spoil bank: every 2 units or at the end.
     j.dirtT ??= 0;
     if (t1 - j.dirtT >= 2 || (t1 >= j.len - 1e-6 && t1 > j.dirtT)) {
-      const m = (j.dirtT + t1) / 2, off = 1.2;
-      this.world.decals?.dirt(j.ax + dx * m + ex * off, j.az + dz * m + ez * off, t1 - j.dirtT + 1, 2 * (W + A) + 2.4 + 0.4, j.rot);
+      if (zig) {
+        // (v141b) along each zig dug since the last stamp: a strip over the cut and its bank, turned along the zig
+        // (a little longer, so the corners are covered)
+        for (let k = 0; k + 1 < corners.length; k++) {
+          const [a0, c0] = corners[k], [a1, c1] = corners[k + 1], s0 = Math.max(a0, j.dirtT), s1 = Math.min(a1, t1);
+          if (s1 - s0 < 0.05) continue;
+          const sl = (c1 - c0) / (a1 - a0), n = Math.hypot(1, sl), vx = (dx + ex * sl) / n, vz = (dz + ez * sl) / n, nx = (ex - dx * sl) / n, nz = (ez - dz * sl) / n;
+          const m = (s0 + s1) / 2, c = c0 + sl * (m - a0), off = 1.15;
+          this.world.decals?.dirt(j.ax + dx * m + ex * c + nx * off, j.az + dz * m + ez * c + nz * off, (s1 - s0) * n + 1.6, 2 * W + 2.4 + 0.5, Math.atan2(-vz, vx));
+        }
+      } else {
+        const m = (j.dirtT + t1) / 2, off = 1.2;
+        this.world.decals?.dirt(j.ax + dx * m + ex * off, j.az + dz * m + ez * off, t1 - j.dirtT + 1, 2 * W + 2.4 + 0.4, j.rot);
+      }
       j.dirtT = t1;
     }
     // Sandbags along the front edge (the enemy side) of what has been dug: a bottom row, and a top row over the

@@ -573,7 +573,7 @@ export const BUILD = {
   // (v141) Zig-zag trench: thinner than a trench, its line zig-zagging (period: one zig and zag, amp: how far it swings
   // to each side), so a blast reaches less of it. Infantry only: a trench's cover and detection, splash x
   // COMBAT.zigzagSplash (other units get nothing from it). Shallower, so its narrow sides are no steeper than a crater's.
-  ztrench: { name: 'Zig-zag Trench', cost: 40, work: 9, len: 10, depth: 1.1, halfWidth: 1.1, bank: 0.5, period: 5, amp: 1.5 },
+  ztrench: { name: 'Zig-zag Trench', cost: 40, work: 9, len: 10, depth: 1.1, halfWidth: 1.1, bank: 0.5, period: 10, amp: 3 },   // (v141b: zigs twice as long: period 5, amp 1.5 before)
   // (v141) Bunker: the map's concrete pillbox (world/buildings.js bunker), put up by Engineers; Infantry go into it.
   // hw: half its width (its footprint), for the site.
   bunker: { name: 'Bunker', cost: 250, work: 25, len: 6, hw: 3 },
