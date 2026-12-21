@@ -1,5 +1,9 @@
 # Changelog
 
+## v142 Zig-zag trench: longer zigs, zig-zag dirt
+- Each zig of a zig-zag trench is twice as long (a 10-unit section is now one zig and one zag, swinging 3 to each side).
+- The brown fresh earth and the spoil bank follow the zig-zag too, instead of a straight band.
+
 ## v141 Bunkers and zig-zag trenches; splash and price changes
 - **Mobile Infantry research** now costs ⚡500 (was 1500).
 - **Splash damage** taken: Defend × 0.6 (was 0.65); in a trench or Fighting Position × 0.5 (was 0.6); Infantry in a foxhole × 0.4 (was 0.45).

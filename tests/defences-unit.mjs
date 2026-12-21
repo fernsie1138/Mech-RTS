@@ -92,6 +92,19 @@ check(FACTION_KEYS.every(f => ['ztrench', 'bunker'].every(k => Match.prototype.a
   check(mopen > 0 && Math.abs(mech / mopen - 1) < 0.02, `a mech in it takes it all (${mech.toFixed(1)} of ${mopen.toFixed(1)})`);
   // Sandbags were laid along it.
   check(w.con.bags.length > 20, `${w.con.bags.length} sandbags along it`);
+  // (v142) The fresh dirt and the spoil bank follow the zigs: stamps turned both ways along them, and the bank's top
+  // beside each corner, on the enemy side of it, not on a straight line past them.
+  const angles = new Set(w.dirt.map(d => Math.round(d[4] * 100)));
+  check(angles.size >= 2 && w.dirt.every(d => d.every(Number.isFinite)), `fresh dirt laid along the zigs (${w.dirt.length} stamps, ${angles.size} directions)`);
+  const top = [];
+  for (const [a, c] of C.slice(1, -1)) {
+    // the highest ground within 6 of the corner's middle, on one side of it (toward -z, past the cut)
+    let best = -Infinity;
+    for (let f = 0; f < 6; f += 0.25) best = Math.max(best, hf.heightAt(-5 + a, -c - f));
+    top.push([c, best]);
+  }
+  check(top.every(([c, h]) => h > 0.2), `a bank beside every corner (tops ${top.map(t => t[1].toFixed(2))})`);
+
   // Passable for Infantry and every mech (no steeper than a crater).
   const n = w.nav;
   let worst = 0;
