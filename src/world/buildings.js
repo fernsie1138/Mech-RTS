@@ -251,14 +251,15 @@ const BLUEPRINTS = {
     }
     return { pieces: out, footprint: { hw: w / 2, hd: d / 2 } };
   },
-  // An octagonal pillbox: thick sloped walls, a domed slab roof with a periscope.
+  // An octagonal pillbox: thick sloped walls, a domed slab roof with a periscope. (v141: 75% of its old size, K;
+  // Engineers build them too, world/construction.js.)
   bunker() {
-    const w = 8, d = 8, out = [];
-    const ring = wallRing(out, { w, d, ch: 2.3, colW: 4, y0: 0, rows: [{ kind: 'batter', h: 2.4, t: 1.4, color: C.concrete, hp: 420 }] });
+    const K = 0.75, w = 8 * K, d = 8 * K, out = [];
+    const ring = wallRing(out, { w, d, ch: 2.3 * K, colW: 4 * K, y0: 0, rows: [{ kind: 'batter', h: 2.4 * K, t: 1.4 * K, color: C.concrete, hp: 420 }] });
     const rw = w - 2 * ring.lean;
-    const roof = out.push(piece({ kind: 'frustum', role: 'roof', flat: true, x: 0, y: 2.75, z: 0, sx: rw + 0.3, sy: 0.7, sz: rw + 0.3, color: C.concrete, hp: 900, supports: ring.top, need: 0.5 })) - 1;
-    out.push(piece({ kind: 'cyl', role: 'vent', detail: true, x: 0.8, y: 3.4, z: 0.6, sx: 1.2, sy: 0.6, sz: 1.2, color: C.trim, hp: 120, supports: [roof] }));
-    out.push(piece({ role: 'antenna', detail: true, x: -1.2, y: 4.2, z: -0.8, sx: 0.12, sy: 2.2, sz: 0.12, color: C.steel, hp: 15, supports: [roof] }));
+    const roof = out.push(piece({ kind: 'frustum', role: 'roof', flat: true, x: 0, y: 2.75 * K, z: 0, sx: rw + 0.3 * K, sy: 0.7 * K, sz: rw + 0.3 * K, color: C.concrete, hp: 900, supports: ring.top, need: 0.5 })) - 1;
+    out.push(piece({ kind: 'cyl', role: 'vent', detail: true, x: 0.8 * K, y: 3.4 * K, z: 0.6 * K, sx: 1.2 * K, sy: 0.6 * K, sz: 1.2 * K, color: C.trim, hp: 120, supports: [roof] }));
+    out.push(piece({ role: 'antenna', detail: true, x: -1.2 * K, y: 4.2 * K, z: -0.8 * K, sx: 0.12, sy: 2.2 * K, sz: 0.12, color: C.steel, hp: 15, supports: [roof] }));
     return { pieces: out, footprint: { hw: w / 2, hd: d / 2 } };
   },
   // A barrier of segments (David's model, assets/wall-segment.gltf): each shows its damage in three stages

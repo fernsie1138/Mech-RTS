@@ -508,7 +508,7 @@ function simStep(dt) {
   if (fog.on) vision.update(dt);
   if (dropship) { dropship.step(dt); shipEvents(); }
   for (const e of construction.events) {
-    if (e.type === 'work') { if (e.kind === 'trench' || e.kind === 'fpos' || e.kind === 'foxhole') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + (e.kind === 'repair' ? 0 : 0.8), e.z, e.kind === 'repair' ? 6 : 2); }
+    if (e.type === 'work') { if (e.kind === 'trench' || e.kind === 'ztrench' || e.kind === 'fpos' || e.kind === 'foxhole') effects.dust(e.x, e.y, e.z, 0.5); else effects.sparksAt(e.x, e.y + (e.kind === 'repair' ? 0 : 0.8), e.z, e.kind === 'repair' ? 6 : 2); }
     else if (e.type === 'built' && e.job.team === 0) hud.banner(`${buildName(e.job.kind, match?.factions?.[0])} finished`, '#e8b02a', 1.5);
     else if (e.type === 'demolished' && e.team === 0) hud.banner(`${BUILD[e.kind].name} taken down: ⚡${Math.round(BUILD[e.kind].cost * BUILD.refund)} back`, '#e8b02a', 1.8);
   }
@@ -689,6 +689,8 @@ function setPlacing(kind) {
     : kind === 'fob' ? 'Tap where the FOB goes: anywhere on open, level ground (one at a time); then Build'
     : kind === 'foxhole' ? 'Tap where the foxhole goes: heavy cover for Infantry'
     : kind === 'fpos' ? 'Tap where the fighting position goes (its berm faces the enemy), or drag across it to turn it; then Build'
+    : kind === 'bunker' ? 'Tap where the bunker goes, on open, level ground; then Build'
+    : kind === 'ztrench' ? 'Tap to place a zig-zag trench (cover for Infantry only), or drag a line for a longer one'
     : kind === 'mechlab' || kind === 'barracks' || kind === 'reslab' ? `Tap where the ${buildName(kind, match?.factions?.[0])} goes: inside the yellow ring round your HQ; then Build`
     : kind ? `Tap to place a ${BUILD[kind].name.toLowerCase()}, or drag a line for a longer one` : '';
 }
@@ -762,7 +764,7 @@ function updateBuildPanel() {
   if (any && buildPanel.classList.contains('dig') === eng) {
     buildPanel.classList.toggle('dig', !eng);
     buildPanel.querySelector('.lbl').textContent = eng ? 'Engineer' : 'Dig';
-    if (!eng && commander.placing && !['trench', 'foxhole', 'fpos'].includes(commander.placing)) setPlacing(null);
+    if (!eng && commander.placing && !['trench', 'ztrench', 'foxhole', 'fpos'].includes(commander.placing)) setPlacing(null);
   }
   // (A Research Lab: locked until a Mech Lab and Barracks stand.)
   if (any) buildBtns.forEach(b => {

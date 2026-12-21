@@ -113,7 +113,7 @@ export function placeYards(hf, surface, defs, field, footprints = footprintsOf(d
     if (Math.abs(x) > half || Math.abs(z) > half) return true;
     const i = Math.round(hf.gx(x)), j = Math.round(hf.gz(z)), k = j * V + i;
     if (field && field.s[k] > -0.4) return true;
-    if ((surface.features[k] & (FEATURE.WATER | FEATURE.TRENCH)) || surface.cliff[k] || surface.damage[k] >= 0.3) return true;
+    if ((surface.features[k] & (FEATURE.WATER | FEATURE.TRENCH | FEATURE.ZIGZAG)) || surface.cliff[k] || surface.damage[k] >= 0.3) return true;
     for (const f of footprints) if (f !== self.fpw && f.contains(x, z, 0.4)) return true;
     for (const y of yards) if (y !== self && inside(y, x, z, 0.05) && yards.indexOf(y) < yards.indexOf(self)) return true;
     return false;

@@ -1,6 +1,7 @@
 // Snapping into foxholes and trenches (v85): a move order on or next to a dug foxhole or trench puts the units into
 // it, rather than in a ring round the spot. Infantry take the foxholes first (one squad each: the cover is theirs),
 // then everyone fills places along the trenches, spaced so they don't stand on each other, nearest the spot first.
+// (v141) Infantry also take places along zig-zag trenches (FEATURE.ZIGZAG: theirs only), after the foxholes.
 // Places already held by one of the side's other units are skipped. Units with no place left move as usual.
 // The holes are read from the ground itself (surface.features: FEATURE.FOXHOLE / TRENCH), so this works for
 // anything dug, finished or not, in a loaded game too. No three.js.
@@ -9,6 +10,7 @@ import { FEATURE } from '../terrain/surface.js';
 export const SNAP = {
   near: 4,          // the order's spot must be this close to a foxhole or trench
   search: 14,       // places are looked for this far round it
+  zcore: 0.6,       // ... a zig-zag trench's (it is thinner)
   core: 1.0,        // a trench place: every sample this close is trench too (the middle of the trench, not its edge)
   held: 1.6,        // a place this close to another unit of the side (not in the order) is taken
   // Settling in (v131): an Infantry squad that has stopped with a foxhole's edge within `settle` slides into its
@@ -48,15 +50,15 @@ export function dugPlaces(world, x, z, spacing) {
   const { hf, surface } = world;
   if (!surface) return null;
   const F = surface.features, r = hf.rect(x, z, SNAP.search);
-  const fox = [], tr = [];
+  const fox = [], tr = [], zz = [];
   let near = false;
   for (let gj = r.j0; gj <= r.j1; gj++) for (let gi = r.i0; gi <= r.i1; gi++) {
     const f = F[gj * hf.verts + gi];
-    if (!(f & (FEATURE.FOXHOLE | FEATURE.TRENCH))) continue;
+    if (!(f & (FEATURE.FOXHOLE | FEATURE.TRENCH | FEATURE.ZIGZAG))) continue;
     const wx = hf.wx(gi), wz = hf.wz(gj), d = Math.hypot(wx - x, wz - z);
     if (d > SNAP.search) continue;
     if (d <= SNAP.near) near = true;
-    (f & FEATURE.FOXHOLE ? fox : tr).push({ gi, gj, x: wx, z: wz, d });
+    (f & FEATURE.FOXHOLE ? fox : f & FEATURE.TRENCH ? tr : zz).push({ gi, gj, x: wx, z: wz, d });
   }
   if (!near) return null;
   // Foxholes: each joined patch of foxhole samples is one hole; its place is the middle.
@@ -79,17 +81,20 @@ export function dugPlaces(world, x, z, spacing) {
   holes.sort((a, b) => a.d - b.d);
   // Trench places: samples in the middle of a trench (all round within `core` is trench), nearest the spot first,
   // no two closer than `spacing`.
-  const cr = Math.ceil(SNAP.core / hf.spacing), inTr = new Set(tr.map(c => key(c.gi, c.gj)));
-  const core = tr.filter(c => {
-    for (let dj = -cr; dj <= cr; dj++) for (let di = -cr; di <= cr; di++) {
-      if (Math.hypot(di, dj) * hf.spacing > SNAP.core) continue;
-      if (!inTr.has(key(c.gi + di, c.gj + dj))) return false;
-    }
-    return true;
-  }).sort((a, b) => a.d - b.d);
-  const places = [];
-  for (const c of core) if (places.every(p => Math.hypot(p.x - c.x, p.z - c.z) >= spacing)) places.push({ x: c.x, z: c.z, d: c.d });
-  return { holes, places };
+  const along = (cells, R) => {
+    const cr = Math.ceil(R / hf.spacing), inTr = new Set(cells.map(c => key(c.gi, c.gj)));
+    const core = cells.filter(c => {
+      for (let dj = -cr; dj <= cr; dj++) for (let di = -cr; di <= cr; di++) {
+        if (Math.hypot(di, dj) * hf.spacing > R) continue;
+        if (!inTr.has(key(c.gi + di, c.gj + dj))) return false;
+      }
+      return true;
+    }).sort((a, b) => a.d - b.d);
+    const out = [];
+    for (const c of core) if (out.every(p => Math.hypot(p.x - c.x, p.z - c.z) >= spacing)) out.push({ x: c.x, z: c.z, d: c.d });
+    return out;
+  };
+  return { holes, places: along(tr, SNAP.core), zig: along(zz, SNAP.zcore) };
 }
 
 // Where each of these units goes, for a move to (x, z): Map unit -> { x, z } (only the units that snap), or null if
@@ -99,9 +104,10 @@ export function snapPlaces(world, units, x, z, others = []) {
   const dug = dugPlaces(world, x, z, spacing);
   if (!dug) return null;
   const free = p => !others.some(o => o.alive && Math.hypot(o.x - p.x, o.z - p.z) < Math.max(SNAP.held, (o.radius || 0.5) + 0.8));
-  const holes = dug.holes.filter(free), places = dug.places.filter(free);
+  const holes = dug.holes.filter(free), places = dug.places.filter(free), zig = dug.zig.filter(free);
   const out = new Map(), byDist = [...units].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   for (const u of byDist) if (u.t?.infantry && holes.length) out.set(u, holes.shift());
+  for (const u of byDist) if (u.t?.infantry && !out.has(u) && zig.length) out.set(u, zig.shift());
   for (const u of byDist) if (!out.has(u) && places.length) out.set(u, places.shift());
   for (const p of out.values()) delete p.d;
   return out;

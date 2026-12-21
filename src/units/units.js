@@ -626,7 +626,7 @@ export class Units {
     const own = f;
     const { hf, surface } = this.world;
     const feat = surface ? surface.features[hf.index(Math.round(hf.gx(e.x)), Math.round(hf.gz(e.z)))] : 0;
-    if ((feat & FEATURE.TRENCH) || (e.t?.infantry && (feat & FEATURE.FOXHOLE))) f *= COMBAT.trenchDetect;
+    if ((feat & FEATURE.TRENCH) || (e.t?.infantry && (feat & (FEATURE.FOXHOLE | FEATURE.ZIGZAG)))) f *= COMBAT.trenchDetect;
     return Math.max(Math.min(own, COMBAT.minDetect), f);     // (the floor never raises a unit above its own factor: Infantry 30%)
   }
 

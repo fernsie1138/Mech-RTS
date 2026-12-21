@@ -1,5 +1,5 @@
 // Mobile Infantry (v113): Infantry's stats but ⚡200 and BV 3, a Human unit made at the Barracks only once researched
-// (⚡1500 at a Research Lab), squads of 5 (6 with the Squad Size research), its own variants. Jump: an arc to a spot
+// (⚡500 since v141, at a Research Lab), squads of 5 (6 with the Squad Size research), its own variants. Jump: an arc to a spot
 // at most JUMP.range away, over a river, no shooting or orders in the air, then a recharge. Run: node tests/minf-unit.mjs
 import { Heightfield } from '../src/terrain/heightfield.js';
 import { Surface, FEATURE } from '../src/terrain/surface.js';
@@ -44,7 +44,7 @@ function world() {
   const I = UNIT_TYPES.infantry, M = UNIT_TYPES.minf;
   const diff = Object.keys(I).filter(k => !['name', 'short', 'cost', 'bv'].includes(k) && JSON.stringify(I[k]) !== JSON.stringify(M[k]));
   check(!diff.length && M.cost === 200 && M.bv === 3 && M.squad === 5, `Mobile Infantry has Infantry's stats${diff.length ? ' (not ' + diff + ')' : ''}, but ⚡200 and BV 3, squads of 5`);
-  check(M.jump && M.research === 'mobileinf' && RESEARCH.mobileinf.cost === 1500 && RESEARCH.mobileinf.unlock && !UNIT_TYPES.mobileinf, 'it jumps, and needs the Mobile Infantry research (⚡1500)');
+  check(M.jump && M.research === 'mobileinf' && RESEARCH.mobileinf.cost === 500 && RESEARCH.mobileinf.unlock && !UNIT_TYPES.mobileinf, 'it jumps, and needs the Mobile Infantry research (⚡500, v141; was 1500)');
   check(PRODUCER.minf === 'barracks' && UNIT_KEYS.includes('minf') && FACTIONS.human.units.includes('minf') && !FACTIONS.insectoid.units.includes('minf'), 'a Human unit from the Barracks (the Insectoids have none)');
   check(VARIANT.infantry.includes('minf'), 'it can have its own variants (the Barracks designer)');
 }

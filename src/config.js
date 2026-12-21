@@ -246,7 +246,7 @@ export const VARIANT = { armourHp: 75, maxArmour: 1, mechs: ['scout', 'medium', 
 export const RESEARCH = {
   squad6: { name: 'Infantry Squad Size', short: 'Squad Size', cost: 750, time: 40, unit: 'infantry', units: ['infantry', 'minf'], squad: 6, what: '6 soldiers, strength 600 (Mobile Infantry too)' },
   // unlock: makes its unit (UNIT_TYPES[..].research) buildable. (Research ids must not be unit keys: queues hold both.)
-  mobileinf: { name: 'Mobile Infantry', short: 'Mobile Inf', cost: 1500, time: 60, unit: 'minf', unlock: true, what: 'jump-pack squads at the Barracks' },
+  mobileinf: { name: 'Mobile Infantry', short: 'Mobile Inf', cost: 500, time: 60, unit: 'minf', unlock: true, what: 'jump-pack squads at the Barracks' },
 };
 for (const k of VARIANT.mechs) {
   const n = UNIT_TYPES[k].short;
@@ -401,11 +401,13 @@ export const COMBAT = {
   minDetect: 0.4,            // a trench never takes a unit's detection factor below this (a unit's own factor may be lower)
   fireReveal: 5,             // seconds after firing that a unit's detection factor is doubled (muzzle flash)
   defendHit: 0.55,           // Defend stance: incoming hit chance x this (on top of cover, e.g. a trench)
-  defendSplash: 0.65,        // ... and splash damage (shells, cannon bursts) x this
-  trenchSplash: 0.6,         // splash damage x this for a mech in a trench
+  defendSplash: 0.6,         // ... and splash damage (shells, cannon bursts) x this
+  trenchSplash: 0.5,         // splash damage x this for a unit in a trench or Fighting Position
   foxholeCover: 0.7,         // Infantry in a foxhole (v73): heavy cover, hit chance x (1 - this). Other units get none
-  foxholeSplash: 0.45,       // ... splash damage x this (Infantry only); detection x trenchDetect as in a trench
+  foxholeSplash: 0.4,        // ... splash damage x this (Infantry only); detection x trenchDetect as in a trench
   foxholeSight: 0.08,        // ... and their sight +8% per rank (rank 0: none)
+  zigzagSplash: 0.45,        // Infantry in a zig-zag trench (v141): splash damage x this (it also gives them a trench's cover and
+                             // detection); other units get nothing from one
   infantryRough: 1,          // Infantry on ground worn this much (cratered, torn up) or on rubble: full cover (as a trench)
   goodCover: 0.4,            // icons over units: cover this good shows a green C (less: yellow)
   someHigh: 2,               // ... standing this much higher than its enemy: a yellow H
@@ -566,7 +568,15 @@ export const BUILD = {
   // trench with the same cover, a ramp at the back, an earth berm along the front (the enemy side) topped with two
   // rows of sandbags. hw: half its width (across the front), hd: half its length (front to back); wall / ramp: how
   // wide its side walls and back ramp are (no steeper than a crater wall, so it never traps or walls in a unit); berm: the front bank's height and width.
-  fpos: { name: 'Fighting Position', cost: 60, work: 16, len: 9.6, hw: 4.8, hd: 6.2, depth: 1.4, wall: 1.4, front: 1.4, ramp: 2.6, berm: 0.8, bermW: 2.4 },
+  // (v141: 75% of its first size, 9.6 x 12.4)
+  fpos: { name: 'Fighting Position', cost: 60, work: 16, len: 7.2, hw: 3.6, hd: 4.65, depth: 1.4, wall: 1.4, front: 1.4, ramp: 2.6, berm: 0.8, bermW: 2.4 },
+  // (v141) Zig-zag trench: thinner than a trench, its line zig-zagging (period: one zig and zag, amp: how far it swings
+  // to each side), so a blast reaches less of it. Infantry only: a trench's cover and detection, splash x
+  // COMBAT.zigzagSplash (other units get nothing from it). Shallower, so its narrow sides are no steeper than a crater's.
+  ztrench: { name: 'Zig-zag Trench', cost: 40, work: 9, len: 10, depth: 1.1, halfWidth: 1.1, bank: 0.5, period: 5, amp: 1.5 },
+  // (v141) Bunker: the map's concrete pillbox (world/buildings.js bunker), put up by Engineers; Infantry go into it.
+  // hw: half its width (its footprint), for the site.
+  bunker: { name: 'Bunker', cost: 250, work: 25, len: 6, hw: 3 },
   mechlab:  { name: 'Mech Lab', cost: 200, work: 20 },
   barracks: { name: 'Barracks', cost: 200, work: 15 },
   fob:      { name: 'FOB', cost: 1000, work: 40 },   // anywhere on the map (FOB_TYPE)
@@ -576,7 +586,7 @@ export const BUILD = {
   demolish: 0.5,             // taking down your own turret, wall or FOB takes this x its build time (Engineer-seconds)
   refund: 0.5,               // ... and gives back this much of its cost
 };
-export const BUILD_KEYS = ['wall', 'turret', 'trench', 'foxhole', 'mechlab', 'barracks', 'fob', 'reslab'];
+export const BUILD_KEYS = ['wall', 'turret', 'trench', 'ztrench', 'foxhole', 'fpos', 'bunker', 'mechlab', 'barracks', 'fob', 'reslab'];
 // Things placed with a single tap (not drawn as a line): the structures, and foxholes.
 // Things Engineers put up as a structure (a point site, not a line).
 export const SITE_KINDS = ['turret', 'mechlab', 'barracks', 'fob', 'reslab'];

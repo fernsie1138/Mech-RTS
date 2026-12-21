@@ -16,6 +16,10 @@
 //           for Infantry only (COMBAT.foxholeCover, los.js), and Infantry in it see further with rank.
 //   Sandbags (this.bags: { x, z, rot, k: layer }) are scenery drawn by sandbagview.js; a blast knocks down those
 //   within its reach (knockBags, from damage.js). They are kept in saved games.
+//   ztrench: a zig-zag trench (v141): thinner than a trench and zig-zagging along its line (FEATURE.ZIGZAG), so a
+//           blast reaches less of it. Cover for Infantry only (COMBAT.zigzagSplash, los.js). Sandbags along its front.
+//   bunker: (v141) the map's concrete pillbox (world/buildings.js), a building (world.buildings) when finished, like a
+//           wall; Infantry go into it. Placed like a Fighting Position; its side can demolish it.
 //   fob:    a Forward Operating Base (v75): a structure like a Mech Lab, but anywhere on the map; Infantry resupply
 //           at it, and a turret on its octagon pad costs no Battle Value (like the HQ's pads).
 //   reslab: a Research Lab (v86): placed like a Mech Lab, but only once the side has a Mech Lab and Barracks standing
@@ -42,7 +46,37 @@ import { STRUCTURE_TYPES, structureType, structureBlockers, faceMiddle } from '.
 import { hasEquip } from '../units/weapons.js';
 
 // What Infantry with Entrenching Tools (v74) can dig, like an Engineer.
-export const DIG_KINDS = ['trench', 'foxhole', 'fpos'];     // (fpos: a Fighting Position, v124)
+export const DIG_KINDS = ['trench', 'ztrench', 'foxhole', 'fpos'];     // (fpos: a Fighting Position, v124; ztrench: v141)
+// Dug along a line, section by section (a trench, or a zig-zag one, v141).
+export const TRENCH_KINDS = ['trench', 'ztrench'];
+// Buildings Engineers put up that become part of world.buildings when finished (v122 walls, v141 bunkers).
+const isTr = k => TRENCH_KINDS.includes(k);
+
+// (v141) A zig-zag trench's line: how far its middle swings off the straight line at distance t along a section
+// of length len (a triangle wave, 0 at both ends so sections join), and the corners of that line as [along, across].
+export function zigPeriod(len) { const P = BUILD.ztrench.period; return len / Math.max(1, Math.round(len / P)); }
+export function zigAt(t, len) {
+  const P = zigPeriod(len), f = ((t / P) % 1 + 1) % 1, A = BUILD.ztrench.amp;
+  return A * (f < 0.25 ? 4 * f : f < 0.75 ? 2 - 4 * f : 4 * f - 4);
+}
+export function zigCorners(len) {
+  const P = zigPeriod(len), out = [[0, 0]];
+  for (let t = P / 4; t < len - 1e-6; t += P / 2) out.push([t, zigAt(t, len)]);
+  out.push([len, 0]);
+  return out;
+}
+// Distance from (along, across) to the zig-zag line, and the across offset of its nearest point (in section terms).
+function zigDist(a, c, corners) {
+  let best = Infinity;
+  for (let k = 0; k + 1 < corners.length; k++) {
+    const [a0, c0] = corners[k], [a1, c1] = corners[k + 1];
+    if (a < a0 - 3 || a > a1 + 3) continue;
+    const va = a1 - a0, vc = c1 - c0, L2 = va * va + vc * vc || 1, t = Math.max(0, Math.min(1, ((a - a0) * va + (c - c0) * vc) / L2));
+    const d = Math.hypot(a - (a0 + va * t), c - (c0 + vc * t));
+    if (d < best) best = d;
+  }
+  return best;
+}
 
 // A small sandbag: length (along the line), depth, height.
 export const SANDBAG = { len: 0.62, wid: 0.34, h: 0.2, lip: 0.2 };   // lip: how far beyond the trench edge they sit
@@ -101,12 +135,12 @@ export class Construction {
       return out;
     }
     if (kind === 'wall') return this._planWall(ax, az, bx, bz, defaultRot);
-    if (kind === 'fpos') {
+    if (kind === 'fpos' || kind === 'bunker') {
       // One, centred on the line drawn (or the tap), its front across it; it isn't stretched by a longer line.
       const L0 = bx === null ? 0 : Math.hypot(bx - ax, bz - az), rot = L0 >= 2 ? Math.atan2(-(bz - az), bx - ax) : defaultRot;
       const x = L0 >= 2 ? (ax + bx) / 2 : ax, z = L0 >= 2 ? (az + bz) / 2 : az, dx = Math.cos(rot), dz = -Math.sin(rot), hw = spec.hw;
       const item = { kind, x, z, rot, ax: x - dx * hw, az: z - dz * hw, bx: x + dx * hw, bz: z + dz * hw, len: 2 * hw };
-      item.ok = this._fposOk(item);
+      item.ok = kind === 'fpos' ? this._fposOk(item) : this._bunkerOk(item);
       out.push(item);
       return out;
     }
@@ -181,7 +215,7 @@ export class Construction {
     for (const j of this.jobs) {
       if (j.done) continue;
       const d = segDist(px, pz, j);
-      const r = j.kind === 'wall' ? E + 0.4 : j.kind === 'trench' ? BUILD.trench.halfWidth + E : j.kind === 'turret' ? 2.5 : j.kind === 'foxhole' ? BUILD.foxhole.radius + 1.2 + E : SITE_KINDS.includes(j.kind) ? STRUCTURE_TYPES[j.kind].radius + 1 + E : 1.5;
+      const r = j.kind === 'wall' ? E + 0.4 : isTr(j.kind) ? BUILD[j.kind].halfWidth + (j.kind === 'ztrench' ? BUILD.ztrench.amp : 0) + E : j.kind === 'bunker' ? E + 0.5 : j.kind === 'turret' ? 2.5 : j.kind === 'foxhole' ? BUILD.foxhole.radius + 1.2 + E : SITE_KINDS.includes(j.kind) ? STRUCTURE_TYPES[j.kind].radius + 1 + E : 1.5;
       if (d < r) return false;
     }
     return true;
@@ -226,6 +260,23 @@ export class Construction {
     return true;
   }
 
+  // Room for a bunker (v141): its square on the map, out of water, clear of buildings, structures, cliffs, steep ground
+  // and other sites.
+  _bunkerOk(p) {
+    const R = BUILD.bunker.hw + 0.5, { water, buildings, nav, surface, hf } = this.world, c = Math.cos(p.rot), sn = Math.sin(p.rot);
+    for (let a = -R; a <= R + 1e-6; a += R / 3) for (let f = -R; f <= R + 1e-6; f += R / 3) {
+      const px = p.x + a * c + f * sn, pz = p.z - a * sn + f * c;
+      if (Math.abs(px) > MAP_W / 2 - 2 || Math.abs(pz) > MAP_SIZE / 2 - 2) return false;
+      if (water && water.depthAt(px, pz) > 0.05) return false;
+      if (buildings && (buildings.blockedAt(px, pz, 0.5) || buildings.withinAt?.(px, pz, 0.3) || buildings.bridgeAt?.(px, pz, 1))) return false;
+      if (nav?._blocker(px, pz)) return false;
+      if (nav && nav.slope && nav.slope[nav.idx(px, pz)] > 1.0) return false;
+      if (surface?.cliff && hf) { const V = hf.verts, i = Math.round(hf.gx(px)), jj = Math.round(hf.gz(pz)); if (i >= 0 && jj >= 0 && i < V && jj < V && surface.cliff[jj * V + i]) return false; }
+      for (const j of this.jobs) if (!j.done && segDist(px, pz, j) < 1.5) return false;
+    }
+    return true;
+  }
+
   // Can this be built here? Not in water, not off the map, not on buildings, HQs, turrets or other sites.
   _siteOk(kind, x, z, ax = x, az = z, bx = x, bz = z) {
     const { water, buildings, nav } = this.world, L = MAP_SIZE / 2 - 3, LX = MAP_W / 2 - 3;   // (LX: a Long map's strip, v104)
@@ -236,14 +287,14 @@ export class Construction {
     for (const [px, pz] of pts) {
       if (Math.abs(px) > LX || Math.abs(pz) > L) return false;
       if (water && water.depthAt(px, pz) > 0.05) return false;
-      if (kind !== 'trench' && buildings && buildings.blockedAt(px, pz, 0.5)) return false;
+      if (!isTr(kind) && buildings && buildings.blockedAt(px, pz, 0.5)) return false;
       if (nav?._blocker(px, pz)) return false;
-      if (nav && nav.slope && nav.slope[nav.idx(px, pz)] > 1.2 && kind !== 'trench') return false;
+      if (nav && nav.slope && nav.slope[nav.idx(px, pz)] > 1.2 && !isTr(kind)) return false;
     }
     for (const j of this.jobs) {
       if (j.done) continue;
       const d = j.kind === 'turret' || kind === 'turret' ? 3.5 : j.kind === 'foxhole' || kind === 'foxhole' ? 3.4 : 1.5;
-      if (segDist(x, z, j) < d && (kind !== 'trench' || j.kind !== 'trench')) return false;
+      if (segDist(x, z, j) < d && (!isTr(kind) || !isTr(j.kind))) return false;
       if (j.kind !== 'turret' && SITE_KINDS.includes(j.kind) && segDist(x, z, j) < STRUCTURE_TYPES[j.kind].radius + 2) return false;
     }
     return true;
@@ -334,7 +385,7 @@ export class Construction {
       const paid = this.pay(team, costOf(p), p.kind, p);
       if (paid !== true) { refused = paid || 'poor'; break; }
       const j = { id: nextJob++, ...p, team, progress: 0, done: false, structure: null, dug: 0, bagT: 0 };
-      if (j.kind === 'trench') this._trenchRef(j);
+      if (isTr(j.kind)) this._trenchRef(j);
       if (j.kind === 'foxhole' || j.kind === 'fpos') j.h0 = this.world.hf.heightAt(j.x, j.z);
       this.jobs.push(j);
       jobs.push(j);
@@ -396,7 +447,7 @@ export class Construction {
       if (u.mover.state !== 'idle') units.movers.stop(u.mover);
       u.working = true;
       // Face the work.
-      const tx = j.kind === 'trench' || j.kind === 'fpos' ? spot.wx ?? j.x : j.x, tz = j.kind === 'trench' || j.kind === 'fpos' ? spot.wz ?? j.z : j.z;
+      const tx = isTr(j.kind) || j.kind === 'fpos' ? spot.wx ?? j.x : j.x, tz = isTr(j.kind) || j.kind === 'fpos' ? spot.wz ?? j.z : j.z;
       u.yaw = Math.atan2(tx - u.x, tz - u.z);
       u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
       this._work(j, dt / (BUILD[j.kind].work * sizeOf(j)));
@@ -423,7 +474,7 @@ export class Construction {
   // def.team). target: a structure, or { building } (an entry of world.buildings.list).
   canDemolish(target, team) {
     if (!target) return false;
-    if (target.building) { const d = target.building.def; return d.type === 'wall' && d.team === team && this._wallAlive(target.building); }
+    if (target.building) { const d = target.building.def; return (d.type === 'wall' || d.type === 'bunker') && d.team === team && this._wallAlive(target.building) && target.building.state !== 'rubble'; }
     return target.isStructure && (target.type === 'turret' || target.type === 'fob') && target.alive && target.team === team;
   }
   demolish(builders, target) {
@@ -448,7 +499,11 @@ export class Construction {
     if (!tg || (wall ? !this._wallAlive(wall) : !tg.alive)) { u.demolishTarget = null; units.stop([u]); return; }
     // Where to stand: beside the wall (its nearest point) or by the turret.
     let tx, tz, d;
-    if (wall) {
+    if (wall && wall.def.type === 'bunker') {
+      // (v141) a bunker: its nearest side
+      tx = wall.def.x; tz = wall.def.z;
+      d = Math.hypot(u.x - tx, u.z - tz) - BUILD.bunker.hw * 1.1 - u.radius;
+    } else if (wall) {
       const df = wall.def, L = df.len || BUILD.wall.len, dx = Math.cos(df.rot || 0), dz = -Math.sin(df.rot || 0);
       const j = { ax: df.x - dx * L / 2, az: df.z - dz * L / 2, bx: df.x + dx * L / 2, bz: df.z + dz * L / 2 };
       const vx = j.bx - j.ax, vz = j.bz - j.az, t = Math.max(0, Math.min(1, ((u.x - j.ax) * vx + (u.z - j.az) * vz) / (vx * vx + vz * vz)));
@@ -464,7 +519,7 @@ export class Construction {
     if (d > (wall ? 2.8 : 1.6)) {
       if ((u.workT -= dt) <= 0 || u.mover.state === 'idle') {
         u.workT = 1;
-        const a = Math.atan2(u.x - tx, u.z - tz), r = (wall ? 1.2 : tg.rDemo ?? tg.radius) + u.radius + 0.8;
+        const a = Math.atan2(u.x - tx, u.z - tz), r = (wall ? (wall.def.type === 'bunker' ? BUILD.bunker.hw * 1.1 : 1.2) : tg.rDemo ?? tg.radius) + u.radius + 0.8;
         units.movers.order([u.mover], tx + Math.sin(a) * r, tz + Math.cos(a) * r);
       }
       return;
@@ -473,7 +528,7 @@ export class Construction {
     u.working = true;
     u.yaw = Math.atan2(tx - u.x, tz - u.z);
     u.torsoYaw = Math.sin(units.time * 5 + u.id) * 0.35;
-    const kind = wall ? 'wall' : tg.type, rec = (wall || tg).demolishing ||= { progress: 0 };
+    const kind = wall ? wall.def.type : tg.type, rec = (wall || tg).demolishing ||= { progress: 0 };
     const size = wall ? sizeOf(wall.def) : 1;
     rec.progress = Math.min(1, rec.progress + dt / (BUILD[kind].work * size * BUILD.demolish));
     // A turret sinks back into the ground as it is taken apart (and stops shooting).
@@ -483,7 +538,7 @@ export class Construction {
     // Gone.
     if (wall) {
       this.world.buildings.remove(wall);
-      this.world.nav?.markDirty(wall.def.x, wall.def.z, (wall.def.len || BUILD.wall.len) / 2 + 3);
+      this.world.nav?.markDirty(wall.def.x, wall.def.z, (wall.def.type === 'bunker' ? BUILD.bunker.hw * 1.5 : (wall.def.len || BUILD.wall.len) / 2) + 3);
       this.onBuilding();
     } else {
       // (A FOB: the turret on its pad, or being built there, goes too.)
@@ -554,13 +609,18 @@ export class Construction {
     }
     const dx = (j.bx - j.ax) / j.len, dz = (j.bz - j.az) / j.len;
     let nx = -dz, nz = dx;                                   // normal to the line
+    if (j.kind === 'bunker') {
+      // (v141) beside it, on the Engineer's side
+      const a = Math.atan2(u.x - j.x, u.z - j.z), r = BUILD.bunker.hw * 1.1 + 1.6;
+      return { x: j.x + Math.sin(a) * r, z: j.z + Math.cos(a) * r };
+    }
     if (j.kind === 'fpos') {
       // At the back, by the ramp, a little to the side the Engineer is on; facing into the pit.
       const { lx, lz, ex, ez } = this.fposFrame(j), S = BUILD.fpos, a = Math.max(-1, Math.min(1, ((u.x - j.x) * lx + (u.z - j.z) * lz) / S.hw)) * (S.hw - 1);
       const x = j.x - ex * (S.hd + 1.6) + lx * a, z = j.z - ez * (S.hd + 1.6) + lz * a;
       return { x, z, wx: j.x - ex * (S.hd - 1.5) + lx * a, wz: j.z - ez * (S.hd - 1.5) + lz * a };
     }
-    if (j.kind === 'trench') {
+    if (isTr(j.kind)) {
       if (Math.sign(nz) === this.enemyDir(j.team)) { nx = -nx; nz = -nz; }     // stand on the home side
       const t = Math.min(j.len, j.dug + 1.5), wx = j.ax + dx * t, wz = j.az + dz * t;
       return { x: wx + nx * 2.6, z: wz + nz * 2.6, wx, wz };
@@ -582,7 +642,7 @@ export class Construction {
       const before = s.built;
       s.built = j.progress;
       s.hp = Math.min(s.maxHp, s.hp + (s.built - before) * s.maxHp * 0.9);
-    } else if (j.kind === 'trench') {
+    } else if (isTr(j.kind)) {
       const to = j.progress * j.len;
       if (to > j.dug + 0.25 || j.progress >= 1) { this._dig(j, j.dug, to); j.dug = to; }
     } else if (j.kind === 'foxhole') {
@@ -605,6 +665,13 @@ export class Construction {
       buildings._add(def);
       nav?.markDirty(j.x, j.z, def.len / 2 + 3);
       this.onBuilding();
+    } else if (j.kind === 'bunker') {
+      // (v141) the pillbox, its ground levelled (but never a cliff); team: its side can demolish it
+      const { hf, buildings, nav, surface } = this.world, def = { type: 'bunker', x: j.x, z: j.z, rot: j.rot, team: j.team };
+      flattenFootprint(hf, def, 0.8, k => !!surface?.cliff?.[k]);
+      buildings._add(def);
+      nav?.markDirty(j.x, j.z, BUILD.bunker.hw * 1.5 + 3);
+      this.onBuilding();
     }
     this.events.push({ type: 'built', job: j, x: j.x, z: j.z });
     this.jobs = this.jobs.filter(o => o !== j);
@@ -618,12 +685,14 @@ export class Construction {
 
   // Dig the part of trench j between distances t0 and t1 along it.
   _dig(j, t0, t1) {
-    const { hf, surface } = this.world, spec = BUILD.trench, W = spec.halfWidth, B = spec.bank;
+    const { hf, surface } = this.world, spec = BUILD[j.kind], W = spec.halfWidth, B = spec.bank;
+    const zig = j.kind === 'ztrench', corners = zig ? zigCorners(j.len) : null, A = zig ? spec.amp : 0;   // (v141: a zig-zag one)
+    const bit = zig ? FEATURE.ZIGZAG : FEATURE.TRENCH;
     const dx = (j.bx - j.ax) / j.len, dz = (j.bz - j.az) / j.len;
     const side = (Math.abs(dx) < 1e-6 ? 1 : Math.sign(dx)) === this.enemyDir(j.team) ? 1 : -1;   // (-dz, dx) * side points at the enemy
     const ex = -dz * side, ez = dx * side;
     const x0 = j.ax + dx * t0, z0 = j.az + dz * t0, x1 = j.ax + dx * t1, z1 = j.az + dz * t1;
-    const R = W + 2.5;
+    const R = W + 2.5 + A;
     const r = hf.rect((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + R);
     for (let gj = r.j0; gj <= r.j1; gj++) for (let gi = r.i0; gi <= r.i1; gi++) {
       const x = hf.wx(gi), z = hf.wz(gj);
@@ -634,15 +703,16 @@ export class Construction {
       // Slope the two ends of the whole line (not the joins between sections) rather than leave walls.
       const endFade = Math.min(1, j.capA === false ? 1 : (along + 0.6) / 1.2, j.capB === false ? 1 : (j.len + 0.6 - along) / 1.2);
       const k = gj * hf.verts + gi;
-      const a = Math.abs(across);
+      // (Zig-zag: the distance to its zig-zag line; the bank runs straight along the enemy side, past the zigs.)
+      const a = zig ? zigDist(along, across, corners) : Math.abs(across), bankFrom = W + A;
       if (a < W) {
         const target = ref - spec.depth * endFade * 0.5 * (1 + Math.cos(Math.PI * a / W));
         if (hf.h[k] > target) hf.h[k] = Math.max(hf.bedrock, target);
-        surface.features[k] |= FEATURE.TRENCH;
+        surface.features[k] |= bit;
         surface.damage[k] = Math.max(surface.damage[k], 0.9);
-      } else if (across > W && across < W + 2.4) {
+      } else if (across > bankFrom && across < bankFrom + 2.4) {
         // Spoil bank on the enemy side.
-        const u = (across - W) / 2.4, target = ref + B * endFade * Math.sin(Math.PI * u);
+        const u = (across - bankFrom) / 2.4, target = ref + B * endFade * Math.sin(Math.PI * u);
         if (hf.h[k] < target) hf.h[k] = target;
         surface.damage[k] = Math.max(surface.damage[k], 0.6);
       }
@@ -653,17 +723,25 @@ export class Construction {
     j.dirtT ??= 0;
     if (t1 - j.dirtT >= 2 || (t1 >= j.len - 1e-6 && t1 > j.dirtT)) {
       const m = (j.dirtT + t1) / 2, off = 1.2;
-      this.world.decals?.dirt(j.ax + dx * m + ex * off, j.az + dz * m + ez * off, t1 - j.dirtT + 1, 2 * W + 2.4 + 0.4, j.rot);
+      this.world.decals?.dirt(j.ax + dx * m + ex * off, j.az + dz * m + ez * off, t1 - j.dirtT + 1, 2 * (W + A) + 2.4 + 0.4, j.rot);
       j.dirtT = t1;
     }
     // Sandbags along the front edge (the enemy side) of what has been dug: a bottom row, and a top row over the
     // joins between them (staggered like brickwork). j.bagT: how far along they have been laid.
+    // (A zig-zag trench: along its zig-zag front edge, each bag turned along it; spaced by the length of that edge.)
     const L = j.len / Math.max(1, Math.round(j.len / SANDBAG.len)), off = W + SANDBAG.lip, rot = Math.atan2(-dz, dx);   // (spaced to fit the section)
-    while (j.bagT + L <= Math.min(t1, j.len) + 1e-6) {
-      const t = j.bagT + L / 2;
-      this.bags.push({ x: j.ax + dx * t + ex * off, z: j.az + dz * t + ez * off, rot, k: 0 });
-      if (j.bagT + L * 1.5 <= j.len + 1e-6) { const t2 = j.bagT + L; this.bags.push({ x: j.ax + dx * t2 + ex * off, z: j.az + dz * t2 + ez * off, rot, k: 1 }); }
-      j.bagT += L;
+    const zigK = zig ? Math.hypot(1, 4 * A / zigPeriod(j.len)) : 1, step = L / zigK;
+    const bagAt = (t, k) => {
+      if (!zig) { this.bags.push({ x: j.ax + dx * t + ex * off, z: j.az + dz * t + ez * off, rot, k }); return; }
+      const c = zigAt(t, j.len), s = (zigAt(t + 0.05, j.len) - zigAt(t - 0.05, j.len)) / 0.1, n = Math.hypot(1, s);
+      const vx = (dx + ex * s) / n, vz = (dz + ez * s) / n, nx = (ex - dx * s) / n, nz = (ez - dz * s) / n;   // (along the zig, and square to it toward the enemy)
+      const px = j.ax + dx * t + ex * c, pz = j.az + dz * t + ez * c;
+      this.bags.push({ x: px + nx * off, z: pz + nz * off, rot: Math.atan2(-vz, vx), k });
+    };
+    while (j.bagT + step <= Math.min(t1, j.len) + 1e-6) {
+      bagAt(j.bagT + step / 2, 0);
+      if (j.bagT + step * 1.5 <= j.len + 1e-6) bagAt(j.bagT + step, 1);
+      j.bagT += step;
     }
     this.bagsVersion++;
   }
@@ -763,6 +841,7 @@ function segDist(x, z, j) {
     const a = Math.max(0, Math.abs(dx * lx + dz * lz) - S.hw), f = Math.max(0, Math.abs(-dx * lz + dz * lx) - S.hd - S.bermW);
     return Math.hypot(a, f);
   }
+  if (j.kind === 'bunker') return Math.max(0, Math.hypot(x - j.x, z - j.z) - BUILD.bunker.hw * 1.1);   // (v141: its square, roughly)
   if (POINT_KINDS.includes(j.kind) || j.ax === undefined) return Math.hypot(x - j.x, z - j.z);
   const vx = j.bx - j.ax, vz = j.bz - j.az, L2 = vx * vx + vz * vz || 1;
   const t = Math.max(0, Math.min(1, ((x - j.ax) * vx + (z - j.az) * vz) / L2));
