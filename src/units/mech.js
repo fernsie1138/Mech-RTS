@@ -12,6 +12,7 @@ import { ArtilleryView, BRIDGE_TANK, INSECT_BOMBER } from './artilleryview.js';
 import { InfantryView } from './infantryview.js';
 import { MECH_HEIGHT } from './units.js';
 import { weaponMarks } from './variants.js';
+import { zigCorners } from '../world/construction.js';
 import { COMBAT, UNIT_TYPES, BUILD, WEAPONS, BUILDING_KINDS, SITE_KINDS } from '../config.js';
 
 const TEAM = [0x3d8fe0, 0xd9442e];
@@ -524,6 +525,31 @@ export class MechView {
         const edge = (a0, f0, a1, f1, w, c) => { const [x0, z0] = at(a0, f0), [x1, z1] = at(a1, f1), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; box(mx, hf(mx, mz) + 0.12, mz, Math.atan2(-(z1 - z0), x1 - x0), Math.hypot(x1 - x0, z1 - z0) + w, 0.24, w, c); };
         edge(-S.hw, -S.hd, S.hw, -S.hd, 0.3, color); edge(-S.hw, -S.hd, -S.hw, S.hd, 0.3, color); edge(S.hw, -S.hd, S.hw, S.hd, 0.3, color);
         edge(-S.hw, S.hd + S.bermW / 2, S.hw, S.hd + S.bermW / 2, 0.9, planned ? color : ROLE.hazard);
+        return;
+      }
+      if (j.kind === 'bunker') {
+        // (v141) A bunker: its square marked out, then a block of concrete rising as it is built.
+        const r = BUILD.bunker.hw, c = Math.cos(j.rot), s = Math.sin(j.rot);
+        if (!planned && j.progress > 0) { const h = Math.max(0.15, 1.9 * j.progress); box(j.x, y + h / 2, j.z, j.rot, 2 * r - 0.4, h, 2 * r - 0.4, ROLE.dark); }
+        for (const [ox, oz, w, d] of [[0, r, 2 * r, 0.3], [0, -r, 2 * r, 0.3], [r, 0, 0.3, 2 * r], [-r, 0, 0.3, 2 * r]]) {
+          const px = j.x + ox * c + oz * s, pz = j.z - ox * s + oz * c;
+          box(px, hf(px, pz) + 0.12, pz, j.rot, w, 0.24, d, color);
+        }
+        return;
+      }
+      if (j.kind === 'ztrench' && construction) {
+        // (v141) A zig-zag trench: a marker along each zig still to dig.
+        const C = zigCorners(j.len), dx = (j.bx - j.ax) / j.len, dz = (j.bz - j.az) / j.len;
+        const side = (Math.abs(dx) < 1e-6 ? 1 : Math.sign(dx)) === construction.enemyDir(j.team ?? 0) ? 1 : -1, ex = -dz * side, ez = dx * side;
+        const from = planned ? 0 : j.dug;
+        for (let k = 0; k + 1 < C.length; k++) {
+          const [a0, c0] = C[k], [a1, c1] = C[k + 1];
+          if (a1 <= from + 0.2) continue;
+          const t0 = Math.max(a0, from), c0b = c0 + (c1 - c0) * (t0 - a0) / (a1 - a0);
+          const x0 = j.ax + dx * t0 + ex * c0b, z0 = j.az + dz * t0 + ez * c0b, x1 = j.ax + dx * a1 + ex * c1, z1 = j.az + dz * a1 + ez * c1;
+          const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+          box(mx, hf(mx, mz) + 0.1, mz, Math.atan2(-(z1 - z0), x1 - x0), Math.hypot(x1 - x0, z1 - z0), planned ? 0.5 : 0.3, planned ? 0.45 : 0.25, color);
+        }
         return;
       }
       if (BUILDING_KINDS.includes(j.kind)) {

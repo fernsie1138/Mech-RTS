@@ -12,8 +12,8 @@ import { bagGeometry } from '../world/sandbagview.js';
 import { SANDBAG } from '../world/construction.js';
 import { UNIT_TYPES } from '../config.js';
 
-const BUILD_PICS = ['wall', 'trench', 'foxhole', 'fpos', 'turret', 'mechlab', 'barracks', 'fob', 'reslab', 'iacademy'];   // (iacademy: the Insectoids' Science Academy, v119)
-const PROPS = ['wall', 'trench', 'foxhole', 'fpos'];
+const BUILD_PICS = ['wall', 'trench', 'ztrench', 'foxhole', 'fpos', 'bunker', 'turret', 'mechlab', 'barracks', 'fob', 'reslab', 'iacademy'];   // (iacademy: the Insectoids' Science Academy, v119)
+const PROPS = ['wall', 'trench', 'ztrench', 'foxhole', 'fpos', 'bunker'];
 
 const PX = 192;                              // picture size (square, pixels)
 
@@ -95,6 +95,23 @@ export class Thumbs {
     const berm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, pw + 2.4, 12, 1, false, 0, Math.PI), earth); berm.rotation.z = Math.PI / 2; berm.rotation.x = -Math.PI / 2; berm.scale.set(1, 1, 0.55); berm.position.set(0, 0, -pd / 2 - 0.7); fp.add(berm);
     for (let k = 0; k < 2; k++) for (let x = -pw / 2 + 0.35 + k * 0.3; x < pw / 2 - 0.3; x += SANDBAG.len) bag(fp, x, 0.35, -pd / 2 - 0.7, k, 0);
     add('fpos', fp);
+    // Zig-zag trench (v141): a thin dark cut zig-zagging across a slab of ground, sandbags along its far side.
+    const zt = new THREE.Group(), zl = 5, zw = 0.36, zA = 0.6, zP = 2.5;
+    zt.add(block(zl, 0.5, 4, 0, 0, 0));
+    for (let k = 0; k < 4; k++) {
+      const a0 = -zl / 2 + k * zP / 2, c0 = k % 2 ? zA : -zA, c1 = -c0, len = Math.hypot(zP / 2, c1 - c0), rot = Math.atan2(-(c1 - c0), zP / 2);
+      const cut = new THREE.Mesh(new THREE.BoxGeometry(len + zw, 0.06, zw * 2), dark); cut.position.set(a0 + zP / 4, 0.01, (c0 + c1) / 2); cut.rotation.y = rot; zt.add(cut);
+      for (let q = 0; q < 3; q++) { const t = (q + 0.5) / 3; bag(zt, a0 + zP / 2 * t, 0, c0 + (c1 - c0) * t - zw - 0.2, 0, rot); }
+    }
+    add('ztrench', zt);
+    // Bunker (v141): a squat octagonal concrete pillbox with a slab roof, a gun slit and a periscope.
+    const bk = new THREE.Group(), concrete2 = new THREE.MeshLambertMaterial({ color: 0x8f918b }), slit = new THREE.MeshLambertMaterial({ color: 0x1d1f1e });
+    bk.add(block(5, 0.3, 5, 0, 0, 0));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.95, 1.35, 8), concrete2); body.rotation.y = Math.PI / 8; body.position.y = 0.67; bk.add(body);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 0.4, 8), concrete2); top.rotation.y = Math.PI / 8; top.position.y = 1.5; bk.add(top);
+    const gap = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.18, 0.2), slit); gap.position.set(0, 1.0, 1.72); bk.add(gap);
+    const per = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.4, 10), slit); per.position.set(0.5, 1.9, 0.3); bk.add(per);
+    add('bunker', bk);
   }
 
   _draw(k) {
@@ -124,7 +141,7 @@ export class Thumbs {
     });
     if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 3, 1));
     const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
-    const dir = (bk === 'trench' || bk === 'foxhole' || bk === 'fpos' ? new THREE.Vector3(0.5, 0.95, 1) : new THREE.Vector3(0.62, 0.42, 1)).normalize();   // three-quarters from the front, a little above (holes: higher)
+    const dir = (bk === 'trench' || bk === 'ztrench' || bk === 'foxhole' || bk === 'fpos' ? new THREE.Vector3(0.5, 0.95, 1) : new THREE.Vector3(0.62, 0.42, 1)).normalize();   // three-quarters from the front, a little above (holes: higher)
     const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 0.92;
     this.camera.position.copy(c).addScaledVector(dir, dist);
     this.camera.near = dist / 20; this.camera.far = dist * 4;

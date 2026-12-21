@@ -1,5 +1,13 @@
 # Changelog
 
+## v141 Bunkers and zig-zag trenches; splash and price changes
+- **Mobile Infantry research** now costs ⚡500 (was 1500).
+- **Splash damage** taken: Defend × 0.6 (was 0.65); in a trench or Fighting Position × 0.5 (was 0.6); Infantry in a foxhole × 0.4 (was 0.45).
+- **Zig-zag Trench** (new Engineer build item; Infantry with Entrenching Tools can dig it too): ⚡40, 9 s per 10-unit section. Thinner and a little shallower than a trench, and it zig-zags along its line, with sandbags along the zigs. **Infantry only**: a trench's cover (0.5) and detection, and splash × 0.45. Mechs and vehicles get nothing from it, but can drive across. A squad ordered beside one steps into it.
+- **Bunkers** can be built by Engineers: ⚡250, 25 s. Tap to place (drag across to turn it), then Build. It becomes a building like the map's bunkers: up to 2 squads go in and fire from it. Your Engineers can demolish it (half the cost back).
+- **Bunkers are 75% of their old size** (6 across instead of 8), the map's bunkers too.
+- **Fighting Position is 75% of its old size**: 7.2 × 9.3 (was 9.6 × 12.4). A Land Fortress still drives in, but no longer fits with room to spare.
+
 ## v140 The Technical; setting a unit's facing
 - **Technical** (People's Freedom League only, your model): a pickup truck with a weapon on a pylon in the back and a second weapon on the dashboard in front of the passenger seat. Two fighters sit in the front seats.
   - BV 2, build time 5 s, speed 8, strength 150, weapon rating 5, sight 50, detection 45, accuracy 0.5, turn speed 6.

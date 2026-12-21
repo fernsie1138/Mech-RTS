@@ -63,16 +63,16 @@ const S = BUILD.fpos;
   const { ex, ez, lx, lz } = w.con.fposFrame(r.jobs[0]);
   const at = (a, f) => [lx * a + ex * f, 20 + lz * a + ez * f];
   const h = (a, f) => w.hf.heightAt(...at(a, f));
-  check(Math.abs(h(0, 0) + S.depth) < 0.05 && Math.abs(h(2.5, 3) + S.depth) < 0.1 && Math.abs(h(-2.5, -3) + S.depth) < 0.15, `a flat floor ${(-h(0, 0)).toFixed(2)} deep`);
+  check(Math.abs(h(0, 0) + S.depth) < 0.05 && Math.abs(h(1.5, 2) + S.depth) < 0.1 && Math.abs(h(-1.5, -2) + S.depth) < 0.15, `a flat floor ${(-h(0, 0)).toFixed(2)} deep`);
   check(h(0, S.hd + S.bermW / 2) > S.berm * 0.8, `an earth berm ${h(0, S.hd + S.bermW / 2).toFixed(2)} high along the front (toward the enemy: z ${Math.sign(ez)})`);
   check(Math.abs(h(0, -S.hd - 0.5)) < 0.05 && Math.abs(h(S.hw + 0.5, 0)) < 0.05, 'the ground round its back and sides is left alone');
-  // The floor is big enough for a Land Fortress (its footprint about 6.5 x 7.7).
+  // The floor: v141 75% of the first size (which was just bigger than a Land Fortress, 6.5 x 7.7).
   let floorW = 0, floorD = 0;
   for (let a = 0; a < S.hw; a += 0.25) if (h(a, 0) < -S.depth + 0.15) floorW = 2 * a;
   for (let f = -S.hd; f < S.hd; f += 0.25) if (h(0, f) < -S.depth + 0.15) floorD = Math.max(floorD, f);
   let back = 0; for (let f = 0; f > -S.hd; f -= 0.25) if (h(0, f) < -S.depth + 0.15) back = f;
   floorD -= back;
-  check(floorW >= 6.5 && floorD >= 7.7, `its floor ${floorW.toFixed(1)} x ${floorD.toFixed(1)}: just bigger than a Land Fortress`);
+  check(floorW >= 4.3 && floorD >= 5.5, `its floor ${floorW.toFixed(1)} x ${floorD.toFixed(1)} (75% size, v141)`);
   const front = w.con.bags.filter(q => ((q.x - 0) * ex + (q.z - 20) * ez) > S.hd);
   check(w.con.bags.length > 20 && front.length === w.con.bags.length && w.con.bags.some(q => q.k === 1), `two rows of sandbags on the front berm (${w.con.bags.length})`);
   const k = w.hf.index(Math.round(w.hf.gx(0)), Math.round(w.hf.gz(20)));

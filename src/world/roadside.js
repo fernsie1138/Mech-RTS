@@ -110,7 +110,7 @@ function ok(hf, surface, field, x, z) {
   if (Math.abs(x) > h || Math.abs(z) > h) return false;
   const [i, j] = ij(hf, x, z), k = j * hf.verts + i;
   if (field.s[k] > -0.25 || surface.cliff[k] || surface.damage[k] >= ROADSIDE.churned) return false;
-  return !(surface.features[k] & (FEATURE.WATER | FEATURE.BUILDING | FEATURE.FOREST | FEATURE.TREES | FEATURE.TRENCH));
+  return !(surface.features[k] & (FEATURE.WATER | FEATURE.BUILDING | FEATURE.FOREST | FEATURE.TREES | FEATURE.TRENCH | FEATURE.ZIGZAG));
 }
 
 // Is a placed section still standing on the ground as it is now?

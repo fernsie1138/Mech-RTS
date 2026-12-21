@@ -16,9 +16,9 @@ import { weaponMarks } from '../units/variants.js';
 import { UNIT_TYPES, WEAPONS, PRODUCER, BUILD, RESEARCH, RESEARCH_KEYS, buildName } from '../config.js';
 import { researched } from '../game/research.js';
 
-const BUILD_ORDER = ['mechlab', 'barracks', 'reslab', 'turret', 'trench', 'wall', 'foxhole', 'fpos', 'fob'];
+const BUILD_ORDER = ['mechlab', 'barracks', 'reslab', 'turret', 'trench', 'ztrench', 'wall', 'foxhole', 'fpos', 'bunker', 'fob'];
 const HOLD_MS = 500;
-const DIG = ['trench', 'foxhole', 'fpos'];
+const DIG = ['trench', 'ztrench', 'foxhole', 'fpos'];
 
 // Little drawn icons for Repair (a wrench) and Demolish (a blast), as picture URLs.
 function icon(kind) {
@@ -99,7 +99,7 @@ export class ContextArea {
       if (k) e.innerHTML = `<img class="pic" alt="" data-k="b:${k}"><div class="nm">${BUILD[k].name}</div><div class="cost c">⚡${BUILD[k].cost}</div><div class="tm">⏱ ${BUILD[k].work} s</div>`;
       else {
         const rep = e.id === 'btnRepair';
-        e.innerHTML = `<img class="pic" alt="" src="${icon(rep ? 'repair' : 'demolish')}"><div class="nm">${rep ? 'Repair' : 'Demolish'}</div><div class="tm">${rep ? 'Mechs, turrets, HQ, bridges' : 'Your turrets, walls: half back'}</div>`;
+        e.innerHTML = `<img class="pic" alt="" src="${icon(rep ? 'repair' : 'demolish')}"><div class="nm">${rep ? 'Repair' : 'Demolish'}</div><div class="tm">${rep ? 'Mechs, turrets, HQ, bridges' : 'Your turrets, walls, bunkers: half back'}</div>`;
       }
       this.hold.appendChild(e);
     }

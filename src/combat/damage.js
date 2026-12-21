@@ -4,7 +4,7 @@
 import { TERRAIN_DAMAGE, COMBAT, DECALS } from '../config.js';
 import { BUILDING_DAMAGE, addRubble } from '../world/buildings.js';
 import { FEATURE } from '../terrain/surface.js';
-import { inFoxhole } from './los.js';
+import { inFoxhole, inZigzag } from './los.js';
 import { isBridge } from '../world/bridging.js';
 
 // Is (x, z) in a trench dug by a Engineer?
@@ -104,6 +104,7 @@ export class Damage {
           if (u.defend) k *= COMBAT.defendSplash;
           if (inTrench(this.world, u.x, u.z)) k *= COMBAT.trenchSplash;
           else if (u.t?.infantry && inFoxhole(this.world, u.x, u.z)) k *= COMBAT.foxholeSplash;
+          else if (u.t?.infantry && inZigzag(this.world, u.x, u.z)) k *= COMBAT.zigzagSplash;      // (v141)
           this.hitUnit(u, unitHit.dmg * k, unitHit.by);
           unitsHit++;
         }

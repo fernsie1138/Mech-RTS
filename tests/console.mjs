@@ -124,7 +124,7 @@ async function run(name, device, mobile) {
   await page.waitForTimeout(400);
   await page.waitForFunction(() => [...document.querySelectorAll('#ctxUnits .bitem img.pic')].every(i => i.naturalWidth > 0), null, { timeout: 40000 }).catch(() => {});
   let B = await items();
-  check(B.old === 'none' && B.its.map(i => i.k).join() === 'btnRepair,btnDemolish,mechlab,barracks,reslab,turret,trench,wall,foxhole,fpos,fob',
+  check(B.old === 'none' && B.its.map(i => i.k).join() === 'btnRepair,btnDemolish,mechlab,barracks,reslab,turret,trench,ztrench,wall,foxhole,fpos,bunker,fob',
     `${tag} an Engineer selected: its build items in the context area, not top right (${B.its.map(i => i.k)})`);
   check(B.ps.length === 1 && B.its.every(i => i.x >= B.ps[0].r - 0.5 && i.y >= B.ctx.y - 0.5 && i.b <= B.ctx.b + 0.5) && new Set(B.its.map(i => Math.round(i.y))).size === 2,
     `${tag} they start a new column after the unit's panel, two high`);
@@ -138,7 +138,7 @@ async function run(name, device, mobile) {
   await page.evaluate(({ x, z }) => { const G = window.__game, inf = G.units.spawn('infantry', 0, x, z + 14); inf.weapons = ['etool', 'rifle', 'rifle', 'rifle', 'rifle'].map(id => ({ id, w: G.config.WEAPONS[id], cool: 0, salvo: null })); G.commander.setSelection([inf]); }, spot);
   await page.waitForTimeout(400);
   B = await items();
-  check(B.its.map(i => i.k).join() === 'trench,foxhole,fpos', `${tag} Infantry with Entrenching Tools: just ${B.its.map(i => i.k)}`);
+  check(B.its.map(i => i.k).join() === 'trench,ztrench,foxhole,fpos', `${tag} Infantry with Entrenching Tools: just ${B.its.map(i => i.k)}`);
   await sel(['medium']);
   B = await items();
   check(!B.its.length, `${tag} no build items without an Engineer`);

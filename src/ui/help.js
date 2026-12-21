@@ -52,7 +52,7 @@ export function helpHTML() {
   <p class="eg">A Heavy Mech firing at a mech in a trench: ${pct(heavy.accuracy * (1 - C.trenchCover))}. In Defend too: ${pct(heavy.accuracy * (1 - C.trenchCover) * C.defendHit)}.</p>
 
   <h3>Splash</h3>
-  <p>Heavy Mech missiles, Artillery shells and cannon rounds also hurt everything near where they burst. Splash is &times; ${num(C.defendSplash)} in Defend, &times; ${num(C.trenchSplash)} in a trench (&times; ${num(C.defendSplash * C.trenchSplash)} both). Cover doesn't stop arcing fire (Heavy Mech, Artillery): it lands where the target was, a little scattered, so moving dodges it.</p>
+  <p>Heavy Mech missiles, Artillery shells and cannon rounds also hurt everything near where they burst. Splash is &times; ${num(C.defendSplash)} in Defend, &times; ${num(C.trenchSplash)} in a trench or Fighting Position (&times; ${num(C.defendSplash * C.trenchSplash)} both), and for Infantry &times; ${num(C.foxholeSplash)} in a foxhole and &times; ${num(C.zigzagSplash)} in a zig-zag trench. Forest, rubble and walls don't lessen it. Cover doesn't stop arcing fire (Heavy Mech, Artillery): it lands where the target was, a little scattered, so moving dodges it.</p>
 
   <h3>Defend</h3>
   <p>Selected mechs crouch and hold their ground, still firing but not chasing. Hit &times; ${num(C.defendHit)}, splash &times; ${num(C.defendSplash)}; stacks with a trench. Any move or attack order stands them up.</p>
@@ -85,11 +85,15 @@ export function helpHTML() {
 
   <h3>Trenches</h3>
   <p>Dug by Engineers, 10 units a section (⚡${BUILD.trench.cost}), about ${num(BUILD.trench.depth)} deep with a bank on the enemy's side. In a trench: cover ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}, and it stands lower behind the bank. Every mech can cross them.</p>
+  <h3>Zig-zag Trenches</h3>
+  <p>Dug by Engineers (and Infantry with Entrenching Tools) like a trench, 10 units a section (⚡${BUILD.ztrench.cost}): thinner (${num(2 * BUILD.ztrench.halfWidth)} across) and shallower (${num(BUILD.ztrench.depth)}), zig-zagging ${num(BUILD.ztrench.amp)} to each side of its line, so a blast reaches less of it. <b>Infantry only</b>: cover ${num(C.trenchCover)}, splash &times; ${num(C.zigzagSplash)}, detection &times; ${num(C.trenchDetect)}. Mechs and vehicles get nothing from one, but can cross it.</p>
 
   <h3>Walls</h3>
   <p>Walls block movement, sight and direct fire. Most enemy attacks go round them, but about ${Math.round(AI.breachChance * 100)}% of attack groups will, finding a wall in their way, shoot a hole in it wide enough for their biggest unit and go through (they give up after ${AI.breachGiveUp} s). Insectoids break walls with their legs.</p>
   <h3>Fighting Positions</h3>
-  <p>Dug by Engineers (and Infantry with Entrenching Tools) with a tap, or a drag across it to turn it (⚡${BUILD.fpos.cost}): a big square dugout, ${num(2 * BUILD.fpos.hw)} by ${num(2 * BUILD.fpos.hd)}, just bigger than a Land Fortress, about ${num(BUILD.fpos.depth)} deep, with a ramp down at the back and an earth berm topped with sandbags along the front (the enemy's side). Anything in it gets a trench's cover: ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}. Every side can dig one.</p>
+  <p>Dug by Engineers (and Infantry with Entrenching Tools) with a tap, or a drag across it to turn it (⚡${BUILD.fpos.cost}): a square dugout, ${num(2 * BUILD.fpos.hw)} by ${num(2 * BUILD.fpos.hd)}, room for a tank, about ${num(BUILD.fpos.depth)} deep, with a ramp down at the back and an earth berm topped with sandbags along the front (the enemy's side). Anything in it gets a trench's cover: ${num(C.trenchCover)}, splash &times; ${num(C.trenchSplash)}, detection &times; ${num(C.trenchDetect)}. Every side can dig one.</p>
+  <h3>Bunkers</h3>
+  <p>Put up by Engineers with a tap, or a drag across it to turn it (⚡${BUILD.bunker.cost}, ${BUILD.bunker.work} s): a small concrete pillbox, ${num(2 * BUILD.bunker.hw)} across. Up to ${INFANTRY.capacity.bunker} squads go in and fire from it, and can't be hurt until it is broken down; it blocks movement and sight like any building. Its Engineers can demolish it (half the cost back).</p>
   <h3>Foxholes</h3>
   <p>Dug by Engineers with a tap (⚡${BUILD.foxhole.cost}): a small round hole ringed with sandbags, for a squad. <b>Infantry only</b>: in a foxhole they get heavy cover ${num(C.foxholeCover)}, splash &times; ${num(C.foxholeSplash)} and detection &times; ${num(C.trenchDetect)}, and see further the more experienced they are: sight +${pct(C.foxholeSight)} per rank. Mechs get nothing from one. A squad that stops right beside a free foxhole steps into it and crouches in the bottom (a green marker shows it). Blasts knock the sandbags down (trenches have them too, along the front edge); the hole still gives its cover.</p>
 
